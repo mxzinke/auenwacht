@@ -249,12 +249,12 @@ impl Wirkung {
     }
     /// A foot, a hoof or a wheel comes down in the ford, `wucht` 1 is a man. Low and wide, and a ragged ring round the place.
     fn watet(&mut self, p: Vector3, wucht: f32) {
-        for i in 0..(5. + 5. * wucht) as u32 {
+        for i in 0..(3. + 17. * wucht) as u32 {
             let a = (i as f32 + self.z()) * 2.4;
-            let (weg, hoch) = (0.35 + 0.5 * self.z(), (0.8 + 0.9 * self.z()) * (0.6 + 0.4 * wucht));
+            let (weg, hoch) = (0.35 + 0.5 * self.z(), (1.1 + self.z()) * (0.7 + 0.4 * wucht));
             let v = Vector3::new(a.sin() * weg, hoch, a.cos() * weg);
             let o = p + Vector3::new(a.sin(), 0., a.cos()) * 0.07 * wucht;
-            let gross = 0.022 + 0.012 * wucht * self.z();
+            let gross = 0.024 + 0.014 * wucht * self.z();
             self.sende(Staub::Spritzer, o, v, hoch * 0.209, gross);
         }
     }

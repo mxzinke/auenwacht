@@ -48,7 +48,7 @@ pub struct Laeufer {
     pub gross: f32,
     pub ort: Vector3,
     pub blick: f32,
-    /// Close to the eye the feet themselves say where they came down: the place, and which way they point.
+    /// Close to the eye the feet themselves say where they came down: the place, and which way they point. A wheel that leaves no rut of its own.
     pub genau: bool,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -220,15 +220,16 @@ impl Abdruecke {
         g.gesehen = uhr;
         // Where, which way, and how many times as long as usual.
         let mut hin: Vec<(Ort, f32, f32)> = vec![];
+        g.weg += Vector2::new(l.ort.x - g.ort.x, l.ort.z - g.ort.z).length();
         if l.genau {
             for (p, w) in fuesse {
                 let h = m.hinter * l.gross;
                 hin.push(([p.x - h * w.sin(), p.z - h * w.cos()], *w, 1.));
             }
-            g.weg = 0.;
+            if l.sohle != Sohle::Rad {
+                g.weg = 0.;
+            }
         } else {
-            let d = Vector2::new(l.ort.x - g.ort.x, l.ort.z - g.ort.z);
-            g.weg += d.length();
             let schritt = m.schritt * l.gross;
             if l.sohle == Sohle::Rad {
                 // A rut runs on without a gap: from where the last piece ended to here.
@@ -255,6 +256,15 @@ impl Abdruecke {
             }
         }
         g.ort = l.ort;
+        // A wheel throws up water all along its way, not once a step.
+        let o = [l.ort.x, l.ort.z];
+        if let Some(y) = watet(welt, o, l.ort.y).filter(|_| l.sohle == Sohle::Rad) {
+            hin.clear();
+            if g.weg > 0.09 {
+                g.weg = 0.;
+                self.platscht.push((Vector3::new(o[0], y, o[1]), 0.4));
+            }
+        }
         for (o, w, lang) in hin {
             // Whoever shifts from one foot to the other steps into his own prints.
             if l.sohle != Sohle::Rad && g.zuletzt.iter().any(|z| regeln::abstand(*z, o) < m.breit * l.gross * 0.6) {
@@ -266,8 +276,8 @@ impl Abdruecke {
             }
             let (s, c) = l.blick.sin_cos();
             let links = (o[0] - l.ort.x) * c - (o[1] - l.ort.z) * s > 0.;
-            if let Some(y) = wasser(welt, o).filter(|y| welt.boden_hoehe(o) < y - 0.03 && l.ort.y < y - 0.02) {
-                self.platscht.push((Vector3::new(o[0], y, o[1]), if l.sohle == Sohle::Rad { 0.5 } else { (4. * m.breit * l.gross).min(1.8) }));
+            if let Some(y) = watet(welt, o, l.ort.y) {
+                self.platscht.push((Vector3::new(o[0], y, o[1]), (4. * m.breit * l.gross).min(1.8)));
             } else if let Some(grund) = grund(welt, haeuser, wetter, l.ort.y, o) {
                 self.lege(welt, l.sohle, [l.gross, l.gross * lang], o, w, links, 1., grund);
             }
@@ -281,9 +291,10 @@ impl Abdruecke {
 /// From so much snow on the ground a foot leaves a dent, and from so much rain.
 const SCHNEE: f32 = 0.35;
 const NASS: f32 = 0.3;
-/// How high the open water stands here.
-fn wasser(welt: &Welt, o: Ort) -> Option<f32> {
-    welt.land.bachspiegel(o).filter(|_| !welt.land.laeufe.is_empty() || welt.land.y(o) < 0.).filter(|_| welt.land.y(o) > 0. || welt.eisdicke(o) <= 0.)
+/// How high the open water stands here, if whoever goes at this height is in it.
+fn watet(welt: &Welt, o: Ort, hoch: f32) -> Option<f32> {
+    let offen = welt.land.bachspiegel(o).filter(|_| !welt.land.laeufe.is_empty() || welt.land.y(o) < 0.).filter(|_| welt.land.y(o) > 0. || welt.eisdicke(o) <= 0.);
+    offen.filter(|y| welt.boden_hoehe(o) < y - 0.03 && hoch < y - 0.02)
 }
 /// What a foot steps into here, if it gives way at all.
 fn grund(welt: &Welt, haeuser: &Haeuser, wetter: Wetter, hoch: f32, o: Ort) -> Option<Grund> {
