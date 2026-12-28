@@ -207,6 +207,7 @@ impl Welt {
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
+        self.handgriff_schritt();
         if self.takt % 4 == 0 {
             self.platz_machen();
         }

@@ -179,7 +179,11 @@ fn von_allein(welt: &Welt) -> Option<Rat> {
     Some(Rat { text: texte::kommt_dazu(b.art).into(), warum: wofuer(b.art), was: hausbild(b.art), art: None, tu: Wunsch::Wahl(Wahl::Bau(b.id)), eilt: false })
 }
 pub(super) fn naechster(welt: &Welt) -> Rat {
-    dringend(welt).or_else(|| hilfe_geht(welt).filter(|r| !satt(r))).or_else(|| zu_tun(welt)).unwrap_or_else(|| zum_rang(welt))
+    dringend(welt)
+        .or_else(|| hilfe_geht(welt).filter(|r| !satt(r)))
+        .or_else(|| super::handgriff::handgriff(welt, true).filter(|r| !satt(r)))
+        .or_else(|| zu_tun(welt))
+        .unwrap_or_else(|| zum_rang(welt))
 }
 /// Empty plates now, or the day after tomorrow.
 fn hungert(welt: &Welt) -> Option<Rat> {
@@ -348,6 +352,9 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
         return Some(r);
     }
     if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)).filter(|r| !satt(r)) {
+        return Some(r);
+    }
+    if let Some(r) = super::handgriff::handgriff(welt, false).filter(|r| !satt(r)) {
         return Some(r);
     }
     if let Some(t) = texte::baustelle(welt, None) {

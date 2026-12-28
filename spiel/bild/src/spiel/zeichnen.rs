@@ -702,9 +702,11 @@ impl Spiel {
         }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
+        let griffe = rat::griffe(&self.welt);
         for m in &self.welt.leute {
             let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
+            let griff;
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
             } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
@@ -724,6 +726,10 @@ impl Spiel {
             } else if self.welt.gehoerter_dieb(m) {
                 // The dogs know where he is, so does the lord. Pointed at he is plain to see.
                 ("knopf", "dieb", if gezeigt { 44. } else { 34. })
+            } else if let Some(h) = griffe.iter().find(|h| h.wer == m.id) {
+                // Quieter than a question: it will also do without an answer.
+                griff = rat::griffzeichen(&self.welt, h)[1].clone();
+                (griff.0, griff.1.as_str(), 32.)
             } else if self.wahl == Wahl::Mensch(m.id) || self.unter.is_some_and(|u| abstand([u.x, u.z], m.ort) < 1.6) {
                 // Under the mouse one sees what weighs on somebody.
                 let lernt = m.arbeit.and_then(|a| self.welt.bau(a)).and_then(|b| b.lehre).is_some_and(|l| l.0 == m.id && self.welt.tag() < l.1 + 2);

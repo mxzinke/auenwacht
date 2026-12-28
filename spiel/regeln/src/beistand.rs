@@ -55,6 +55,11 @@ impl Welt {
         v.sort_by(|a, b| b.hunger.max(b.kalt).total_cmp(&a.hunger.max(a.kalt)));
         v.into_iter().find(|h| self.mangel(h).iter().any(|w| self.gibt_es(h.id, w)) && self.dorf().any(|m| m.id != 0 && m.tauglich() && m.wer != Wer::Kind)).map(|h| h.id)
     }
+    /// Something is missing in this house, a store has it, and somebody could go.
+    pub(crate) fn hilfe_liegt_bereit(&self, h: &Haushalt) -> bool {
+        let von = self.bau(self.heim(h.id)).map_or([0.; 2], |b| b.tuer());
+        self.mangel(h).iter().any(|w| self.gibt_es(h.id, w)) && self.wer_hilft(h.id, von).is_some()
+    }
     /// What has to be carried into this house, the more urgent first.
     fn mangel(&self, h: &Haushalt) -> Vec<&'static [Ware]> {
         const FEUER: &[Ware] = &[Brennholz, Kohle];
