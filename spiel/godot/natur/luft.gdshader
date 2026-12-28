@@ -83,7 +83,7 @@ void vertex() {
         float baum=float(INSTANCE_ID/8), takt=TIME/21.+fract(baum*.61803)*7.;
         vec3 w=fract(sin((baum+floor(takt)*vec3(7.,13.,19.))*vec3(12.99,78.23,37.72))*4375.85);
         k=fract(float(INSTANCE_ID)*.7548);
-        float s=max(fract(takt)*21.-.45*k,0.), lage=.25+.5*w.y, weg=k*39.;
+        float s=max(fract(takt)*21.-.45*k,0.), lage=mix(MODEL_MATRIX[2].z,.85,.8*w.y), weg=k*39.;
         p+=vec3(cos(w.z*6.283),0.,sin(w.z*6.283))*MODEL_MATRIX[0].x*(1.-lage)*(.6+.5*k)+vec3(cos(weg),0.,sin(weg))*(.12+.32*s)+vec3(wind.x,0.,wind.y)*s*(.25+.4*s);
         p.y+=max(-lage*MODEL_MATRIX[1].y-.7*s-1.9*s*s,.12*k);
         p+=(rechts*uv.x+hoch*uv.y)*(.3+.6*s);

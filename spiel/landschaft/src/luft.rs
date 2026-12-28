@@ -115,7 +115,7 @@ impl Luft {
             m.set_shader_parameter("tau", &tau.to_variant());
         }
         let herbst = jetzt(Natur::Laubfall);
-        // Snow slides off spruces and pines the same way, eight puffs to a tree. The two never meet: no leaf falls any more by then.
+        // Snow slides off spruces and pines the same way, eight puffs to a tree, from where its boughs begin. The two never meet: no leaf falls any more by then.
         let pulver = !herbst && wetter.schnee > 0.3;
         if !herbst && !pulver {
             self.laub.set_visible_instance_count(0);
@@ -157,7 +157,7 @@ impl Luft {
             let (hoch, breit) = (crate::form::HOCH[b.form.min(4) as usize] * b.wuchs, crate::form::BREIT[b.form.min(4) as usize] * b.wuchs);
             for j in 0..8 {
                 if pulver {
-                    self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::new(breit, -hoch, 1.)), p));
+                    self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::new(breit, -hoch, if b.form == 3 { 0.65 } else { 0.25 })), p));
                     laub += 1;
                     continue;
                 }

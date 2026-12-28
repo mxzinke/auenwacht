@@ -920,12 +920,14 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             }
         }
         // The dark inside: old twigs around the trunk. The boughs hang in front of it, and nowhere does one look through the tree.
-        if !fest {
+        if !fest && !land {
+            let mut kern = Netz::default();
             for (i, (hoch, gross)) in [(0.24, 1.5), (0.37, 1.75), (0.5, 1.9), (0.64, 1.9), (0.79, 1.9)].into_iter().enumerate() {
                 let weit = b * (1f32 - hoch).powf(0.75) + 0.3;
                 let seite = (radial(i as f32 * 2.4) * 0.9 + y * 0.45).normalized();
-                busch(&mut n, feld::FICHTE, y * h * hoch, seite, weit * gross, 0., dunkler(ton, 0.55));
+                busch(&mut kern, feld::FICHTE, y * h * hoch, seite, weit * gross, 0., dunkler(ton, 0.55));
             }
+            if weit { n.weicht(&kern, Stelle::Weiter) } else { n.dazu(kern) }
         }
         // The leading shoot.
         busch(&mut n, feld::FICHTE, y * h * 0.95, y, h * 0.05, 0., ton);
