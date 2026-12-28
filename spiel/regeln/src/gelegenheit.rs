@@ -334,9 +334,10 @@ impl Welt {
         self.launen();
     }
     /// Here every module hooks in what only it can do.
-    fn eigene_folge(&mut self, g: &Gelegenheit, _n: u16) {
+    fn eigene_folge(&mut self, g: &Gelegenheit, n: u16) {
         match g.was {
-            Fall::Dorf(_) | Fall::Markt(_) | Fall::Winter(_) | Fall::Land(_) | Fall::Herrschaft(_) | Fall::Einleitung(_) => {}
+            Fall::Herrschaft(_) => self.nachbar_merkt(g, n),
+            Fall::Dorf(_) | Fall::Markt(_) | Fall::Winter(_) | Fall::Land(_) | Fall::Einleitung(_) => {}
         }
     }
 }

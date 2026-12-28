@@ -53,6 +53,7 @@ pub mod leute;
 pub mod markt;
 pub mod meister;
 mod musse;
+pub mod nachbarfragen;
 pub mod nachbarfuhre;
 pub mod nacht;
 pub mod nachtleben;

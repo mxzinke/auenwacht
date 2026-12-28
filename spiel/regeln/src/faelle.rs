@@ -91,7 +91,7 @@ pub struct Klage {
     /// How they settle it without the lord, or what comes of doing nothing.
     pub sonst: &'static [Folge],
 }
-const fn er(x: f32) -> Folge {
+pub(crate) const fn er(x: f32) -> Folge {
     Folge::Dank(Seite::Er, x)
 }
 const fn sie(x: f32) -> Folge {
@@ -100,13 +100,13 @@ const fn sie(x: f32) -> Folge {
 const fn dann(k: u8, tage: f32) -> Folge {
     Folge::Spaeter(Fall::Dorf(k), tage)
 }
-const fn w(folgen: &'static [Folge]) -> W {
+pub(crate) const fn w(folgen: &'static [Folge]) -> W {
     W { taler: 0, ware: None, folgen }
 }
-const fn kostet(taler: i32, w: W) -> W {
+pub(crate) const fn kostet(taler: i32, w: W) -> W {
     W { taler, ..w }
 }
-const fn gibt(x: Ware, n: u16, w: W) -> W {
+pub(crate) const fn gibt(x: Ware, n: u16, w: W) -> W {
     W { ware: Some((x, n)), ..w }
 }
 use Folge::{Bund, DankAllen as Alle, Ruf as R, Taler as T, Ware as G};
