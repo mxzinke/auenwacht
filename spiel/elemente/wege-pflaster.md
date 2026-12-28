@@ -58,7 +58,7 @@ Gemeinsames, das sich mit ändert: `getreten` in `haus.gdshader` gilt für jeden
 Kosten (28.12., `passe`, `strasse`, 2560x1664 auf der HD P530, alter und neuer Boden im selben Lauf): der dichte Durchgang braucht nah an der Straße im Sommer 0,6 ms mehr, aus 60 m 0,1 bis 0,4 ms, im Schnee nah 0,5 ms und aus 60 m 0,7 bis 1 ms, von rund 105 bis 143 ms je Bild. Der ganze Boden zahlt mit, sobald im Zweig des Pflasters ein weiterer Blick in eine Karte steht: Die Höhe zur Sonne hin nachzuschlagen kostete aus 60 m 2 ms auch auf der Wiese. Deshalb nimmt der Stein seine Lichtseite aus dem Weg zu seiner Mitte.
 
 ## Offen
-- Am runden Ende eines Kieswegs bleibt im Schnee eine schwache doppelte Linie (`wege-bruecke`, etwa 40/-62). Es ist der Schatten der Grasnarbe. Vorschlag: ihn mit `schnee` ausblenden.
+- Am runden Ende eines Kieswegs läuft im Schnee innen am Rand eine schwache zweite Linie mit (`wege-bruecke`, 40/-62). Der Schatten der Grasnarbe und die Rinnen im Schnee sind es nicht, beides ohne sie geprüft. Vermutung: die Radspur im Kies, sie folgt dem Abstand zum Rand (`(bau.g-.5)*5.-.62`) und damit auch dem Bogen am Ende.
 - Pflaster und Randsteine stoßen hart an Gartenbeete (`strasse`, 12/-24). Vorschlag: `randsteine` zieht dort eine geschlossene Reihe.
 - Auf dem Marktplatz stehen keine Pfützen, er wird nur dunkel und glänzt. Er ist gebaut und nicht gemalt. Vorschlag: `mulde` aus dem Boden in `haus.gdshader` für `zertreten`.
 - Die Schneewälle fallen aus Spielhöhe kaum auf. Höher ragten sie über die Randsteine.
