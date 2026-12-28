@@ -1,5 +1,7 @@
 //! Every good that lies in or before the houses, and the shapes of tools.
 use super::*;
+use regeln::leute::{Fuhre, Tun, Wirkung};
+use regeln::welt::Stelle;
 
 /// One draw for each good in a square this wide. Smaller ones held one to four things each and cost more than they hid.
 pub(super) const HAUFENFELD: f32 = 48.;
@@ -146,15 +148,16 @@ impl Waren {
             }
         }
         // What somebody just picks up is in their hands already.
-        let gehoben: Vec<(u32, u16)> = welt
-            .leute
-            .iter()
-            .filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none())
-            .filter_map(|m| {
-                if let Some(regeln::leute::Tun::Tu(_, _, regeln::leute::Wirkung::Nimm(regeln::welt::Stelle::Ding(id), _, n))) = m.plan.front() { Some((*id, *n)) } else { None }
-            })
-            .collect();
+        let (mut gehoben, mut ausgelagert) = (vec![], vec![]);
+        for m in welt.leute.iter().filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none() && m.fuhre != Fuhre::Karre) {
+            match m.plan.front() {
+                Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(id), _, n))) => gehoben.push((*id, *n)),
+                Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, n))) => ausgelagert.push((*id, *w, *n)),
+                _ => {}
+            }
+        }
         gehoben.hash(&mut h);
+        ausgelagert.hash(&mut h);
         for d in &welt.dinge {
             (d.id, d.menge).hash(&mut h);
         }
@@ -181,18 +184,22 @@ impl Waren {
         let mut hoelzer: Vec<(usize, u8)> = vec![];
         for b in &welt.bauten {
             let ab = orte[Ware::Stamm as usize].len();
-            hoelzer.extend(b.hoelzer.iter().take(b.lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
+            let mut lager = b.lager.clone();
+            for (_, w, n) in ausgelagert.iter().filter(|a| a.0 == b.id) {
+                lager[*w] = lager[*w].saturating_sub(*n);
+            }
+            hoelzer.extend(b.hoelzer.iter().take(lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
                 let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();
-                for (w, t) in eingeraeumt(self.faecher.entry(b.id).or_default(), &regale, b.lager.paare()) {
+                for (w, t) in eingeraeumt(self.faecher.entry(b.id).or_default(), &regale, lager.paare()) {
                     orte[w as usize].push((boden * t, false));
                 }
                 continue;
             }
             let mut stelle = 0;
             let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) || !b.fertig();
-            for (w, n) in b.lager.paare() {
+            for (w, n) in lager.paare() {
                 if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
                     continue;
                 }

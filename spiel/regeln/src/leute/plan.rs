@@ -1,11 +1,22 @@
 //! What somebody takes on next, and how goods are fetched and brought.
-use super::{BANKNAH, Fuhre, Haltung, Mensch, Plan, Rolle, Tagwerk, Tun, Wer, Wirkung, zeit_fuer};
+use super::{BANKNAH, Fuhre, Haltung, Mensch, Plan, Rolle, Tagwerk, Tun, Wer, Wirkung, griffweite, zeit_fuer};
 use crate::bauen::{Art::*, Bau, Betrieb, Weise};
-use crate::welt::Stelle;
+use crate::welt::{Ding, Stelle};
 use crate::{Ort, Ware, Ware::*, Welt, abstand};
+use std::f32::consts::FRAC_PI_2;
 
 impl Welt {
     // Plans
+    /// Where one stands to lift from a heap, and which way one looks: never in the middle of it.
+    fn vor_haufen(&self, d: &Ding) -> Option<(Ort, f32)> {
+        let [rechts, vor] = griffweite(d.ware);
+        // Boards and trunks lie across, one walks along them. Round anything else there are eight ways.
+        let (ab, n) = if matches!(d.ware, Stamm | Bretter) { (FRAC_PI_2, 2) } else { (0., 8) };
+        (0..n)
+            .map(|k| d.dreh + ab + k as f32 * std::f32::consts::TAU / n as f32)
+            .map(|a| ([d.ort[0] - vor * a.sin() + rechts * a.cos(), d.ort[1] - vor * a.cos() - rechts * a.sin()], a))
+            .find(|(o, _)| self.karte.frei(*o) && !self.land.nass(*o) && self.karte.sieht(*o, d.ort))
+    }
     pub(crate) fn hole(&self, plan: &mut Plan, von: Stelle, ort: Ort, w: Ware, n: u16) {
         if let Stelle::Bau(id) = von
             && let Some(b) = self.bau(id)
@@ -25,13 +36,10 @@ impl Welt {
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau([o[0] + 2. * w.sin(), o[1] + 2. * w.cos()]));
         } else if let Stelle::Ding(id) = von
-            && let Some(d) = self.dinge.iter().find(|d| d.id == id && d.ware == Fisch)
+            && let Some((o, a)) = self.dinge.iter().find(|d| d.id == id).and_then(|d| self.vor_haufen(d))
         {
-            // A basket is lifted from before the feet.
-            let vor = |a: f32| [d.ort[0] + 0.48 * a.sin(), d.ort[1] + 0.48 * a.cos()];
-            let w = (0..8).map(|k| d.dreh + k as f32 * std::f32::consts::FRAC_PI_4).find(|&a| self.karte.frei(vor(a))).unwrap_or(d.dreh);
-            plan.push_back(Tun::Geh(vor(w)));
-            plan.push_back(Tun::Schau(d.ort));
+            plan.push_back(Tun::Geh(o));
+            plan.push_back(Tun::Schau([o[0] + 2. * a.sin(), o[1] + 2. * a.cos()]));
         } else {
             // A house may have gone up over it since: from the edge one still reaches it.
             let o = self.legeplatz(ort);

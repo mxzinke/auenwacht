@@ -256,11 +256,10 @@ impl Festplatz {
                 soll.insert((k, nr), (was, t));
             }
             if let Some(nr) = a.leiter {
-                let [fuss, _, dort] = a.leiterplatz(nr);
-                // One stands before the rungs, not in them.
-                let vor = crate::formen::richtung(Vector3::new(dort[0] - fuss[0], 0., dort[1] - fuss[1]), Vector3::BACK);
-                let u = auf(fuss, 0.) + vor * 0.32;
-                let o = auf(dort, 0.) - vor * 0.1 + Vector3::UP * 3.55;
+                // The climber's soles run from the foot to where he stands, so the rungs lie on that line.
+                let [fuss, oben, _] = a.leiterplatz(nr);
+                let u = auf(fuss, 0.);
+                let o = Vector3::new(oben[0], welt.gang_y(oben), oben[1]);
                 let hoch = crate::formen::richtung(o - u, Vector3::UP);
                 let quer = crate::formen::richtung(Vector3::UP.cross(hoch), Vector3::RIGHT);
                 soll.insert((k, 100), ("leiter", Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u)));

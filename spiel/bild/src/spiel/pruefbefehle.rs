@@ -267,7 +267,7 @@ impl Spiel {
             }
             return;
         }
-        // nah WER DISTANCE TURN TILT: WER is erzaehler, zweiter, nochmal, a number, a posture, a cart or a trade.
+        // nah WER DISTANCE TURN TILT [HIGH]: HIGH: so many metres above the belt, 0.7 is the face. WER is erzaehler, zweiter, nochmal, a number, a posture, a cart or a trade.
         // The turn counts from the face of that person: 0 looks into it.
         if l[0] == "nah" {
             let id = self.wen(&l[1]);
@@ -281,6 +281,7 @@ impl Spiel {
                 let (o, b) = (m.ort, t.kamera.soll);
                 let dreh = beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), o, b.dreh, b.weit, b.neig);
                 t.kamera.unterdach = true;
+                t.kamera.hoch = l.get(5).map(|_| z(5));
                 t.kamera.springe(o[0], o[1]);
                 t.kamera.soll.dreh = dreh;
                 t.kamera.ist = t.kamera.soll;
@@ -323,7 +324,7 @@ impl Spiel {
             }
             return;
         }
-        // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX [TURN]: the camera walks along, sheets of pictures as PREFIX-0.png …
+        // beobachte WER SECONDS EVERY DISTANCE TILT PREFIX [TURN [HIGH]]: the camera walks along, sheets of pictures as PREFIX-0.png …
         // With a turn, counted from the face like in nah, it keeps to that side whatever stands there.
         if l[0] == "beobachte" {
             let mut id = self.wen(&l[1]);
@@ -347,7 +348,7 @@ impl Spiel {
                     beobachten::freie_seite(&self.welt, |p| t.haeuser.dach(&self.welt, p), m.ort, m.blick + 0.9, z(4), z(5))
                 };
                 t.kamera.soll = kamera::Blick { x: m.ort[0], z: m.ort[1], dreh, weit: z(4), neig: z(5) };
-                (t.kamera.ist, t.kamera.unterdach) = (t.kamera.soll, true);
+                (t.kamera.ist, t.kamera.unterdach, t.kamera.hoch) = (t.kamera.soll, true, l.get(8).map(|_| z(8)));
             }
             let mut b = beobachten::Beobachter::neu(m.id, z(2), z(3), l[6].clone());
             b.bleibt = l.len() > 7;

@@ -620,3 +620,19 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     // One is at it: the next one sees to the trunk.
     assert!(zweiter.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(_), crate::Ware::Stamm, _)))), "{zweiter:?}");
 }
+/// Whatever lies in the grass is lifted from beside it: the heap is where the hands go, not under the feet.
+#[test]
+fn niemand_steht_beim_heben_im_haufen() {
+    let mut w = Welt::neu(1);
+    for ware in crate::Ware::ALLE {
+        w.lege_hin([21., 21.], ware, 4);
+        let (id, ort) = w.dinge.last().map(|d| (d.id, d.ort)).unwrap();
+        let mut p = Plan::default();
+        w.hole(&mut p, Stelle::Ding(id), ort, ware, 1);
+        let (Some(&Tun::Geh(o)), Some(&Tun::Schau(z))) = (p.front(), p.get(1)) else { panic!("{ware:?} {p:?}") };
+        let (s, c) = (z[0] - o[0]).atan2(z[1] - o[1]).sin_cos();
+        let (x, z) = (ort[0] - o[0], ort[1] - o[1]);
+        let [rechts, vor] = griffweite(ware);
+        assert!((z * s - x * c - rechts).abs() < 0.01 && (x * s + z * c - vor).abs() < 0.01, "{ware:?} {o:?} {ort:?}");
+    }
+}

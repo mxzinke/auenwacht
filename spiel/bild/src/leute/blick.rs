@@ -69,6 +69,7 @@ impl Blicke {
             da
         });
         let hier: Vec<(&Mensch, &Figur)> = welt.leute.iter().filter_map(|m| figuren.get(&m.id).filter(|f| nah(f)).map(|f| (m, f))).collect();
+        let regnet = welt.regnet();
         for (m, f) in &hier {
             // Everybody has a rhythm of their own.
             let takt = welt.zeit * 0.24 + m.id as f64 * 0.37;
@@ -94,7 +95,10 @@ impl Blicke {
                     hier.iter().filter_map(|x| wert(&x).map(|w| (w, x))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
                 })
                 .flatten();
-            if wen.is_none() && !self.koepfe.contains_key(&m.id) {
+            // Caught in the rain without a hood: chin on the chest, eyes on the ground ahead.
+            let duckt = regnet && wen.is_none() && m.haltung == Haltung::Gehen && m.drin.is_none() && m.tot.is_none() && !f.tracht.regen && !f.tracht.winter;
+            let vor = f.jetzt + Vector3::new(m.blick.sin(), 0., m.blick.cos()) * 1.5 + Vector3::UP * augen(m);
+            if wen.is_none() && !duckt && !self.koepfe.contains_key(&m.id) {
                 continue;
             }
             let k = self.koepfe.entry(m.id).or_insert_with(|| {
@@ -112,7 +116,6 @@ impl Blicke {
                 dreher.add_child(&ziel);
                 dreher.set_target_node("Ziel");
                 dreher.set_influence(0.);
-                let vor = f.jetzt + Vector3::new(m.blick.sin(), 0., m.blick.cos()) * 1.5 + Vector3::UP * augen(m);
                 Kopf { dreher, ziel, gestell: f.gestell.instance_id(), stark: 0., ort: vor, wen: 0, nickt: 0. }
             });
             if let Some((n, g)) = wen {
@@ -132,7 +135,13 @@ impl Blicke {
                 let soll = g.jetzt + Vector3::UP * augen(n);
                 k.ort = if k.stark < 0.02 { soll } else { k.ort + (soll - k.ort) * (1. - (-6. * dt).exp()) };
             }
-            let soll = if wen.is_none() || am_mund(f) {
+            if duckt {
+                let soll = vor - Vector3::UP * 1.15;
+                k.ort = if k.stark < 0.02 { soll } else { k.ort + (soll - k.ort) * (1. - (-6. * dt).exp()) };
+            }
+            let soll = if duckt {
+                0.75
+            } else if wen.is_none() || am_mund(f) {
                 0.
             } else if redet {
                 0.8

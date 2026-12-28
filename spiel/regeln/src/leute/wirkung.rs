@@ -1,11 +1,24 @@
 //! What work brings about, while it lasts and when it is done.
-use super::{Fuhre, Haltung, LEERER_HAKEN, Mensch, Rolle, SPALTEN, TORHAELT, Tun, Wirkung, ZAUNHAELT, drehen};
+use super::{Fuhre, Haltung, LEERER_HAKEN, Mensch, Rolle, SPALTEN, TORHAELT, Tun, Wirkung, ZAUNHAELT, drehen, griffweite};
 use crate::bauen::{Art::*, Bau, HOFMAUER};
 use crate::welt::Stelle;
-use crate::{Ware::*, Welt, abstand};
+use crate::{Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
+use std::f32::consts::FRAC_PI_2;
 
 impl Welt {
+    /// Put down where the hands are, not under the own feet, and lying as it was carried.
+    fn setzt_ab(&mut self, m: &Mensch, w: Ware, n: u16) {
+        let ([rechts, vor], (s, c)) = (griffweite(w), m.blick.sin_cos());
+        let vorn = [m.ort[0] + vor * s - rechts * c, m.ort[1] + vor * c + rechts * s];
+        let neu = self.naechste;
+        self.lege_dazu(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
+        if let Some(d) = self.dinge.last_mut().filter(|d| d.id > neu) {
+            d.holz = if w == Stamm { m.holz } else { 0 };
+            // A heap of long timber lies across, a trunk with its own face along.
+            d.dreh = m.blick - if matches!(w, Stamm | Bretter) && d.holz == 0 { FRAC_PI_2 } else { 0. };
+        }
+    }
     /// Work that grows with every second. True ends it early.
     pub(super) fn waehrend(&mut self, m: &mut Mensch, w: Wirkung, dt: f32) -> bool {
         match w {
@@ -238,9 +251,7 @@ impl Welt {
             Wirkung::Hof(id, auf) => self.hof_getan(id, auf),
             Wirkung::Fallen => {
                 if let Some((w, n)) = m.traegt.take() {
-                    // Where the hands put it, not under the own feet.
-                    let vorn = [m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()];
-                    self.lege_dazu(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
+                    self.setzt_ab(m, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
@@ -419,10 +430,7 @@ impl Welt {
                         }
                     }
                     _ => {
-                        self.lege_dazu(m.ort, w, n);
-                        if w == Stamm {
-                            self.dinge.last_mut().unwrap().holz = m.holz;
-                        }
+                        self.setzt_ab(m, w, n);
                         return false;
                     }
                 }

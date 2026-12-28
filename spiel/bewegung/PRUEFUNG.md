@@ -76,6 +76,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | Bewegung | Wo | Bestanden |
 |---|---|---|
 | `heben`, `halten`, `gehen_arme`, `ablegen` | Korb, Kiste, Bündel, Brot | 25.12.2026 |
+| `gehen_schwer`, `halten_schwer` | Stein, Eisen, Salz, volles Fass, Brennholz in den Armen | 28.12.2026 |
 | `heben_schulter`, `halten_schulter`, `gehen_schulter`, `ablegen_schulter` | Stamm, Sack, Fass | 25.12.2026 |
 | `heben_bretter`, `halten_bretter`, `gehen_bretter`, `ablegen_bretter` | Bretter | 25.12.2026 |
 | `eimer_auf`, `gehen_eimer`, `gehen_eimer2`, `tragen_eimer`, `eimer_ab` | Wasser vom Brunnen, Joch | 25.12.2026 |
