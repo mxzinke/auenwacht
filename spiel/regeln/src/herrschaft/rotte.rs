@@ -112,6 +112,11 @@ pub struct Rotte {
     /// A target they picked themselves. The post remains their way back.
     #[serde(default)]
     pub verfolgt: Option<u32>,
+    /// Patrol in walking order, next waypoint first. The post stays at first contact during pursuit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runde: Vec<Ort>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wehr: Option<Wehrposten>,
     pub auftrag: Auftrag,
     pub stand: Stand,
     /// Courage, 0 to 1. Below `BRICHT` they run.
@@ -211,6 +216,14 @@ impl Welt {
             .collect()
     }
 }
+/// A place belongs to one soldier even while the others are still coming up the ladder.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Wehrposten {
+    pub bau: u32,
+    pub mauer: u32,
+    pub oben: Vec<(u32, Ort)>,
+    pub unten: Vec<(u32, Ort)>,
+}
 /// What was clicked on.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Klick {
@@ -228,13 +241,21 @@ pub enum Rottenbefehl {
         /// At most as many as the player was warned about.
         zwang: u8,
     },
+    /// Only the missing volunteers take money. Never spend more than was shown.
+    Anwerben {
+        art: Truppenart,
+        zahl: u8,
+        bis: i32,
+    },
     /// Weapons back to the store, people back to work.
     Aufloesen(u32),
     /// These join, or leave whatever Rotte they are in.
     Dazu(u32, Vec<u32>, u8),
     Weg(Vec<u32>),
     Ziel(u32, Klick),
+    Besetzen(Vec<u32>, u32),
     Linie(Vec<u32>, Ort, Ort),
+    Patrouille(Vec<u32>, Vec<Ort>),
     Haltung(u32, Kampfart),
     Formation(u32, Formation),
     Zurueck(u32),

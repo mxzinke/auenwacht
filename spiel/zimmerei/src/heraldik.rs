@@ -281,9 +281,10 @@ pub enum Rottenzeichen {
     Locker,
     Rueckzug,
     Ziel,
+    Patrouille,
 }
 impl Rottenzeichen {
-    pub const ALLE: [(&'static str, Self); 23] = [
+    pub const ALLE: [(&'static str, Self); 24] = [
         ("wache", Self::Wache),
         ("spiess", Self::Spiess),
         ("bogen", Self::Bogen),
@@ -307,6 +308,7 @@ impl Rottenzeichen {
         ("locker", Self::Locker),
         ("rueckzug", Self::Rueckzug),
         ("ziel", Self::Ziel),
+        ("patrouille", Self::Patrouille),
     ];
     /// A state is a round badge in the colour of its mood, a kind of troop is the thing itself.
     fn scheibe(self) -> Option<[u8; 3]> {
@@ -315,7 +317,7 @@ impl Rottenzeichen {
             Self::Bereit | Self::Fertig => [70, 128, 52],
             Self::Sammelt | Self::Marschiert => [206, 128, 42],
             Self::Stellung | Self::Haelt | Self::Reihe | Self::Block | Self::Locker => BLAU,
-            Self::Alle | Self::Ziel | Self::Linie => [58, 112, 82],
+            Self::Alle | Self::Ziel | Self::Linie | Self::Patrouille => [58, 112, 82],
             Self::Rueckzug => [142, 64, 28],
             Self::Kaempft => [172, 40, 26],
             Self::Flieht => [92, 74, 68],
@@ -369,6 +371,10 @@ impl Rottenzeichen {
             Self::Alle => vec![
                 Teil(Strich("M -29 30 L -29 -16 M 0 30 L 0 -35 M 26 30 L 26 -6", 6., 6.), Haupt, false),
                 Teil(Flaeche("M -26 -18 L -8 -9 L -26 0 Z M 2 -36 L 27 -26 L 2 -15 Z M 28 -7 L 44 2 L 28 11 Z"), Haupt, false),
+            ],
+            Self::Patrouille => vec![
+                Teil(Strich("M -31 -2 C -31 -33 -1 -39 20 -23 M 31 2 C 31 33 1 39 -20 23", 9., 9.), Haupt, false),
+                Teil(Flaeche("M 21 -40 L 34 -11 L 2 -16 Z M -21 40 L -34 11 L -2 16 Z"), Haupt, false),
             ],
             Self::Linie => vec![
                 Teil(Strich("M -37 18 L 37 18 M -37 7 L -37 29 M 37 7 L 37 29 M 0 14 L 0 -24", 8., 8.), Haupt, false),

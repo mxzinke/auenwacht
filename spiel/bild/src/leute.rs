@@ -548,7 +548,11 @@ impl Leute {
                 if f.sichtbar && m.tot.is_none() && (SATZ..2.).contains(&weit) {
                     o = [0, 1].map(|i| [f.vorher.x, f.vorher.z][i] + (o[i] - [f.vorher.x, f.vorher.z][i]) * SATZ / weit);
                 }
-                f.jetzt = Vector3::new(o[0], hoehe(welt, haeuser, m), o[1]);
+                if m.fuhre == Fuhre::Ochse {
+                    o = welt.neben_dem_wagen(m, o);
+                }
+                let y = if m.fuhre == Fuhre::Ochse && o != m.ort { welt.tritt_hoehe(o) } else { hoehe(welt, haeuser, m) };
+                f.jetzt = Vector3::new(o[0], y, o[1]);
                 // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.
                 let d = (m.blick - f.blick[1] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;

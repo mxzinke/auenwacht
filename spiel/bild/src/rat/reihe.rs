@@ -356,7 +356,10 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     }
     // Then what the bread still lacks: whoever has passed over the oven for a smithy has corn and nothing to eat in the first winter.
     // Stone right after the first field: castle, mill and oven all wait for it, and a quarry takes its time to fill a store.
-    let naechste = [Art::Bauernhof, Art::Acker, Art::Berghuette, Art::Muehle, Art::Backstube].into_iter().filter(|&a| a != Art::Berghuette || hat_fels(welt));
+    // A hut with no room for its quarry leaves the mill waiting for its first stone.
+    let naechste = [Art::Bauernhof, Art::Acker, Art::Berghuette, Art::Steinbruch, Art::Muehle, Art::Backstube]
+        .into_iter()
+        .filter(|&a| !matches!(a, Art::Berghuette | Art::Steinbruch) || hat_fels(welt));
     if let Some(r) = naechste.into_iter().find_map(|a| schritt(welt, a)).filter(|r| !satt(r)) {
         return Some(r);
     }

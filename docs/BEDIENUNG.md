@@ -64,6 +64,12 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 
 **Befehle geben.** Klick auf den Pfeil für „Hingehen / Angreifen“, dann mit links auf Boden, Gegner oder Haus. Ein Rechtsklick aufs Ziel geht auch. Am Zeiger siehst du vorher den Befehl, das Wappen des Gegners und die Aussicht als Balken. Gegen jemanden, mit dem Frieden ist, brauchst du einen zweiten Klick. Für eine Linie klickst du auf „Linie“ und ziehst mit links. Die Ringe zeigen die Plätze, die Pfeile die Blickrichtung. Zieh andersherum, um sie umzudrehen. Rechtsklick bricht ab, rechts ziehen dreht die Kamera.
 
+**Mauern besetzen.** Klick auf den Pfeil und dann auf ein Mauerstück, ein Tor oder einen Turm. Ein Rechtsklick darauf geht auch. Die Ringe zeigen, wie viele oben Platz haben. Die anderen warten dahinter. Mit einem neuen Ziel oder „Rückzug“ holst du sie wieder herunter.
+
+**Patrouille.** Klick auf die zwei Pfeile im Kreis und dann auf mindestens zwei Stellen im Dorf oder draußen. Klick zum Schluss auf die erste Stelle oder noch mal auf die Pfeile. Solange du die Rotte auswählst, siehst du ihren Weg. Nach einem Kampf geht sie ihre Runde weiter.
+
+**Leute rufen.** Fehlen Freiwillige, wählst du erst die Art der Truppe. Die Münze zeigt, wie viel Handgeld du insgesamt zahlen musst. Mit dem zweiten Knopf zwingst du die fehlenden Leute zum Dienst. Das nehmen dir ihre Familien übel und die Rotte flieht früher. Bei Alarm helfen sie, bis die Gefahr vorbei ist.
+
 **Haltung und Aufstellung.** Wer stehen bleibt, wehrt sich am Platz. Bogenschützen schießen weiter. Beim Verteidigen gehen deine Leute Feinden bis zu zwölf Meter entgegen, beim Angreifen bis zu sechzig. Danach kehren sie zurück. Ein Befehl von dir geht vor. Die Reihe hat zwei Glieder. Der dichte Block hält einem Sturm besser stand, locker treffen weniger Pfeile. Was alle gewählten Rotten gemeinsam haben, leuchtet. Mit „Rückzug“ schickst du sie auch mitten im Kampf zum Sammelplatz. Ein Klick daneben legt die Führung weg.
 
 **Andere Herrschaften:** Ein Klick auf eines ihrer Häuser öffnet das Blatt des Hauses, zu dem es gehört: Wappen und Familie, was sie vom Leben wollen, was sie reichlich haben und was ihnen fehlt, wie sie zu uns stehen mit dem Grund als Bild davor, ungefähr wie viele Waffen tragen und was um ihre Burg steht. Wer einen ihrer Leute anklickt, kommt über das Wappen dorthin.

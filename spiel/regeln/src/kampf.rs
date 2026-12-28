@@ -857,7 +857,7 @@ impl Welt {
     }
     /// Whoever aims from the wall leans out between the points, a step before the walk.
     fn an_den_zinnen(&self, a: Ort) -> Ort {
-        let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).or_else(|| self.fremdes_stueck(a)).filter(|b| b.art == Mauer) else { return a };
+        let Some(b) = self.standbrett(a).or_else(|| self.fremdes_stueck(a)).filter(|b| b.art == Mauer) else { return a };
         let (s, c) = b.dreh.sin_cos();
         let x = (a[0] - b.ort[0]) * c - (a[1] - b.ort[1]) * s;
         b.welt([x, 0.1])
@@ -1037,7 +1037,8 @@ impl Welt {
         for &(i, a, _) in frei.iter().filter(|x| !x.2 && steht(x.0)) {
             let r = self.leute[i].rotte.and_then(|id| self.rotte(id));
             // Do not start a fresh duel on the way home, or lose an explicit target in the crowd.
-            if r.is_some_and(|r| r.auftrag == Auftrag::Zurueck || r.stand == Stand::Marschiert && matches!(r.auftrag, Auftrag::Halten(_))) {
+            if r.is_some_and(|r| r.auftrag == Auftrag::Zurueck || r.stand == Stand::Marschiert && r.wehr.is_none() && r.runde.is_empty() && matches!(r.auftrag, Auftrag::Halten(_)))
+            {
                 continue;
             }
             let nur = r.and_then(|r| self.angriffsziel(r)).or(self.leute[i].ziel);
@@ -1097,7 +1098,10 @@ impl Welt {
             let d = abstand(a, b);
             // At a fixed post the opponent takes the last step. The duel must not drag the line along.
             let fest = [i, j].map(|k| {
-                self.leute[k].rotte.and_then(|id| self.rotte(id)).is_some_and(|r| r.haltung == crate::gefecht::Kampfart::Halten && matches!(r.auftrag, Auftrag::Halten(_)))
+                self.leute[k]
+                    .rotte
+                    .and_then(|id| self.rotte(id))
+                    .is_some_and(|r| r.wehr.is_some() || r.haltung == crate::gefecht::Kampfart::Halten && matches!(r.auftrag, Auftrag::Halten(_)))
             });
             if fest == [false, false]
                 && let Some(v) = self.aus_dem_tor(a, b).filter(|_| self.leute[i].hoch < 0.5)

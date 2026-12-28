@@ -63,6 +63,7 @@ impl Welt {
         let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
         let regen = self.himmel().schuettet(self.uhr());
         let weg = crate::platz::Weg {
+            wachweg: self.auf_wachweg(m).then_some(&self.bruecken),
             land: &mut self.land,
             karte: &self.karte,
             verkehr: &self.verkehr,
@@ -108,6 +109,7 @@ impl Welt {
         let weit = dt * if m.hand.is_some() { 1.6 } else { crate::platz::wendig(m) };
         let regen = self.himmel().schuettet(self.uhr());
         let mut weg = crate::platz::Weg {
+            wachweg: None,
             land: &mut self.land,
             karte: &self.karte,
             verkehr: &self.verkehr,
@@ -361,6 +363,7 @@ impl Welt {
                 let k = (schritt / abstand(q, m.ort).max(0.01)).min(1.);
                 [0, 1].map(|i| m.ort[i] + (q[i] - m.ort[i]) * k)
             });
+            let p = weg.am_ufer(m, p, z);
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.

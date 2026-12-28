@@ -5,7 +5,26 @@ use crate::leute::Mensch;
 use crate::{Ort, Welt, abstand};
 use std::collections::{HashMap, VecDeque};
 
+impl Bau {
+    /// The open fighting gallery outside the stone room (zimmerei, mauer::schuetzengang).
+    pub(crate) fn galerie(&self, p: Ort) -> bool {
+        if !matches!(self.art, Tor | Eckturm) || !crate::platz::nah(p, self.ort, 3.) || self.steht_als() == 0 || !self.haelt() {
+            return false;
+        }
+        let (s, c) = self.dreh.sin_cos();
+        let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
+        let vor = if self.art == Tor { 1.55 } else { 2.15 };
+        (x * c - z * s).abs() <= 1.65 && (x * s + z * c - vor).abs() <= 0.72
+    }
+}
 impl Welt {
+    pub(crate) fn ganganschluss(&self, b: &Bau) -> Option<u32> {
+        if b.art != Eckturm {
+            return Some(b.id);
+        }
+        self.bauten.iter().find(|m| m.art != Eckturm && m.ende(b.ort) && m.gangbar() && (m.steht_als() > 0) == (b.steht_als() > 0)).map(|m| m.id)
+    }
+
     // On top
     /// The boards under somebody's feet up there.
     pub fn gang_y(&self, p: Ort) -> f32 {
@@ -16,13 +35,25 @@ impl Welt {
             return y;
         }
         let boden = self.land.y(p);
-        let nah = self
-            .bauten
-            .iter()
-            .chain(self.fremdes_stueck(p))
-            .filter(|b| b.art != Eckturm)
-            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b), b, w)))
-            .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+        let mut nah = None;
+        let mut ab = f32::MAX;
+        for b in self.bauten.iter().chain(self.fremdes_stueck(p)) {
+            let Some(w) = &b.wehr else { continue };
+            if b.galerie(p) {
+                return if b.art == Tor { (self.land.y(w.a) + self.land.y(w.b)) * 0.5 + 4.87 } else { self.land.y(b.ort) + GANG[1] };
+            }
+            if b.art == Eckturm {
+                if b.steht_als() == 0 && b.haelt() && crate::platz::nah(b.ort, p, 1.42) {
+                    return self.land.y(b.ort) + GANG[0] + 0.013;
+                }
+                continue;
+            }
+            let d = zur_strecke(p, w.a, w.b);
+            if d.0 < ab {
+                ab = d.0;
+                nah = Some((d, b, w));
+            }
+        }
         let Some(((d, t), b, w)) = nah else { return boden };
         if d > 3.2 {
             return boden;
@@ -49,7 +80,7 @@ impl Welt {
             })
     }
     /// The point on the boards at a joint.
-    fn eckpunkt(&self, p: Ort) -> Ort {
+    pub(crate) fn eckpunkt(&self, p: Ort) -> Ort {
         let mut n = [0f32; 2];
         for b in self.bauten.iter().filter(|b| b.art != Eckturm && b.ende(p)) {
             let (s, c) = b.dreh.sin_cos();
@@ -107,15 +138,23 @@ impl Welt {
         }
         aus
     }
-    /// The piece somebody stands on.
+    /// The route connects to the wall beside a tower, but an arrow starts on the gallery itself.
     pub(crate) fn unter_fuss(&self, p: Ort) -> Option<u32> {
-        let auf = |b: &&Bau| b.art != Eckturm && b.gangbar();
+        self.ganganschluss(self.standbrett(p)?)
+    }
+    pub(crate) fn standbrett(&self, p: Ort) -> Option<&Bau> {
+        if let Some(b) = self.bauten.iter().find(|b| b.galerie(p)) {
+            return Some(b);
+        }
+        // A neighbouring piece within reach cannot support somebody on the broken one.
+        let auf = |b: &&Bau| b.art != Eckturm;
         self.bauten
             .iter()
             .filter(auf)
-            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id)))
+            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b)))
             .filter(|x| x.0 < 2.)
             .min_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|x| x.1.gangbar())
             .map(|x| x.1)
     }
     /// Off the ladder one steps onto the middle of the boards.
@@ -123,6 +162,17 @@ impl Welt {
         let Some(m) = self.bau(a.mauer) else { return a.oben };
         let (s, c) = m.dreh.sin_cos();
         m.welt([(a.oben[0] - m.ort[0]) * c - (a.oben[1] - m.ort[1]) * s, GANG_Z])
+    }
+    pub(crate) fn aus_der_galerie(&self, ort: Ort) -> Vec<crate::leute::Tun> {
+        use crate::leute::Tun;
+        let mut p = vec![];
+        if let Some(b) = self.bauten.iter().find(|b| b.galerie(ort)) {
+            p.push(Tun::Gang(b.ort));
+            if b.art == Eckturm {
+                p.push(Tun::Gang(self.eckpunkt(b.ort)));
+            }
+        }
+        p
     }
     /// Climbing down: along the boards to the nearest ladder and down it.
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {
@@ -136,7 +186,8 @@ impl Welt {
         let hier = self.unter_fuss(ort)?;
         let weg = |a: &Aufgang| self.gang(hier, a.mauer).map(|w| (w.len(), w));
         let (a, (_, w)) = self.ring.aufgaenge.iter().filter_map(|a| weg(a).map(|w| (a, w))).min_by_key(|x| x.1.0)?;
-        let mut p: Vec<Tun> = w.into_iter().map(Tun::Gang).collect();
+        let mut p = self.aus_der_galerie(ort);
+        p.extend(w.into_iter().map(Tun::Gang));
         p.push(Tun::Gang(a.oben));
         p.push(Tun::Steig(a.fuss, false));
         Some(p)

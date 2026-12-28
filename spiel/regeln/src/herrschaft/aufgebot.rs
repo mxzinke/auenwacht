@@ -36,6 +36,10 @@ impl Welt {
                     });
                 }
                 let b = self.bau(b).ok_or(Nein::Gesperrt)?;
+                if b.art.wehr() {
+                    self.wehrzugang(b)?;
+                    return Ok(Auftrag::Halten(b.ort));
+                }
                 self.postenplatz(b.tuer()).map(Auftrag::Halten)
             }
             Klick::Boden(o) => self.postenplatz(o).map(Auftrag::Halten),
@@ -61,7 +65,8 @@ impl Welt {
     }
     pub(crate) fn rottenbefehl(&mut self, b: Rottenbefehl) -> Result<(), Nein> {
         match b {
-            Rottenbefehl::Aufstellen { art, zahl, zwang } => self.aufstellen(art, zahl as usize, zwang),
+            Rottenbefehl::Aufstellen { art, zahl, zwang } => self.aufstellen(art, zahl as usize, zwang, None),
+            Rottenbefehl::Anwerben { art, zahl, bis } => self.aufstellen(art, zahl as usize, 0, Some(bis)),
             Rottenbefehl::Aufloesen(id) => {
                 let r = self.rotte(id).filter(|r| r.seite == Seite::Wir && r.art != Truppenart::Wache).ok_or(Nein::Gesperrt)?;
                 let ids: Vec<u32> = r.leute.clone();
@@ -107,10 +112,43 @@ impl Welt {
                 self.entlasse(&ids);
                 Ok(())
             }
+            Rottenbefehl::Besetzen(ids, bau) => {
+                let plaetze = self.wehrplaetze(&ids, bau)?;
+                let b = self.bau(bau).unwrap();
+                let (ort, blick) = (b.ort, b.dreh);
+                for (id, posten) in ids.into_iter().zip(plaetze) {
+                    self.aus_dem_zug(id);
+                    self.dienst(id, Auftrag::Halten(ort), ort);
+                    let r = self.rotte_mut(id).unwrap();
+                    r.wehr = Some(posten);
+                    r.blick = blick;
+                    self.rottenruf(id, true);
+                }
+                Ok(())
+            }
+            Rottenbefehl::Ziel(id, Klick::Bau(bau)) if self.bau(bau).is_some_and(|b| b.art.wehr()) => self.rottenbefehl(Rottenbefehl::Besetzen(vec![id], bau)),
             Rottenbefehl::Ziel(id, k) => {
                 let a = self.rottenziel(id, k)?;
                 self.aus_dem_zug(id);
                 self.beauftrage(id, a);
+                Ok(())
+            }
+            Rottenbefehl::Patrouille(ids, mut punkte) => {
+                if ids.is_empty() || ids.iter().any(|&id| self.rotte(id).is_none_or(|r| r.seite != Seite::Wir)) {
+                    return Err(Nein::Gesperrt);
+                }
+                for p in &mut punkte {
+                    *p = self.postenplatz(*p)?;
+                }
+                if punkte.len() < 2 || punkte.iter().all(|&o| abstand(o, punkte[0]) < 1.) {
+                    return Err(Nein::KeinWeg);
+                }
+                for id in ids {
+                    self.aus_dem_zug(id);
+                    self.dienst(id, Auftrag::Halten(punkte[0]), punkte[0]);
+                    self.rotte_mut(id).unwrap().runde = punkte.clone();
+                    self.rottenruf(id, true);
+                }
                 Ok(())
             }
             Rottenbefehl::Linie(ids, a, b) => {
@@ -161,7 +199,7 @@ impl Welt {
         }
         self.rottenruf(id, false);
     }
-    fn aufstellen(&mut self, art: Truppenart, zahl: usize, zwang: u8) -> Result<(), Nein> {
+    fn aufstellen(&mut self, art: Truppenart, zahl: usize, zwang: u8, bis: Option<i32>) -> Result<(), Nein> {
         if art == Truppenart::Wache || !(KLEINSTE..=GROESSTE).contains(&zahl) {
             return Err(Nein::Gesperrt);
         }
@@ -172,7 +210,7 @@ impl Welt {
         if ids.len() < zahl {
             return Err(Nein::Leute);
         }
-        let (gezwungen, nothelfer) = self.dienstpflicht(&ids, zwang)?;
+        let (gezwungen, nothelfer) = self.anwerben(&ids, zwang, bis)?;
         let platz = self.sammelplatz();
         let id = self.herrschaften.nummer();
         self.herrschaften.rotten.push(Rotte {
@@ -349,10 +387,17 @@ impl Welt {
                     self.leute[i].loest = self.leute[i].loest.min(ZIELWECHSEL);
                 }
             }
+            let m = &self.leute[i];
+            let oben = wir && abloesen && m.hoch > 0. && self.laube(m.ort).is_none() && self.festleiter(m.ort).is_none();
             let m = &mut self.leute[i];
             (m.ziel, m.posten, m.marsch, m.marschiert) = (None, None, false, false);
             if m.gegner.is_none() {
-                self.neu_planen(i);
+                if oben {
+                    // Finish the rung underfoot. From there the new order chooses the way.
+                    m.plan.truncate(usize::from(matches!(m.plan.front(), Some(Tun::Steig(..)))));
+                } else {
+                    self.neu_planen(i);
+                }
             }
         }
     }
@@ -362,6 +407,8 @@ impl Welt {
         let weg = if abstand(mitte, platz) > super::heerweg::WEIT { self.fernweg(mitte, platz).unwrap_or_default() } else { vec![] };
         if let Some(r) = self.rotte_mut(id) {
             (r.auftrag, r.platz, r.anlauf, r.seit, r.weg) = (a, platz, None, 0., weg);
+            r.runde.clear();
+            r.wehr = None;
             r.angriffsort = None;
             r.verfolgt = None;
             if r.seite != Seite::Wir {

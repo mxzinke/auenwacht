@@ -166,15 +166,16 @@ Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Ta
 | **Linie ziehen** | Knopf „Linie“, dann mit links ziehen. Dort stellen sie sich auf und schauen nach vorn |
 | **Haltung** | *Stehen bleiben:* verlässt den Platz nicht, wehrt sich aber. *Verteidigen:* geht nahen Feinden ein Stück entgegen und kommt zurück. *Angreifen:* sucht und verfolgt Feinde |
 | **Aufstellung** | *Reihe* gegen Fußvolk, *dichter Block* gegen einen Sturm, *locker* gegen Pfeile |
-| **Mauern besetzen** | Rechtsklick auf Turm, Tor oder Mauer, die Truppe steigt hinauf. Bogenschützen sehen und schießen von dort weiter |
-| **Patrouille** | Knopf, dann zwei oder mehr Punkte anklicken |
+| **Mauern besetzen** | Klick auf den Pfeil, dann auf Turm, Tor oder Mauer. Die Ringe zeigen, wer oben Platz hat und wer dahinter bleibt. Bogenschützen sehen und schießen von oben weiter |
+| **Patrouille** | Klick auf die beiden Pfeile im Kreis, dann auf mindestens zwei Punkte. Zum Schluss klickst du auf den ersten Punkt oder noch mal auf die Pfeile |
+| **Leute rufen** | Fehlen Freiwillige, wählst du die Truppe und zahlst Handgeld oder zwingst die fehlenden Leute zum Dienst. Zwang macht dich unbeliebt und die Rotte flieht früher |
 | **Rückzug** | ein Knopf, sie lösen sich geordnet und laufen heim |
 
 - **Sie gehorchen sofort und sichtbar.** Bei jedem Befehl hebt jemand den Speer, ein Zeichen am Boden zeigt Ziel und Aufstellung.
 - **Der Mut bleibt.** Wer schlecht gelaunt, umzingelt oder in Unterzahl ist, läuft irgendwann weg. Eine gute Aufstellung und Beliebtheit halten sie zusammen.
 - **Vorher weiß man, woran man ist:** Beim Zeigen auf einen Gegner steht, wie es wohl ausgeht.
 
-*Heute im Spiel:* Auswahl, Befehle mit beiden Maustasten, Linie, Haltung, Aufstellung, Rückzug, Mut, Flucht und die Aussicht gibt es. Patrouille und das Besetzen der Mauern fehlen.
+*Heute im Spiel:* Auswahl, Befehle mit beiden Maustasten, Linie, Haltung, Aufstellung, Rückzug, Mut, Flucht und die Aussicht gibt es. Du kannst Mauern, Tore und Türme besetzen und deine Rotten auf Patrouille schicken. Nach dem Kampf gehen sie ihre Runde weiter. Fehlen Freiwillige, kannst du zahlen oder sie zwingen. Bei Alarm helfen sie nur, bis die Gefahr vorbei ist.
 
 ## 7. Die ersten drei Minuten
 

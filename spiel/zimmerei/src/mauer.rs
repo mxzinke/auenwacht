@@ -205,6 +205,9 @@ impl Wehrbau {
                 (_, 0) => palisade(w, bau, self),
                 _ => mauer(w, bau, self),
             }
+            if self.stufe > 0 && self.fremd.is_none() && matches!(self.teil, Eckturm | Tor) {
+                schuetzengang(w, self.teil == Tor);
+            }
         });
         if self.teil != Eckturm {
             self.biege(&mut bau);
@@ -774,6 +777,32 @@ fn hurde(w: &mut Werk, b: &Wehrbau, n: usize, feld: f32) {
     let ueber = b.frei.map(|f| if f { 0.18 } else { 0. });
     let (s, c) = w.deckung(Ziegel, DACHROT);
     satteldach(w, -h - ueber[0], h + ueber[1], traufe + 0.06, vorn, hinten, 1.12, s, c, b.frei);
+}
+
+/// Outside the enclosed room, with the floor at the height used by gang_y.
+fn schuetzengang(w: &mut Werk, tor: bool) {
+    let (z, y) = if tor { (1.55, 4.87) } else { (2.15, GANG[1]) };
+    let vorn = z + 0.69;
+    let n = if w.nah { 13 } else { 1 };
+    for k in 0..n {
+        let breit = 3.36 / n as f32;
+        let x = (k as f32 + 0.5) * breit - 1.68;
+        w.block(0.81, Brett, HOLZ * (1. + 0.08 * (k % 3) as f32), V(x, y - 0.09, z - 0.23), V(breit - 0.006, 0.18, 2.0));
+    }
+    for x in [-1.56, 0., 1.56] {
+        w.brett(0.79, EICHE, V(x, y - 0.25, z - 1.36), V(x, y - 0.25, vorn), 0.18);
+        w.brett(0.8, EICHE, V(x, y - 1.3, z - 1.42), V(x, y - 0.23, z + 0.48), 0.17);
+    }
+    for s in [-1., 1.] {
+        let x = s * 1.59;
+        w.pfahl(0.84, V(x, y - 0.11, vorn), 1.16, 0.13);
+        w.pfahl(0.84, V(x, y - 0.11, z - 1.), 1.16, 0.13);
+        w.brett(0.87, EICHE, V(x, y + 0.92, z - 1.), V(x, y + 0.92, vorn), 0.12);
+    }
+    for i in 0..3 {
+        w.block(0.86, Brett, HOLZ * 0.88, V(0., y + 0.16 + 0.22 * i as f32, vorn), V(3.2, 0.21, 0.095));
+    }
+    w.brett(0.89, EICHE, V(-1.68, y + 0.9, vorn), V(1.68, y + 0.9, vorn), 0.13);
 }
 
 /// A round tower in a corner of the wall, no two alike in a village.

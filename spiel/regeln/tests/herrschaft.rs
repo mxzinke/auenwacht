@@ -498,3 +498,51 @@ fn rotten_stehen_auch_im_zweikampf_und_lassen_sich_wegschicken() {
     assert!(w.wer(id).unwrap().gegner.is_none());
     assert!(bis(&mut w, 25., |w| im_glied(w, r)));
 }
+
+#[test]
+fn patrouille_merkt_die_naechste_ecke_und_dreht_mehrere_runden() {
+    let (mut w, id) = angetreten(Truppenart::Spiess);
+    let [a, b, c] = [[-24., 45.], [-24., 62.], [-40., 53.]];
+    let ruf = |v| Befehl::Rotte(Rottenbefehl::Patrouille(vec![id], v));
+    assert!(w.befehl(ruf(vec![a])).is_err());
+    w.befehl(ruf(vec![a, b, c])).unwrap();
+    let da = |w: &Welt, o| abstand(w.rottenmitte(w.rotte(id).unwrap()), o) < 2.5;
+    assert!(bis(&mut w, 15., |w| da(w, [-24., 52.])));
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(w.rotte(id).unwrap().runde, [b, c, a]);
+    for o in [b, c, a, b, c] {
+        assert!(bis(&mut w, 40., |w| da(w, o)), "{o:?} {:?}", w.rotte(id).map(|r| (r.stand, r.platz, w.rottenmitte(r))));
+    }
+    ziel(&mut w, id, Klick::Boden(a));
+    assert!(w.rotte(id).unwrap().runde.is_empty());
+    assert!(bis(&mut w, 25., |w| im_glied(w, id)));
+}
+
+#[test]
+fn patrouille_wehrt_ab_und_geht_danach_weiter() {
+    let (mut w, id) = angetreten(Truppenart::Spiess);
+    stunde(&mut w, 21.);
+    let [a, b] = [[-24., 45.], [-24., 72.]];
+    w.befehl(Befehl::Rotte(Rottenbefehl::Patrouille(vec![id], vec![a, b]))).unwrap();
+    let mitte = |w: &Welt| w.rottenmitte(w.rotte(id).unwrap());
+    assert!(bis(&mut w, 15., |w| mitte(w)[1] > 51.));
+    let f = lockvogel(&mut w, [-34., 52.]);
+    assert!(bis(&mut w, 4., |w| mitte(w)[0] < -25.));
+    assert!(w.wer(f).unwrap().gegner.is_none());
+    w.leute.iter_mut().find(|m| m.id == f).unwrap().ort = [-46., 52.];
+    assert!(bis(&mut w, 32., |w| abstand(mitte(w), b) < 3.));
+    w.befehl(Befehl::Rotte(Rottenbefehl::Haltung(id, Kampfart::Halten))).unwrap();
+    w.leute.iter_mut().find(|m| m.id == f).unwrap().ort = [-34., 53.];
+    assert!(bis(&mut w, 35., |w| abstand(mitte(w), a) < 3.));
+    assert!(mitte(&w)[0] > -27.);
+}
+
+#[test]
+fn patrouille_erreicht_auch_zwei_nahe_wendepunkte() {
+    let (mut w, id) = angetreten(Truppenart::Spiess);
+    let [a, b] = [[-24., 45.], [-24., 46.6]];
+    w.befehl(Befehl::Rotte(Rottenbefehl::Patrouille(vec![id], vec![a, b]))).unwrap();
+    for o in [b, a, b, a] {
+        assert!(bis(&mut w, 15., |w| abstand(w.rottenmitte(w.rotte(id).unwrap()), o) < 0.72), "{o:?} {:?}", w.rottenmitte(w.rotte(id).unwrap()));
+    }
+}

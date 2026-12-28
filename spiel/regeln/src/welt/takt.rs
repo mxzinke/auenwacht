@@ -43,6 +43,7 @@ impl Welt {
                 self.karte.ummauert(&self.bauten.iter().filter(steht).map(|b| (b.ort, b.dreh, [b.mass()[0] + 0.2, 0.2])).collect::<Vec<_>>());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
+                self.wehrposten_pruefen();
                 // What lay on a stage that is gone now lies ashore, and what a wall or a house was built over lies beside
                 // it: whoever came for it walked into the masonry.
                 for i in 0..self.dinge.len() {
@@ -147,6 +148,7 @@ impl Welt {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &self.leute[i];
             let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
+            let wachweg = self.auf_wachweg(m).then_some(self.bruecken.as_slice());
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
@@ -159,6 +161,7 @@ impl Welt {
                             karte: &self.karte,
                             verkehr: &self.verkehr,
                             tore: &self.ring.tore,
+                            wachweg,
                             vor,
                             nach,
                             nass: self.nass,

@@ -2,6 +2,7 @@
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
 mod aufgebot;
 mod beistand;
+mod besetzen;
 mod beute;
 pub mod boten;
 pub mod buch;

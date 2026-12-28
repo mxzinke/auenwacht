@@ -206,6 +206,9 @@ impl Welt {
                             })
                         } {
                             Some(mut p) => {
+                                if self.auf_wachweg(m) && steg == [None, None] {
+                                    self.wachweg(&mut p);
+                                }
                                 p.reverse();
                                 // The last step may lead under a roof or into a bed of cabbage, for whoever has something to do there.
                                 // Into the water it leads only from a stage.

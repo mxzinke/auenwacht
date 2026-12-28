@@ -601,6 +601,34 @@ impl Karte {
     pub(crate) fn sieht(&self, a: Ort, b: Ort) -> bool {
         self.linie(a, b, false).is_some()
     }
+    /// On watch, go round a spring or take the nearest bridge or stepping stones.
+    /// Keep these detours out of the shared cache: a carter may ford the brook anywhere.
+    pub(crate) fn wachweg(&self, weg: &mut Vec<Ort>, land: &Land, bruecken: &[crate::strasse::Bruecke]) -> bool {
+        let trocken = |p| land.trockener_tritt(p, bruecken);
+        let gerade = |a: Ort, b: Ort| {
+            let n = (abstand(a, b) * 6.).ceil().max(1.) as usize;
+            (0..=n).all(|i| trocken([0, 1].map(|j| a[j] + (b[j] - a[j]) * i as f32 / n as f32)))
+        };
+        if weg.windows(2).all(|p| gerade(p[0], p[1])) {
+            return true;
+        }
+        let (von, nach) = (weg[0], *weg.last().unwrap());
+        let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) else { return false };
+        // A march home must not turn into a circuit of the whole valley.
+        let weit = crate::strasse::laenge(weg) * 1.35 + 12.;
+        let frei = |f: usize, g: usize| {
+            let n = self.raster.n();
+            let quer = f % n != g % n && f / n != g / n && (self.bach[f / n * n + g % n] || self.bach[g / n * n + f % n]);
+            g == b || !quer && !self.bach[g] && !self.bach[f] || gerade(self.raster.ort(f), self.raster.ort(g))
+        };
+        let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde_ueber(t, a, b, (weit * 25.) as usize, frei)) else { return false };
+        let trocken = self.glaetten_ueber(&spur, von, nach, gerade);
+        if crate::strasse::laenge(&trocken) > weit {
+            return false;
+        }
+        *weg = trocken;
+        true
+    }
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
         let ende = if self.frei(nach) { nach } else { self.raster.ort(ziel) };
@@ -805,6 +833,9 @@ impl Karte {
         }
     }
     fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
+        self.finde_ueber(t, start, ziel, usize::MAX, |_, _| true)
+    }
+    fn finde_ueber(&self, t: &mut Tafel, start: usize, ziel: usize, bis: usize, erlaubt: impl Fn(usize, usize) -> bool) -> Option<Spur> {
         let raster = self.raster;
         let felder = raster.felder();
         let [zx, zy] = raster.xz(ziel);
@@ -840,7 +871,7 @@ impl Karte {
         faecher[wert].1.push(start as u32);
         let w = raster.n() as u32;
         let richtung: [u32; 8] = [1, 1u32.wrapping_neg(), w, w.wrapping_neg(), w + 1, 1u32.wrapping_sub(w), w - 1, w.wrapping_neg().wrapping_sub(1)];
-        while wert <= ende_fach {
+        while wert <= ende_fach && wert <= bis {
             let (lauf_nr, fach) = &mut faecher[wert];
             let Some(f) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
                 wert += 1;
@@ -863,7 +894,7 @@ impl Karte {
                 let k = kosten[h];
                 let neu = g + if i >= 4 { SCHRAEG[k as usize] as u32 } else { k as u32 };
                 let e = &mut feld[h];
-                if e.lauf != nr || neu < e.gut {
+                if (e.lauf != nr || neu < e.gut) && erlaubt(f, h) {
                     let k = neu + schaetze(h);
                     *e = Eintrag { lauf: nr, gut: neu, her: f as u32, wert: k };
                     gesehen.setze(raster, h);
@@ -895,6 +926,9 @@ impl Karte {
         Some(felder)
     }
     fn glaetten(&self, felder: &[(usize, u32)], von: Ort, ende: Ort) -> Vec<Ort> {
+        self.glaetten_ueber(felder, von, ende, |_, _| true)
+    }
+    fn glaetten_ueber(&self, felder: &[(usize, u32)], von: Ort, ende: Ort, erlaubt: impl Fn(Ort, Ort) -> bool) -> Vec<Ort> {
         // Straight lines wherever they are not dearer than the way over the fields.
         let mut punkte = vec![von];
         let mut k = 0;
@@ -905,7 +939,7 @@ impl Karte {
             let teuer = (k + 1..m).find(|&i| self.kosten[felder[i].0] > 50).unwrap_or(m);
             while m > k + 1 {
                 let feld = (felder[m].1 - felder[k].1) as f32;
-                if self.linie(a, self.raster.ort(felder[m].0), m <= teuer).is_some_and(|l| l <= feld * 1.03 + 2.) {
+                if self.linie(a, self.raster.ort(felder[m].0), m <= teuer).is_some_and(|l| l <= feld * 1.03 + 2.) && erlaubt(a, self.raster.ort(felder[m].0)) {
                     break;
                 }
                 m -= 1;
@@ -920,7 +954,7 @@ impl Karte {
         }
         // The middle of the last field is left out, unless the straight way to the goal cuts a corner.
         let vor = punkte.get(punkte.len().wrapping_sub(2)).copied();
-        if vor.is_some_and(|v| if felder.len() < 3 && !self.frei(v) { !self.zaeune.quer(v, ende) } else { self.linie(v, ende, false).is_some() }) {
+        if vor.is_some_and(|v| erlaubt(v, ende) && if felder.len() < 3 && !self.frei(v) { !self.zaeune.quer(v, ende) } else { self.linie(v, ende, false).is_some() }) {
             punkte.pop();
         }
         punkte.push(ende);
@@ -1108,4 +1142,48 @@ mod proben {
             assert_eq!(karte.sperren.len(), 3, "mehr Zäune als nötig weg");
         }
     }
+}
+
+#[test]
+fn wache_am_bach_nimmt_die_furt_oder_die_bruecke() {
+    let mut w = crate::Welt::probeland(4, None);
+    let k = &mut w.karte;
+    let land = &mut w.land;
+    let n = k.raster.felder();
+    land.bach = vec![0; n].into();
+    land.laeufe = Default::default();
+    for f in 0..n {
+        let [x, _] = k.raster.ort(f);
+        if (-26. ..-23.).contains(&x) {
+            land.bach[f] = 160;
+        }
+        k.kosten[f] = 15;
+    }
+    k.bach = Karte::baeche(land).into();
+    k.offen = Karte::richtungen(&k.kosten, k.raster.n()).into();
+    for decke in [None, Some(crate::Decke::Kies)] {
+        let b = crate::strasse::Bruecke { von: [-27., 48.5], nach: [-22., 48.5], decke, hoch: [0.; 2], quer: [0.; 2] };
+        for mut p in [vec![[-34., 42.], [-14., 42.]], vec![[-14., 42.], [-34., 42.]]] {
+            k.wachweg(&mut p, land, &[b]);
+            let l = crate::strasse::laenge(&p);
+            let mut ueber = false;
+            for i in 0..=(l * 10.) as usize {
+                let o = crate::strasse::punkt(&p, i as f32 / 10.).0;
+                if land.im_bach(o) {
+                    ueber = true;
+                    assert!(b.hoehe(o).is_some() || (o[1] - 48.5).abs() < 0.62, "{o:?} {p:?}");
+                }
+            }
+            assert!(ueber);
+        }
+    }
+    // An old save without stones here must not send the troop all the way to a distant ford.
+    let mut p = vec![[-34., 42.], [-14., 42.]];
+    w.bruecken = vec![crate::strasse::Bruecke { von: [-27., 85.5], nach: [-22., 85.5], decke: None, hoch: [0.; 2], quer: [0.; 2] }];
+    w.wachweg(&mut p);
+    assert!(crate::strasse::laenge(&p) < 30.);
+    assert!(w.land.trockener_tritt([-24., 42.], &w.bruecken));
+    assert_eq!(w.bruecken.len(), 2);
+    w.wachweg(&mut p);
+    assert_eq!(w.bruecken.len(), 2);
 }

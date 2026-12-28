@@ -11,6 +11,7 @@ pub enum Rottenhand {
     Wahl,
     Ziel,
     Linie,
+    Patrouille,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -19,7 +20,8 @@ pub enum Rottenwunsch {
     Waehle(u32),
     /// One more or one fewer for the next.
     Zahl(i8),
-    Stell(Truppenart, u8),
+    Werbe(Truppenart),
+    Stell(Truppenart, u8, Option<i32>),
     Alle,
     Hand(Rottenhand),
     Haltung(Kampfart),
@@ -30,6 +32,7 @@ pub enum Rottenwunsch {
 /// What a click would tell them.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Vorhaben {
+    Wehr(usize, usize),
     Halten,
     Angreifen,
     Belagern,
@@ -41,6 +44,7 @@ pub struct Heerstand<'a> {
     pub wahl: &'a [u32],
     pub hand: Rottenhand,
     pub zahl: u8,
+    pub werbung: Option<Truppenart>,
     /// Weapons in store, and people who would come.
     pub waffen: u16,
     pub leute: usize,
@@ -59,6 +63,12 @@ fn standwort(r: &Rotte) -> &'static str {
     use regeln::herrschaft::rotte::Stand as S;
     if r.auftrag == regeln::herrschaft::rotte::Auftrag::Zurueck {
         return "zieht sich zurück";
+    }
+    if r.wehr.is_some() && r.stand == S::Haelt {
+        return "hält die Mauer";
+    }
+    if !r.runde.is_empty() && r.stand == S::Marschiert {
+        return "geht auf Streife";
     }
     match r.stand {
         S::Bereit => "steht bereit",
@@ -116,7 +126,12 @@ impl Werk {
         let mut aufloesen = self.knopf(bild("knopf", "leute"), 46., false, "Rotte auflösen. Alle gehen wieder an die Arbeit.", Wunsch::Rotte(W::Loese));
         aufloesen.set_disabled(gewaehlt.iter().all(|r| r.art == Truppenart::Wache));
         raster.add_child(&aufloesen);
-        raster.add_child(&self.spalt(4.));
+        raster.add_child(&knopf(
+            Z::Patrouille,
+            hand == Rottenhand::Patrouille,
+            "Patrouille. Klick die Punkte an, zuletzt den ersten oder wieder hier.",
+            W::Hand(Rottenhand::Patrouille),
+        ));
         for (zeichen, aktiv, wort, tu) in [
             (Z::Reihe, steht(Formation::Reihe), "Reihe. Sie stehen in zwei Reihen.", W::Formation(Formation::Reihe)),
             (Z::Block, steht(Formation::Block), "Dichter Block. Hält einem Sturm besser stand. Pfeile treffen öfter.", W::Formation(Formation::Block)),
@@ -141,8 +156,13 @@ impl Tafel {
     pub fn rottenleiste(&mut self, welt: &Welt, s: Option<Heerstand>) {
         let st = stempel(|h| {
             let Some(s) = s else { return };
-            (s.wahl, s.hand, s.zahl, s.waffen, s.leute, s.freiwillig, s.gefahr).hash(h);
-            welt.unsere_rotten().for_each(|r| (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8).hash(h));
+            (s.wahl, s.hand, s.zahl, s.waffen, s.leute, s.freiwillig, s.gefahr, s.werbung.map(|a| a as u8)).hash(h);
+            if !s.gefahr && s.freiwillig < s.zahl as usize {
+                (welt.handgeld(), welt.taler).hash(h);
+            }
+            welt.unsere_rotten().for_each(|r| {
+                (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8, r.runde.is_empty(), r.wehr.is_some()).hash(h)
+            });
         });
         if self.trupp.stempel == st | 1 {
             return;
@@ -204,29 +224,57 @@ impl Tafel {
             n.add_child(&w.vorrat_an(bild("ware", "waffen"), &s.waffen.to_string(), (s.waffen as usize) < zahl, "So viele Waffen liegen im Lager."));
             wie_viele.add_child(&n);
             z.add_child(&wie_viele);
+            let fehlen = if s.gefahr { 0 } else { zahl.saturating_sub(s.freiwillig) };
             for (art, wort) in [
                 (Truppenart::Spiess, "Eine Rotte mit Spießen aufstellen. Jeder holt sich eine Waffe aus dem Lager."),
                 (Truppenart::Bogen, "Eine Rotte mit Bogen aufstellen. Jeder holt sich eine Waffe aus dem Lager."),
                 (Truppenart::Landsturm, "Den Landsturm mit Gabeln und Flegeln rufen. Du brauchst keine Waffen aus dem Lager."),
             ] {
                 let fehlt = s.leute < zahl || art != Truppenart::Landsturm && (s.waffen as usize) < zahl;
-                let zwang = if s.gefahr { 0 } else { zahl.saturating_sub(s.freiwillig) };
+                let aktiv = fehlen > 0 && s.werbung == Some(art);
                 let mut hinweis = wort.to_string();
-                if !fehlt && s.gefahr && zahl > s.freiwillig {
-                    hinweis.push_str(" Wer nur bei Gefahr hilft, geht danach heim.");
-                } else if !fehlt && zwang > 0 {
-                    let wen = if zwang == 1 { "eine Person".into() } else { format!("{zwang} Leute") };
-                    hinweis.push_str(&format!(" Du zwingst {wen} zum Dienst. Das nehmen dir die Familien übel. Die Rotte verliert schneller den Mut."));
-                } else if art == Truppenart::Landsturm {
-                    hinweis.push_str(" Der Landsturm verliert schnell den Mut.");
-                }
-                let mut b = w.knopf(wappen::zeichen(truppenzeichen(art), 58.), 58., false, &hinweis, Wunsch::Rotte(Rottenwunsch::Stell(art, zwang as u8)));
+                let wunsch = if fehlen > 0 {
+                    hinweis.push_str(" Wähl danach Handgeld oder Zwang.");
+                    Rottenwunsch::Werbe(art)
+                } else {
+                    if s.gefahr && zahl > s.freiwillig {
+                        hinweis.push_str(" Wer nur bei Gefahr hilft, geht danach heim.");
+                    }
+                    Rottenwunsch::Stell(art, 0, None)
+                };
+                let mut b = w.knopf(wappen::zeichen(truppenzeichen(art), 58.), 58., aktiv, &hinweis, Wunsch::Rotte(wunsch));
                 if fehlt {
                     w.matt(&mut b);
-                } else if zwang > 0 {
-                    eckzeichen(&b.clone().upcast(), bild("grund", "groll"), 24., Vector2::new(35., -3.));
                 }
                 z.add_child(&b);
+            }
+            if fehlen > 0 && s.leute >= zahl {
+                let je = welt.handgeld();
+                let summe = je * fehlen as i32;
+                let mut wahl = w.stapel(4);
+                let art = s.werbung.unwrap_or_default();
+                let passt = s.werbung.is_some() && (art == Truppenart::Landsturm || s.waffen as usize >= zahl);
+                for (bild, wert, geld, tipp) in [
+                    (bild("ware", "taler"), summe, Some(summe), format!("Handgeld zahlen. Je {je} Taler für alle, die noch fehlen.")),
+                    (bild("grund", "groll"), fehlen as i32, None, "Zum Dienst zwingen. Die Familien sind sauer. Die Rotte flieht früher.".into()),
+                ] {
+                    let mut zeile = w.zeile(4);
+                    let tipp = if !passt {
+                        "Wähl zuerst Spieße, Bogen oder Landsturm."
+                    } else if geld.is_some() && welt.taler < summe {
+                        "Dafür fehlen dir Taler."
+                    } else {
+                        &tipp
+                    };
+                    let mut knopf = w.knopf(bild, 43., false, tipp, Wunsch::Rotte(Rottenwunsch::Stell(art, fehlen as u8, geld)));
+                    if !passt || geld.is_some() && welt.taler < summe {
+                        knopf.set_disabled(true);
+                    }
+                    zeile.add_child(&knopf);
+                    zeile.add_child(&w.zahl(&wert.to_string(), 17, true, tipp));
+                    wahl.add_child(&zeile);
+                }
+                z.add_child(&wahl);
             }
             rahmen.add_child(&z);
             Some(rahmen.upcast())
