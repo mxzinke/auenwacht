@@ -229,3 +229,49 @@ fn wolfsspur() {
     r.faehrte([6., 7.], [8., 9.], |_| 1.);
     pruefe(r, "Wolfsspur");
 }
+
+#[test]
+fn dorfplatz_und_baustelle() {
+    let mut w = Welt::neu(5);
+    let platz = regeln::orte::Bauplatz { ort: [-18., 23.], dreh: 0., weit: 6. };
+    w.land.orte.weiler.push(regeln::orte::Weiler { platz, name: "Wiesengrund".into(), gebiet: 1, hoefe: vec![] });
+    assert_eq!(Spiel::grundname(&w, [-17., 21.]).unwrap().1, "Wiesengrund");
+    assert_ne!(Spiel::grundname(&w, [-8., 21.]).map(|n| n.1).as_deref(), Some("Wiesengrund"));
+    let b = &mut w.bauten[0];
+    b.fortschritt = 0.25;
+    let mut r = strahl(formen::lage(b.ort, 0., b.dreh).origin);
+    r.ding(formen::lage(b.ort, 0., b.dreh), [3., 1., 3.], || baustelle(b));
+    pruefe(r, "Baustelle · 25 %");
+}
+
+#[test]
+fn truppen_am_feldzeichen() {
+    use regeln::herrschaft::rotte::Truppenart::*;
+    for (art, name) in [(Wache, "Turmwache"), (Spiess, "Spießträger"), (Bogen, "Bogenschützen"), (Landsturm, "Landsturm")] {
+        let t = formen::lage([7., 8.], 2., 0.);
+        let mut r = strahl(t.origin + Vector3::UP * 2.8);
+        r.ding(t, [0.2, 3., 0.2], || Spiel::trupp(art, 7));
+        pruefe(r, &format!("{name} · 7"));
+    }
+}
+
+#[test]
+fn wer_im_zelt_wohnt() {
+    let welt = Welt::gegruendet(5, &regeln::gruendung::Aufbruch::vorschlag(5));
+    let zelte = welt.zelte();
+    assert!(!zelte.is_empty());
+    for z in zelte {
+        let h = welt.haushalt(z.haushalt).unwrap();
+        let t = formen::lage(z.ort, welt.land.y(z.ort), z.dreh);
+        let mut r = strahl(t.origin + Vector3::UP);
+        r.zelt(t, [2., 2., 3.], Some(h));
+        assert_eq!(r.familie, Some(h.id));
+        pruefe(r, &format!("Zelt der Familie {}\nVerschwindet, sobald die Familie ein Haus hat", h.name));
+    }
+    let (o, d) = welt.schlafplatz().unwrap();
+    let t = formen::lage(o, welt.land.y(o), d);
+    let mut r = strahl(t.origin + Vector3::UP);
+    r.zelt(t, [2., 2., 3.], None);
+    assert_eq!(r.familie, None);
+    pruefe(r, "Dein Zelt\nWird abgebaut, sobald die Burg steht");
+}

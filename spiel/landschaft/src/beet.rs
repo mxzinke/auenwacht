@@ -579,8 +579,8 @@ mod tests {
 }
 
 impl Beete {
-    pub(super) fn reihen(&self, w: &Welt, mut zeig: impl FnMut(Transform3D, Option<&'static str>)) {
-        for x in &self.alle {
+    pub(super) fn reihen(&self, w: &Welt, nah: impl Fn([f32; 2], f32) -> bool, mut zeig: impl FnMut(Transform3D, Option<&'static str>)) {
+        for x in self.alle.iter().filter(|x| nah(x.ort, 16.)) {
             let Some(b) = w.bau(x.id) else { continue };
             for i in 0..5 {
                 if x.ist.z * 5. <= i as f32 {

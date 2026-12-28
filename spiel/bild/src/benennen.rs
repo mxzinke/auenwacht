@@ -58,11 +58,12 @@ pub struct Strahl {
     a: Vector3,
     r: Vector3,
     bis: f32,
+    pub familie: Option<u32>,
     name: Option<Name>,
 }
 impl Strahl {
     pub fn neu(a: Vector3, r: Vector3, bis: f32) -> Self {
-        Self { a, r, bis: bis.max(0.), name: None }
+        Self { a, r, bis: bis.max(0.), familie: None, name: None }
     }
     pub fn nah(&self, p: Vector3, r: f32) -> bool {
         let v = p - self.a;
@@ -97,7 +98,18 @@ impl Strahl {
             }
         }
         self.bis = lo;
+        self.familie = None;
         self.name = Some(name());
+    }
+    pub fn zelt(&mut self, lage: Transform3D, mass: [f32; 3], h: Option<&regeln::Haushalt>) {
+        let vorher = self.bis;
+        self.ding(lage, mass, || match h {
+            Some(h) => wort(&format!("Zelt der Familie {}\nVerschwindet, sobald die Familie ein Haus hat", h.name), "wohnhaus"),
+            None => wort("Dein Zelt\nWird abgebaut, sobald die Burg steht", "wohnhaus"),
+        });
+        if self.bis < vorher {
+            self.familie = h.map(|h| h.id);
+        }
     }
     pub fn ding(&mut self, t: Transform3D, [x, h, z]: [f32; 3], name: impl FnOnce() -> Name) {
         self.kasten(t, Aabb::new(Vector3::new(-x / 2., 0., -z / 2.), Vector3::new(x, h, z)), name);
@@ -113,6 +125,7 @@ impl Strahl {
         let t = (-b - d.sqrt()) / r.length_squared();
         if t >= 0. && t < self.bis {
             self.bis = t;
+            self.familie = None;
             self.name = Some(name())
         }
     }
@@ -129,9 +142,9 @@ impl Strahl {
         self.name.is_none() || (p - self.a).dot(self.r) < self.bis + 0.45
     }
     pub fn suche(&mut self, w: &Welt, t: &Teile) {
-        t.aufbau.benenne(self);
+        t.aufbau.benenne(self, w);
         t.brunnen.benenne(self);
-        t.lager.benenne(self);
+        t.lager.benenne(self, w);
         t.hoefe.benenne(self, w);
         t.hoefe.wagen.benenne(self);
         t.haeuser.benenne(self);
@@ -153,7 +166,7 @@ impl Strahl {
             (x - d * r.x).abs() <= breite && (z - d * r.z).abs() <= breite
         };
         t.natur.gewaechse(w, nah, |p, art, breit, h| self.pflanze(p, art, breit, h));
-        t.natur.gartenreihen(w, |t, art| self.beet(t, art));
+        t.natur.gartenreihen(w, nah, |t, art| self.beet(t, art));
     }
     pub fn eisloch(&mut self, p: Vector3, s: f32, offen: bool) {
         self.ding(Transform3D::new(Basis::IDENTITY, p), [s, 0.12, s], || wort(if offen { "Eisloch" } else { "Zugefrorenes Eisloch" }, "fisch"));
@@ -190,6 +203,10 @@ fn baum(art: usize, reif: bool) -> Name {
     wort(&format!("{was} · {}", if reif { "reif" } else { "jung" }), if reif { "stamm" } else { "setzling" })
 }
 
+fn baustelle(b: &regeln::Bau) -> Name {
+    (rat::hausbild(b.art), format!("{} · {} %", if b.abriss { "Abriss" } else { "Baustelle" }, (100. * b.fortschritt) as u32))
+}
+
 impl Spiel {
     pub(crate) fn benannt(&self, t: &Teile) -> (Wahl, Option<Name>) {
         let mut name = None;
@@ -202,7 +219,7 @@ impl Spiel {
                     return None;
                 }
                 let was = if !b.fertig() {
-                    format!("Baustelle · {} %", (100. * b.fortschritt) as u32)
+                    return Some(baustelle(b));
                 } else if matches!(wahl, Wahl::Nachbar(_)) {
                     let (nr, _) = w.fremder_bau(id)?;
                     format!("{} · {}", texte::bauname(b), w.herrschaft(nr)?.name)
@@ -216,8 +233,8 @@ impl Spiel {
                 let was = if a.wissen == regeln::gebiet::Wissen::Sicher { format!("{} · {}", a.was.name(), a.menge) } else { format!("{}?", a.was.name()) };
                 Some((rat::warenbild(a.was), was))
             }
-            Wahl::Platz(o) => self.grundname(o),
-            Wahl::Gebiet(_) => self.unter.and_then(|p| self.grundname([p.x, p.z])),
+            Wahl::Platz(o) => Self::grundname(w, o),
+            Wahl::Gebiet(_) => self.unter.and_then(|p| Self::grundname(w, [p.x, p.z])),
             _ => None,
         });
         let wahl = match wahl {
@@ -227,7 +244,6 @@ impl Spiel {
         (wahl, name)
     }
     fn truppname(&self, t: &Teile, wahl: Wahl) -> Option<Name> {
-        use regeln::herrschaft::rotte::Truppenart::*;
         if let Some(v) = t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus) {
             return Some(wort(&format!("Wache · {}", v.len()), "wache"));
         }
@@ -236,16 +252,19 @@ impl Spiel {
             _ => None,
         })?;
         let r = self.welt.rotte(id)?;
-        let art = match r.art {
+        Some(Self::trupp(r.art, r.leute.len()))
+    }
+    fn trupp(art: regeln::herrschaft::rotte::Truppenart, zahl: usize) -> Name {
+        use regeln::herrschaft::rotte::Truppenart::*;
+        let art = match art {
             Wache => "Turmwache",
             Spiess => "Spießträger",
             Bogen => "Bogenschützen",
             Landsturm => "Landsturm",
         };
-        Some(wort(&format!("{art} · {}", r.leute.len()), "wache"))
+        wort(&format!("{art} · {zahl}"), "wache")
     }
-    fn grundname(&self, o: Ort) -> Option<Name> {
-        let w = &self.welt;
+    fn grundname(w: &Welt, o: Ort) -> Option<Name> {
         if w.feier.as_ref().is_some_and(|f| abstand(f.ort, o) < 6.) {
             return Some(wort("Festplatz", "fest"));
         }
@@ -283,6 +302,9 @@ enum Hofart {
     Spur(zimmerei::Spur),
 }
 impl Hofteil {
+    pub fn reichweite(&self, mitte: Vector3) -> f32 {
+        (self.lage * self.kasten.center()).distance_to(mitte) + self.kasten.size.length() * 0.55 + 0.2
+    }
     pub fn spur(was: zimmerei::Spur, lage: Transform3D, bau: &zimmerei::Bau) -> Self {
         Self { was: Hofart::Spur(was), lage, kasten: Self::grenzen(bau) }
     }
@@ -347,7 +369,7 @@ pub fn zier(z: Zier) -> Name {
         Erntekrone | Erntekranz => ("Erntekrone", "fest"),
         Erntegaben => ("Erntegaben", "fest"),
         Festtanne => ("Festtanne", "fest"),
-        Bude | Budenschmuck => ("Festbude", "fest"),
+        Bude => ("Festbude", "fest"),
         Herrenbanner | Beutebanner => ("Banner", "wache"),
         Fehdebrief => ("Fehdebrief", "wache"),
         Geruest | Turmgeruest | Torgeruest => ("Baugerüst", "bauen"),
@@ -379,7 +401,7 @@ pub fn zier(z: Zier) -> Name {
         Bildstock => ("Bildstock", "stadtkirche"),
         Hundehuette => ("Hundehütte", "wohnhaus"),
         Huehnerstall => ("Hühnerstall", "bauernhof"),
-        Marktstand => ("Marktstand", "markt"),
+        Marktstand | Budenschmuck => ("Marktstand", "markt"),
         Maikranz => ("Maikranz", "fest"),
         Girlande => ("Girlande", "fest"),
         Kettenkorb => ("Feuerkorb", "fest"),

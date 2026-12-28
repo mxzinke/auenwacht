@@ -227,7 +227,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 - **Zeichen aus einem Guss:** alle gemalt wie die Häuser und Waren. Dinge und Gebäude stehen frei, Zustände stehen im Kreis, Ränge und Wappen im Schild. „Fehlt“ ist immer der rote Strich, und jedes Bild hat nur eine Bedeutung.
 - **Kein vorgegebenes Ziel.** Der Vogt schlägt etwas vor, wenn man ihn fragt.
 
-*Heute im Spiel:* Lass die Maus kurz über einem Ding ruhen, dann siehst du seinen Namen und sein Zeichen. Beim Klick erscheint der Name sofort. Auf einem Holzstapel siehst du auch die Menge, am Dorfbrunnen, ob er zugefroren ist. Bauvorschläge und den Ring gibt es auf freiem Boden.
+*Heute im Spiel:* Lass die Maus kurz über einem Ding ruhen, dann siehst du seinen Namen und sein Zeichen. Beim Klick erscheint der Name sofort. Auf einem Holzstapel siehst du auch die Menge, am Dorfbrunnen, ob er zugefroren ist. Bauvorschläge und den Ring gibt es auf freiem Boden. Am Familienzelt erfährst du, wann es verschwindet. Ein Klick zeigt die Familie und bietet „Wohnhaus bauen“ an. Dein Zelt und der Karren werden abgebaut, sobald die Burg steht.
 
 ## 11. Reihenfolge beim Umbau
 

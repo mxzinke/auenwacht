@@ -1,13 +1,19 @@
 use super::*;
 
 impl Aufbauten {
-    pub fn benenne(&self, r: &mut crate::benennen::Strahl) {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl, welt: &regeln::Welt) {
         for s in self.alle.values().filter(|s| s.steht > 0.01) {
             if !r.nah(s.lage.origin, s.kasten.size.length() + 1.) {
                 continue;
             }
             let t = if matches!(s.was, Was::Zier(Zier::Maibaum | Zier::Festtanne | Zier::Kettenseil)) { s.knoten.get_transform() } else { s.lage };
-            let name = || s.was.name();
+            let name = || match s.was {
+                Was::Zier(Zier::Feuerholz) if welt.lagerplatz() => {
+                    let n = welt.bauten[0].lager[regeln::Ware::Brennholz];
+                    crate::benennen::wort(&format!("Feuerholz · {n}"), "brennholz")
+                }
+                _ => s.was.name(),
+            };
             if s.was == Was::Zier(Zier::Maibaum) {
                 r.ding(t, [0.34, s.kasten.size.y, 0.34], name);
                 let mut k = s.kasten;

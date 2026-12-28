@@ -15,6 +15,7 @@ mod muehle;
 pub mod nachbarn;
 mod planen;
 mod rauch;
+mod treffer;
 mod waren;
 pub(crate) use form::zart;
 use form::*;
@@ -85,30 +86,7 @@ impl Haus {
     pub fn trifft(&self, a: Vector3, r: Vector3, fortschritt: f32) -> Option<f32> {
         let innen = self.lage.affine_inverse();
         let (o, d) = (innen * a, innen.basis * r);
-        let mut nah = f32::MAX;
-        for n in &self.plan.bau.fern {
-            for i in n.index.chunks_exact(3) {
-                if n.folge.get(i[0] as usize).is_some_and(|f| *f > fortschritt) {
-                    continue;
-                }
-                let [p, q, s] = [i[0], i[1], i[2]].map(|i| Vector3::from_array(n.ort[i as usize]));
-                let (e, f) = (q - p, s - p);
-                let h = d.cross(f);
-                let det = e.dot(h);
-                if det.abs() < 1e-9 {
-                    continue;
-                }
-                let v = o - p;
-                let u = v.dot(h) / det;
-                let g = v.cross(e);
-                let w = d.dot(g) / det;
-                let t = f.dot(g) / det;
-                if u >= 0. && w >= 0. && u + w <= 1. && t > 0.05 && t < nah {
-                    nah = t;
-                }
-            }
-        }
-        (nah < f32::MAX).then_some(nah)
+        self.plan.treffer.trifft(&self.plan.bau.fern, o, d, fortschritt)
     }
 }
 pub struct Haeuser {
@@ -459,6 +437,7 @@ impl Haeuser {
         let [nah, fern, schatten] = netze.try_into().unwrap();
         let kirche = r.bau.mass == zimmerei::KIRCHENMASS;
         std::rc::Rc::new(Form {
+            treffer: r.treffer,
             traufe: r.traufe,
             saum: {
                 // Only roofs have eaves.

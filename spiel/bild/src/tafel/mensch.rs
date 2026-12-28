@@ -76,6 +76,17 @@ impl Werk {
         }
         s
     }
+    pub(super) fn zeltfamilie(&self, welt: &Welt, id: u32) -> Gd<VBoxContainer> {
+        let mut s = self.stapel(8);
+        for m in welt.dorf().filter(|m| m.haushalt == id && m.tot.is_none()) {
+            let mut z = self.zeile(8);
+            z.add_child(&self.medaillon(gesicht(m), 40., false, &m.name, Wunsch::Wahl(Wahl::Mensch(m.id))));
+            z.add_child(&self.text(&m.name, 18, false));
+            s.add_child(&z);
+        }
+        s.add_child(&self.wortknopf("Wohnhaus bauen", 225., Wunsch::Modus(Modus::Bau(Art::Wohnhaus))));
+        s
+    }
     pub(super) fn menschentafel(&self, welt: &Welt, id: u32, s: Stand2) -> Option<Gd<VBoxContainer>> {
         let m = welt.wer(id)?;
         let mut t = self.stapel(11);

@@ -14,6 +14,8 @@ use zimmerei::{Netz, Spur, Zier, spur, ziere};
 pub const FERN: f32 = 38.;
 
 struct Hof {
+    mitte: Vector3,
+    radius: f32,
     dinge: Vec<crate::benennen::Hofteil>,
     knoten: Gd<Node3D>,
     stand: u64,
@@ -420,7 +422,9 @@ impl Hoefe {
             let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
             let dampf = k.dampf.iter().map(|p| haeuser.qualm(&mut knoten, Qualm::Mist, p.to_array())).collect();
             self.wurzel.add_child(&knoten);
-            self.alle.insert(id, Hof { dinge: k.dinge, knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
+            let mitte = k.null.origin;
+            let radius = k.dinge.iter().map(|d| d.reichweite(mitte)).fold(0., f32::max);
+            self.alle.insert(id, Hof { mitte, radius, dinge: k.dinge, knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
         }
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
@@ -545,6 +549,9 @@ impl Hoefe {
 impl Hoefe {
     pub fn benenne(&self, r: &mut crate::benennen::Strahl, w: &Welt) {
         for (id, h) in &self.alle {
+            if !r.nah(h.mitte, h.radius) {
+                continue;
+            }
             for (i, s) in h.dinge.iter().enumerate() {
                 if !s.sichtbar(i, h.steht, h.von as f32) {
                     continue;

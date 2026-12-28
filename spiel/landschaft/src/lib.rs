@@ -301,7 +301,7 @@ impl Landschaft {
         self.wald.baeume_am_strahl(&w.land, &nah, &mut zeig);
         self.kraut.am_strahl(&nah, &mut zeig);
     }
-    pub fn gartenreihen(&self, w: &Welt, zeig: impl FnMut(Transform3D, Option<&'static str>)) {
-        self.beete.reihen(w, zeig);
+    pub fn gartenreihen(&self, w: &Welt, nah: impl Fn([f32; 2], f32) -> bool, zeig: impl FnMut(Transform3D, Option<&'static str>)) {
+        self.beete.reihen(w, nah, zeig);
     }
 }

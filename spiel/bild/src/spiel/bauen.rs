@@ -208,7 +208,8 @@ impl Spiel {
                     (Modus::Versetzen(_), _) => self.klick("fehler"),
                     (_, w) => {
                         self.zuhoeren(w);
-                        self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
+                        self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Zelt(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_)))
+                        {
                             Wahl::Nichts
                         } else {
                             w

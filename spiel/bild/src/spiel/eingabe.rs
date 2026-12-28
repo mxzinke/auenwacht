@@ -54,7 +54,16 @@ impl Spiel {
     pub(crate) fn durch(&self, t: &Teile, a: Vector3, r: Vector3, felder: bool) -> (f32, Option<u32>) {
         let mut haus = (f32::MAX, None);
         let mut reihe = vec![];
+        let laenge = (r.x * r.x + r.z * r.z).max(1e-8);
         for b in haeuser::nachbarn::alle(&self.welt) {
+            // Reject distant plots in the ground plane before reading heights and rotating the ray.
+            let m = b.art.plan().mass;
+            let (x, z) = (b.ort[0] - a.x, b.ort[1] - a.z);
+            let d = ((x * r.x + z * r.z) / laenge).clamp(0., 500.);
+            let (dx, dz) = (x - d * r.x, z - d * r.z);
+            if dx * dx + dz * dz > 0.25 * ((m[0] + 3.).powi(2) + (m[1] + 3.).powi(2)) {
+                continue;
+            }
             let form = t.haeuser.alle.get(&b.id);
             if b.zeltlager && form.is_none() {
                 continue;
@@ -63,7 +72,6 @@ impl Spiel {
             if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide)) {
                 continue;
             }
-            let m = b.art.plan().mass;
             let h = form.map_or(1., |h| h.plan.bau.hoehe) + 1.;
             let u = Vector3::new(b.ort[0], self.welt.land.y(b.ort) - 0.4, b.ort[1]);
             let (s, c) = b.dreh.sin_cos();
@@ -170,7 +178,11 @@ impl Spiel {
         }
         let haus = durch(von, richtung, true);
         if let Some(name) = name {
+            let familie = strahl.familie;
             *name = strahl.vor(haus.0);
+            if let Some(id) = familie.filter(|_| name.is_some()) {
+                return Wahl::Zelt(id);
+            }
             if name.is_some() && !haus.1.and_then(|id| self.welt.bau(id)).is_some_and(|b| !b.fertig()) {
                 return Wahl::Nichts;
             }
