@@ -154,7 +154,8 @@ impl Landschaft {
         self.kraut.frost(welt.eis.dick);
         self.kraut.verschneit(self.licht.wetter.schnee);
         self.korn.zeige(welt, ebnen.as_ref(), dt);
-        self.beete.zeige(welt, ebnen.as_ref(), dt);
+        let [x, z] = self.licht.wetter.wind;
+        self.beete.zeige(welt, ebnen.as_ref(), x.hypot(z), dt);
         drop(p);
         let p = profil::teil("Land Wald");
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());

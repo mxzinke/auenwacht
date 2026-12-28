@@ -7,8 +7,9 @@ uniform sampler2D lichtkarte : filter_linear,repeat_disable;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 uniform sampler2D erde : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D wiese : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
-// Growth, how much is cut, how much is dug.
-instance uniform vec3 stand=vec3(1.,0.,1.);
+// Growth, how much is cut, how much is dug. The last is for the plants of ranke.gdshader.
+instance uniform vec4 stand=vec4(1.,0.,1.,1.);
+varying float welk;
 varying float fenster;
 varying vec3 ort;
 
@@ -19,14 +20,18 @@ void vertex(){
     vec3 p=VERTEX-fuss;
     float grab=smoothstep(.0,.10,stand.z-INSTANCE_CUSTOM.x*.9);
     if (COLOR.a<.5) {
-        p*=vec3(.4+.6*grab,grab,.4+.6*grab);
+        // Snow fills the furrows, no mound shows through it.
+        grab*=1.-smoothstep(.45,.80,schnee);
+        p*=vec3(.3+.4*grab,grab,.3+.4*grab);
         p.y-=(1.-grab)*.08;
     } else {
-        // One head after the other, but not in a row.
-        float da=1.-smoothstep(.0,.08,stand.y*1.08-INSTANCE_CUSTOM.z);
-        float k=stand.x*grab*(.82+.34*wurf)*mix(.22,1.,da);
+        // One head after the other, but not in a row. The knife leaves the outer leaves, they go yellow and rot.
+        welk=smoothstep(.0,.08,stand.y*1.08-INSTANCE_CUSTOM.z);
+        float k=stand.x*grab*(.82+.34*wurf);
+        p*=COLOR.a>.9 ? 1.-welk : 1.-.35*welk;
+        p.y*=1.-.45*welk;
         p*=k;
-        p.y+=.06;
+        p.y+=k>0. ? .04 : -.2;
         p.xz+=brise(fuss.xz)*.012*sin(TIME*2.3+wurf*6.3)*p.y*8.*k;
         COLOR.rgb*=.86+.26*wurf;
     }
@@ -49,7 +54,8 @@ void fragment(){
         vec3 f=b.rgb;
         ALPHA=b.a;
         // Cabbage is blue green with pale ribs, not mint.
-        c*=f*f*vec3(1.1,1.15,1.35)+f*vec3(.30,.40,.32);
+        c*=f*f*vec3(.85,.72,1.05)+f*vec3(.20,.22,.24);
+        c=mix(c,vec3(.33,.26,.075)*(.3+1.5*f.g),welk*.75);
     } else {
         // The same crumbly soil and the same rime as on the ground around it, or it lies there like a lid.
         vec4 krume=texture(erde,ort.xz*.47);

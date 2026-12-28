@@ -380,24 +380,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 }
             }
             Waescheleine => waesche(w, farbe),
-            Bienenkorb => {
-                w.rund(0.13, Balken, EICHE, o, Y * 0.147, 0.45);
-                let n = if w.nah { 15 } else { 4 };
-                for j in 0..n {
-                    let a = j as f32 / n as f32;
-                    let b = (j + 1) as f32 / n as f32;
-                    let radius = |t: f32| 0.402 * (1. - t * t).sqrt();
-                    w.kranz(
-                        0.249 + a * 0.646,
-                        Tuch,
-                        STROH,
-                        Y * 0.147,
-                        &[(radius(a), a * 0.812), (radius((a + b) * 0.5) + 0.018, (a + b) * 0.406), (radius(b), b * 0.812)],
-                        if w.nah { 14 } else { 6 },
-                    );
-                }
-                w.block(0.93, Eisen, METALL, V(0., 0.259, 0.411), V(0.188, 0.068, 0.027));
-            }
+            Bienenkorb => bienenbank(w, saat % 3),
             Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art, saat),
             Ruderboot => fischerei::boot(w, fischerei::ANSTRICH[saat as usize % fischerei::ANSTRICH.len()]),
             Grabkreuz => grab::zeichen(w, saat),
@@ -414,6 +397,70 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             }
         }
     })
+}
+
+/// Two peoples of bees on a bench, off the wet ground: under a small roof, each under its own hat of straw, or one of them in a
+/// hollow log as in the wood. The hole of the left basket is where the bees of `landschaft::beet` fly in and out (`FLUGLOCH`).
+fn bienenbank(w: &mut Werk, art: u64) {
+    const SITZ: f32 = 0.4;
+    for (x, z) in [(-0.37, -0.17), (0.37, -0.17), (-0.37, 0.17), (0.37, 0.17)] {
+        w.brett(0.1, EICHE, V(x * 1.06, -0.05, z * 1.15), V(x, SITZ, z), 0.06);
+    }
+    for z in [-0.16, 0., 0.16] {
+        w.block(0.2, Brett, HOLZ * 0.8, V(0., SITZ, z), V(0.92, 0.035, 0.155));
+    }
+    let auf = Y * (SITZ + 0.017);
+    let klotz = art == 2;
+    for x in [-0.2f32, 0.22] {
+        let m = auf + X * x;
+        if klotz && x > 0. {
+            // The log, a door in its back, and a slit under a board against the rain.
+            w.rund(0.5, Balken, EICHE * 1.3, m, m + Y * 0.52, 0.165);
+            w.block(0.6, Brett, HOLZ * 0.7, m + Y * 0.545 + Z * 0.02, V(0.42, 0.035, 0.44));
+            w.block(0.62, Eisen, METALL * 0.5, m + V(0., 0.16, 0.162), V(0.09, 0.022, 0.012));
+            continue;
+        }
+        bienenkorb(w, m, if x < 0. { 1. } else { 0.92 });
+        if art == 1 {
+            // Rye straw tied at the top like a sheaf that lost its ears.
+            let o = m + Y * if x < 0. { 0.43 } else { 0.395 };
+            let n = if w.nah { 12 } else { 6 };
+            w.kranz(0.8, Stroh, STROH * 0.85, o, &[(0.225, -0.17), (0.13, -0.02), (0.03, 0.06)], n);
+            w.kranz(0.85, Stroh, STROH * 1.1, o, &[(0.03, 0.05), (0.055, 0.15), (0., 0.13)], if w.nah { 8 } else { 4 });
+        }
+    }
+    if art == 0 {
+        for (x, h) in [(-0.43, 0.98), (0.43, 0.98)] {
+            w.brett(0.3, EICHE, V(x, 0., -0.2), V(x, h, -0.2), 0.055);
+            w.brett(0.32, EICHE, V(x, 0., 0.22), V(x, h + 0.14, 0.22), 0.055);
+        }
+        // It drops the rain behind them, away from the holes.
+        for i in 0..3 {
+            let (a, b) = ((i as f32 / 3. - 0.5) * 0.66, ((i + 1) as f32 / 3. - 0.5) * 0.66 + 0.03);
+            let h = |z: f32, auf: f32| 1.075 + z * 0.33 + auf;
+            let o = i as f32 * 0.012;
+            w.kasten(0.8 + 0.03 * i as f32, Brett, HOLZ * [0.72, 0.86, 0.78][i], V(0., h((a + b) * 0.5, o), (a + b) * 0.5 + 0.02), X * 0.52, V(0., 0.012, 0.), V(0., (h(b, 0.) - h(a, 0.)) * 0.5, (b - a) * 0.5));
+        }
+    }
+}
+/// A rope of straw, coiled and sewn, with a hole at its foot and a doorstep before it.
+fn bienenkorb(w: &mut Werk, m: V, hoch: f32) {
+    let (n, seiten) = if w.nah { (9, 14) } else { (3, 6) };
+    let r = |t: f32| 0.2 * (1. - t.powf(2.6)).max(0.).sqrt();
+    let h = 0.42 * hoch;
+    for j in 0..n {
+        let [a, b] = [j as f32 / n as f32, (j + 1) as f32 / n as f32];
+        let c = (a + b) * 0.5;
+        let hell = 0.92 + 0.1 * (j % 2) as f32;
+        let bauch = if w.nah { 0.013 } else { 0. };
+        // Lit from above every coil shades the one below.
+        w.kranz(0.4 + a * 0.4, Tuch, STROH * 0.62 * hell, m, &[(r(a), a * h), (r(c) + bauch, c * h)], seiten);
+        w.kranz(0.4 + a * 0.4, Tuch, STROH * 0.98 * hell, m, &[(r(c) + bauch, c * h), (r(b), b * h)], seiten);
+    }
+    let z = r(0.25) + 0.012;
+    w.kranz(0.85, Tuch, STROH * 0.5, m + V(0., 0.1, z - 0.015), &[(0.045, -0.02), (0.045, 0.02)], if w.nah { 8 } else { 4 });
+    w.block(0.9, Eisen, METALL * 0.4, m + V(0., 0.1, z), V(0.055, 0.05, 0.012));
+    w.block(0.92, Brett, HOLZ * 0.9, m + V(0., 0.062, z + 0.045), V(0.12, 0.014, 0.10));
 }
 
 /// Two poles, an old sack full of straw, and on his head the pot nobody cooks in any more. He has never complained.
