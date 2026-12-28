@@ -313,19 +313,25 @@ pub fn angaben() {
             "vorabschatten",
             "vorabkanten",
             "landweite",
+            "landecke",
             "seitentafel",
+            "strichton",
+            "strichart",
             "seitenmass",
         ] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
                     "landweite" => (Typ::FLOAT, 256f32.to_variant()),
+                    "landecke" => (Typ::VEC2, Vector2::new(-128., -128.).to_variant()),
                     "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                     "wind" | "windweg" | "seitenmass" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" | "seitentafel" => (Typ::SAMPLER2D, Variant::nil()),
+                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" | "seitentafel" | "strichton" | "strichart" => {
+                        (Typ::SAMPLER2D, Variant::nil())
+                    }
                     "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                     _ => (Typ::FLOAT, 0f32.to_variant()),
                 };
@@ -466,18 +472,18 @@ impl Licht {
     }
     /// From above the hills around the valley fill the whole picture: as long as the two upper corners hit the ground on this side of
     /// their far rim there is no sky to paint.
-    pub fn himmel(&mut self, kamera: &Gd<Camera3D>, halb: f32) {
+    pub fn himmel(&mut self, kamera: &Gd<Camera3D>, land: crate::karte::Gegend) {
         let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
         let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
         let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
         let breit = hoch * groesse.x / groesse.y.max(1.);
-        let land = [-1., 1.].iter().all(|s| {
+        let nur_land = [-1., 1.].iter().all(|s| {
             let v = b.col_b() * hoch + b.col_a() * (breit * s) - b.col_c();
             let weit = (o.y + 5.) / -v.y;
-            v.y < -0.01 && weit < kamera.get_far() - 20. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < halb + 307.
+            v.y < -0.01 && weit < kamera.get_far() - 20. && land.jenseits([o.x + v.x * weit, o.z + v.z * weit]) < 307.
         });
-        if self.kuppel.is_visible() == land {
-            self.kuppel.set_visible(!land);
+        if self.kuppel.is_visible() == nur_land {
+            self.kuppel.set_visible(!nur_land);
         }
         let wie = if self.immer { env::BgMode::COLOR } else { LEER };
         if self.luft.get_background() != wie {
@@ -647,8 +653,8 @@ impl Licht {
         luft.set_fog_light_color(farbe(dunstfarbe));
         luft.set_fog_sun_scatter(streut);
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
-        // Mist lies in the valley: whoever looks from above sees through it.
-        let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
+        // Mist and the grey of the rain lie in the valley: whoever looks from above sees through them.
+        let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5 + w.regen * 0.7);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
         // Beyond the height of a whole town it moves away with the look itself, however flat that falls.
         let darueber = (blick - HOCH).max(0.);

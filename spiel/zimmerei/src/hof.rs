@@ -80,7 +80,8 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
                 }
             });
         }
-        dach::Dach::neu(b, t, h, k).weit(0.55, 0.46).decke(w, if gross { Ziegel } else { Schindel }, if gross { ROT } else { farbe });
+        let (s, c) = if gross { w.deckung(Ziegel, ROT) } else { (Schindel, farbe) };
+        dach::Dach::neu(b, t, h, k).weit(0.55, 0.46).decke(w, s, c);
     }
     match art {
         Lager => {

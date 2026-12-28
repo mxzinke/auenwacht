@@ -423,7 +423,7 @@ impl Welt {
     fn waldsaum(&self, o: Ort, ab: f32) -> Ort {
         let baum = self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) > ab && self.bauten.iter().all(|h| abstand(h.ort, b.ort) > 9.));
         let b = baum.min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o))).map_or([o[0] + 30., o[1]], |b| b.ort);
-        self.karte.nah(b).map_or(b, crate::Land::ort)
+        self.karte.nah_ort(b).unwrap_or(b)
     }
     fn seewaerts(&self, von: Ort) -> Ort {
         let ring = (0..900).map(|i| [von[0] + (i as f32).sqrt() * 1.2 * (i as f32 * 2.399).sin(), von[1] + (i as f32).sqrt() * 1.2 * (i as f32 * 2.399).cos()]);
@@ -470,7 +470,7 @@ impl Welt {
                     let q = (noch / d).min(1.);
                     gut = [gut[0] + (o[0] - gut[0]) * q, gut[1] + (o[1] - gut[1]) * q];
                 }
-                (self.karte.nah(gut).map_or(gut, crate::Land::ort), 0., Bei::Boden)
+                (self.karte.nah_ort(gut).unwrap_or(gut), 0., Bei::Boden)
             }
             Platz::Rand(w) => {
                 let w = (ort[0] - PLATZ[0]).atan2(ort[1] - PLATZ[1]) + w;
@@ -542,7 +542,7 @@ impl Welt {
             Her::Hinten => {
                 let b = self.haus_nahe(ort).unwrap_or(&self.bauten[0]);
                 let o = b.welt([0., -b.art.plan().mass[1] / 2. - 1.4]);
-                self.karte.nah(o).map_or(o, crate::Land::ort)
+                self.karte.nah_ort(o).unwrap_or(o)
             }
             Her::Wald => self.waldsaum(ort, 20.),
             Her::Tiefe => PLATZ,

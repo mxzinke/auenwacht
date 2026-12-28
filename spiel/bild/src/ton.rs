@@ -601,7 +601,7 @@ impl Ton {
             // The market is opened and closed by a bell: whoever is at the rope of the tower rings it, that one sounds as it swings.
             // Else the church strikes, else the small one on the market, which stands there only as long as there is no bigger one.
             let turm = welt.glockenlaeuter().is_some();
-            let markt = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)).filter(|_| !turm);
+            let markt = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && matches!(self.stunde, 8 | 17)).filter(|_| !turm);
             if let Some(m) = markt {
                 let kirche = welt.kirche().filter(|b| b.fertig()).map(|b| (b.welt([0., 7.6]), 12., 1.));
                 if let Some((o, y, laut)) = kirche.or_else(|| (!welt.hat(Art::Glockenturm)).then(|| (m.welt([7.8, -7.6]), 3., 0.7))) {

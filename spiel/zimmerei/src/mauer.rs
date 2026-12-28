@@ -2,7 +2,7 @@
 //! and then bent into its place in the ring, so that neighbours meet without a gap.
 use super::*;
 use std::f32::consts::{PI, TAU};
-use turm::{BLAUHOLZ, DACHROT, GOLD, HONIG, Kopf, SAND, Turm, WERKSTEIN, quader, rundum, steinton};
+use turm::{DACHROT, GOLD, Kopf, SAND, Turm, WERKSTEIN, quader, rundum, steinton};
 
 mod beiwerk;
 mod bruch;
@@ -164,18 +164,25 @@ impl Wehrbau {
     }
     /// Everything of it. What moves is in `dreht`: of a gate the leaves left and right, their bolt, then the portcullis.
     pub fn baue(&self) -> Bau {
+        self.baue_dort(None)
+    }
+    /// The same with the stone and the roof of another landscape, by its number in the rules.
+    pub fn baue_dort(&self, strich: Option<u8>) -> Bau {
         let mass = match self.teil {
             Tor => [5., 2.4],
             Eckturm => [3.4, 3.4],
             _ => [self.laenge, 1.2],
         };
-        let mut bau = modell(mass, Los(self.saat.wrapping_mul(7919) + 5), |w, bau| match (self.teil, self.stufe) {
-            (Tor, 0) => holztor(w, bau, self),
-            (Tor, _) => steintor(w, bau, self),
-            (Eckturm, 0) => holzturm(w, bau, self),
-            (Eckturm, _) => steinturm(w, bau, self),
-            (_, 0) => palisade(w, bau, self),
-            _ => mauer(w, bau, self),
+        let mut bau = modell(mass, Los(self.saat.wrapping_mul(7919) + 5), |w, bau| {
+            w.sprich(strich);
+            match (self.teil, self.stufe) {
+                (Tor, 0) => holztor(w, bau, self),
+                (Tor, _) => steintor(w, bau, self),
+                (Eckturm, 0) => holzturm(w, bau, self),
+                (Eckturm, _) => steinturm(w, bau, self),
+                (_, 0) => palisade(w, bau, self),
+                _ => mauer(w, bau, self),
+            }
         });
         if self.teil != Eckturm {
             self.biege(&mut bau);
@@ -725,7 +732,7 @@ fn hurde(w: &mut Werk, b: &Wehrbau, n: usize, feld: f32) {
             }
             1 => {
                 for s in [1., -1.] {
-                    w.tafel(0.6, Putz, HONIG, m + Z * (0.03 * s), X * (s * feld * 0.5), Y * ((o - u) * 0.5));
+                    w.tafel(0.6, Putz, w.farben.putz, m + Z * (0.03 * s), X * (s * feld * 0.5), Y * ((o - u) * 0.5));
                 }
                 if w.nah {
                     w.balken(0.46, Balken, EICHE, V(x - feld * 0.42, u, vorn + 0.03), V(x + feld * 0.42, o, vorn + 0.03), 0.1, 0.08);
@@ -733,13 +740,14 @@ fn hurde(w: &mut Werk, b: &Wehrbau, n: usize, feld: f32) {
             }
             _ => {
                 let b = feld * 0.42;
-                w.kasten(0.94, Brett, BLAUHOLZ, V(x, o - 0.12, vorn + 0.24), X * b, V(0., -0.2, 0.2), V(0., 0.017, 0.017));
+                w.kasten(0.94, Brett, w.farben.laden, V(x, o - 0.12, vorn + 0.24), X * b, V(0., -0.2, 0.2), V(0., 0.017, 0.017));
             }
         }
     }
     let (vorn, hinten) = (vorn + 0.52, hinten - 0.42);
     let ueber = b.frei.map(|f| if f { 0.18 } else { 0. });
-    satteldach(w, -h - ueber[0], h + ueber[1], traufe + 0.06, vorn, hinten, 1.12, Ziegel, DACHROT, b.frei);
+    let (s, c) = w.deckung(Ziegel, DACHROT);
+    satteldach(w, -h - ueber[0], h + ueber[1], traufe + 0.06, vorn, hinten, 1.12, s, c, b.frei);
 }
 
 /// A round tower in a corner of the wall, no two alike in a village.
@@ -755,7 +763,8 @@ fn steinturm(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         Kopf::Zinnen => 5.75,
         _ => 5.05,
     } + 0.3 * (b.saat / 4 % 3) as f32;
-    let t = Turm { r: 1.62, h, kopf, dach: if kopf == Kopf::Zinnen { 2.1 } else { 2.7 + 0.25 * (b.saat / 3 % 3) as f32 }, stoff: Ziegel, farbe: DACHROT };
+    let (stoff, farbe) = w.deckung(Ziegel, DACHROT);
+    let t = Turm { r: 1.62, h, kopf, dach: if kopf == Kopf::Zinnen { 2.1 } else { 2.7 + 0.25 * (b.saat / 3 % 3) as f32 }, stoff, farbe };
     if b.tief > 0.8 {
         w.kranz(0.05, Bruchstein, SAND * 0.9, X * 0., &[(1.9, -b.tief), (1.9, -0.7)], if w.nah { 28 } else { 10 });
     }

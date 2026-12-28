@@ -8,7 +8,7 @@ fn main() {
         };
         if std::env::var_os("UFER").is_some() {
             let nah = |p: &Ort| abstand(*p, hof::PLATZ);
-            let mut v: Vec<Ort> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0. && nah(p) < 95.).collect();
+            let mut v: Vec<Ort> = (0..w.land.felder()).map(|f| w.land.ort(f)).filter(|p| w.land.y(*p) < 0. && nah(p) < 95.).collect();
             v.sort_by(|a, b| nah(a).total_cmp(&nah(b)));
             for p in v.iter().step_by(40).take(12) {
                 println!(

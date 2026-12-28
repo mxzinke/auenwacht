@@ -7,9 +7,8 @@ mod setzen;
 mod stand;
 #[cfg(test)]
 mod tests;
-use crate::land::{Land, N};
 use crate::strasse::{Decke, naechster};
-use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+use crate::{Land, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
 pub use geruest::{Geruest, LAGEN};
@@ -493,6 +492,9 @@ pub enum Nein {
     Luecke,
     /// A road meets a wall where there is no gate.
     Mauer,
+    /// Not enough weapons in the store, or nobody left who could carry them.
+    Waffen,
+    Leute,
 }
 /// What is in the way, where on the ground, and whose fault it is.
 #[derive(Clone, PartialEq, Debug)]
@@ -655,19 +657,22 @@ impl Welt {
 pub(crate) fn davor((p, v): (Ort, f32)) -> Ort {
     [p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()]
 }
-/// Rasterise a rotated rectangle. Compute the axes once per wall.
-pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
-    let (s, c) = dreh.sin_cos();
-    let [x, y] = mass.map(|l| l * 0.5 + rand);
-    let [u, v] = ort.map(|a| a + (N / 2) as f32 - 0.5);
-    let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(N)..((a + r).ceil() as usize + 1).min(N);
-    let spalten = bereich(u, x * c.abs() + y * s.abs());
-    for j in bereich(v, x * s.abs() + y * c.abs()) {
-        let dz = Land::ort(j * N)[1] - ort[1];
-        for i in spalten.clone() {
-            let dx = Land::ort(i)[0] - ort[0];
-            if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
-                felder[j * N + i] = true;
+impl crate::Raster {
+    /// Rasterise a rotated rectangle. Compute the axes once per wall.
+    pub(crate) fn wand(&self, felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
+        let n = self.n();
+        let (s, c) = dreh.sin_cos();
+        let [x, y] = mass.map(|l| l * 0.5 + rand);
+        let [u, v] = self.ab_ecke(ort).map(|a| a - 0.5);
+        let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(n)..((a + r).ceil() as usize + 1).min(n);
+        let spalten = bereich(u, x * c.abs() + y * s.abs());
+        for j in bereich(v, x * s.abs() + y * c.abs()) {
+            let dz = self.ort(j * n)[1] - ort[1];
+            for i in spalten.clone() {
+                let dx = self.ort(i)[0] - ort[0];
+                if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
+                    felder[j * n + i] = true;
+                }
             }
         }
     }

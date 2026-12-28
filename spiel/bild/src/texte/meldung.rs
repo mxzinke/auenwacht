@@ -62,6 +62,8 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Strasse => "Trockene Füße",
         Grund::Schoen => "Unser Dorf kann sich sehen lassen",
         Grund::Allein => "Vom Herrn hört man nichts",
+        Grund::Steuer => "Die Steuer ist zu hoch",
+        Grund::Milde => "Die Steuer ist niedrig",
     }
 }
 /// What a guest whispers over the mug.
@@ -216,6 +218,20 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 K::Friede => gut("knopf", "fest", format!("Du hast Frieden mit {} geschlossen. Heute Abend wird gefeiert.", h.name())),
             }
         }
+        Was::Herrschaft(_, name, k) => {
+            use regeln::herrschaft::Kunde as K;
+            match k {
+                K::Feindlich => schlecht("knopf", "wache", format!("Vor {name} wird gekämpft.")),
+                K::Geschlagen => gut("knopf", "wache", format!("Die Leute von {name} fliehen in ihre Burg.")),
+                K::Gewichen => schlecht("knopf", "wache", "Eine deiner Rotten flieht.".into()),
+                K::InSicht => gut("knopf", "wache", format!("Deine Leute liegen vor {name} im Gras.")),
+                K::Bemerkt => schlecht("knopf", "wache", format!("{name} hat deine Leute gesehen.")),
+                K::Verfolgt => schlecht("knopf", "wache", format!("Die Leute von {name} setzen deinen nach.")),
+                K::Heimgekehrt(0) => schlecht("knopf", "wache", format!("Deine Leute sind ohne Beute aus {name} zurück.")),
+                K::Heimgekehrt(n) => gut("knopf", "taler", format!("Deine Leute sind aus {name} zurück. Die Beute ist {n} Taler wert.")),
+                K::Ziel(z) => gut("knopf", "fest", format!("Du hast ein großes Ziel erreicht: {}.", z.name())),
+            }
+        }
         Was::Sieg(_) => gut("knopf", "wache", "Der Angriff der Räuber ist vorbei.".into()),
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} ist verwundet.")),
         Was::Truhe(n) => schlecht("ware", "taler", format!("Aus der Truhe wurden {n} Taler geraubt.")),
@@ -251,6 +267,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 _ => gut("gesicht", "kalb", format!("Ein Kalb ist geboren. Der Vater ist {n}.")),
             }
         }
+        Was::Abgabe(t) => gut("ware", "taler", format!("Die Steuer ist eingesammelt. In deiner Truhe {} {t} Taler mehr.", if *t == 1 { "ist" } else { "sind" })),
+        Was::Beutelraub(n, t) => schlecht("knopf", "dieb", format!("Räuber haben {n} beim Einsammeln überfallen und {t} Taler Steuer mitgenommen.")),
         Was::Standgeld(t) => gut("knopf", "markt", format!("Der Markt bringt dir {t} Taler Standgeld ein.")),
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} zahlt {t} Taler für die Übernachtung.")),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), haus(&format!("{{Der}} kostet {} Taler. Mindestens die Hälfte hast du schon.", a.taler()), *a)),

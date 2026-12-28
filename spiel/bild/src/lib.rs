@@ -87,6 +87,7 @@ mod tuer;
 mod umzug;
 mod vorgriff;
 mod vorhang;
+mod wappen;
 mod wehr;
 mod wendelin;
 mod winterzeichen;
@@ -165,6 +166,20 @@ impl Teile {
     fn ruht(&self) -> bool {
         self.natur.ruht() && self.haeuser.ruht(self.natur.wetter().schnee > 0.)
     }
+}
+/// A land nobody has played yet, with a village on it or only with the first camp, and either the valley of old or a whole wide land.
+fn frisches_land(saat: u64, gruendung: bool, gross: bool) -> Welt {
+    let wie = regeln::gruendung::Aufbruch::vorschlag(saat);
+    let mut w = match (gruendung, gross) {
+        (true, true) => Welt::gross_gegruendet(saat, &wie),
+        (true, false) => Welt::gegruendet(saat, &wie),
+        (false, true) => Welt::gross(saat),
+        (false, false) => Welt::neu(saat),
+    };
+    if gross {
+        w.sitze_beziehen(false);
+    }
+    w
 }
 #[derive(GodotClass)]
 #[class(base=Node3D)]
@@ -505,8 +520,9 @@ impl INode3D for Spiel {
         drop(_p2);
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
-            // --gruendung: begins as a new game does, with the camp.
-            *self.welt = if args.iter().any(|a| a == "--gruendung") { Welt::gegruendet(s, &regeln::gruendung::Aufbruch::vorschlag(s)) } else { Welt::neu(s) };
+            // --gruendung: begins as a new game does, with the camp. --gross: on a whole wide land.
+            let mit = |was: &str| args.iter().any(|a| a == was);
+            *self.welt = frisches_land(s, mit("--gruendung"), mit("--gross"));
             // The three valleys to choose from are then the same every time as well.
             self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
@@ -647,6 +663,7 @@ impl INode3D for Spiel {
         vorgriff::ruhe();
         formen::speicher_lassen();
         formen::vergiss();
+        wappen::vergiss();
         haeuser::vergiss();
         leute::vergiss();
         tiere::vergiss();

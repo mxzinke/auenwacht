@@ -7,6 +7,7 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
         (v.id, v.stand as u8, v.punkte, (0..3).map(|k| welt.wahl_moeglich(k)).collect::<Vec<_>>()).hash(h);
     }
     welt.meister_wartet().for_each(|x| (x.mensch, x.art as u8).hash(h));
+    rat::griffe(welt).hash(h);
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
     let wachen = || welt.dorf().filter(|m| welt.ist_wache(m));
@@ -88,6 +89,7 @@ impl Werk {
                 }
             }
             (Rolle::Fremder, _) => "Nicht von hier",
+            (Rolle::Nachbar(h), _) => welt.herrschaft(h).map_or("Nicht von hier", |h| h.name.as_str()),
         };
         z.add_child(&self.text(wort, 18, false));
         // Mood works: whoever is content gets more done.
@@ -225,7 +227,7 @@ impl Werk {
                 return Some(t);
             }
         }
-        match self.nachwort(welt, m) {
+        match self.nachwort(welt, m).or_else(|| self.griffwort(welt, id)) {
             Some(z) => t.add_child(&z),
             None => t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.)),
         }
@@ -265,6 +267,22 @@ impl Werk {
             t.add_child(&z);
         }
         Some(t)
+    }
+    /// Something worth doing right now, and the button that does it.
+    fn griffwort(&self, welt: &Welt, id: u32) -> Option<Gd<PanelContainer>> {
+        let h = rat::griffe(welt).into_iter().find(|h| h.wer == id)?;
+        let (wort, knopf) = texte::handgriff(welt, &h);
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut t = self.stapel(8);
+        t.add_child(&self.satz(&wort, 17, 262.));
+        let mut z = self.zeile(8);
+        z.add_child(&self.wortknopf(knopf, 186., Wunsch::Tu(h.befehl())));
+        for (ordner, name) in rat::griffzeichen(welt, &h) {
+            z.add_child(&self.bild(bild(ordner, &name), 32., ""));
+        }
+        t.add_child(&z);
+        r.add_child(&t);
+        Some(r)
     }
     /// What came of it, right where one has just decided.
     fn nachwort(&self, welt: &Welt, m: &regeln::leute::Mensch) -> Option<Gd<PanelContainer>> {

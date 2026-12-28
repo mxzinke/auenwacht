@@ -73,6 +73,23 @@ pub struct Werk {
     pub loecher: Vec<Loch>,
     /// What stands on feet of its own before the wall, mesh by mesh: it does not give way when a roof has to.
     pub steht: Vec<(usize, std::ops::Range<usize>)>,
+    pub farben: Farben,
+    /// Built by people from another landscape, in their way.
+    pub mundart: Option<&'static mundart::Mundart>,
+}
+/// What the masons, painters and tilers of a lord have at hand.
+#[derive(Clone, Copy)]
+pub struct Farben {
+    /// The tone of the quarry, on everything that is stone.
+    pub stein: V,
+    pub laden: V,
+    pub putz: V,
+    pub dach: (Stoff, V),
+    /// Boards in a gable.
+    pub giebel: V,
+}
+impl Farben {
+    pub const UNSERE: Farben = Farben { stein: V(1., 1., 1.), laden: turm::BLAUHOLZ, putz: turm::HONIG, dach: (Ziegel, ROT), giebel: fachwerk::GIEBEL };
 }
 /// An arched opening: the frame it was built in, the middle of its sill, half its width and the height of its straight part.
 #[derive(Clone, Copy)]
@@ -85,6 +102,18 @@ pub struct Loch {
     eigen: bool,
 }
 impl Werk {
+    pub fn neu(nah: bool, los: Los) -> Self {
+        Self { netze: vec![], nah, los, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![], farben: Farben::UNSERE, mundart: None }
+    }
+    /// From here on everything is built as in this landscape.
+    pub fn sprich(&mut self, strich: Option<u8>) {
+        self.mundart = strich.map(mundart::Mundart::von);
+        self.farben = self.mundart.map_or(self.farben, |m| m.farben());
+    }
+    /// What lies on a roof that has these tiles with us.
+    pub fn deckung(&self, s: Stoff, c: V) -> (Stoff, V) {
+        self.mundart.map_or((s, c), |m| m.hart())
+    }
     pub fn eigen(&mut self, bauen: impl FnOnce(&mut Werk)) {
         let vorher: Vec<_> = self.netze.iter().map(|n| n.ort.len()).collect();
         let loecher = self.loecher.len();
@@ -185,6 +214,7 @@ impl Werk {
             self.netze.push(Netz { stoff: s, ort: vec![], normale: vec![], uv: vec![], farbe: vec![], folge: vec![], index: vec![] });
             self.netze.len() - 1
         });
+        let c = if matches!(s, Bruchstein | Erde) { V(c.0 * self.farben.stein.0, c.1 * self.farben.stein.1, c.2 * self.farben.stein.2) } else { c };
         let n = &mut self.netze[i];
         let start = n.ort.len() as u32;
         let u = (p[1] - p[0]).eins();
@@ -403,7 +433,7 @@ pub fn kreis(a: f32) -> V {
 impl Werk {
     pub fn dreh(&self, bau: &mut Bau, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         if self.nah {
-            let mut rad = Werk { netze: vec![], los: self.los, nah: true, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+            let mut rad = Werk { farben: self.farben, ..Werk::neu(true, self.los) };
             bauen(&mut rad);
             bau.dreht.push(Dreh { netz: rad.netze, ort: ort.ort(), achse: achse.ort() });
         }

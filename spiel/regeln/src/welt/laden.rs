@@ -1,7 +1,6 @@
 //! Saving, loading, and what older saves need.
 use super::Welt;
 use crate::bauen::Art::*;
-use crate::land::Land;
 use crate::leute::{Haltung, Rolle, Tun, Wirkung};
 use crate::{Ort, abstand};
 
@@ -29,8 +28,8 @@ impl Welt {
                 }
             }
         }
-        for f in 0..crate::land::N * crate::land::N {
-            let o = Land::ort(f);
+        for f in 0..self.land.felder() {
+            let o = self.land.ort(f);
             let r = abstand(o, mitte);
             if r < 5.5 {
                 self.land.tritt(o, 0.75 * (1. - r / 6.5));
@@ -135,6 +134,7 @@ impl Welt {
             w.kapelle_setzen();
             w.nach_dem_laden();
         }
+        w.alte_beutel();
         Ok(w)
     }
     /// A piece begun before there were three heats, at a place where the anvil stands by now: the smith steps to where he works today and turns to the anvil.

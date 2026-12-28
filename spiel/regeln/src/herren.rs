@@ -288,7 +288,7 @@ impl Welt {
             let w = self.zufall.zwischen(0., 6.28);
             let neben = [a.ort[0] + 1.9 * w.sin(), a.ort[1] + 1.9 * w.cos()];
             if abstand(m.ort, a.ort) > 3. {
-                p.push_back(Tun::Geh(self.karte.nah(neben).map_or(neben, crate::Land::ort)));
+                p.push_back(Tun::Geh(self.karte.nah_ort(neben).unwrap_or(neben)));
             }
             p.extend([Tun::Schau(a.ort), tu(Haltung::Heben, 8.)]);
             return true;

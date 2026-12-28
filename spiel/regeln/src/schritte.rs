@@ -139,7 +139,8 @@ impl Welt {
         if x.wer == Rolle::Wanderer {
             return self.wanderer(leer);
         }
-        let (a, z) = self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los)?;
+        let schuldner = if x.frage == Some(crate::klein::Frage::Steuer) { Some((self.schuldner()?.id, None)) } else { None };
+        let (a, z) = schuldner.or_else(|| self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los))?;
         let (ort, _) = self.wohin(a, z, self.wer(z.unwrap_or(a))?.ort, x.wo)?;
         // Nobody walks half an hour to say one sentence.
         if abstand(ort, self.wer(a)?.ort) > 90. {
@@ -250,7 +251,7 @@ impl Welt {
                 let b = baum.min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))?.ort;
                 let d = abstand(b, m.ort).max(0.1);
                 let o = [b[0] + (m.ort[0] - b[0]) / d * 1.7, b[1] + (m.ort[1] - b[1]) / d * 1.7];
-                (self.karte.nah(o).map(crate::Land::ort)?, b)
+                (self.karte.nah_ort(o)?, b)
             }
             Wo::Ufer => {
                 // The landing stage of whoever fishes, else the next wet spot.

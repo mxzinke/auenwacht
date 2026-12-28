@@ -1,6 +1,6 @@
 //! The roads as the ground shows them: how far each spot lies inside of paving, gravel or a dug bed, and the kerbstones along the edge.
 use crate::{
-    karte::{Fein, Raster, Seiten, feld},
+    karte::{Fein, Gegend, Raster, Seiten},
     netz::Netz,
     stoff,
     wald::satz,
@@ -73,13 +73,14 @@ impl Lage {
                 l.decks.push((b.von, b.nach, breit));
             }
         }
+        l.offen.extend(w.land.orte.engen.iter().filter_map(|e| e.bruecke(&w.land).map(|b| (b.von, b.nach, e.breite))));
         l.maerkte = w.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, b.dreh)).collect();
         l.gaerten = w.bauten.iter().filter(|b| b.hat_garten()).map(|b| (b.garten([0., 0.]), b.dreh)).collect();
         l
     }
 }
 /// The fields where masons are at work: the grass goes with the first sand.
-pub fn frisch(w: &Welt, n: usize) -> Vec<usize> {
+pub fn frisch(w: &Welt, g: Gegend) -> Vec<usize> {
     let mut aus = vec![];
     for b in w.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt > 0. && !b.abriss) {
         let ganz = laenge(&b.zug);
@@ -87,7 +88,7 @@ pub fn frisch(w: &Welt, n: usize) -> Vec<usize> {
         let r = b.decke.breite() / 2.;
         for p in gleichmaessig(&teil(&b.zug, 0., bis), 0.7) {
             for (x, z) in [(0., 0.), (r, 0.), (-r, 0.), (0., r), (0., -r)] {
-                aus.extend(feld(n, [p[0] + x, p[1] + z]));
+                aus.extend(g.feld([p[0] + x, p[1] + z]));
             }
         }
     }
@@ -106,9 +107,9 @@ fn kasten<T: Copy + PartialEq>(r: &mut Raster<T>, a: Ort, b: Ort, weit: f32, mut
     r.kasten(von, bis, |o, p| f(p, o));
 }
 /// Metres inside of the nearest road, negative outside. Where roads meet, the corners between them fill up.
-fn tiefe(n: usize, zuege: &[Zug]) -> Raster<[f32; 2]> {
+fn tiefe(g: Gegend, zuege: &[Zug]) -> Raster<[f32; 2]> {
     // All of them so far, and the one that is just being laid.
-    let mut r = Raster::neu(n, [-9f32; 2]);
+    let mut r = Raster::neu(g, [-9f32; 2]);
     for (z, breit) in zuege {
         for p in z.windows(2) {
             kasten(&mut r, p[0], p[1], breit / 2. + SPANNE / 2., |t, o| t[1] = t[1].max(breit / 2. - linie(o, p[0], p[1])));
@@ -125,13 +126,13 @@ fn tiefe(n: usize, zuege: &[Zug]) -> Raster<[f32; 2]> {
     }
     r
 }
-fn karte(n: usize, l: &Lage) -> Raster<[u8; 4]> {
-    let mut aus = Raster::neu(n, [0u8; 4]);
+fn karte(g: Gegend, l: &Lage) -> Raster<[u8; 4]> {
+    let mut aus = Raster::neu(g, [0u8; 4]);
     for (k, zuege) in [&l.pflaster, &l.kies, &l.bett].into_iter().enumerate() {
         if zuege.is_empty() {
             continue;
         }
-        aus.mit(&tiefe(n, zuege), |p, [d, _]| p[k] = ((0.5 + d / SPANNE) * 255.) as u8);
+        aus.mit(&tiefe(g, zuege), |p, [d, _]| p[k] = ((0.5 + d / SPANNE) * 255.) as u8);
     }
     for &(a, b, breit) in &l.offen {
         kasten(&mut aus, a, b, breit, |p, o| {
@@ -216,8 +217,8 @@ fn randsteine(l: &Lage, karte: &Raster<[u8; 4]>) -> Vec<Randstein> {
 }
 /// Behind a kerb the paving is over. The map falls off there, and the ground shader cuts the flagstones along the kerb;
 /// everywhere else the last of them lie as they please.
-fn schneide(n: usize, karte: &mut Raster<[u8; 4]>, steine: &[Randstein]) {
-    let mut ab = Raster::neu(n, 0f32);
+fn schneide(g: Gegend, karte: &mut Raster<[u8; 4]>, steine: &[Randstein]) {
+    let mut ab = Raster::neu(g, 0f32);
     for s in steine {
         let h = s.lang / 2. + 0.06;
         kasten(&mut ab, s.ort, s.ort, 1.1, |a, o| {
@@ -232,7 +233,7 @@ fn schneide(n: usize, karte: &mut Raster<[u8; 4]>, steine: &[Randstein]) {
     karte.mit(&ab, |p, a| p[0] = p[0].saturating_sub((a / SPANNE * 255.) as u8));
 }
 /// What was swept off the paving: low banks of snow along both edges, with gaps where people come and go.
-fn schneewall(m: usize, l: &Lage, w: &Welt) -> Netz {
+fn schneewall(g: Gegend, l: &Lage, w: &Welt) -> Netz {
     const SCHRITT: f32 = 0.3;
     let mut n = Netz::default();
     // Metres to the edge of the nearest road, negative on it.
@@ -242,7 +243,7 @@ fn schneewall(m: usize, l: &Lage, w: &Welt) -> Netz {
     };
     let darf = |o: Ort, r: Ort| {
         // A pace further out: the fields along the road all count as trodden.
-        let begangen = feld(m, [o[0] + r[0] * 0.9, o[1] + r[1] * 0.9]).is_none_or(|i| w.land.pfad[i] > 0.5);
+        let begangen = g.feld([o[0] + r[0] * 0.9, o[1] + r[1] * 0.9]).is_none_or(|i| w.land.pfad[i] > 0.5);
         !begangen
             && vom_rand(o) > 0.2
             && !auf_dem_markt(l, o)
@@ -315,7 +316,7 @@ fn stein() -> Netz {
 /// The map, and the kerbstones along it.
 type Gemalt = (Raster<[u8; 4]>, Vec<Randstein>);
 pub struct Strassen {
-    n: usize,
+    gegend: Gegend,
     lage: Lage,
     zeichner: Option<mpsc::Receiver<Gemalt>>,
     offen: Option<Lage>,
@@ -325,12 +326,12 @@ pub struct Strassen {
     wall: Gd<MeshInstance3D>,
 }
 impl Strassen {
-    pub fn neu(eltern: &mut Gd<Node3D>, n: usize) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, gegend: Gegend) -> Self {
         let mut wall = MeshInstance3D::new_alloc();
         wall.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         eltern.add_child(&wall);
         let stein = stein().fertig(&stoff("randstein", &["gestein"]));
-        Self { n, lage: Lage::default(), zeichner: None, offen: None, eltern: eltern.clone(), stein, steine: BTreeMap::new(), wall }
+        Self { gegend, lage: Lage::default(), zeichner: None, offen: None, eltern: eltern.clone(), stein, steine: BTreeMap::new(), wall }
     }
     pub fn verschneit(&mut self, schnee: f32) {
         self.wall.set_visible(schnee > 0.3);
@@ -353,11 +354,11 @@ impl Strassen {
             return;
         }
         let Some(l) = self.offen.take() else { return };
-        let n = self.n;
+        let g = self.gegend;
         let male = move || {
-            let mut k = karte(n, &l);
+            let mut k = karte(g, &l);
             let s = randsteine(&l, &k);
-            schneide(n, &mut k, &s);
+            schneide(g, &mut k, &s);
             (k, s)
         };
         if sofort {
@@ -372,7 +373,7 @@ impl Strassen {
     fn lege(&mut self, w: &Welt, seiten: &mut Seiten, karte: &Raster<[u8; 4]>, steine: &[Randstein]) {
         seiten.lege(Fein::Strassen, karte);
         let mut kacheln: BTreeMap<_, Vec<_>> = self.steine.keys().map(|k| (*k, vec![])).collect();
-        let wall = schneewall(self.n, &self.lage, w);
+        let wall = schneewall(self.gegend, &self.lage, w);
         if wall.leer() {
             self.wall.set_mesh(godot::obj::Gd::null_arg());
         } else {
@@ -406,7 +407,7 @@ mod tests {
     #[test]
     fn kreuzungen_sind_rund() {
         let l = Lage { pflaster: vec![(vec![[-20., 0.], [20., 0.]], 3.), (vec![[0., -20.], [0., 20.]], 3.)], ..Lage::default() };
-        let k = karte(256, &l);
+        let k = karte(Gegend::TAL, &l);
         assert!((wert(&k, 0, [10., 0.]) - 1.5).abs() < 0.2);
         assert!((wert(&k, 0, [10., 2.5]) + 1.).abs() < 0.2);
         // The inner corner is filled, a spot a little further out is meadow.
@@ -419,7 +420,7 @@ mod tests {
     #[test]
     fn unter_der_bruecke_liegt_kein_pflaster() {
         let l = Lage { pflaster: vec![(vec![[-20., 0.], [20., 0.]], 3.)], offen: vec![([-3., 0.], [3., 0.], 3.)], decks: vec![([-3., 0.], [3., 0.], 3.)], ..Lage::default() };
-        let k = karte(256, &l);
+        let k = karte(Gegend::TAL, &l);
         assert!(wert(&k, 0, [0., 0.]) < 0. && wert(&k, 0, [5., 0.]) > 1.);
         assert_eq!(k.bei([0., 0.])[3], 255);
     }

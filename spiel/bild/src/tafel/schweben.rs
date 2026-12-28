@@ -26,13 +26,14 @@ pub enum Hand {
 pub(super) fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
     let ringsum = |r: f32, was: &dyn Fn(Ort) -> bool| was(o) || (0..12).any(|k| was([o[0] + r * (k as f32 * 0.5236).sin(), o[1] + r * (k as f32 * 0.5236).cos()]));
     let baeume = |r: f32| welt.land.baeume.iter().filter(move |b| b.gefaellt.is_none() && regeln::abstand(b.ort, o) < r);
+    let gegend = Gegend::von(&welt.land);
     if welt.land.trampelpfad(o) {
         return (("knopf", "schuh".into()), "Trampelpfad".into(), true);
     }
-    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
+    if gegend.feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
         return (("bau", "weg".into()), "Weg".into(), true);
     }
-    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
+    if gegend.feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
         return (("knopf", "schuh".into()), "Platz".into(), false);
     }
     if ringsum(1.5, &|p| welt.land.ist_fels(p)) {

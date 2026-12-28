@@ -216,12 +216,9 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
         66 => Befehl::Ausbau,
         67 => Befehl::MauerWeg,
         68 => Befehl::Burg,
-        69..=72 => Befehl::Kerbe(ware(z), if z.zahl() < 0.3 { None } else { Some(z.unter(60) as u16) }),
-        73..=75 => {
-            let h = w.haendler.get(z.unter(w.haendler.len().max(1)))?;
-            Befehl::Kaufe { haendler: h.id, ware: h.wagen.paare().nth(z.unter(5)).map_or(ware(z), |x| x.0), menge: 1 + z.unter(9) as u16 }
-        }
-        76 => Befehl::Bestelle(ware(z), z.unter(20) as u16),
+        69..=72 => Befehl::Sperre(ware(z), z.zahl() < 0.3),
+        73..=75 => Befehl::Steuersatz(z.unter(56) as u8),
+        76 => Befehl::Ruecklage(z.unter(120) as i32 - 10),
         77..=78 => Befehl::Gebiet(z.unter(w.land.gebiete.len())),
         79..=81 => Befehl::Entscheide(z.unter(4) as u8),
         82..=83 => {
@@ -268,7 +265,7 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
         },
         95 => match z.unter(6) {
             0 => Befehl::Kirchweih,
-            1 => Befehl::Billig(ware(z), z.zahl() < 0.7),
+            1 => Befehl::Sperre(ware(z), z.zahl() < 0.7),
             _ if w.kirche().is_none() => {
                 let p = w.kirchenplaetze();
                 let &(ort, dreh) = p.get(z.unter(p.len().max(1)))?;

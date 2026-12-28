@@ -16,11 +16,13 @@ mod fahne;
 mod fest;
 mod festzeit;
 pub mod fischerei;
+pub mod fremdburg;
 pub mod gasthof;
 mod gewerbe;
 pub mod glockenturm;
 mod grab;
 mod haus;
+pub mod heraldik;
 mod heu;
 mod hof;
 mod innenhof;
@@ -32,6 +34,7 @@ mod land;
 mod markt;
 mod mauer;
 mod muehle;
+pub mod mundart;
 mod platz;
 mod reet;
 mod scheite;
@@ -64,6 +67,7 @@ pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
 pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
+pub use fremdburg::{Burgplan, Fremdburg, Gemuet};
 pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
 pub use grab::{aushub, grabgabe, grabhuegel, grabspaten, grube};
 pub use heu::DAMPF as MISTDAMPF;
@@ -234,6 +238,16 @@ pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
     modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
 }
 
+/// A mast of its own with the arms of another lord, and the same as a long cloth on a board: `fahne` and `behang` are layers of the painted cloths.
+pub fn fahnenmast(hoch: f32, fahne: u8, behang: u8) -> Bau {
+    modell([1., 1.], Los(5), |w, _| {
+        fahne::mast(w, hoch, fahne);
+        w.brett(0.5, HOLZ, V(-0.6, 0., 0.09), V(-0.6, 2.9, 0.09), 0.1);
+        w.brett(0.5, HOLZ, V(0.6, 0., 0.09), V(0.6, 2.9, 0.09), 0.1);
+        fahne::langbanner_von(w, V(0., 2.8, 0.12), 0.8, 1.9, behang);
+    })
+}
+
 /// The scaffolds round the towers that grow towards this stage, on their own.
 pub fn burg_geruest(stufe: u8) -> Bau {
     modell([26., 26.], Los(77), |w, _| burg::geruest(w, stufe.min(4)))
@@ -245,10 +259,18 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 /// A field or a meadow without the stretches of fence that are set in `ohne`, counted front, back, left, right.
 /// Where two of them touch one fence is enough.
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
+    baue_so(art, saat, ohne, None)
+}
+/// A house as they build it in another landscape, by its number in the rules.
+pub fn baue_dort(art: Art, saat: u64, strich: u8) -> Bau {
+    baue_so(art, saat, 0, Some(strich))
+}
+fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = mass(art, &mut zufall);
     modell([b, t], zufall, |w, bau| {
         bau.ohne = ohne;
+        w.sprich(strich);
         if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
         {
             platz::sockel(w, art, b, t);
@@ -383,7 +405,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+        let mut w = Werk::neu(nah, zufall);
         bauen(&mut w, &mut bau);
         w.oeffnen();
         bau.blatt = w.blaetter.first().copied();

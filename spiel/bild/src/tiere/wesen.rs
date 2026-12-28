@@ -83,8 +83,7 @@ impl Tiere {
                     Sorte::Kraehe => 34.,
                     _ => 1.6,
                 };
-                let rand = landschaft::karte::weite(&welt.land) as f32 / 2. - 16.;
-                t.ziel = Some([(t.ort[0] + r * w.sin()).clamp(-rand, rand), (t.ort[1] + r * w.cos()).clamp(-rand, rand)]);
+                t.ziel = Some(welt.land.raster.klemme([t.ort[0] + r * w.sin(), t.ort[1] + r * w.cos()], 16.));
                 t.hunger.platz = None;
                 t.hunger.weg.clear();
                 t.eilig = true;

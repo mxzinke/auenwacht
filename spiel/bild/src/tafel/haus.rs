@@ -399,11 +399,11 @@ impl Werk {
         if b.art == Art::Marktplatz {
             let mut z = self.zeile(8);
             let heute = welt.tag() + (welt.stunde() >= 7. && welt.haendler.is_empty()) as u32;
-            if let Some(tag) = (heute..heute + 5).find(|t| t % 4 == 3) {
+            if let Some(tag) = (heute..heute + 2 * regeln::markt::SPANNE).find(|&t| welt.haendlertag(t)) {
                 for g in welt.gaeste(tag) {
                     z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(g)), 50., false, g.name(), Wunsch::Blatt(Some(Blatt::Markt))));
                 }
-                z.add_child(&self.zahl(&texte::in_tagen(tag - welt.tag()), 19, false, "Dann ist Markttag"));
+                z.add_child(&self.zahl(&texte::in_tagen(tag - welt.tag()), 19, false, "Dann kommt der nächste Händler"));
             }
             z.add_child(&self.luft());
             z.add_child(&self.knopf(bild("knopf", "markt"), 48., !welt.haendler.is_empty(), "Kaufen, verkaufen, bestellen", Wunsch::Blatt(Some(Blatt::Markt))));

@@ -204,7 +204,7 @@ impl Welt {
                             || self.bauten.iter().any(|h| h.drin(o, 4.))
                             || self.land.am_bach(o, 0.9)
                             || self.geweiht(o, 3.);
-                        (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
+                        (!eng && self.karte.frei(o) && self.land.pfad[self.land.feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
                     })
                 });
                 let Some((ort, [vx, vz])) = ort else { return false };

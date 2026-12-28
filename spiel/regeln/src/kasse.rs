@@ -21,10 +21,16 @@ pub enum Posten {
     Bauen,
     Sold,
     Burg,
+    /// The tax from the doors, and the lord's part of every trade.
+    Zehnt,
+    Markt,
+    /// Bread and wood the village could not pay for itself.
+    Hilfe,
 }
-pub const POSTEN: usize = 7;
+pub const POSTEN: usize = 10;
 impl Posten {
-    pub const ALLE: [Posten; POSTEN] = [Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg];
+    pub const ALLE: [Posten; POSTEN] =
+        [Posten::Zehnt, Posten::Markt, Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg, Posten::Hilfe];
 }
 /// Thalers a guard gets on each pay day, for the four days since the last. In the first year guards and masons do it for half, among friends.
 pub const SOLD: i32 = 14;
@@ -50,6 +56,7 @@ pub struct Kasse {
     pub ab: u32,
     /// In and out, day by day, today last.
     #[serde(default)]
+    #[serde(deserialize_with = "tage")]
     tage: VecDeque<[i32; POSTEN]>,
     #[serde(default)]
     tag: u32,
@@ -70,9 +77,23 @@ pub struct Kasse {
     #[serde(default)]
     pub truhe: bool,
 }
+/// A page from before there was a tax has fewer columns.
+fn tage<'de, D: serde::Deserializer<'de>>(d: D) -> Result<VecDeque<[i32; POSTEN]>, D::Error> {
+    let zeile = |v: Vec<i32>| {
+        let mut r = [0; POSTEN];
+        r.iter_mut().zip(v).for_each(|(a, b)| *a = b);
+        r
+    };
+    Ok(Vec::<Vec<i32>>::deserialize(d)?.into_iter().map(zeile).collect())
+}
 impl Welt {
-    /// The only way in or out of the purse.
+    /// The only way in or out of the chest for thalers that come from outside or go there.
     pub(crate) fn bucht(&mut self, was: Posten, n: i32) {
+        self.fremdes_geld(n * crate::steuer::PFENNIG);
+        self.bucht_innen(was, n);
+    }
+    /// The same where they stay in the valley: the other hand is one of ours.
+    pub(crate) fn bucht_innen(&mut self, was: Posten, n: i32) {
         if n == 0 {
             return;
         }
@@ -256,7 +277,8 @@ impl Welt {
         m.sold = tag;
         let n = self.lohn_von(m, self.tag());
         if self.taler >= n {
-            self.bucht(Posten::Sold, -n);
+            self.bucht_innen(Posten::Sold, -n);
+            self.in_den_beutel(m.haushalt, n);
             m.offen = 0;
             if self.kasse.geht.is_some_and(|g| g.0 == m.id) {
                 self.kasse.geht = None;
@@ -282,7 +304,8 @@ impl Welt {
         };
         let n = self.lohn_am(self.tag()) * self.leute[i].offen.min(GEDENKT + 1) as i32;
         if self.taler >= n {
-            self.bucht(Posten::Sold, -n);
+            self.bucht_innen(Posten::Sold, -n);
+            self.in_den_beutel(self.leute[i].haushalt, n);
             self.leute[i].offen = 0;
             self.kasse.geht = None;
             return;
