@@ -130,6 +130,14 @@ impl Welt {
         }
         s
     }
+    /// What came and went yesterday, from midnight to midnight. None if nothing did.
+    pub fn kasse_gestern(&self) -> Option<[i32; POSTEN]> {
+        let k = &self.kasse;
+        // In the first minutes of a day the last page is still that of yesterday.
+        let zurueck = (k.tag + 1).checked_sub(self.tag())? as usize;
+        let i = k.tage.len().checked_sub(1 + zurueck)?;
+        k.tage.get(i).copied().filter(|t| t.iter().any(|n| *n != 0))
+    }
     /// Thalers that go on the next pay day, whatever happens: guards, and castle with walls.
     pub fn sold_gesamt(&self) -> i32 {
         let t = self.tag() + self.zahltag_in();
