@@ -12,7 +12,7 @@ from dieb import DIEB, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
 from helfen import HELFEN, HELFEN_EINMAL, helfen
 from kampf import KAMPF, aufrappeln, gefecht, sturz
-from ramme import RAMME, rammen
+from ramme import RAMME, RAMME_EINMAL, rammen
 
 NEU = {
     **ALLTAG,
@@ -86,13 +86,18 @@ AUCH_KIND = {
     "tanzen_2",
     "reigen",
     "reigen_steht",
+    "reden",
     "reden_2",
+    "lachen",
+    "zeigen",
+    "suchen",
+    "frieren",
     "stehen_2",
     "huepfen",
     "fangen",
     "abschlagen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | {
+EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | RAMME_EINMAL | {
     "verbeugen",
     "neigen",
     "knicks",
