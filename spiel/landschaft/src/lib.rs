@@ -293,6 +293,7 @@ fn stoff(name: &str, bilder: &[&str]) -> Gd<ShaderMaterial> {
 pub enum Bewuchs {
     Baum(usize, bool),
     Duerr,
+    Stumpf,
     Busch,
     Fels,
 }

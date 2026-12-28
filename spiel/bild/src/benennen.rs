@@ -191,6 +191,7 @@ impl Strahl {
                 let hoch = if art == 4 { 0.41 } else { 0.32 };
                 self.rund(p + Vector3::UP * h * (1. - hoch), Vector3::new(breit, h * hoch, breit), name);
             }
+            Stumpf => self.ding(Transform3D::new(Basis::IDENTITY, p), [2. * breit, h, 2. * breit], || wort("Baumstumpf", "stamm")),
             Duerr => self.rund(p + Vector3::UP * h * 0.5, Vector3::new(0.3, h * 0.5, 0.3), || wort("Dürrer Baum", "stamm")),
             Busch | Fels => {
                 self.rund(p + Vector3::UP * h * 0.35, Vector3::new(breit, h * 0.65, breit), || if matches!(was, Busch) { wort("Busch", "setzling") } else { wort("Fels", "stein") })

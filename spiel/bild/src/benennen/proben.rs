@@ -168,7 +168,9 @@ fn kurze_ruhe_klick_und_weiter() {
 
 #[test]
 fn busch_und_fels() {
-    for (was, name) in [(landschaft::Bewuchs::Busch, "Busch"), (landschaft::Bewuchs::Fels, "Fels"), (landschaft::Bewuchs::Duerr, "Dürrer Baum")] {
+    for (was, name) in
+        [(landschaft::Bewuchs::Busch, "Busch"), (landschaft::Bewuchs::Fels, "Fels"), (landschaft::Bewuchs::Duerr, "Dürrer Baum"), (landschaft::Bewuchs::Stumpf, "Baumstumpf")]
+    {
         let p = Vector3::new(17., 3., 5.);
         let mut r = strahl(p + Vector3::UP * 0.4);
         r.pflanze(p, was, 1.2, 1.);
