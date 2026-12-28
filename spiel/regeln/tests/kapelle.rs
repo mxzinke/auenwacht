@@ -108,3 +108,26 @@ fn erst_das_fertige_haus_troestet() {
     assert_eq!(w.haushalte[0].trauer, 0.75);
     assert_eq!(v.haushalte[0].trauer, 0.6);
 }
+
+#[test]
+fn niemand_trauert_auf_dem_leeren_platz() {
+    use regeln::leute::Tun;
+    let mut w = Welt::neu(4);
+    w.ohne_vorfaelle = true;
+    let alt = platz(&w);
+    w.stelle_hin(Kapelle, alt, 0.);
+    let neu = platz(&w);
+    w.haushalte[0].trauer = 1.;
+    let besuch = |w: &Welt| w.dorf().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Schau(o) if *o == alt)) && m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trauern, ..))));
+    for _ in 0..12000 {
+        w.schritt();
+        if besuch(&w) {
+            break;
+        }
+    }
+    assert!(besuch(&w));
+    w.befehl(Befehl::KapelleVersetzen(neu, 0.)).unwrap();
+    w.schritt();
+    assert!(!besuch(&w));
+    w.bilanz().unwrap();
+}

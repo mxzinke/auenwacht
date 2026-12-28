@@ -35,7 +35,7 @@ impl Welt {
         }
         let Some(b) = self.bauten.iter().find(|b| b.art == Kapelle && b.fertig() && b.brand <= 0.) else { return false };
         m.kapellentag = self.tag() + 1;
-        p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Trauern, 24., Wirkung::Nichts)]);
+        p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Trauern, 24., Wirkung::Kapellenbesuch(b.id))]);
         true
     }
 }

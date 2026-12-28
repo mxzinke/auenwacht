@@ -214,6 +214,7 @@ impl Welt {
             | Wirkung::Ausguck(_)
             | Wirkung::Gelaeut(_)
             | Wirkung::Nichts
+            | Wirkung::Kapellenbesuch(_)
             | Wirkung::Werkt(_)
             | Wirkung::Bauen(_)
             | Wirkung::Treten(_)
