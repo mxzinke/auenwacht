@@ -34,6 +34,10 @@ impl Welt {
         if !self.erlaubt(art) {
             return Some(Hindernis { nein: Nein::Gesperrt, stellen: vec![], bau: None });
         }
+        // No other spot would help here, so that is said first.
+        if let Some(nein) = self.haupthaus_fehlt(art) {
+            return Some(Hindernis { nein, stellen: vec![], bau: None });
+        }
         let (nein, wo) = self.grund_passt_mit(art, ort, dreh, None).err()?;
         let probe = Bau { ort, dreh, ..self.leer(art) };
         let [w, t] = art.plan().mass;
@@ -254,6 +258,13 @@ impl Welt {
     /// Is there a house this one could belong to, with room for one more?
     pub fn nimmt_auf(&self, art: Art) -> bool {
         self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && b.fertig() && !b.abriss && self.bauten.iter().filter(|x| x.an == Some(b.id) && !x.weicht()).count() < ANBAUTEN)
+    }
+    /// What stands in its way everywhere: the house it leans on is missing, still being built, or full.
+    pub fn haupthaus_fehlt(&self, art: Art) -> Option<Nein> {
+        if !art.anbau() || self.nimmt_auf(art) {
+            return None;
+        }
+        Some(if self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && !b.abriss) { Nein::Voll } else { Nein::OhneHaus })
     }
     /// Houses may stand wall to wall, but every door stays one: not into a wall, and nobody is built in behind.
     fn tueren_frei(&self, neu: &Bau, nahe: &[&Bau]) -> Result<(), Stoss> {

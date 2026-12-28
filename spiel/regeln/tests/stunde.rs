@@ -28,6 +28,7 @@ struct Ablauf {
     rauch: Option<f64>,
     burg: Option<f64>,
     turm: Option<f64>,
+    fertig: Option<f64>,
     fest: Option<f64>,
     dieb: Option<f64>,
     haendler: Option<f64>,
@@ -174,6 +175,9 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
             };
             feld.get_or_insert(jetzt);
         }
+        if a.burg.is_some() && w.burgbaustelle().is_none() {
+            a.fertig.get_or_insert(jetzt);
+        }
         if w.burgbaustelle().is_some() {
             a.burg.get_or_insert(jetzt);
         }
@@ -193,7 +197,7 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
                     .bauten
                     .iter()
                     .filter(|b| !b.fertig())
-                    .map(|b| format!("{:?} {:.0}% Holz-{} Bretter-{}", b.art, b.fortschritt * 100., b.fehlt(Ware::Stamm), b.fehlt(Ware::Bretter)))
+                    .map(|b| format!("{:?} {:.0}% Holz-{} Bretter-{} Stein-{}", b.art, b.fortschritt * 100., b.fehlt(Ware::Stamm), b.fehlt(Ware::Bretter), b.fehlt(Ware::Stein)))
                     .collect();
                 println!(
                     "T {wie:?} {saat} {jetzt:4.1} | S{} B{} St{} Br{} | {}",
@@ -287,6 +291,14 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
         }
         assert!(steinlos <= 1, "{wie:?}: in {steinlos} von 8 Tälern kommt der erste Stein spät");
         assert!(spaet <= 3, "{wie:?}: in {spaet} von 8 Tälern kein Turm in der ersten Stunde");
+    }
+}
+/// After the first hour the castle must not stand there half built for want of stone.
+#[test]
+fn die_burg_kommt_voran() {
+    for (k, _, a) in viele(taeler(8), Wie::Fisch, 85.) {
+        println!("{k}: Burg {:?} bis {:?}", a.burg, a.fertig);
+        assert!(a.fertig.is_some_and(|t| t < 80.), "Saat {k}: Die Burg steht erst um {:?}", a.fertig);
     }
 }
 /// The hour is as good with a silent steward and without a single sign: what happens hangs on the village, not on the lessons.

@@ -27,8 +27,9 @@ fn zur_strasse(welt: &Welt, ort: Ort) -> (f32, f32) {
 }
 /// So near to a lit place a house turns as it is shown there. It stands where the mouse is all the same.
 const GLEICH: f32 = 3.;
-/// A house stands where somebody points, never beside it. Only which way its door looks is found out here:
+/// A house stands where somebody points. Only which way its door looks is found out here:
 /// as at the lit place under the mouse, else to the road, else however it fits.
+/// Whoever points into a lit place gets a house in any case: if it does not go just there, then as it is shown.
 pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort, leuchtet: &[(Ort, f32)]) -> (Ort, f32, bool) {
     let y = |x: f32, z: f32| welt.land.y([o[0] + x, o[1] + z]);
     let hang = || (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
@@ -44,6 +45,13 @@ pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort, leuchtet: &[(Ort, f32)]) 
         _ => blickrichtung(welt, o),
     });
     let gut = (0..16).map(|k| d + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 16.).find(|&d| welt.pruefe(art, o, d).is_ok());
+    if gut.is_none() {
+        let reicht = art.plan().mass.into_iter().fold(0., f32::max) / 2. + 1.;
+        let platz = leuchtet.iter().filter(|p| abstand(p.0, o) < reicht).min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
+        if let Some(&(p, d)) = platz.filter(|p| welt.pruefe(art, p.0, p.1).is_ok()) {
+            return (p, d, true);
+        }
+    }
     (o, gut.unwrap_or(d), gut.is_some())
 }
 /// Neither at the edge nor behind a sheet or the steward's words.
@@ -95,6 +103,14 @@ pub(crate) fn passend(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
 }
 /// `immer`: also where nothing asks for another one.
 fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
+    // At the water or the rock not on the very edge of what still counts: a step beside it must do as well.
+    if matches!(a, Art::Uferhaus | Art::Berghuette) {
+        let ringsum = |p: Ort, d: f32| [[2.5, 0.], [-2.5, 0.], [0., 2.5], [0., -2.5]].iter().filter(|s| welt.pruefe(a, [p[0] + s[0], p[1] + s[1]], d).is_ok()).count() > 2;
+        let gut = gute(welt, a, immer, &|p, d| !welt.auf_dem_hauptweg(a, p, d) && ringsum(p, d));
+        if !gut.is_empty() {
+            return gut;
+        }
+    }
     let gut = gute(welt, a, immer, &|p, d| !welt.auf_dem_hauptweg(a, p, d));
     if gut.is_empty() { gute(welt, a, immer, &|_, _| true) } else { gut }
 }

@@ -146,7 +146,13 @@ impl Tafel {
             let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, (lehre, still)).hash(h));
             // Beside other words the next step would pass for the answer to them.
             let mit = sagt.map_or(!still, |t| t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), lehre).upcast()));
+            // How far the site is he speaks of: whoever waits wants to see it grow.
+            let stand = match faden.tu {
+                Wunsch::Wahl(Wahl::Bau(id)) => welt.bau(id).filter(|b| !b.fertig() && !b.abriss).map(|b| (b.fortschritt * 50.) as u8),
+                _ => None,
+            };
+            let st = stempel(|h| (st, stand).hash(h));
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some((&faden, stand)).filter(|_| mit), lehre).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 264. - self.rede, self.baut || self.aufstieg.is_some());
@@ -366,7 +372,13 @@ impl Tafel {
             sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, if welt.lagerplatz() { "Zum Lagerplatz" } else { "Zur Burg" }, Wunsch::Burg));
             if !anfang {
                 sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-                sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Die Bodenschau zeigt bekannte Vorkommen. Grün markiert guten Ackerboden.", Wunsch::Bodenschau));
+                sp.add_child(&w.knopf(
+                    bild("knopf", "boden"),
+                    38.,
+                    s.bodenschau,
+                    "Zeigt, was der Boden hergibt. Gold ist guter Acker, Grün ist Wald, Violett Stein, Rot Eisen, Schwarz Kohle.",
+                    Wunsch::Bodenschau,
+                ));
                 sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
                 sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
             }
@@ -488,7 +500,7 @@ impl Tafel {
 }
 impl Werk {
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, lehre: bool) -> Gd<HBoxContainer> {
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<(&rat::Rat, Option<u8>)>, lehre: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -497,7 +509,7 @@ impl Werk {
         if let Some(t) = sagt {
             v.add_child(&self.satz(t, 19, 290.));
         }
-        if let Some(faden) = faden {
+        if let Some((faden, stand)) = faden {
             // What stands above in full needs no second telling under the mouse.
             let stumm = rat::Rat { text: String::new(), ..faden.clone() };
             let faden = if sagt == Some(faden.text.as_str()) { &stumm } else { faden };
@@ -519,6 +531,11 @@ impl Werk {
                 }
             }
             v.add_child(&weg);
+            if let Some(n) = stand {
+                let mut b = self.balken(n as f32 / 50., 2. * px + 40., 10., WEISS);
+                b.hinweis(&format!("Zu {} % gebaut", n * 2));
+                v.add_child(&b);
+            }
         }
         if lehre {
             let mut l = self.zeile(6);

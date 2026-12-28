@@ -188,7 +188,8 @@ const WORTE: &[(&str, &[Zutat])] = &[
 ];
 /// Spoken of, but nobody says that it is here: story, word, why.
 const NUR_WORTE: &[(&str, &str, &str)] = &[
-    ("1", "hahn", "is soup"),
+    ("1", "hahn topf", "is soup"),
+    ("30", "brot", "in the pocket"),
     ("2", "käse", "in the ears until somebody gets it out"),
     ("4", "leiter", "still with the neighbour"),
     ("8", "maus", "in the bread, that is the point"),
@@ -213,7 +214,7 @@ const NUR_WORTE: &[(&str, &str, &str)] = &[
     ("61", "fisch", "not to her liking"),
     ("Nickerchen/0", "eimer", "a helper carries it"),
     ("Nickerchen/2", "schafe schaf", "dreamt"),
-    ("Schlafwandler/0", "huhn hühner hemd", "dreamt, and worn"),
+    ("Schlafwandler/0", "huhn hemd", "dreamt, and worn"),
     ("Schlafwandler/1", "schwein kissen", "dreamt"),
     ("Schlafwandler/2", "mond", "in the sky"),
     ("Nachtsuche/1", "hühnern hühner", "at home"),
@@ -229,7 +230,7 @@ const NUR_WORTE: &[(&str, &str, &str)] = &[
     ("Hahn/0", "topf", "indoors"),
     ("Fremder(Spielmann)/0", "hunde", "a manner of speaking"),
     ("Fremder(Spielmann)/2", "schafe", "on the pasture"),
-    ("Fremder(Soldat)/0", "kohl", "grows in the beds"),
+    ("Fremder(Soldat)/0", "kohl topf", "hoped for"),
     ("Fremder(Pilger)/0", "schuh", "on his foot"),
     ("Fremder(Pilger)/1", "schuhe", "ahead of him"),
     ("Szene 0/1", "schuhe", "on the feet"),
@@ -243,8 +244,15 @@ const NUR_WORTE: &[(&str, &str, &str)] = &[
     ("Szene 10/0", "hund", "gone home"),
     ("Szene 12/0", "hemd", "worn"),
     ("Szene 14/0", "eimer", "missing"),
+    ("Szene 14/1", "eimer", "still to be fetched"),
     ("Szene 15/1", "hammer", "the other one has none"),
     ("Szene 16/0", "schweine", "tomorrow"),
+    ("Szene 17/1", "krähen", "what he does himself"),
+    ("46", "hemd", "worn"),
+    ("58", "eimer", "emptied by then"),
+    ("75", "fische", "under the ice"),
+    ("Nickerchen/2", "faden zaun", "lost, and dreamt"),
+    ("Zecher/3", "eimer", "emptied by then"),
 ];
 /// Whatever a text names, one sees: at the question what is there already, with the answers what comes then.
 #[test]

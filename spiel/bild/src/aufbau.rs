@@ -844,7 +844,8 @@ impl Aufbauten {
             lampen,
             rauch,
             feuer,
-            glut: if sofort && brennt && (!gross || johannis(welt).is_some_and(|h| h <= 0.)) { 1. } else { 0. },
+            // The first fire waits for somebody to light it.
+            glut: if sofort && brennt && (!gross || johannis(welt).is_some_and(|h| h <= 0.)) && welt.feuerstelle().is_none_or(|f| f.brennt || f.ort != s.ort) { 1. } else { 0. },
             brennt,
             steht: if sofort { s.bis } else { 0. },
             ziel: 0.,

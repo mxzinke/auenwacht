@@ -328,7 +328,7 @@ impl Spiel {
                 let art = |id: Option<u32>| id.and_then(|id| self.welt.bau(id)).map(|b| b.art);
                 let nein = hand.zip(sagt.as_ref()).filter(|(h, _)| !h.2).map(|(_, s)| {
                     let (n, schuld) = s.nein.as_ref().map_or((regeln::bauen::Nein::Belegt, None), |h| (h.nein, h.bau));
-                    (texte::grundzeichen(n, a, art(schuld)), texte::kurz(n).to_string())
+                    (texte::grundzeichen(n, a, art(schuld)), texte::einwand(&self.welt, n, a))
                 });
                 // What the village will live on: here it is about when, not only about how much.
                 let nein = nein.or_else(|| texte::erstes_essen(&self.welt, a).map(|t| (("grund", "satt".into()), t)));

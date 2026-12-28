@@ -367,6 +367,7 @@ impl Werk {
         let preis = baupreis(welt, a);
         let saat = Some(welt.saat_in()).filter(|&n| n > 0 && a == Art::Acker);
         let taler = a.taler();
+        let erst = welt.haupthaus_fehlt(a).map(|n| texte::einwand(welt, n, a));
         let zettel: Zettel = Rc::new(move || {
             let mut s = w.stapel(5);
             s.add_child(&w.titel(a.name(), 21, false));
@@ -387,8 +388,14 @@ impl Werk {
             if a.anbau() {
                 // Which house it leans on.
                 let mut z = w.zeile(6);
-                z.add_child(&w.text("neben", 17, false));
-                a.plan().an.iter().for_each(|&x| z.add_child(&w.bild(baubild(x), 38., "")));
+                if let Some(e) = &erst {
+                    let t = w.text(e, 17, false);
+                    a.plan().an.iter().take(1).for_each(|&x| z.add_child(&w.bild(baubild(x), 38., "")));
+                    z.add_child(&t);
+                } else {
+                    z.add_child(&w.text("kommt neben", 17, false));
+                    a.plan().an.iter().for_each(|&x| z.add_child(&w.bild(baubild(x), 38., "")));
+                }
                 s.add_child(&z);
             }
             if let Some(n) = saat {

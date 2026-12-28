@@ -191,7 +191,7 @@ fn jeder_fall_hat_seine_worte() {
             assert!(f.mit != Mit::Keiner || !t.contains("{a}"), "Fall {k}: {t}");
             assert!(!t.replace("{n}", "").replace("{a}", "").contains(['{', '}', '|']), "Fall {k}: {t}");
         }
-        assert!(!w.0.ends_with('.') && w.4.ends_with(['.', '!']) && w.3.iter().all(|x| x.1.ends_with(['.', '!'])), "Fall {k}: Satzende");
+        assert!(!w.0.ends_with('.') && w.4.ends_with(['.', '!', '?']) && w.3.iter().all(|x| x.1.ends_with(['.', '!'])), "Fall {k}: Satzende");
     }
 }
 /// What needs no answer goes on without one: no story to smile at waits for a click, no wish for a promise, and nobody is cross about it.

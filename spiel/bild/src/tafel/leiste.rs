@@ -444,6 +444,8 @@ impl Tafel {
             (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
             // The slips colour what is missing.
             REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.gezaehlt(w)[0] < n as u32).hash(h)));
+            // And which house still has to come first.
+            REIHE.iter().for_each(|a| welt.haupthaus_fehlt(*a).map(|n| crate::texte::einwand(welt, n, *a)).hash(h));
             welt.saat_in().hash(h);
         });
         let w = self.werk.clone();
@@ -513,7 +515,14 @@ impl Tafel {
                         s.add_child(&l);
                         let mut p = w.zeile(8);
                         p.set_alignment(box_container::AlignmentMode::CENTER);
-                        for (x, n, fehlt) in baupreis(welt, a) {
+                        // Without its house the price is of no use yet.
+                        let erst = welt.haupthaus_fehlt(a).zip(a.plan().an.first());
+                        if let Some((n, haus)) = erst {
+                            w.matt(&mut b);
+                            p.add_child(&w.bild(baubild(*haus), 26., &texte::einwand(welt, n, a)));
+                            p.add_child(&w.passend(w.text(if n == regeln::bauen::Nein::OhneHaus { "zuerst" } else { "wartet" }, 16, true), breit - 34.));
+                        }
+                        for (x, n, fehlt) in baupreis(welt, a).into_iter().filter(|_| erst.is_none()) {
                             let q = w.posten_still(x, n, 26., true);
                             if fehlt {
                                 knapp(&q);

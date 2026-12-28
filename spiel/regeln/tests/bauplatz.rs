@@ -510,7 +510,13 @@ fn jedes_nein_zeigt_seine_stelle() {
     let bei = |w: &Welt, art, o, d| w.hindernis_bei(art, o, d).unwrap_or_else(|| panic!("{art:?} darf bei {o:?} stehen"));
     let h = bei(&w, Art::Wohnhaus, haus.ort, haus.dreh);
     assert_eq!((h.nein, h.bau), (Nein::Haus, Some(haus.id)));
-    assert_eq!(bei(&w, Art::Acker, haus.garten([0., 0.]), 0.).stellen.len(), 1);
+    // A field needs its farm first, and only then does the ground matter.
+    let acker = |w: &Welt| bei(w, Art::Acker, haus.garten([0., 0.]), 0.);
+    assert_eq!((acker(&w).nein, acker(&w).stellen.len()), (Nein::OhneHaus, 0));
+    let mut hof = w.clone();
+    let (o, d) = rund([0., 0.], 6000).map(|o| (o, 0.)).find(|p| w.pruefe(Art::Bauernhof, p.0, p.1).is_ok()).unwrap();
+    hof.stelle_hin(Art::Bauernhof, o, d);
+    assert_eq!(acker(&hof).stellen.len(), 1);
     assert_eq!(bei(&w, Art::Wohnhaus, [-1., -5.], 0.).nein, Nein::Brunnen);
     assert_eq!(bei(&w, Art::Saege, rund([0., 0.], 3000).find(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).unwrap(), 0.).nein, Nein::OhneHaus);
     let mut da = std::collections::BTreeSet::new();

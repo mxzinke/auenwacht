@@ -119,7 +119,7 @@ pub fn nein(n: Nein) -> &'static str {
 pub fn kurz(n: Nein) -> &'static str {
     match n {
         Nein::Fremd => "nicht dein Land",
-        Nein::Wasser => "am Wasser",
+        Nein::Wasser => "steht im Wasser",
         Nein::Hang => "zu steil",
         Nein::Haus => "Haus im Weg",
         Nein::Dach => "Dach stößt an",
@@ -134,8 +134,8 @@ pub fn kurz(n: Nein) -> &'static str {
         Nein::Steg => "Steg zu nah",
         Nein::Fels => "auf Fels",
         Nein::KeinWeg => "kein Weg hin",
-        Nein::KeinWasser => "braucht Wasser",
-        Nein::KeinFels => "braucht Fels",
+        Nein::KeinWasser => "zu weit vom Wasser",
+        Nein::KeinFels => "zu weit vom Fels",
         Nein::KeineAder => "braucht eine Ader",
         Nein::OhneHaus => "Haupthaus fehlt",
         Nein::Waffen => "zu wenig Waffen",
@@ -147,6 +147,16 @@ pub fn kurz(n: Nein) -> &'static str {
         Nein::Luecke => "mit Lücke",
         Nein::Mauer => "nur durchs Tor",
         Nein::Belegt => "kein Platz",
+    }
+}
+/// The same, and a workshop says by name which house has to come first.
+pub fn einwand(welt: &Welt, n: Nein, a: Art) -> String {
+    let Some(h) = a.plan().an.first().filter(|_| matches!(n, Nein::OhneHaus | Nein::Voll)) else { return kurz(n).into() };
+    let baut = welt.bauten.iter().any(|b| a.plan().an.contains(&b.art) && !b.fertig() && !b.abriss);
+    match n {
+        _ if baut => format!("{} noch im Bau", h.name()),
+        Nein::OhneHaus => format!("erst {} bauen", h.name()),
+        _ => format!("{} hat keinen Platz mehr", h.name()),
     }
 }
 /// The sign to it. A house that is in the way shows itself.

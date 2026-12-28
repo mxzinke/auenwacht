@@ -96,7 +96,10 @@ impl Welt {
         // And how does it look with the others? The best of it is done, if any of it is good.
         let andere = (0..self.herrschaften.liste.len() as u8).filter_map(|n| self.erwaegt_gegen(nr, n));
         let Some(e) = wir.into_iter().chain(andere).filter(|e| e.wert > 0.).max_by(|a, b| a.wert.total_cmp(&b.wert)) else {
-            self.weiler_sinnen(nr);
+            // As long as we live in tents nobody asks us for help, for we have none to give.
+            if !self.lagerplatz() {
+                self.weiler_sinnen(nr);
+            }
             return;
         };
         match e.gegen {

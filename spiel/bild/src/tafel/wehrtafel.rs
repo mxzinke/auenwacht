@@ -176,6 +176,10 @@ impl Werk {
         z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Ruf nach dem Dieb, damit er die Beute fallen lässt und flieht.", Wunsch::Tu(Befehl::Haltet(m.id))));
         let hinter = welt.dorf().filter(|x| x.ziel == Some(m.id)).count();
         let wachen = welt.dorf().any(|x| welt.ist_wache(x));
+        // Nobody is told of guards before a tower can be built for them.
+        if !wachen && !welt.erlaubt(Art::Wachturm) {
+            return Some(z);
+        }
         let mut k = self.knopf(
             bild("knopf", "wache"),
             62.,

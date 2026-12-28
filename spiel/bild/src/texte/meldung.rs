@@ -287,7 +287,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Herrenzug(wer, wen) => schlecht("knopf", "wache", format!("{wer} zieht gegen {wen}.")),
         Was::Herrenkrieg(wer, wen, true) => schlecht("knopf", "wache", format!("{wer} hat {wen} überfallen und Beute gemacht.")),
         Was::Herrenkrieg(wer, wen, false) => schlecht("knopf", "wache", format!("{wen} hat die Leute aus {wer} zurückgeschlagen.")),
-        Was::Weilerruf(wo, wer) => schlecht("knopf", "wache", format!("{wo} bittet um Hilfe. Morgen kommen Leute aus {wer}.")),
+        Was::Weilerruf(wo, wer) => schlecht("knopf", "wache", format!("{wer} will morgen {wo} ausrauben. Schick Truppen hin, wenn du helfen willst.")),
         Was::Weilerraub(wo, n) => schlecht("ware", "taler", format!("{wo} wurde ausgeraubt. {n} Taler sind weg.")),
         Was::Weiler(wo, true) => gut("knopf", "fest", format!("{wo} schließt sich dir an.")),
         Was::Weiler(wo, false) => gut("knopf", "wache", format!("Deine Leute haben {wo} gerettet.")),
