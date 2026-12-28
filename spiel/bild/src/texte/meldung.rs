@@ -218,6 +218,15 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 K::Friede => gut("knopf", "fest", format!("Du hast Frieden mit {} geschlossen. Heute Abend wird gefeiert.", h.name())),
             }
         }
+        Was::Herrschaft(_, name, k) => {
+            use regeln::herrschaft::Kunde as K;
+            match k {
+                K::Feindlich => schlecht("knopf", "wache", format!("Vor {name} wird gekämpft.")),
+                K::Geschlagen => gut("knopf", "wache", format!("Die Leute von {name} fliehen in ihre Burg.")),
+                K::Gewichen => schlecht("knopf", "wache", "Eine deiner Rotten flieht.".into()),
+                K::Ziel(z) => gut("knopf", "fest", format!("Du hast ein großes Ziel erreicht: {}.", z.name())),
+            }
+        }
         Was::Sieg(_) => gut("knopf", "wache", "Der Angriff der Räuber ist vorbei.".into()),
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} ist verwundet.")),
         Was::Truhe(n) => schlecht("ware", "taler", format!("Aus der Truhe wurden {n} Taler geraubt.")),

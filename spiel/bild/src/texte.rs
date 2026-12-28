@@ -104,6 +104,8 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Taler => &["Dafür hast du zu wenig Taler.", "Dafür reicht dein Geld nicht.", "Dir fehlen Taler."],
         Nein::Mauer => &["Hier brauchst du ein Tor.", "Setz zuerst ein Tor in die Mauer.", "Durch die Mauer kommst du nur am Tor."],
         Nein::Ausverkauft => &["Der Händler hat zu wenig davon dabei.", "So viel ist nicht mehr auf dem Wagen."],
+        Nein::Waffen => &["Dafür liegen zu wenig Waffen im Lager.", "Dir fehlen Waffen.", "Lass erst mehr Waffen schmieden."],
+        Nein::Leute => &["So viele Leute hast du nicht frei.", "Dafür fehlen dir Leute."],
         Nein::Luecke => &["Hier bleibt eine Lücke.", "An dieser Stelle lässt sich der Ring nicht schließen."],
         n => return kurz(n),
     };
@@ -132,6 +134,8 @@ pub fn kurz(n: Nein) -> &'static str {
         Nein::KeinFels => "braucht Fels",
         Nein::KeineAder => "braucht eine Ader",
         Nein::OhneHaus => "Haupthaus fehlt",
+        Nein::Waffen => "zu wenig Waffen",
+        Nein::Leute => "zu wenig Leute",
         Nein::Voll => "Haupthaus voll",
         Nein::ZuWeit => "zu weit",
         Nein::Gesperrt => "noch nicht",

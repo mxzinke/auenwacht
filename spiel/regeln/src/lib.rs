@@ -30,6 +30,7 @@ pub mod gross;
 pub mod gruendung;
 pub mod handgriff;
 pub mod herren;
+pub mod herrschaft;
 pub mod hof;
 mod jagd;
 pub mod jahr;

@@ -17,8 +17,6 @@ pub struct Suche {
     pub handel: bool,
     /// No more woodcutters than this by himself, and he listens to Wendelin's warning or does not.
     pub hacker: Option<(usize, bool)>,
-    /// Hears Wendelin name one of the big things and keeps his thalers for it.
-    pub hoert: bool,
     /// Seconds from the moment a question is asked until he answers.
     pub bedenkt: f64,
     /// Lets everybody wave: no answer to a story, a request or a letter.
@@ -36,7 +34,6 @@ impl Default for Suche {
             tuechtig: false,
             handel: false,
             hacker: None,
-            hoert: false,
             bedenkt: 0.,
             uebergeht: false,
             fragen: vec![],

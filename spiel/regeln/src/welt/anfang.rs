@@ -262,6 +262,7 @@ impl Welt {
             schonen: false,
             abbrueche: vec![],
             herren: Default::default(),
+            herrschaften: Default::default(),
             zuerst: None,
             naechste: 0,
             requisiten: vec![],

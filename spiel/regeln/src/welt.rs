@@ -148,6 +148,8 @@ pub struct Meldung {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Was {
+    /// Of the lordship with this number and name; `u8::MAX` and none where it is about nobody but us.
+    Herrschaft(u8, String, crate::herrschaft::Kunde),
     Fertig(Art),
     Zuzug(String, u32),
     /// Out of the hall into a house of their own.
@@ -547,6 +549,9 @@ pub struct Welt {
     pub holz_bleibt: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
+    /// The other lordships and every Rotte, ours too. Empty in saves from before there were any.
+    #[serde(default)]
+    pub herrschaften: crate::herrschaft::Herrschaften,
     #[serde(default)]
     pub(crate) abbrueche: Vec<crate::abbruch::Abbruch>,
     /// The site the player wants first.
@@ -877,6 +882,14 @@ impl Welt {
         let m = self.leute[i].clone();
         let bahre = self.fall(&m);
         self.hinterlaesst(&m, &bahre);
+        self.rotte_verliert(&m);
+        self.fremder_tot(&m);
+        if m.waffe {
+            // A spear in the grass belongs to whoever picks it up.
+            self.buch.rein[Ware::Waffen as usize] += (m.rolle != Rolle::Dorf) as i64;
+            self.lege_dazu(m.ort, Ware::Waffen, 1);
+            self.leute[i].waffe = false;
+        }
         self.nachfolge(&m);
         let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
         let ort = bahre.grab;

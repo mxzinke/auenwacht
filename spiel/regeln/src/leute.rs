@@ -34,6 +34,8 @@ pub enum Rolle {
     Raeuber(u32),
     /// Somebody from elsewhere with a wish of their own.
     Fremder,
+    /// Lives with another lordship, see herrschaft.rs.
+    Nachbar(u8),
 }
 /// What the body does; the picture has a movement for each.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
@@ -336,6 +338,8 @@ pub enum Wirkung {
     /// Digs the grave of this one, and shovels it shut.
     Grab(u32),
     Zuschuetten(u32),
+    /// The spear on the shoulder becomes his own, until he is sent home.
+    Ruesten,
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
@@ -407,7 +411,7 @@ pub struct Tagwerk {
     pub(crate) tag: u32,
     auf: bool,
     pub arbeit: bool,
-    mittag: bool,
+    pub(crate) mittag: bool,
     pause: bool,
     pub(crate) abend: bool,
     /// How often at the market today; whoever has bought something is done.
@@ -533,6 +537,11 @@ pub struct Mensch {
     /// Takes up a pitchfork when the horn blows this night: 0 for no.
     #[serde(default)]
     pub miliz: u32,
+    /// The Rotte they belong to, and whether they carry a weapon of their own there.
+    #[serde(default)]
+    pub rotte: Option<u32>,
+    #[serde(default)]
+    pub waffe: bool,
     /// 0 on the ground, 1 on top of the wall, in between on a ladder.
     #[serde(default)]
     pub hoch: f32,

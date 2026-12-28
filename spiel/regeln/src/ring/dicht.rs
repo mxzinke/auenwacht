@@ -183,7 +183,7 @@ impl Raster {
         aus
     }
     /// Fields under a piece. A gate leaves its passage free unless it is shut.
-    pub(super) fn verbaut(&self, felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
+    pub(crate) fn verbaut(&self, felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
         let (m, l) = (mitte(a, b), abstand(a, b));
         match art {
             Eckturm => self.wand(felder, m, dreh, [2.9, 2.9], 0.15),
