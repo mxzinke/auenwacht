@@ -283,6 +283,7 @@ impl Spiel {
         // Over a panel the hand holds nothing.
         let frei =
             self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none()) && !t.tafel.auf_leiste(self.maus);
+        let anbau = self.anbau_unter_maus();
         let (name, x, y) = match self.modus {
             _ if zieht => ("greifen", 16., 16.),
             _ if !frei && self.gedrueckt.is_none() => ("hand", 3., 3.),
@@ -292,6 +293,7 @@ impl Spiel {
             },
             Modus::Zug if self.unter.is_some_and(|u| self.entwurf.greifbar([u.x, u.z])) => ("greifen", 16., 16.),
             Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
+            Modus::Schau if anbau.is_some_and(|(_, weg)| !weg) => ("bauen", 6., 11.),
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
@@ -320,6 +322,7 @@ impl Spiel {
         }
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
+            Modus::Schau if anbau.is_some() => self.anbau_preis(anbau.unwrap()),
             Modus::Heer => self.heerhand(),
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
@@ -553,6 +556,7 @@ impl Spiel {
             }
             _ => {}
         }
+        self.anbauten.zeichne(welt, t, self.modus, halten, self.maus);
         // A staked road is nothing but stakes: until the stones lie, a quiet line says it is coming.
         for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss && b.fortschritt < 1.) {
             let l = regeln::strasse::laenge(&b.zug);
@@ -718,6 +722,11 @@ impl Spiel {
             use regeln::bauen::Warten;
             if let Some(w @ (Warten::Haende | Warten::Nacht)) = self.welt.wartet_auf(b) {
                 setze(p, "lage", if w == Warten::Nacht { "feierabend" } else { "keinehand" }, 40.);
+                continue;
+            }
+            if let Some(a) = anbauumriss::fehlt(&self.welt, b) {
+                setze(p, "bau", &tafel::schluessel(a.name()), 44.);
+                setze(p + k.get_global_basis().col_a() * 0.60 + Vector3::UP * 0.82, "grund", "fehlt", 22.);
                 continue;
             }
             // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
@@ -941,7 +950,8 @@ impl Spiel {
             alarm.push((id, wo, o, koepfe));
         }
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
+        let mut aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
+        self.anbauten.zeichen(&self.welt, self.maus, &mut aus);
         t.tafel.schweben(&aus);
         (self.blasen, self.gluehen) = (blasen, gluehen);
         t.tafel.warnen(&alarm.iter().map(|a| (a.1, a.3)).collect::<Vec<_>>());

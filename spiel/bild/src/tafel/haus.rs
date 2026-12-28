@@ -75,23 +75,6 @@ impl Werk {
         }
         g
     }
-    /// Pieces that could lean on this house.
-    fn anbaureihe(&self, welt: &Welt, b: &regeln::bauen::Bau, s: Stand2) -> Option<Gd<GridContainer>> {
-        let an: Vec<Art> = REIHE.into_iter().filter(|a| a.anbau() && welt.erlaubt(*a) && a.plan().an.contains(&b.art)).collect();
-        if an.is_empty() {
-            return None;
-        }
-        let mut z = self.raster(3, 7);
-        for a in an {
-            let hell = s.modus == Modus::Bau(a);
-            let mut k = self.bauknopf(welt, a, 60., hell, Wunsch::Modus(if hell { Modus::Schau } else { Modus::Bau(a) }));
-            if !welt.bauten.iter().any(|x| x.art == a) && !welt.kommt_von_allein(a) {
-                leuchte(&mut k);
-            }
-            z.add_child(&k);
-        }
-        Some(z)
-    }
     /// A piece of the wall speaks for all of it: closed or not, how sound, what comes next.
     fn wehrtafel(&self, welt: &Welt, b: &regeln::bauen::Bau, s: Stand2) -> Gd<VBoxContainer> {
         let w = b.wehr.as_ref().unwrap();
@@ -261,6 +244,11 @@ impl Werk {
             t.add_child(&z);
             if let Some(z) = self.meisterzeile(welt, Some(id), true) {
                 t.add_child(&z);
+            }
+            if !regeln::bauen::anbauten::daneben(b.art).is_empty()
+                && let Some(a) = self.anbaureihe(welt, b, s)
+            {
+                t.add_child(&a);
             }
             k.add_child(&self.knopf(bild("knopf", "zuerst"), 48., welt.zuerst == Some(id), "Diese Baustelle zuerst", Wunsch::Tu(Befehl::Zuerst(id))));
             // Nobody chose this place: it goes into the hand, and where it is put down it stays.

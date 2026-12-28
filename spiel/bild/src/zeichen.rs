@@ -265,6 +265,28 @@ impl Zeichen {
             self.netz.haut(start, p.len() as i32, 2, false);
         }
     }
+    /// Four timber pegs with twine just above the grass, following the slope.
+    pub fn pfloecke(&mut self, welt: &Welt, p: regeln::bauen::anbauten::Platz, hell: bool) {
+        let [w, t] = p.art.plan().mass.map(|v| v / 2.);
+        let (s, c) = p.dreh.sin_cos();
+        let ecken = [[-w, -t], [w, -t], [w, t], [-w, t]].map(|[x, z]| [p.ort[0] + c * x + s * z, p.ort[1] - s * x + c * z]);
+        let seil = if hell { ton::GOLD } else { ton::SEIL };
+        let mut band = |punkte: &[Ort], unten: f32, oben: f32, farbe: Color| {
+            let start = self.netz.ort.len() as i32;
+            for &o in punkte {
+                for h in [unten, oben] {
+                    self.netz.punkt(auf(welt, o) + Vector3::UP * h, Vector3::UP, farbe, Vector2::ZERO, Vector2::new(0., SCHLEIER));
+                }
+            }
+            self.netz.haut(start, punkte.len() as i32, 2, true);
+        };
+        band(&fein(&ecken, true), 0.45, 0.55, seil);
+        for [x, z] in ecken {
+            let pfahl = [[x - 0.1, z - 0.1], [x + 0.1, z - 0.1], [x + 0.1, z + 0.1], [x - 0.1, z + 0.1]];
+            band(&pfahl, -0.1, 0.75, Color::from_rgb(0.35, 0.15, 0.04));
+            band(&pfahl, 0.75, 0.88, seil);
+        }
+    }
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
         self.band(welt, &umlauf(ort, dreh, mass), 0.16, farbe, true);
     }

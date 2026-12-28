@@ -530,6 +530,7 @@ impl Tafel {
                         }
                         p.set_custom_minimum_size(Vector2::new(0., 26.));
                         s.add_child(&p);
+                        w.anbaukarte(&mut s, a, true);
                         z.add_child(&s);
                     }
                     r.add_child(&z);

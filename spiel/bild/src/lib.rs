@@ -5,6 +5,7 @@
 mod abdruck;
 mod ablage;
 mod akku;
+mod anbauumriss;
 mod aufbau;
 mod auftritt;
 mod beobachten;
@@ -260,6 +261,7 @@ struct Spiel {
     /// The signs over people: where the tip is, how big, whose.
     blasen: Vec<(Vector2, f32, u32)>,
     /// The signs on the ground of the first hour, and what a click on one does.
+    anbauten: anbauumriss::Umrisse,
     gluehen: Vec<(Vector2, f32, tafel::Wunsch)>,
     /// Where the red shield hangs on the screen.
     /// The red shields: which band, where in the picture, where in the valley, how many heads.
@@ -431,6 +433,7 @@ impl INode3D for Spiel {
             maus: Vector2::new(-1., -1.),
             zuletzt: Vector2::ZERO,
             blasen: vec![],
+            anbauten: Default::default(),
             gluehen: vec![],
             schild: vec![],
             unter: None,
@@ -649,6 +652,7 @@ impl INode3D for Spiel {
         zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
         einstellungen_sichern(true);
+        self.anbauten.ruhe();
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
         (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
