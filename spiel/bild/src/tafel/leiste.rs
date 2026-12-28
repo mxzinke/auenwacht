@@ -12,52 +12,6 @@ pub(super) fn leuchte(b: &mut Gd<Button>) {
         t.tween_property(&k, "self_modulate", &Color::from_rgb(1., 1., 1.).to_variant(), 0.9);
     });
 }
-// Keep each house in the same position, including the ones that only appear
-// as proposals in the castle book. The castle button follows its upgrades.
-const BAUTEN: [Art; 38] = {
-    use Art::*;
-    [
-        Wohnhaus,
-        Forsthuette,
-        Holzfaeller,
-        Saege,
-        Uferhaus,
-        Fischer,
-        Bauernhof,
-        Acker,
-        Berghuette,
-        Steinbruch,
-        Lager,
-        Weg,
-        Burg,
-        Wachturm,
-        Muehle,
-        Backstube,
-        Foerster,
-        Marktplatz,
-        Kapelle,
-        Handwerkerhaus,
-        Schmiede,
-        Taverne,
-        Mauer,
-        Tor,
-        Braukeller,
-        Salzerei,
-        Karrenschuppen,
-        Vorposten,
-        Keller,
-        Weide,
-        Ochsenstall,
-        Stollen,
-        Gaestekammer,
-        Brunnenhaus,
-        Glockenturm,
-        Gaestehaus,
-        Marktkreuz,
-        Stadtkirche,
-    ]
-};
-
 thread_local! {
     pub(super) static GRAU: Merk<std::collections::HashMap<Art,Gd<Texture2D>>> = Merk::neu(Default::default());
 }
@@ -73,41 +27,193 @@ fn bau_grau(a: Art) -> Option<Gd<Texture2D>> {
     Some(t)
 }
 
+/// How tall the pictures in the bar are, and the whole button with its word below.
+const THEMA: [f32; 2] = [44., 68.];
+
 impl Werk {
-    fn bauplatz_knopf(&self, welt: &Welt, art: Art, px: f32, an: bool) -> Gd<Button> {
-        let burg = art == Art::Burg;
-        let a = if burg { welt.burg_naechstes().unwrap_or(art) } else { art };
-        let frei = welt.bau_frei(art);
-        let tu = if burg { Wunsch::Wahl(Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id))) } else { Wunsch::Modus(werkzeug(a)) };
-        if !frei {
-            let n = art.ab_einwohnern();
-            let text = format!("{} · ab {n} Einwohnern\n{}", art.name(), texte::wozu(art));
-            let mut b = self.knopf(bau_grau(art), px, false, &text, tu);
-            b.set_disabled(true);
-            b.set_default_cursor_shape(control::CursorShape::ARROW);
-            b.add_theme_color_override("icon_disabled_color", Color::from_rgba(0.85, 0.85, 0.85, 0.84));
-            let mut z = self.zeile(1);
-            let mut zahl = self.titel(&n.to_string(), 15, true);
-            zahl.add_theme_constant_override("outline_size", 4);
-            zahl.add_theme_color_override("font_outline_color", Color::from_rgb(0.12, 0.07, 0.03));
-            z.add_child(&self.bild(bild("knopf", "leute"), 18., ""));
-            z.add_child(&zahl);
-            stumm(&z.clone().upcast());
-            b.add_child(&z);
-            let g = z.get_combined_minimum_size();
-            z.set_position(Vector2::new((px - g.x) * 0.5, px - g.y));
-            return b;
-        }
-        let mut b = self.bauknopf(welt, a, px, an, tu);
-        if (!burg && !welt.erlaubt(a)) || welt.haupthaus_fehlt(a).is_some() {
+    /// One theme of the bar: picture above, word below, the whole tile answers.
+    fn themenknopf(&self, zeichen: Option<Gd<Texture2D>>, name: &str, breit: f32, an: bool, matt: bool, hinweis: &str, tu: Wunsch) -> Gd<Button> {
+        let mut b = self.knopf(None, breit, an, hinweis, tu);
+        b.set_custom_minimum_size(Vector2::new(breit, THEMA[1]));
+        let mut z = self.bild(zeichen, THEMA[0], "");
+        let mut l = self.passend(self.titel(name, 14, !an), breit - 8.);
+        l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        l.set_mouse_filter(MouseFilter::IGNORE);
+        if matt {
             self.matt(&mut b);
-            b.set_disabled(true);
+            z.set_modulate(Color::from_rgba(0.72, 0.7, 0.68, 0.6));
+            l.set_modulate(Color::from_rgba(1., 1., 1., 0.55));
         }
-        if welt.eben_frei(art) {
-            leuchte(&mut b);
-        }
+        b.add_child(&z);
+        b.add_child(&l);
+        z.set_size(Vector2::splat(THEMA[0]));
+        z.set_position(Vector2::new(((breit - THEMA[0]) / 2.).round(), 4.));
+        let hoch = l.get_combined_minimum_size().y;
+        l.set_size(Vector2::new(breit, hoch));
+        l.set_position(Vector2::new(0., (THEMA[1] - 12. - hoch / 2.).round()));
         b
     }
+    /// How many people it takes, as a small sign on a picture that is still locked.
+    fn ab_leuten(&self, n: usize, px: f32) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(3);
+        z.set_alignment(box_container::AlignmentMode::CENTER);
+        z.add_child(&self.text("ab", 15, true));
+        z.add_child(&self.titel(&n.to_string(), 17, true));
+        z.add_child(&self.bild(bild("knopf", "leute"), px, ""));
+        z
+    }
+    /// A house in the open panel: picture, name and what it takes. Whatever is still to come stands there in grey.
+    fn baukarte(&self, welt: &Welt, art: Art, breit: f32, s: Stand2) -> Gd<VBoxContainer> {
+        let burg = art == Art::Burg;
+        let a = if burg { welt.burg_naechstes().unwrap_or(art) } else { art };
+        let px = breit.min(96.);
+        let frei = welt.bau_frei(art);
+        // Of some things a village has only one.
+        let steht = frei && if burg { welt.burg_naechstes().is_none() } else { !welt.erlaubt(a) };
+        let burgwahl = Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id));
+        let an = if burg { s.wahl == burgwahl } else { s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug };
+        let tu = if burg { Wunsch::Wahl(burgwahl) } else { Wunsch::Modus(if an { Modus::Schau } else { werkzeug(a) }) };
+        let mut karte = self.stapel(2);
+        karte.set_custom_minimum_size(Vector2::new(breit, 0.));
+        let mut b = if frei {
+            self.bauknopf(welt, a, px, an, tu)
+        } else {
+            let mut b = self.knopf(bau_grau(art), px, false, &format!("{} · ab {} Einwohnern\n{}", art.name(), art.ab_einwohnern(), texte::wozu(art)), tu);
+            b.set_default_cursor_shape(control::CursorShape::ARROW);
+            b.add_theme_color_override("icon_disabled_color", Color::from_rgba(0.8, 0.8, 0.8, 0.6));
+            b.set_disabled(true);
+            b
+        };
+        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        karte.add_child(&b);
+        let mut l = self.passend(self.titel(a.name(), 17, true), breit);
+        l.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        karte.add_child(&l);
+        let mut p = self.zeile(6);
+        p.set_alignment(box_container::AlignmentMode::CENTER);
+        p.set_custom_minimum_size(Vector2::new(0., 26.));
+        // Without its house the price is of no use yet.
+        let erst = welt.haupthaus_fehlt(a).zip(a.plan().an.first());
+        if !frei {
+            l.set_modulate(Color::from_rgba(1., 1., 1., 0.6));
+            p.add_child(&self.ab_leuten(art.ab_einwohnern(), 24.));
+        } else if steht {
+            if !burg {
+                b.set_disabled(true);
+                self.matt(&mut b);
+            }
+            p.add_child(&self.bild(bild("knopf", "ja"), 24., "Steht schon"));
+        } else if let Some((n, haus)) = erst {
+            self.matt(&mut b);
+            b.set_disabled(true);
+            p.add_child(&self.bild(baubild(*haus), 26., &texte::einwand(welt, n, a)));
+            p.add_child(&self.passend(self.text(if n == regeln::bauen::Nein::OhneHaus { "zuerst" } else { "wartet" }, 16, true), breit - 34.));
+        } else {
+            let preis = baupreis(welt, a);
+            let eng = if preis.len() + usize::from(a.taler() > 0) > 2 { 21. } else { 25. };
+            if eng < 25. {
+                p.add_theme_constant_override("separation", 3);
+            }
+            for (x, n, fehlt) in preis {
+                let q = self.posten_still(x, n, eng, true);
+                if fehlt {
+                    knapp(&q);
+                }
+                p.add_child(&q);
+            }
+            if a.taler() > 0 {
+                p.add_child(&self.bild(bild("ware", "taler"), eng, ""));
+                p.add_child(&self.text(&a.taler().to_string(), 15, true));
+            }
+        }
+        if frei && welt.eben_frei(art) {
+            leuchte(&mut b);
+        }
+        karte.add_child(&p);
+        karte
+    }
+    /// An order that belongs to a theme but is no house.
+    fn tatkarte(&self, zeichen: Option<Gd<Texture2D>>, name: &str, breit: f32, an: bool, geht: bool, hinweis: &str, tu: Wunsch) -> Gd<VBoxContainer> {
+        let mut karte = self.stapel(2);
+        karte.set_custom_minimum_size(Vector2::new(breit, 0.));
+        let mut b = self.knopf(zeichen, breit.min(96.), an, hinweis, tu);
+        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        let mut l = self.passend(self.titel(name, 17, true), breit);
+        l.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        if !geht {
+            b.set_disabled(true);
+            self.matt(&mut b);
+            b.add_theme_color_override("icon_disabled_color", Color::from_rgba(0.75, 0.72, 0.7, 0.6));
+            l.set_modulate(Color::from_rgba(1., 1., 1., 0.6));
+        }
+        karte.add_child(&b);
+        karte.add_child(&l);
+        karte
+    }
+    /// What the open theme has to offer. Workshops stand in one tray with the house they lean on.
+    fn fach(&self, welt: &Welt, g: usize, platz: f32, s: Stand2) -> Gd<PanelContainer> {
+        let alles = welt.baustufe().is_some();
+        let da: Vec<Art> = GRUPPEN[g].iter().copied().filter(|&a| alles || a == Art::Burg || welt.erlaubt(a)).collect();
+        let haus = |a: Art| a.plan().an.iter().copied().find(|h| da.contains(h));
+        let (weg, wehr, feiern) = (da.contains(&Art::Weg), da.contains(&Art::Burg), GRUPPEN[g].contains(&Art::Festplatz));
+        let viele = (da.len() + usize::from(weg) + usize::from(wehr) + usize::from(feiern)) as f32;
+        let breit = ((platz - 40.) / viele - 14.).min(112. * SCHRIFT.get()).floor();
+        let mut z = self.zeile(8);
+        for &a in da.iter().filter(|&&a| haus(a).is_none()) {
+            let dazu: Vec<Art> = da.iter().copied().filter(|&x| haus(x) == Some(a)).collect();
+            let karte = self.baukarte(welt, a, breit, s);
+            if dazu.is_empty() {
+                let mut r = MarginContainer::new_alloc();
+                r.add_theme_constant_override("margin_top", 6);
+                r.set_mouse_filter(MouseFilter::IGNORE);
+                r.add_child(&karte);
+                z.add_child(&r);
+                continue;
+            }
+            let mut kasten = StyleBoxFlat::new_gd();
+            kasten.set_bg_color(Color::from_rgba(0.05, 0.02, 0.01, 0.32));
+            kasten.set_border_color(Color::from_rgba(0.95, 0.68, 0.36, 0.2));
+            kasten.set_border_width_all(1);
+            kasten.set_corner_radius_all(10);
+            kasten.set_content_margin_all(5.);
+            let mut lade = PanelContainer::new_alloc();
+            lade.add_theme_stylebox_override("panel", &kasten);
+            let mut r = self.zeile(4);
+            r.add_child(&karte);
+            for x in dazu {
+                r.add_child(&self.baukarte(welt, x, breit, s));
+            }
+            lade.add_child(&r);
+            z.add_child(&lade);
+        }
+        if weg {
+            z.add_child(&self.brueckenkarte(s.modus, breit, breit.min(96.)));
+        }
+        if wehr {
+            let da = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
+            let an = s.modus == Modus::Wache;
+            let hinweis = if da { "Klick auf die Stelle, an der sich alle Wachen sammeln sollen." } else { "Dafür brauchst du erst einen Wachturm." };
+            let mut r = MarginContainer::new_alloc();
+            r.add_theme_constant_override("margin_top", 6);
+            r.add_child(&self.tatkarte(bild("knopf", "wache"), "Sammelplatz", breit, an, da, hinweis, Wunsch::Modus(if an { Modus::Schau } else { Modus::Wache })));
+            z.add_child(&r);
+        }
+        if feiern {
+            let geht = weinfest(welt);
+            let hinweis = if geht { "Ein Fass Wein für alle" } else { "Dafür brauchst du ein Fass Wein, und es darf gerade kein Fest sein." };
+            let mut r = MarginContainer::new_alloc();
+            r.add_theme_constant_override("margin_top", 6);
+            r.add_child(&self.tatkarte(bild("knopf", "fest"), "Weinfest", breit, false, geht, hinweis, Wunsch::Tu(Befehl::Fest)));
+            z.add_child(&r);
+        }
+        let mut r = self.rahmen("leiste", 12.);
+        r.add_child(&z);
+        r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        r
+    }
+}
+fn weinfest(welt: &Welt) -> bool {
+    welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && !welt.fest_steht_an()
 }
 impl Tafel {
     /// The bar while a wall is drawn: the steward's ring, one step back, done.
@@ -527,215 +633,95 @@ impl Tafel {
             Some(r.upcast())
         });
     }
+    /// One row of themes. A click opens what belongs to one, large and with its price, in a panel above.
     pub(super) fn leiste(&mut self, welt: &Welt, s: Stand2) {
-        let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && !welt.fest_steht_an();
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
         // Whoever has troops, could have them, or has made an enemy.
         let heer = wache || welt.unsere_rotten().next().is_some() || welt.herrschaften.liste.iter().any(|h| welt.feindlich(h.nr));
         // The map and its column of buttons keep the bottom right corner.
         let platz = self.wurzel.get_size().x - KARTE - 82.;
-        let spalten = if platz >= 944. { 19 } else { 13 };
-        let kachel = ((platz - (spalten as f32 * 3. + 59.)) / (spalten + 2) as f32).floor().clamp(35., 57.);
+        let breit = ((platz - 50.) / (GRUPPEN.len() + 2) as f32 - 4.).floor().clamp(58., 84.);
+        let alle = || GRUPPEN.iter().flat_map(|g| g.iter().copied());
         let st = stempel(|h| {
-            (welt.baustufe(), welt.burg_naechstes(), welt.burgbaustelle().map(|b| b.id), spalten, kachel as i32).hash(h);
-            for a in BAUTEN {
-                (welt.erlaubt(a), welt.eben_frei(a)).hash(h);
+            (welt.baustufe(), welt.burg_naechstes(), welt.burgbaustelle().map(|b| b.id), platz as i32).hash(h);
+            (heer, wache, weinfest(welt), format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
+            alle().for_each(|a| (welt.erlaubt(a), welt.eben_frei(a)).hash(h));
+            if let Some(g) = s.gruppe {
+                format!("{:?}", s.wahl).hash(h);
+                for &a in GRUPPEN[g] {
+                    // The cards colour what is missing, and say which house still has to come first.
+                    baupreis(welt, a).iter().for_each(|p| (p.1, p.2).hash(h));
+                    welt.haupthaus_fehlt(a).map(|n| crate::texte::einwand(welt, n, a)).hash(h);
+                }
+                welt.saat_in().hash(h);
             }
-            (welt.offen, welt.rang as u8, wein, wache, heer, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
-            let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
-            (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
-            // The slips colour what is missing.
-            REIHE.iter().filter(|a| welt.erlaubt(**a)).for_each(|a| a.plan().preis.iter().for_each(|&(w, n)| (welt.gezaehlt(w)[0] < n as u32).hash(h)));
-            // And which house still has to come first.
-            REIHE.iter().for_each(|a| welt.haupthaus_fehlt(*a).map(|n| crate::texte::einwand(welt, n, *a)).hash(h));
-            welt.saat_in().hash(h);
         });
         let w = self.werk.clone();
         self.leiste.setze(st, || {
-            let alles = welt.baustufe().is_some();
-            let px = if alles { kachel } else { 64. };
-            // Room for everything that is still to come, so that no button ever moves.
-            let platz = |n: usize| Vector2::new(n as f32 * (px + 5.) - 5. + 18., 0.);
-            let mut oben: Option<Gd<MarginContainer>> = None;
-            let mut z = w.zeile(5);
-            let da: Vec<Art> = [Art::Pranger, Art::Garten, Art::Festplatz, Art::Kapelle].into_iter().chain(REIHE).filter(|&a| welt.erlaubt(a)).collect();
-            let neu = if welt.kenner { REIHE[welt.offen.min(REIHE.len() - 1)] } else { *da.last().unwrap_or(&Art::Lager) };
-            let frisch = welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET && !welt.bauten.iter().any(|b| b.art == neu);
-            let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug;
-            let knopf = |a: Art| {
-                let m = werkzeug(a);
-                let mut b = w.bauknopf(welt, a, px, an(a), Wunsch::Modus(m));
-                if a == neu && frisch {
-                    leuchte(&mut b);
-                }
-                b
-            };
-            // One button for each kind, its houses in a row above.
-            for (i, g) in GRUPPEN.iter().enumerate().filter(|_| !alles) {
-                let meine: Vec<Art> = g.iter().copied().filter(|a| da.contains(a)).collect();
-                let Some(&kopf) = meine.first() else {
-                    // An empty place in the shelf: here something is still to come.
-                    let mut fach = StyleBoxFlat::new_gd();
-                    fach.set_bg_color(Color::from_rgba(0.05, 0.02, 0.01, 0.34));
-                    fach.set_border_color(Color::from_rgba(0.95, 0.68, 0.36, 0.12));
-                    fach.set_border_width_all(2);
-                    fach.set_corner_radius_all(9);
-                    let mut leer = PanelContainer::new_alloc();
-                    leer.add_theme_stylebox_override("panel", &fach);
-                    leer.set_custom_minimum_size(Vector2::new(px, px));
-                    leer.set_mouse_filter(MouseFilter::IGNORE);
-                    z.add_child(&leer);
-                    continue;
-                };
-                if meine.len() == 1 && kopf != Art::Weg {
-                    z.add_child(&knopf(kopf));
-                    continue;
-                }
+            let mut z = w.zeile(4);
+            for (i, g) in GRUPPEN.iter().enumerate() {
                 let offen = s.gruppe == Some(i);
-                let mut b = w.knopf(bild(GRUPPENBILD[i].0, GRUPPENBILD[i].1), px, offen, GRUPPENNAMEN[i], Wunsch::Gruppe(if offen { None } else { Some(i) }));
-                if meine.contains(&neu) && frisch && !offen {
+                let ab = g.iter().map(|a| a.ab_einwohnern()).min().unwrap_or(0);
+                let zu = !g.iter().any(|&a| welt.bau_frei(a));
+                let hinweis = if zu { format!("{} · ab {ab} Einwohnern", GRUPPENNAMEN[i]) } else { String::new() };
+                let mut b = w.themenknopf(
+                    bild(GRUPPENBILD[i].0, GRUPPENBILD[i].1),
+                    GRUPPENNAMEN[i],
+                    breit,
+                    offen,
+                    zu && !offen,
+                    &hinweis,
+                    Wunsch::Gruppe(if offen { None } else { Some(i) }),
+                );
+                if !offen && g.iter().any(|&a| welt.eben_frei(a)) {
                     leuchte(&mut b);
                 }
                 z.add_child(&b);
-                if offen {
-                    // Open only while one chooses, so it may be large: picture, name and price at a glance.
-                    let (karte, luft) = (104., 6);
-                    let (viele, ganz) = ((meine.len() + usize::from(meine.contains(&Art::Weg))) as f32, platz(GRUPPEN.len()).x + 8. + platz(4).x);
-                    let breit = (122. * SCHRIFT.get()).min((ganz - 28.) / viele - luft as f32);
-                    let mut r = w.rahmen("leiste", 14.);
-                    let mut z = w.zeile(luft);
-                    let s_modus = s.modus;
-                    for a in meine {
-                        let mut s = w.stapel(3);
-                        s.set_custom_minimum_size(Vector2::new(breit, 0.));
-                        let mut b = w.bauknopf(welt, a, karte, an(a), Wunsch::Modus(werkzeug(a)));
-                        if a == neu && frisch {
-                            leuchte(&mut b);
-                        }
-                        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-                        s.add_child(&b);
-                        let mut l = w.passend(w.titel(a.name(), 18, true), breit);
-                        l.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-                        s.add_child(&l);
-                        let mut p = w.zeile(8);
-                        p.set_alignment(box_container::AlignmentMode::CENTER);
-                        // Without its house the price is of no use yet.
-                        let erst = welt.haupthaus_fehlt(a).zip(a.plan().an.first());
-                        if let Some((n, haus)) = erst {
-                            w.matt(&mut b);
-                            p.add_child(&w.bild(baubild(*haus), 26., &texte::einwand(welt, n, a)));
-                            p.add_child(&w.passend(w.text(if n == regeln::bauen::Nein::OhneHaus { "zuerst" } else { "wartet" }, 16, true), breit - 34.));
-                        }
-                        for (x, n, fehlt) in baupreis(welt, a).into_iter().filter(|_| erst.is_none()) {
-                            let q = w.posten_still(x, n, 26., true);
-                            if fehlt {
-                                knapp(&q);
-                            }
-                            p.add_child(&q);
-                        }
-                        if a.taler() > 0 {
-                            p.add_child(&w.bild(bild("ware", "taler"), 26., ""));
-                            p.add_child(&w.text(&a.taler().to_string(), 16, true));
-                        }
-                        p.set_custom_minimum_size(Vector2::new(0., 26.));
-                        s.add_child(&p);
-                        w.anbaukarte(&mut s, a, true);
-                        z.add_child(&s);
-                        if a == Art::Weg {
-                            z.add_child(&w.brueckenkarte(s_modus, breit, karte));
-                        }
-                    }
-                    r.add_child(&z);
-                    r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
-                    // Above its own button, but never wider than the bar below, or that would move.
-                    let reihe = viele * (breit + luft as f32) - luft as f32 + 28.;
-                    let links = (i as f32 * (px + 5.) + px / 2. - reihe / 2.).min(ganz - reihe).max(0.);
-                    let mut k = MarginContainer::new_alloc();
-                    k.add_theme_constant_override("margin_left", links as i32);
-                    k.set_mouse_filter(MouseFilter::IGNORE);
-                    k.add_child(&r);
-                    oben = Some(k);
-                }
             }
-            let mut werkzeug = w.zeile(5);
-            werkzeug.add_child(&w.knopf(
+            let mut strich = ColorRect::new_alloc();
+            strich.set_color(Color::from_rgba(0.95, 0.68, 0.36, 0.3));
+            strich.set_custom_minimum_size(Vector2::new(2., THEMA[1] - 14.));
+            strich.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            strich.set_mouse_filter(MouseFilter::IGNORE);
+            z.add_child(&strich);
+            let an = s.modus == Modus::Heer;
+            let mut b = w.themenknopf(
+                wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, THEMA[0]),
+                "Truppen",
+                breit,
+                an,
+                !heer,
+                if heer { "Rotten aufstellen und führen. Wähle sie mit Klick oder Rahmen. Der Pfeil schickt sie los." } else { "Dafür brauchst du erst einen Wachturm." },
+                Wunsch::Modus(if an { Modus::Schau } else { Modus::Heer }),
+            );
+            b.set_disabled(!heer);
+            z.add_child(&b);
+            let an = s.modus == Modus::Abriss;
+            z.add_child(&w.themenknopf(
                 bild("knopf", "abriss"),
-                px,
-                s.modus == Modus::Abriss,
+                "Abriss",
+                breit,
+                an,
+                false,
                 "Klick auf das Gebäude, das du abreißen willst. Die Leute retten brauchbares Material.",
-                Wunsch::Modus(if s.modus == Modus::Abriss { Modus::Schau } else { Modus::Abriss }),
+                Wunsch::Modus(if an { Modus::Schau } else { Modus::Abriss }),
             ));
-            if wache {
-                werkzeug.add_child(&w.knopf(
-                    bild("knopf", "wache"),
-                    px,
-                    s.modus == Modus::Wache,
-                    "Klick auf die Stelle, an der sich alle Wachen sammeln sollen.",
-                    Wunsch::Modus(if s.modus == Modus::Wache { Modus::Schau } else { Modus::Wache }),
-                ));
-            }
-            if heer {
-                werkzeug.add_child(&w.knopf(
-                    wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, px),
-                    px,
-                    s.modus == Modus::Heer,
-                    "Rotten aufstellen und führen. Wähle sie mit Klick oder Rahmen. Der Pfeil schickt sie los.",
-                    Wunsch::Modus(if s.modus == Modus::Heer { Modus::Schau } else { Modus::Heer }),
-                ));
-            }
-            if wein {
-                werkzeug.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
-            }
-            if alles {
-                z.queue_free();
-                let mut reihen = w.stapel(3);
-                for teil in BAUTEN.chunks(spalten) {
-                    let mut zeile = w.zeile(3);
-                    for &a in teil {
-                        zeile.add_child(&w.bauplatz_knopf(welt, a, px, an(a)));
-                    }
-                    reihen.add_child(&zeile);
-                }
-                let mut r = w.rahmen("leiste", 8.);
-                r.add_child(&reihen);
-                let mut e = w.zeile(6);
-                e.add_child(&r);
-                let mut extra = GridContainer::new_alloc();
-                extra.set_columns(2);
-                extra.set_custom_minimum_size(Vector2::new(2. * px + 4., 0.));
-                for mut k in werkzeug.get_children().iter_shared() {
-                    k.reparent(&extra);
-                }
-                werkzeug.queue_free();
-                let mut rechts = w.rahmen("leiste", 8.);
-                rechts.add_child(&extra);
-                rechts.set_v_size_flags(SizeFlags::SHRINK_END);
-                e.add_child(&rechts);
-                return Some(e.upcast());
-            }
-            let mut unten = w.zeile(8);
-            for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 4)] {
-                let mut r = w.rahmen("leiste", 9.);
-                r.add_child(&inhalt);
-                r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
-                let mut k = w.zeile(0);
-                k.set_custom_minimum_size(platz(n));
-                k.add_child(&r);
-                unten.add_child(&k);
-            }
+            let mut r = w.rahmen("leiste", 8.);
+            r.add_child(&z);
+            r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
             let mut beide = w.stapel(5);
-            if let Some(o) = oben {
-                beide.add_child(&o);
+            if let Some(g) = s.gruppe {
+                beide.add_child(&w.fach(welt, g, platz, s));
             }
-            beide.add_child(&unten);
+            beide.add_child(&r);
             Some(beide.upcast())
         });
-        let mitte = if welt.baustufe().is_some() { platz } else { self.wurzel.get_size().x };
-        let k = &mut self.leiste.knoten;
-        let x = (mitte - k.get_combined_minimum_size().x) * 0.5;
-        if (k.get_position().x - x).abs() > 0.1 {
-            let y = k.get_position().y;
-            k.set_position(Vector2::new(x, y));
+        // In the middle of what the map leaves free. It grows from there to both sides, so the row itself never moves.
+        let x = ((platz - self.wurzel.get_size().x) / 2.).round();
+        for seite in [Side::LEFT, Side::RIGHT] {
+            if self.leiste.knoten.get_offset(seite) != x {
+                self.leiste.knoten.set_offset(seite, x);
+            }
         }
     }
 }

@@ -299,32 +299,27 @@ pub fn werkzeug(a: Art) -> Modus {
 pub fn passt_ins_fach(m: Modus, g: usize) -> bool {
     match m {
         Modus::Bau(a) | Modus::Reihe(a) => GRUPPEN[g].contains(&a),
-        Modus::Zug => GRUPPEN[g].contains(&Art::Mauer),
+        Modus::Zug | Modus::Wache => GRUPPEN[g].contains(&Art::Mauer),
+        Modus::Bruecke(_) => GRUPPEN[g].contains(&Art::Weg),
         Modus::Schau => true,
         _ => false,
     }
 }
-/// What the hand takes up when a row opens: what the steward asks for, else what was built last, else the first. A build button always gives a tool.
-pub fn vorwahl(welt: &Welt, g: usize) -> Option<Modus> {
-    let hier = |a: &Art| GRUPPEN[g].contains(a) && welt.erlaubt(*a);
-    let zuletzt = || welt.bauten.iter().rev().map(|b| b.art).find(hier);
-    rat::rat(welt).art.filter(hier).or_else(zuletzt).or_else(|| GRUPPEN[g].iter().copied().find(|a| welt.erlaubt(*a))).map(werkzeug)
-}
-/// The build bar when it has grown: what belongs together.
-/// In the order in which they open, within a kind too: what is new goes to the end, nothing moves.
+/// The themes of the build bar and what belongs to each. A workshop stands behind the house it leans on.
 pub const GRUPPEN: [&[Art]; 8] = [
-    &[Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Foerster],
-    &[Art::Wohnhaus, Art::Lager, Art::Weg, Art::Karrenschuppen, Art::Keller],
-    &[Art::Uferhaus, Art::Fischer, Art::Salzerei],
-    &[Art::Bauernhof, Art::Acker, Art::Muehle, Art::Weide, Art::Ochsenstall],
-    &[Art::Berghuette, Art::Steinbruch, Art::Stollen],
-    &[Art::Handwerkerhaus, Art::Backstube, Art::Schmiede, Art::Braukeller],
-    &[Art::Marktplatz, Art::Taverne, Art::Gaestekammer, Art::Garten, Art::Festplatz, Art::Kapelle],
-    &[Art::Vorposten, Art::Wachturm, Art::Mauer, Art::Tor, Art::Pranger],
+    &[Art::Weg],
+    &[Art::Wohnhaus, Art::Brunnenhaus, Art::Gaestehaus],
+    &[Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Foerster, Art::Berghuette, Art::Steinbruch, Art::Stollen],
+    &[Art::Uferhaus, Art::Fischer, Art::Salzerei, Art::Bauernhof, Art::Acker, Art::Weide, Art::Ochsenstall, Art::Muehle, Art::Backstube],
+    &[Art::Handwerkerhaus, Art::Schmiede, Art::Braukeller],
+    &[Art::Lager, Art::Karrenschuppen, Art::Keller, Art::Marktplatz, Art::Marktkreuz],
+    &[Art::Taverne, Art::Gaestekammer, Art::Festplatz, Art::Garten, Art::Kapelle, Art::Pranger, Art::Glockenturm, Art::Stadtkirche],
+    &[Art::Burg, Art::Wachturm, Art::Mauer, Art::Tor, Art::Vorposten],
 ];
-/// What a kind is about, not its first house: at this size one little roof looks like the next.
+const GRUPPENNAMEN: [&str; 8] = ["Wege", "Wohnen", "Rohstoffe", "Nahrung", "Handwerk", "Handel", "Dorfleben", "Burg"];
+/// What a theme is about, not its first house: at this size one little roof looks like the next.
 const GRUPPENBILD: [(&str, &str); 8] =
-    [("ware", "stamm"), ("bau", "wohnhaus"), ("ware", "fisch"), ("ware", "korn"), ("ware", "stein"), ("ware", "werkzeug"), ("ware", "taler"), ("knopf", "mauer")];
+    [("bau", "kiesweg"), ("bau", "wohnhaus"), ("ware", "stamm"), ("ware", "brot"), ("ware", "werkzeug"), ("ware", "taler"), ("bau", "festplatz"), ("bau", "burg")];
 /// What it takes, and whether that is missing.
 fn baupreis(welt: &Welt, a: Art) -> Vec<(Ware, u16, bool)> {
     let preis = regeln::ring::kosten(a, welt.neue_stufe()).map_or(a.plan().preis, |k| k.0);
@@ -360,9 +355,6 @@ fn gibt(a: Art) -> Option<(&'static str, &'static str)> {
         _ => return None,
     })
 }
-const GRUPPENNAMEN: [&str; 8] = ["Wald", "Dorf", "Wasser", "Hof", "Berg", "Handwerk", "Markt", "Land und Wehr"];
-/// How long a new trade glows in the menu, in game seconds.
-const LEUCHTET: f64 = 60.;
 pub mod antwort;
 mod aushang;
 pub mod bogen;
@@ -865,10 +857,10 @@ impl Tafel {
         let bild = self.wurzel.get_size();
         // An open group of the build bar stands on it as a row of cards: what hangs above the bar makes room for them.
         let gross = |e: &Ecke| e.knoten.get_combined_minimum_size();
-        let reihe = (gross(&self.leiste).y - 86.).max(0.);
+        let reihe = (gross(&self.leiste).y - LEISTE).max(0.);
         let zug = if reihe > 0. && self.zug.knoten.get_child_count() > 0 { 72. } else { 0. };
         // The panel at the side only where the window is so narrow that they would meet.
-        let eng = (bild.x - gross(&self.leiste).x) / 2. < gross(&self.seite).x + 24.;
+        let eng = (bild.x - KARTE - 82. - gross(&self.leiste).x) / 2. < gross(&self.seite).x + 24.;
         let weg = if self.widerruf.knoten.get_child_count() > 0 { 92. } else { 0. };
         for (e, y) in [
             (&mut self.seite, -112. - if eng { reihe } else { 0. }),

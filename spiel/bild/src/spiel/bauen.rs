@@ -106,8 +106,6 @@ impl Spiel {
                 if erstes || !matches!(art, Art::Acker | Art::Wohnhaus) {
                     self.modus = Modus::Schau;
                 }
-                // The open row would lie over the new site.
-                self.gruppe = None;
             }
             Modus::Reihe(art) => {
                 let Some(o) = ort else { return };
@@ -185,6 +183,10 @@ impl Spiel {
                     self.treffer(&t)
                 };
                 self.teile = t.zurueck();
+                // Whoever turns to the village again has finished choosing.
+                if modus == Modus::Schau {
+                    self.gruppe = None;
+                }
                 // Whoever happens to walk along the glowing road does not catch the click meant for it.
                 if modus == Modus::Schau && matches!(wahl, Wahl::Platz(_) | Wahl::Mensch(_)) && self.auf_strecke() {
                     let laut = self.lege_strasse(None);

@@ -14,7 +14,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Arbeitsort eines Holzfällers mit der Maus versetzen | genauso, am Kreis ziehen |
 | Bauaufträge in einer Reihe, mit der Maus umsortieren | einfacher: Jede Baustelle hat einen Knopf „zuerst“ |
 | Maus über dem Lager zeigt den Bestand | gilt für alles: Darüberfahren zeigt, Klicken öffnet. Fährt man über ein Haus, erscheint darüber, wie es ihm geht: arbeitet, wartet, Feierabend, genug auf Lager |
-| Baumenü mit allen Bauten | nur was man schon bauen darf. Am Anfang sind das Wohnhaus und Forsthütte |
+| Baumenü mit allen Bauten | eine Reihe mit acht Themen, von Wege bis Burg, dazu Truppen und Abriss. Ein Klick öffnet darüber die passenden Häuser mit Bild, Name und Preis, Werkstätten stehen im selben Kasten wie ihr Haupthaus. Was noch kommt, ist grau und nennt die nötige Einwohnerzahl. Das Fach bleibt offen, solange man baut. Rechtsklick oder ein Klick ins Dorf schließt es |
 | Anbauten setzt man alle selbst | wer mag. Sonst kommen Holzfäller und Säge an die Forsthütte, der Fischer ans Uferhaus und der Steinbruch an die Berghütte von allein dazu. Solange dort nichts gebaut ist, stellt sie der Knopf „Lieber woanders hinstellen“ um |
 | Klick auf eine Ware zeigt ihre ganze Kette | genauso: Die Kamera fährt dorthin, wo das meiste liegt. Wer die Ware macht, leuchtet golden, wer sie braucht, blau. Der nächste Klick führt zum nächsten Lagerplatz |
 | Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte, am Anfang „Zum Lagerplatz“, zeigt die ganze Burg und ihre Tafel mit den Bitten. Eine Meldung führt mit einem Klick an ihren Ort, die Schriftrolle neben der Karte zeigt die letzten acht |

@@ -525,24 +525,16 @@ mod proben {
         (w.steuer.gesperrt[Ware::Bretter as usize], w.steuer.satz) = (false, 25);
         assert!(geld(&w).is_none());
     }
-    /// The row opens with what he asks for in the hand, and with nothing asked for it is what was built last.
+    /// Every house one can build stands in exactly one theme of the bar, and next to the house it leans on.
     #[test]
-    fn die_hand_nimmt_was_der_vogt_raet() {
-        crate::platzsuche::sofort(true);
-        let mut w = Welt::neu(3);
-        w.zeit = 10. / 24. * regeln::TAG as f64;
-        let a = rat(&w).art.unwrap();
-        let hat = |w: &Welt, a: Art| {
-            (0..crate::tafel::GRUPPEN.len())
-                .filter(|&g| crate::tafel::GRUPPEN[g].contains(&a))
-                .any(|g| matches!(crate::tafel::vorwahl(w, g), Some(Modus::Bau(x) | Modus::Reihe(x)) if x == a))
-        };
-        assert!(hat(&w, a), "{}", a.name());
-        w.offen = regeln::wunsch::REIHE.len() - 1;
-        let gelassen = |w: &Welt| rat(w).art.is_none_or(|r| r != Art::Lager && r != Art::Wohnhaus);
-        let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Lager).unwrap().0[0];
-        w.befehl(Befehl::Bau { art: Art::Lager, ort, dreh }).unwrap();
-        assert!(!gelassen(&w) || hat(&w, Art::Lager));
+    fn jedes_haus_hat_sein_fach() {
+        use crate::tafel::GRUPPEN;
+        for a in Art::ALLE {
+            let hier: Vec<usize> = (0..GRUPPEN.len()).filter(|&g| GRUPPEN[g].contains(&a)).collect();
+            let von_selbst = a == Art::Eckturm || a.burgteil();
+            assert_eq!(hier.len(), usize::from(!von_selbst), "{}", a.name());
+            assert!(!a.anbau() || GRUPPEN[hier[0]].iter().any(|h| a.plan().an.contains(h)), "{} steht ohne sein Haus da", a.name());
+        }
     }
     /// What he asks for in the first days stands under the same name on the button.
     #[test]

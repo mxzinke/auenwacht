@@ -224,7 +224,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 *Heute im Spiel:* Bei Forsthütte, Uferhaus, Bauernhof, Berghütte und Handwerkerhaus zeigen kleine Bilder, welcher Anbau welche Ware liefert. Beim Setzen siehst du, was daneben passt. Danach markieren Pflöcke und Schnur bis zu zwei Plätze. Ein Klick baut dort oder merkt den Platz vor, bis das Haus steht. Das Kreuz blendet den Vorschlag für dieses Haus dauerhaft aus. Holzfäller, Säge, Fischer und Steinbruch kommen beim ersten Mal weiterhin von allein. In der Haustafel zeigt „Gehört daneben“, was schon steht.
 
-Bei einer Gründung zeigt die Bauleiste die Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
+Bei einer Gründung zeigt die Bauleiste unter acht Themen alle Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
 
 Ab 22 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selbst. Wer trauert, geht tagsüber einmal zur fertigen Kapelle und bleibt vor der Tür stehen. Die Trauer der Familie klingt schneller ab.
 

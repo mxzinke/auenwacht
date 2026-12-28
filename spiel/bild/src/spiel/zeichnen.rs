@@ -315,7 +315,11 @@ impl Spiel {
         };
         // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
         let maus = std::mem::replace(&mut self.zuletzt, self.maus);
+        // At the very edge the hand pushes the map along and points at nothing.
+        let g = t.tafel.wurzel.get_size();
+        let am_rand = self.maus.x < 3. || self.maus.y < 3. || self.maus.x > g.x - 4. || self.maus.y > g.y - 4.;
         let ruhig = frei
+            && !am_rand
             && self.modus == Modus::Schau
             && !self.rechts
             && !zieht

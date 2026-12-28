@@ -151,7 +151,7 @@ pub(super) fn ware(x: Ware) -> Eintrag {
         Ware::Tuch => {
             format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT)
         }
-        Ware::Wein => "Ein Fass reicht für ein Fest mit dem ganzen Dorf. Sobald eins da ist, steht der Knopf dafür unten in der Leiste.".into(),
+        Ware::Wein => "Ein Fass reicht für ein Fest mit dem ganzen Dorf. Den Knopf dafür findest du unten unter Dorfleben.".into(),
         Ware::Kohle => "Brennt dreimal so lange wie Brennholz. Kommt nur aus einer Kohlenader.".into(),
         Ware::Glas => "Nur für die Fenster der Stadtkirche. Der Händler bringt es mit, wenn die Baustelle es braucht.".into(),
     };

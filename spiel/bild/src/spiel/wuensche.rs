@@ -260,7 +260,7 @@ impl Spiel {
                     self.wahl = x;
                     self.weglegen();
                     if x != Wahl::Nichts {
-                        self.blatt = None;
+                        (self.blatt, self.gruppe) = (None, None);
                         self.zeig_hin(x);
                     }
                 }
@@ -589,10 +589,6 @@ impl Spiel {
                     self.gruppe = g;
                     if g.is_some() {
                         self.wahl = Wahl::Nichts;
-                    }
-                    if let Some(m) = g.and_then(|g| tafel::vorwahl(&self.welt, g)) {
-                        self.post.borrow_mut().push(Wunsch::Modus(m));
-                        continue;
                     }
                     self.weglegen();
                 }

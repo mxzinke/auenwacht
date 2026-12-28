@@ -1,6 +1,6 @@
 # Was für die Alpha noch sitzen muss
 
-Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, abends. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
+Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachts. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
@@ -9,11 +9,9 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, abends
 ## Spielspaß
 
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
-- [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
+- [ ] **Immer etwas zu tun, aber wenige Fragen.** Fragen kommen alle drei bis fünf Minuten, dazwischen plant und baut man. Im frischen Lager gibt es noch Lücken.
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
-- [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Es fehlen Streits und Vergehen mit Folgen, vom geklauten Käse bis zur Bande, dazu Erlasse und die Wahl zwischen streng und gütig.
-- [ ] **Truppen lassen sich gut führen.** Auswahl, Linie, Haltung, Aufstellung und Rückzug gehen, alles ohne Tastatur. Es fehlen Mauern besetzen, Patrouille und Handgeld oder Zwang. *In Arbeit*
-- [ ] **Die ersten drei Minuten fesseln.** Bauen, entscheiden, handeln, ein Nachbar: Alles kommt einmal vor. Alle Gebäude sind von Anfang an zu sehen und kommen mit der Einwohnerzahl dazu.
+- [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Es fehlen Streits und Vergehen mit Folgen, vom geklauten Käse bis zur Bande. *In Arbeit*
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
@@ -31,13 +29,12 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, abends
 ## Technik
 
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
-- [ ] **Die Straße führt vom Dorf in die Welt**, bis zur Landstraße oder an den Kartenrand, und wer kommt, kommt auf ihr.
-- [ ] **Alles heißt, wie es ist**: Name und Zeichen beim Darüberfahren und beim Klick, auch bei Feuer, Bank, Zelt, Beet und Tier.
+- [ ] **Wege bauen ohne Erklärung.** Ein Werkzeug für Ziehen, Ausbauen, Brücke und Entfernen, ohne Bestätigen. *In Arbeit*
 - [ ] **Berechnete Zwischenbilder auf dem Mac**: abgeschaltet, bis ihre Shader vorgebacken sind (Gruppe ADVANCED, eigenes Godot und Backen auf dem Mac). Vorher stand der Startbildschirm auf Akku eine Minute still. Danach „Strom sparen“ prüfen.
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Ab Build.9 liegen die fertigen Shader für den Mac bei, zu prüfen ist der erste Start.
 - [ ] **Alte Spielstände laden** auch nach den großen Änderungen am Anfang.
-- [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün.
+- [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün. Was gesagt oder entschieden wird, geschieht auch so in der Welt. *Eine Nacht mit vier Spielern läuft*
 - [ ] **Code und Dokumente aufgeräumt,** danach einmal von außen geprüft.
 
 ## Abnahme
