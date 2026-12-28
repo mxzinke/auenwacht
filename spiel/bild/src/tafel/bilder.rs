@@ -76,6 +76,52 @@ pub fn kirchenbild(a: regeln::kirche::Abschnitt) -> &'static str {
         Glocken => "kirche_glocken",
     }
 }
+/// How many steps the ring round a building site has.
+const RINGSTUFEN: f32 = 20.;
+pub fn baustufe(fortschritt: f32) -> u32 {
+    (fortschritt.clamp(0., 1.) * RINGSTUFEN) as u32
+}
+/// The sign of a building site in a ring that fills up from the top, clockwise. Painted once for every step.
+pub fn bauring(stufe: &str) -> Option<Gd<Texture2D>> {
+    const N: i32 = 160;
+    const INNEN: i32 = 124;
+    let mut mitte = bild("lage", "bau")?.get_image()?;
+    if mitte.is_compressed() {
+        mitte.decompress();
+    }
+    mitte.convert(godot::classes::image::Format::RGBA8);
+    mitte.resize_ex(INNEN, INNEN).interpolation(godot::classes::image::Interpolation::LANCZOS).done();
+    let innen = mitte.get_data();
+    let voll = stufe.parse::<f32>().unwrap_or(0.) / RINGSTUFEN;
+    let mut aus = vec![0u8; (N * N * 4) as usize];
+    for y in 0..N {
+        for x in 0..N {
+            let (dx, dy) = (x as f32 + 0.5 - N as f32 / 2., y as f32 + 0.5 - N as f32 / 2.);
+            let r = dx.hypot(dy);
+            // Clockwise from the top, 0 to 1.
+            let um = dx.atan2(-dy).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
+            let kante = |r0: f32| (r0 - r + 0.5).clamp(0., 1.);
+            let grund = [46., 26., 16.];
+            let farbe = if um < voll { [142., 205., 58.] } else { [104., 78., 54.] };
+            // The coloured band lies between two dark edges.
+            let band = kante(76.) * (1. - kante(62.));
+            let mut c = [0, 1, 2].map(|i| grund[i] * (1. - band) + farbe[i] * band);
+            let mut a = kante(79.);
+            let (ix, iy) = (x - (N - INNEN) / 2, y - (N - INNEN) / 2);
+            if (0..INNEN).contains(&ix) && (0..INNEN).contains(&iy) {
+                let i = ((iy * INNEN + ix) * 4) as usize;
+                let da = innen[i + 3] as f32 / 255.;
+                c = [0, 1, 2].map(|k| c[k] * (1. - da) + innen[i + k] as f32 * da);
+                a = a.max(da);
+            }
+            let o = ((y * N + x) * 4) as usize;
+            aus[o..o + 4].copy_from_slice(&[c[0] as u8, c[1] as u8, c[2] as u8, (a * 255.) as u8]);
+        }
+    }
+    let mut ganz = godot::classes::Image::create_from_data(N, N, false, godot::classes::image::Format::RGBA8, &PackedByteArray::from(aus.as_slice()))?;
+    ganz.generate_mipmaps();
+    godot::classes::ImageTexture::create_from_image(&ganz).map(|t| t.upcast())
+}
 pub fn lagebild(l: Lage) -> Option<&'static str> {
     Some(match l {
         Lage::Bau => "bau",

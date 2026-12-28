@@ -70,7 +70,7 @@ impl Tafel {
                 letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
-                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
+                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, m.tot.is_some(), format!("{:?}", s.modus)).hash(h);
                 if let Some(f) = welt.haushalt(m.haushalt) {
                     beliebt::familie(f, h);
                 }
@@ -86,10 +86,15 @@ impl Tafel {
         };
         let raub = &self.raub;
         let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}{}", s.wahl, raub.is_some()));
+        // The same one as before, with something changed.
+        let gleich = gelesen.0 == stempel(|h| wen.hash(h)) && rolle.is_some();
         if self.seite.stempel != st {
+            if gleich && Input::singleton().is_mouse_button_pressed(godot::global::MouseButton::LEFT) {
+                return;
+            }
             *rolle = None;
         }
-        self.seite.setze(st, || {
+        let baue = || {
             let (name, innen): (String, Gd<Control>) = match s.wahl {
                 Wahl::Bau(id) => (texte::bauname(welt.bau(id)?).into(), w.bautafel(welt, id, s)?.upcast()),
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
@@ -114,7 +119,8 @@ impl Tafel {
             *rolle = Some((l.clone(), innen));
             merke(gelesen, stempel(|h| wen.hash(h)));
             Some(w.mit_kopf(&kopf, &l.upcast(), 22., 360. + 90. * (SCHRIFT.get() - 1.)).upcast())
-        });
+        };
+        if gleich { self.seite.erneuere(st, baue) } else { self.seite.setze(st, baue) }
     }
     pub(super) fn post(&mut self, welt: &Welt, blatt: bool) {
         self.vogt_sagt.take_if(|v| v.1 <= 0.);

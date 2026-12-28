@@ -15,6 +15,10 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
         w.schritt();
         if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
+            // Who listens also answers when the wood runs low in the middle of the winter.
+            if folgt {
+                spieler::winter::wirtschafte(&mut w, spieler::winter::Wirt::Umsichtig);
+            }
             // One comes with the forester's hut by itself: who wants to be cold has to send it away.
             for b in w.bauten.iter().filter(|b| hacker == 0 && b.art == Art::Holzfaeller && !b.abriss).map(|b| b.id).collect::<Vec<_>>() {
                 w.befehl(Befehl::Abriss(b)).unwrap();

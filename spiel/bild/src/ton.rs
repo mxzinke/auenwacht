@@ -142,12 +142,23 @@ pub struct Ton {
     stunde: i32,
     ausruf: Option<u32>,
     hofklang: f32,
+    /// How many throw up their arms right now, and how long ago the village last shouted.
+    eifer: f32,
+    seit_jubel: f32,
     raeuber: usize,
     ohr: Gd<AudioListener3D>,
     kloetze: Vec<Klotz>,
     /// Seconds until it looks again what has been built.
     kloetze_alt: f32,
     schnee: f32,
+}
+/// Seconds between two shouts, if something great has happened, and if a crowd only throws up its arms.
+const MOMENTPAUSE: f32 = 12.;
+const MENGENPAUSE: f32 = 120.;
+/// So many together are a crowd. One alone lifts the arms without a sound.
+const MENGE: f32 = 5.;
+fn ist_jubel(was: &str) -> bool {
+    matches!(was, "hurray" | "cheer")
 }
 /// Beyond this nothing is heard, in metres from the ear.
 const WEITE: f32 = 85.;
@@ -302,6 +313,8 @@ impl Ton {
             stunde: -1,
             ausruf: None,
             hofklang: 1.,
+            eifer: 0.,
+            seit_jubel: 999.,
             raeuber: 0,
             ohr,
             kloetze: vec![],
@@ -325,12 +338,23 @@ impl Ton {
         let (datei, von, dauer) = self.buch.schnitt(was, z)?;
         Some((self.dateien.get(datei)?.clone(), von, dauer))
     }
+    /// Whether the village may shout again; if so, it does.
+    fn jubelt(&mut self, pause: f32) -> bool {
+        let darf = self.seit_jubel > pause;
+        if darf {
+            self.seit_jubel = 0.;
+        }
+        darf
+    }
     /// Robbers: the bell of the castle, seven strokes in a hurry.
     pub fn sturmglocke(&mut self) {
         self.sturm = (7, 0.9);
     }
     /// The answer to a click, in the same picture.
     pub fn klick(&mut self, was: &str, laut: f32) {
+        if ist_jubel(was) && !self.jubelt(MOMENTPAUSE) {
+            return;
+        }
         let Some((s, von, dauer)) = self.schnitt(was) else { return };
         let (k, rest) = if ist_stimme(was) { (&mut self.rufe, &mut self.ruf_rest) } else { (&mut self.knoepfe, &mut self.knopf_rest) };
         k.set_stream(&s);
@@ -339,6 +363,9 @@ impl Ton {
         *rest = dauer;
     }
     pub fn bei(&mut self, was: &str, ort: Vector3, laut: f32) {
+        if ist_jubel(was) && !self.jubelt(MOMENTPAUSE) {
+            return;
+        }
         let z = self.zufall();
         self.ton_bei(was, ort, laut, 0.95 + 0.1 * z);
     }
@@ -414,6 +441,14 @@ impl Ton {
         for m in welt.leute.iter().filter(|m| m.fuhre == regeln::leute::Fuhre::Ochse && m.tempo > 0. && regeln::abstand(m.ort, mitte) < 30.) {
             quellen.push(("hoof", m.ort, 0.3));
         }
+        // A feast is talk and mugs, from all round the place.
+        if welt.feiert().is_some() && regeln::abstand(welt.festplatz(), mitte) < 42. {
+            let o = welt.festplatz();
+            for (was, laut) in [("babble", 0.4), ("babble", 0.3), ("mugs", 0.25)] {
+                let (w, r) = (self.zufall() * std::f32::consts::TAU, 3. + 6. * self.zufall());
+                quellen.push((was, [o[0] + r * w.sin(), o[1] + r * w.cos()], laut));
+            }
+        }
         for g in welt.vieh.bulle.iter().map(|b| &b.gang).chain(welt.vieh.kaelber.iter().map(|k| &k.gang)).filter(|g| regeln::abstand(g.ort, mitte) < 42.) {
             quellen.push((if g.tempo > 0. { "hoof" } else { "cow" }, g.ort, 0.3));
         }
@@ -450,7 +485,16 @@ impl Ton {
             *noch -= dt;
             *noch > 0.
         });
+        self.seit_jubel += dt;
+        self.eifer *= (-dt / 1.5).exp();
         for s in schlaege {
+            if s.was == "jubel" {
+                self.eifer += 1.;
+                if self.eifer >= MENGE && self.seit_jubel > MENGENPAUSE {
+                    self.bei("hurray", s.ort, 0.3);
+                }
+                continue;
+            }
             // While the hours run faster everybody works faster, too: of all the blows alike only one now and then is heard, or it rattles.
             if tempo > 1. {
                 if self.eben.iter().any(|(was, _)| *was == s.was) {
@@ -518,7 +562,6 @@ impl Ton {
                 "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),
                 "ruf" => ("babble", 0.6),
-                "jubel" => ("hurray", 0.25),
                 "muenze" => ("coins", 0.3),
                 _ => continue,
             };
@@ -539,7 +582,8 @@ impl Ton {
         let bach = welt.land.laeufe.iter().flatten().map(|q| regeln::abstand([q[0], q[1]], [b.x, b.z])).fold(99., f32::min);
         let bach = bach.min(welt.land.wesen.zum_fluss([b.x, b.z]).max(0.));
         let bach = (1. - bach / 20.).max(0.) * (1. - hoch) * (1. - wetter.schnee);
-        let markt = welt.haendler.iter().any(|h| h.da) && regeln::abstand(welt.bau(welt.marktort()).map_or([0.; 2], |b| b.ort), [b.x, b.z]) < 40.;
+        let markt = welt.haendler.iter().any(|h| h.da) && regeln::abstand(welt.bau(welt.marktort()).map_or([0.; 2], |b| b.ort), [b.x, b.z]) < 40.
+            || welt.feiert().is_some() && regeln::abstand(welt.festplatz(), [b.x, b.z]) < 40.;
         // The great choir from March to June, then they moult, and in winter only the tits are left.
         let leben = kurve(&[0.6, 0.85, 1., 1., 1., 0.85, 0.6, 0.45, 0.4, 0.35, 0.28, 0.15, 0.06, 0.05, 0.06, 0.2], welt.uhr()) * (1. - 0.7 * hoch);
         let still = if tempo == 0. { 0.5 } else { 1. };

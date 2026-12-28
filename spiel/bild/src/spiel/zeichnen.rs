@@ -200,7 +200,7 @@ impl Spiel {
                         S::Fremder(_) | S::Nachbar | S::Tausch => ("dog", 0.4),
                         S::Herold => ("rider", 0.5),
                         S::Fund => ("taler", 0.45),
-                        S::Hochzeit | S::Wette | S::Lagerfeuer => ("hurray", 0.4),
+                        S::Hochzeit => ("bellSmall", 0.3),
                         _ => ("tafelAuf", 0.4),
                     };
                     t.ton.klick(was, laut);
@@ -234,7 +234,8 @@ impl Spiel {
                         t.kamera.springe(m.ort[0], m.ort[1]);
                     }
                 }
-                Was::Kirche(_) | Was::Meister(_, 1) => t.ton.bei("hurray", p, 0.5),
+                Was::Kirche(_) => t.ton.bei("hurray", p, 0.5),
+                Was::Meister(_, 1) => t.ton.bei("babble", p, 0.5),
                 Was::Vieh(_, 0..=3) => t.ton.bei("cow", p, 0.6),
                 Was::Meister(_, 0) => t.ton.bei("wheel", p, 0.6),
                 Was::Reichstag => t.ton.klick("cheer", 0.5),
@@ -687,7 +688,7 @@ impl Spiel {
             let d = p.distance_to(auge);
             let q = k.unproject_position(p);
             if d < weit && q.x > -40. && q.y > 0. && q.x < gross.x + 40. && q.y < gross.y + 40. {
-                let bild = t.hinweise.entry(format!("{ordner}/{name}")).or_insert_with(|| tafel::bild(ordner, name));
+                let bild = t.hinweise.entry(format!("{ordner}/{name}")).or_insert_with(|| if ordner == "ring" { tafel::bauring(name) } else { tafel::bild(ordner, name) });
                 let px = px * (42. / d).clamp(0.62, 1.25);
                 aus.push((d, (q, bild.clone(), px)));
                 return Some((q, px));
@@ -705,29 +706,45 @@ impl Spiel {
             use regeln::bauen::Lage as L;
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
             let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt.max(0.3));
-            let p = Vector3::new(b.ort[0], self.welt.land.y(b.ort) + h + 0.6, b.ort[1]);
+            let mut p = Vector3::new(b.ort[0], self.welt.land.y(b.ort) + h + 0.6, b.ort[1]);
             if self.frage.is_some_and(|f| f.0 == b.id) || self.welt.wird_abgerissen(b.id) {
                 setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
                 continue;
             }
+            // Whatever is still being built says so, with a ring for how far it is. Where nothing moves a small sign beside it
+            // says why: the good it lacks, a hand, or the moon.
+            let baut = !b.fertig() && !b.art.reihe() && (b.kirche.is_none() || b.kirche_baut());
+            if baut {
+                use regeln::bauen::Warten;
+                setze(p, "ring", &tafel::baustufe(b.fortschritt).to_string(), 60.);
+                let grund = match self.welt.wartet_auf(b) {
+                    Some(Warten::Ware(w)) => Some(("ware", tafel::schluessel(w.name()))),
+                    Some(Warten::Haende) => Some(("lage", "keinehand".into())),
+                    Some(Warten::Nacht) => Some(("lage", "feierabend".into())),
+                    None if l == L::KeineHand => Some(("lage", "keinehand".into())),
+                    None => None,
+                };
+                if let Some((ordner, name)) = grund {
+                    // Metres to a pixel out there, so that it stays at the rim of the ring near and far.
+                    let d = p.distance_to(auge);
+                    let px = 60. * (42. / d).clamp(0.62, 1.25) * 2. * d * (k.get_fov().to_radians() / 2.).tan() / gross.y.max(1.);
+                    setze(p + k.get_global_basis().col_a() * (0.46 * px), ordner, &name, 30.);
+                }
+                p += Vector3::new(0., 2.4, 0.);
+            }
             // The one site everybody goes to first.
             if self.welt.zuerst == Some(b.id) && b.fortschritt < 1. {
-                setze(p + Vector3::new(0., if zeigt { 2.4 } else { 0. }, 0.), "knopf", "zuerst", 40.);
-            }
-            // An unfinished house on which nothing moves says why: the good it lacks, a hand, or the moon.
-            use regeln::bauen::Warten;
-            if let Some(w @ (Warten::Haende | Warten::Nacht)) = self.welt.wartet_auf(b) {
-                setze(p, "lage", if w == Warten::Nacht { "feierabend" } else { "keinehand" }, 40.);
-                continue;
+                setze(p, "knopf", "zuerst", 40.);
             }
             // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
             if !zeigt
+                && !baut
                 && self.ueber == Some(b.id)
                 && let Some(n) = tafel::lagebild(l)
             {
                 setze(p, "lage", n, 44.);
             }
-            if zeigt && !b.art.reihe() {
+            if zeigt && !baut && !b.art.reihe() {
                 if let L::Fehlt(w) | L::WartetBau(w) = l {
                     setze(p, "ware", &tafel::schluessel(w.name()), 44.);
                 } else if let Some(n) = tafel::lagebild(l) {

@@ -426,16 +426,19 @@ impl Werk {
         for k in 0..g.wege.len() {
             let mut b = self.wortknopf(&texte::wegwort(g, k), 282., Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
             b.set_disabled(!welt.weg_moeglich(g, k as u8));
-            t.add_child(&b);
-            let mut z = self.zeile(8);
+            // What comes of it sits right below its button, and the next answer keeps its distance.
+            let mut weg = self.stapel(2);
+            weg.add_child(&b);
+            let mut z = self.zeile(7);
+            z.set_alignment(box_container::AlignmentMode::CENTER);
             for zug in g.wege[k].zuege() {
                 self.zugzeichen(&mut z, zug, true);
             }
-            z.add_child(&self.luft());
             self.nachhallzeichen(welt, &welt.weg_nachhall(g, k), k as u8, &mut z);
             self.bandzeichen(&g.wege[k], &mut z);
             self.handelszeichen(welt, g, k, &mut z);
-            t.add_child(&z);
+            weg.add_child(&z);
+            t.add_child(&weg);
         }
         if let Some((rest, ganz)) = g.rest() {
             let mut z = self.zeile(8);

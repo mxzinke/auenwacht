@@ -154,7 +154,7 @@ impl Tafel {
         self.ruf_weg();
         let gemalt = zettel::gemalt(&k);
         let gross = gemalt.is_some();
-        let innen = gemalt.map_or_else(|| self.werk.text(&self.hinweis.0, 18, false).upcast(), |z| z());
+        let innen = gemalt.map_or_else(|| self.werk.wortzettel(&self.hinweis.0), |z| z());
         let mut r = self.werk.rahmen("sprechblase", 10.);
         r.add_child(&innen);
         stumm(&r.clone().upcast());

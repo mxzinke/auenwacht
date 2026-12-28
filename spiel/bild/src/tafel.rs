@@ -47,6 +47,7 @@ mod schweben;
 mod seite;
 mod titel;
 mod urkunde;
+mod vorratszettel;
 mod werk;
 pub use werk::vermiss;
 mod erlasse;
@@ -480,6 +481,8 @@ fn ganzflaeche(eltern: &mut Gd<Control>) -> Gd<Control> {
 struct Ecke {
     knoten: Gd<Control>,
     stempel: u64,
+    /// What stood here before stays in sight until the new one has found its size, and for how many pictures more.
+    vorher: Option<(Gd<Control>, u8)>,
 }
 impl Ecke {
     fn neu(wurzel: &mut Gd<Control>, wo: LayoutPreset, x: f32, y: f32) -> Self {
@@ -501,7 +504,7 @@ impl Ecke {
         k.set_v_grow_direction(gy);
         let p = k.get_position();
         k.set_position(p + Vector2::new(x, y));
-        Self { knoten: k.upcast(), stempel: 0 }
+        Self { knoten: k.upcast(), stempel: 0, vorher: None }
     }
     /// Builds anew only when something it shows has changed.
     fn setze(&mut self, stempel: u64, baue: impl FnOnce() -> Option<Gd<Control>>) {
@@ -509,9 +512,44 @@ impl Ecke {
             return;
         }
         self.stempel = stempel;
+        self.vorher = None;
         leeren(&self.knoten);
         if let Some(k) = baue() {
             self.knoten.add_child(&k);
+        }
+    }
+    /// The same thing with something changed on it. A line that wraps knows its height only after a few pictures, so until then
+    /// the old one is what one sees. And nobody pulls a button away from under a finger that is just pressing it.
+    fn erneuere(&mut self, stempel: u64, baue: impl FnOnce() -> Option<Gd<Control>>) {
+        if self.stempel == stempel {
+            return;
+        }
+        self.reife(true);
+        self.stempel = stempel;
+        let alt = self.knoten.get_children().iter_shared().next().and_then(|k| k.try_cast::<Control>().ok());
+        let Some(mut neu) = baue() else { return leeren(&self.knoten) };
+        self.knoten.add_child(&neu);
+        if let Some(alt) = alt {
+            neu.set_modulate(Color::from_rgba(1., 1., 1., 0.));
+            self.vorher = Some((alt, 3));
+        }
+    }
+    /// Once in every picture: the new one takes the place of the old one when its time has come.
+    fn reife(&mut self, sofort: bool) {
+        let Some((_, n)) = &mut self.vorher else { return };
+        *n = n.saturating_sub(1);
+        if *n > 0 && !sofort {
+            return;
+        }
+        let Some((mut alt, _)) = self.vorher.take() else { return };
+        if alt.is_instance_valid() && alt.get_parent().is_some_and(|p| p.instance_id() == self.knoten.instance_id()) {
+            self.knoten.remove_child(&alt);
+            alt.queue_free();
+        }
+        for k in self.knoten.get_children().iter_shared() {
+            if let Ok(mut k) = k.try_cast::<Control>() {
+                k.set_modulate(Color::WHITE);
+            }
         }
     }
 }
@@ -879,7 +917,9 @@ impl Tafel {
         if let Some(r) = &mut self.rolle {
             // From the bar at the bottom up to the plate of the village, whatever hangs around the list.
             let schild = self.rang.knoten.get_position().y + self.rang.knoten.get_combined_minimum_size().y + LUFT;
-            let rest = self.seite.knoten.get_combined_minimum_size().y - r.0.get_combined_minimum_size().y;
+            // The last one is the new one, while the old one still stands before it.
+            let ganz = self.seite.knoten.get_children().iter_shared().last().and_then(|k| k.try_cast::<Control>().ok()).map_or(0., |k| k.get_combined_minimum_size().y);
+            let rest = ganz - r.0.get_combined_minimum_size().y;
             let frei = bild.y - 112. - reihe - schild - rest;
             strecke(r, (frei - karten).max(frei.min(220.)), false);
         }
@@ -928,6 +968,7 @@ impl Tafel {
                 self.ruf = None;
             }
         }
+        self.seite.reife(false);
         self.rolle_anpassen();
         self.gewicht.weiter(s.blatt, dt);
         if self.gewicht.faellt() {

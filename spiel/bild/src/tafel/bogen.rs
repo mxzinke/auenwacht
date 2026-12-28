@@ -114,7 +114,7 @@ impl Werk {
             }
         } else {
             let (gruppe, mut zellen) = self.warengruppe("bringt");
-            zellen.add_theme_constant_override("separation", 14);
+            zellen.add_theme_constant_override("separation", 20);
             for (w, n) in regeln::nachbarfuhre::LADUNG {
                 if let Some(preis) = welt.fuhrpreis(w) {
                     zellen.add_child(&self.fuhrzelle(welt, w, n, preis));

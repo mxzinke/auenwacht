@@ -213,7 +213,8 @@ impl Tafel {
         let st = stempel(|h| {
             anfang.hash(h);
             zahlen.iter().for_each(|z| z.1.hash(h));
-            (sold, welt.zahltag_in(), welt.rang as u8).hash(h);
+            (sold, welt.zahltag_in(), welt.rang as u8, welt.steuer.satz, welt.kasse_gestern()).hash(h);
+            Ware::ESSEN.iter().for_each(|&x| welt.gezaehlt(x).hash(h));
             zahlen.iter().map(|z| Fach::Ware(z.0)).chain([Fach::Essen]).for_each(|f| (welt.richtung(f), welt.reicht_tage(f)).hash(h));
             (essen, reicht, frost, welt.taler, (markt, fragt, schuld), [Blatt::Regal, Blatt::Markt].map(|b| s.blatt == Some(b)), not, fehlt, welt.tag()).hash(h);
         });
@@ -230,35 +231,30 @@ impl Tafel {
                     continue;
                 }
                 let mut p = w.posten_still(x, n, px, true);
-                let wo = if x == Ware::Brennholz {
-                    {
-                        let [lager, haus] = welt.gezaehlt(x);
-                        // From the height of summer on it is the winter that counts.
-                        let winter = match welt.holz_fehlt() {
-                            _ if welt.jahresgang() < 0.375 => String::new(),
-                            n if n > 0 => format!("\nBis zum Frühling brauchen wir noch {n} Bündel Brennholz."),
-                            _ => "\nDas Brennholz reicht voraussichtlich bis zum Frühling.".into(),
-                        };
-                        format!("{winter}\n{lager} im Lager, {haus} in den Häusern.")
-                    }
-                } else {
-                    String::new()
-                };
-                let mut not = String::new();
+                let mut mehr = vec![];
+                // From the height of summer on it is the winter that counts.
+                if x == Ware::Brennholz && welt.jahresgang() >= 0.375 {
+                    mehr.push(match welt.holz_fehlt() {
+                        n if n > 0 => Zusatz::neu("zeit", "winter", format!("Bis zum Frühling brauchen wir noch {n} Bündel")).wie(false),
+                        _ => Zusatz::neu("zeit", "winter", "Das reicht voraussichtlich bis zum Frühling").wie(true),
+                    });
+                }
                 if bau + still > 0 {
                     knapp(&p);
                     if bau > 0 {
-                        not += &format!("\nDie Baustellen brauchen noch {bau} Stück.");
+                        mehr.push(Zusatz::neu("lage", "bau", format!("Die Baustellen brauchen noch {bau}")).wie(false));
                     }
                     if still > 0 {
-                        not += &if still == 1 { "\nEin Betrieb steht deshalb still.".to_string() } else { format!("\n{still} Betriebe stehen deshalb still.") };
+                        mehr.push(
+                            Zusatz::neu("lage", "steht", if still == 1 { "Ein Betrieb steht deshalb still".into() } else { format!("{still} Betriebe stehen deshalb still") })
+                                .wie(false),
+                        );
                     }
                 }
                 if let Some(b) = p.get_child(0).and_then(|k| k.try_cast::<Control>().ok()) {
                     pfeil(&b, px, welt.richtung(Fach::Ware(x)));
                 }
-                let geht = pfeilwort(welt, Fach::Ware(x)).map_or(String::new(), |t| format!("\n{}.", gross_anfang(&t)));
-                p.hinweis(&umbrich(&format!("{}{geht}{wo}{not}\nKlick zeigt, wo es liegt.", texte::ware(x))));
+                p.zettel(x.name(), w.vorratszettel(welt, x, mehr));
                 w.fuehrt(&mut p, x);
                 if x == Ware::Brennholz && frost {
                     p.set_modulate(KNAPP);
@@ -269,12 +265,7 @@ impl Tafel {
             if let Some(b) = e.get_child(0).and_then(|k| k.try_cast::<Control>().ok()) {
                 pfeil(&b, px, welt.richtung(Fach::Essen));
             }
-            let geht = pfeilwort(welt, Fach::Essen).map_or(String::new(), |t| format!("\n{}.", gross_anfang(&t)));
-            e.hinweis(&format!(
-                "Essen im Dorf, davon {} in den Häusern{geht}\n{}",
-                Ware::ESSEN.iter().map(|&x| welt.gezaehlt(x)[1]).sum::<u32>(),
-                Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")
-            ));
+            e.zettel("Essen", w.essenszettel(welt));
             if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
                 w.fuehrt(&mut e, x);
             }
@@ -288,12 +279,7 @@ impl Tafel {
             if sold > 0 {
                 knapp(&t);
             }
-            let wann = texte::in_tagen(welt.zahltag_in());
-            t.hinweis(&umbrich(&if sold > 0 {
-                format!("Der Sold ist {wann} fällig. Klick hier für Steuer und Geld, uns fehlen noch {sold} Taler.")
-            } else {
-                "Klick hier für Steuer, Einnahmen und Ausgaben.".into()
-            }));
+            t.zettel("Taler", w.talerzettel(welt));
             w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Truhe)));
             z.add_child(&t);
             if schuld {

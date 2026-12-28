@@ -840,6 +840,16 @@ impl Spiel {
                         }
                         Some(Wahl::Bau(self.welt.bauten[0].id))
                     }
+                    // Lives on until two of them fall out and want to hear what the lord says.
+                    "frage" => {
+                        for _ in 0..200_000 {
+                            if self.welt.gelegenheiten().iter().any(|g| g.zweiter.is_some()) {
+                                break;
+                            }
+                            self.welt.schritt();
+                        }
+                        self.welt.gelegenheiten().iter().find(|g| g.zweiter.is_some()).map(|g| Wahl::Mensch(g.mensch))
+                    }
                     "lernt" => self.welt.bauten.iter().find_map(|b| b.lehre).map(|l| Wahl::Mensch(l.0)),
                     _ => self.welt.leute.iter().find(|m| m.rolle != Rolle::Dorf).map(|m| Wahl::Mensch(m.id)),
                 };

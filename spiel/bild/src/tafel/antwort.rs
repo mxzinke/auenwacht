@@ -172,14 +172,14 @@ impl Werk {
     pub(super) fn nachhallzeichen(&self, welt: &Welt, v: &[Nachhall], k: u8, z: &mut Gd<HBoxContainer>) {
         for n in v {
             let klang = Nachklang::neu(welt, n);
-            let mut p = self.bild(klang.koepfe.first().cloned().flatten(), 40., "");
-            let mut h = self.bild(herz(n.gut()), 24., "");
-            h.set_size(Vector2::new(24., 24.));
-            h.set_position(Vector2::new(20., 19.));
+            let mut p = self.bild(klang.koepfe.first().cloned().flatten(), 36., "");
+            let mut h = self.bild(herz(n.gut()), 20., "");
+            h.set_size(Vector2::new(20., 20.));
+            h.set_position(Vector2::new(19., 18.));
             p.add_child(&h);
             if n.gut().is_none() || n.wie[0] != n.wie[1] {
                 let mut l = self.titel("?", 17, true);
-                l.set_position(Vector2::new(28., -5.));
+                l.set_position(Vector2::new(25., -6.));
                 p.add_child(&l);
             }
             let w = self.clone();

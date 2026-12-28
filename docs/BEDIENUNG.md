@@ -52,6 +52,8 @@ Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Kno
 
 **Werkzeug in der Hand:** Der Bau steht, wo geklickt wird. Nichts rastet ein, nichts rutscht weg, golden leuchtende Plätze sind nur ein Vorschlag. Wo ein Haus nicht stehen kann, ist die störende Stelle am Boden rot, und an der Maus stehen ein Symbol und zwei, drei Worte dazu („zu steil“, „Tür versperrt“). Kein Haus verdeckt dabei die Leute. Eine Werkstatt in der Hand zieht eine goldene Linie zu ihrem Haus, daneben steht die Länge des Weges. Ein Klick auf jemanden, auf ein Haus oder eine Meldung legt das Werkzeug weg. Der Bauvorschlag auf freiem Boden geht, wenn man weiterfährt.
 
+**Baustellen:** Über jedem Haus, das noch gebaut wird, steht das Zeichen mit dem Gerüst. Der grüne Ring darum zeigt, wie weit es ist. Geht es nicht voran, steht daneben klein, woran es liegt: die Ware, die fehlt, eine fehlende Hand oder die Nacht. Ist das Haus fertig, verschwindet das Zeichen. Straßen und Mauern haben keins.
+
 **Zahlen:** Oben und im Vorratsfenster zählt alles im Dorf, auch was gerade getragen wird. Darunter steht mit Lager und Haus, was wo liegt. Der Hammer zeigt, was die Baustellen noch holen.
 
 Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein Klick auf das zweite tut es oder nimmt das Haus in die Hand. Auch Gründe für Diebstahl, Lehrzeit und Trauer sind Zeichen, ein Klick darauf erklärt sie.

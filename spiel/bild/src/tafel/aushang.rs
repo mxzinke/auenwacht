@@ -761,12 +761,8 @@ impl Werk {
             // A long one goes on below instead of across the whole picture.
             let n = wort.chars().count();
             let zeilen = if n > LANG { umbrich_auf(&wort, (n / 2 + 8).clamp(42, 56)) } else { wort };
-            let mut l = self.text(&zeilen, if hell { 19 } else { 17 }, hell);
+            let l = self.text(&zeilen, if hell { 19 } else { 17 }, hell);
             lang = zeilen.lines().count();
-            if lang > 1 {
-                // All lines have to lie on the board.
-                l.add_theme_constant_override("line_spacing", -5);
-            }
             r.add_child(&l);
         }
         if let Some(ganz) = texte::meldung_ganz(&alle) {

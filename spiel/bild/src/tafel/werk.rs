@@ -196,6 +196,10 @@ pub(super) fn launenfarbe(l: f32) -> Color {
         Color::from_rgb(1.5, 0.55, 0.45)
     }
 }
+/// The fonts bring a lot of air above and below. Lines of one sentence belong together, so most of it goes.
+fn zeilenluft<T: Inherits<Font>>(schrift: &Gd<T>, px: i32) -> i32 {
+    (px as f32 * 1.3 - schrift.clone().upcast::<Font>().get_height_ex().font_size(px).done()).round() as i32
+}
 impl Werk {
     pub(super) fn neu(post: Post) -> Self {
         Self { post, schrift: schrift("SourceSans3", 620.), fett: schrift("Alegreya", 700.) }
@@ -297,6 +301,7 @@ impl Werk {
             l.add_theme_color_override("font_shadow_color", Color::from_rgba(0., 0., 0., 0.6));
             l.add_theme_constant_override("shadow_offset_y", 1);
         }
+        l.add_theme_constant_override("line_spacing", zeilenluft(&self.schrift, gross(px)));
         l.set_mouse_filter(MouseFilter::IGNORE);
         l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         l
@@ -304,6 +309,7 @@ impl Werk {
     pub(super) fn titel(&self, t: &str, px: i32, hell: bool) -> Gd<Label> {
         let mut l = self.text(t, px, hell);
         l.add_theme_font_override("font", &self.fett);
+        l.add_theme_constant_override("line_spacing", zeilenluft(&self.fett, gross(px)));
         l
     }
     /// A word for which there is only so much room: it gets smaller rather than losing its ends.
