@@ -1205,7 +1205,8 @@ impl Welt {
         if y < 0. && self.eis.dick > 0. && self.eisdicke(p) > 0. {
             y = 0.012;
         }
-        self.bruecken.iter().filter_map(|b| b.hoehe(p)).fold(y, f32::max)
+        let alt = self.land.orte.engen.iter().filter(|e| e.drin(p)).filter_map(|e| Some(e.bruecke(&self.land)?.bahn((e.lage(p)[0] / e.lang + 0.5).clamp(0., 1.), 0.)));
+        self.bruecken.iter().filter_map(|b| b.hoehe(p)).chain(alt).fold(y, f32::max)
     }
 }
 

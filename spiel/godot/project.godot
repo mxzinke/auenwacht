@@ -94,6 +94,14 @@ lampenkarte={
 "type": "sampler2D",
 "value": ""
 }
+strichton={
+"type": "sampler2D",
+"value": ""
+}
+strichart={
+"type": "sampler2D",
+"value": ""
+}
 seitentafel={
 "type": "sampler2D",
 "value": ""
@@ -101,6 +109,10 @@ seitentafel={
 landweite={
 "type": "float",
 "value": 256.0
+}
+landecke={
+"type": "vec2",
+"value": Vector2(-128, -128)
 }
 seitenmass={
 "type": "vec2",

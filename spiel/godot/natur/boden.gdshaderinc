@@ -28,7 +28,8 @@ varying float wolke;
 varying float steil;
 // Which way a trail runs, for the steps in the snow; w: how much it is a lane with ruts and not a yard.
 varying vec4 pfad;
-varying vec3 ton;
+// The colour of the meadow here; w: peat.
+varying vec4 ton;
 varying vec4 g;
 // From a place to its page on the fine maps, the same for the whole tile.
 varying flat vec2 aufschlag;
@@ -50,7 +51,7 @@ void vertex(){
     pfad=vec4(l-r,u-v,l+r-u-v,1.-smoothstep(.55,.92,min(l+r,u+v)));
     ader = textureLod(erze,ort,0.).ga;
     g=textureLod(garten,ort,0.);
-    ton=wiesenton(UV,g);
+    ton=wiesengrund(UV,g);
     wolke=wolkenschatten(UV);
 }
 // What stands up has a bright side and a dark one: the height here against the height a step towards the sun.
@@ -105,7 +106,7 @@ void fragment(){
     vec3 gross=weite_.rgb;
     float horst=relief(wiese,quer,weite_.a,.011,stufe-4.238)*streif;
     // The blades keep the tint and only vary its brightness.
-    vec3 gruen=ton*mix(vec3(1.),halme.rgb/HALME,.80)*mix(vec3(1.),gross/HALME,.34);
+    vec3 gruen=ton.rgb*mix(vec3(1.),halme.rgb/HALME,.80)*mix(vec3(1.),gross/HALME,.34);
     // Tufts lean over each other: light on the side of the sun, cool deep green in between.
     float tiefe=clamp(.5+1.5*bueschel+1.1*horst+.55*(halme.a-.64),0.,1.);
     gruen*=mix(vec3(.60,.70,.74),vec3(1.34,1.26,1.02),tiefe);
@@ -130,7 +131,7 @@ void fragment(){
     float innen=-9.;
     float steinhoch=0.;
     // Along the water: here a broad beach of gravel, there the turf hangs down to it. Round a tarn only a narrow hem of peat.
-    float strandweit=mix(mix(.30,1.02,smoothstep(.36,.64,.7*fleck.b+.3*fleck.r)),.48,talton.a);
+    float strandweit=mix(mix(.30,1.02,smoothstep(.36,.64,.7*fleck.b+.3*fleck.r)),.48,ton.w);
     float ufer=1.-smoothstep(strandweit-.26,strandweit,hoehe+rand*.15);
     float gehalt=max(ader.x,ader.y);
     vec4 bau=texture(strassen,fein);
@@ -195,7 +196,7 @@ void fragment(){
         float rund=smoothstep(.44,.68,grob.a)*smoothstep(.60,.25,abs(hoehe+.16+.18*rand))*smoothstep(.40,.60,.6*fleck.g+.4*korn.b);
         float seite=grob.a-textureLod(kies,UV*.105+fleck.rg*.05+sonnenlicht.xz*.011,stufe-3.252).a;
         strand=mix(strand*(1.-.35*rund),grob.rgb*vec3(.66,.62,.56)*(.62+.76*korn.a)*(1.+1.3*seite),rund*.85);
-        strand*=mix(vec3(1.),vec3(.40,.36,.34),talton.a)*(1.-.22*unten);
+        strand*=mix(vec3(1.),vec3(.40,.36,.34),ton.w)*(1.-.22*unten);
         // Farther out mud and weeds cover the stones, in patches.
         float schlick=smoothstep(-.28,-.95,hoehe+rand*.22);
         strand=mix(strand,mix(vec3(.080,.072,.044),vec3(.034,.066,.026),smoothstep(.40,.60,korn.a+.3*(fleck.g-.5))),schlick*.88);

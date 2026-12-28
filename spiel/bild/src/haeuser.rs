@@ -148,8 +148,8 @@ pub struct Haeuser {
     plan: Plan,
 }
 // Low windows cast their long pools into the same map, including the mullions.
-fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Raster<[u8; 1]> {
-    let mut karte = Raster::neu(n, [0u8]);
+fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], g: landschaft::karte::Gegend) -> Raster<[u8; 1]> {
+    let mut karte = Raster::neu(g, [0u8]);
     for &(p, d, hell) in fenster {
         karte.kasten([p.x - 4.75, p.z - 4.75], [p.x + 4.75, p.z + 4.75], |o, a| {
             let (u, v) = (o[0] - p.x, o[1] - p.z);
@@ -947,10 +947,10 @@ impl Haeuser {
                 let hell = h.plan.scheiben.iter().map(|s| (h.lage * s.mitte, h.lage.basis * s.aussen, s.licht(h.licht, h.lage.origin)));
                 fenster.extend(hell.filter(|f| f.2 > 0.));
             }
-            let n = landschaft::karte::weite(&welt.land);
+            let g = landschaft::karte::Gegend::von(&welt.land);
             let (hin, her) = std::sync::mpsc::channel();
             self.maler.0 = Some(her);
-            std::thread::spawn(move || hin.send(lichtkarte(&fenster, n)));
+            std::thread::spawn(move || hin.send(lichtkarte(&fenster, g)));
         }
         self.waren.deckt(welt.himmel().faellt(welt.zeit), welt.zeit, dt);
         self.takt -= dt;
