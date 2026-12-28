@@ -647,8 +647,8 @@ impl Licht {
         luft.set_fog_light_color(farbe(dunstfarbe));
         luft.set_fog_sun_scatter(streut);
         let dunst = morgen * stufe(-0.65, 0.05, rand) * stufe(2.85, 0., rand);
-        // Mist lies in the valley: whoever looks from above sees through it.
-        let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
+        // Mist and the grey of the rain lie in the valley: whoever looks from above sees through them.
+        let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5 + w.regen * 0.7);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
         // Beyond the height of a whole town it moves away with the look itself, however flat that falls.
         let darueber = (blick - HOCH).max(0.);
