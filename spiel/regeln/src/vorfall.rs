@@ -86,8 +86,11 @@ impl Sache {
             | Sache::Fremder(_)
             | Sache::Morgenplan
             | Sache::Nachtwache
-            | Sache::Einkauf => true,
-            Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Hochzeit | Sache::Herold | Sache::Lagerfeuer | Sache::Fruehauf | Sache::Hahn | Sache::Tausch => false,
+            | Sache::Einkauf
+            | Sache::Lagerfeuer
+            | Sache::Fruehauf
+            | Sache::Hahn => true,
+            Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Hochzeit | Sache::Herold | Sache::Tausch => false,
         }
     }
     /// Something the lord ought to know all the same: a child was lost.
@@ -568,7 +571,7 @@ impl Welt {
         // When the valley has had nothing for minutes, last night but one will do again.
         let eng = tag < 8 && self.her(self.letzter_anlass) > 150.;
         // With enough on the table only what asks for nothing. Nobody interrupts a lord who is building.
-        let voll = self.baut || !self.frage_passt(true);
+        let voll = self.baut || !self.frage_passt(true) || !self.herr_hat_ruhe();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
             if voll && !s.von_allein() {

@@ -220,7 +220,14 @@ impl Spiel {
             let mitte = [t.kamera.ist.x, t.kamera.ist.z];
             if l[0] == "mitgang" {
                 let m = if let Wahl::Mensch(id) = self.wahl { self.welt.wer(id) } else { None };
-                godot_print!("SPUR Mitgang {:?} {:?}", t.kamera.bei, m.map(|m| (&m.name, m.ort, m.tempo, m.drin, abstand(m.ort, mitte))));
+                let neben = self.maus.distance_to(t.leute.ort(rest.parse().unwrap_or(0)).map_or(Vector2::ZERO, |o| k.unproject_position(o + Vector3::UP)));
+                godot_print!(
+                    "SPUR Mitgang {:?} {:?} {:?} {:?} {neben}",
+                    self.treffer(t),
+                    self.wahl,
+                    t.kamera.bei,
+                    m.map(|m| (&m.name, m.ort, m.tempo, m.drin, abstand(m.ort, mitte)))
+                );
                 return;
             }
             let geht = self.welt.dorf().filter(|m| m.tempo > 0. && m.drin.is_none() && m.pfad.len() > 3);
@@ -229,15 +236,18 @@ impl Spiel {
                 let r = *o + Vector3::UP - auge;
                 k.is_position_in_frustum(*o) && self.durch(t, auge, crate::formen::richtung(r, Vector3::UP), false).0 > r.length()
             };
-            let wer = geht.filter_map(|m| t.leute.ort(m.id)).filter(frei).min_by(|a, b| abstand([a.x, a.z], mitte).total_cmp(&abstand([b.x, b.z], mitte)));
+            let wer = geht
+                .filter_map(|m| t.leute.ort(m.id).map(|o| (o, m.id)))
+                .filter(|x| frei(&x.0))
+                .min_by(|(a, _), (b, _)| abstand([a.x, a.z], mitte).total_cmp(&abstand([b.x, b.z], mitte)));
+            let geht_wer = wer.and_then(|x| self.welt.wer(x.1)).map(|m| (m.id, &m.name, m.tempo));
+            let wer = wer.map(|x| x.0);
             let p = if rest == "blase" { self.blasen.first().map(|b| b.0 - Vector2::new(0., b.1 * 0.5)) } else { wer.map(|o| k.unproject_position(o + Vector3::UP)) };
-            godot_print!("SPUR Tipp {p:?}");
+            godot_print!("SPUR Tipp {p:?} {:?}", geht_wer);
             if let (Some(p), Some(s)) = (p, &mut self.spur) {
                 let p = p / s.mass;
-                // The mouse has to be there for a moment, as with a hand: what lies under it is looked up once a picture.
+                // One picture later, and that is a quarter of a second here: as long as a hand takes.
                 s.zeilen.push_front(vec!["klick".into(), p.x.to_string(), p.y.to_string()]);
-                s.zeilen.push_front(vec!["warte".into(), "2".into()]);
-                s.zeilen.push_front(vec!["zeiger".into(), p.x.to_string(), p.y.to_string()]);
             }
             return;
         }
@@ -887,6 +897,7 @@ impl Spiel {
                         }
                         if let (Some(o), Some(t)) = (legt(&self.welt), &mut self.teile) {
                             t.kamera.springe(o[0], o[1]);
+                            (t.kamera.soll.weit, t.kamera.soll.neig) = (13., 0.9);
                         }
                         return;
                     }

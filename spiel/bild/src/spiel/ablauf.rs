@@ -143,6 +143,7 @@ impl Spiel {
         let mut n = 0;
         // Whoever is being read to waits with the end of the story.
         self.welt.baut = self.modus.baut();
+        self.welt.eile = tempo;
         self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
         // Where he looks the other villages are full of people.
         let blick = t.kamera.ist;

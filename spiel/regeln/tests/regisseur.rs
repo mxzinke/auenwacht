@@ -45,6 +45,47 @@ fn nie_zu_viel_auf_einmal_und_nichts_zweimal() {
         assert!(gefragt.len() >= if stumm { 6 } else { 10 }, "Tal {saat}: nur {} Fragen", gefragt.len());
     }
 }
+/// The lord is asked by the clock on his wall. However fast he lets the days go by, minutes lie between two questions, whoever asks them.
+#[test]
+fn schnelle_tage_bringen_nicht_mehr_fragen() {
+    for eile in [1f32, 4.] {
+        let (mut w, mut s) = (Welt::neu(5001), spieler::Suche::default());
+        (s.tuechtig, s.bedenkt, w.eile) = (true, 20., eile);
+        let (mut gefragt, mut gelesen) = (0, 0);
+        while w.takt < (eile * 3600. * 5.) as u64 {
+            w.schritt();
+            if w.takt % 100 == 0 {
+                spieler::regiere(&mut w, &mut s);
+            }
+            if w.takt % 10 == 0 {
+                let neu = ((w.gemeldet - gelesen) as usize).min(w.meldungen.len());
+                gelesen = w.gemeldet;
+                gefragt += w.meldungen.iter().rev().take(neu).filter(|m| matches!(&m.was, Was::Frage(f, _) if !matches!(f, Fall::Markt(_)))).count();
+            }
+        }
+        println!("Tempo {eile}: {gefragt} Fragen in einer Stunde");
+        assert!((4..=15).contains(&gefragt), "Tempo {eile}: {gefragt} Fragen in einer Stunde");
+    }
+}
+/// Benches, swings and grindstones: they see to that themselves, and what is owed is paid without a nod from the lord.
+#[test]
+fn kleinkram_fragt_niemand() {
+    let mut w = Welt::neu(2);
+    let frei: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).collect();
+    let taler = w.taler;
+    let g = Gelegenheit::neu(Fall::Dorf(faelle::RUECKZAHLUNG), frei[0]).mit(frei[1]).weg(Weg::neu(&[Folge::Taler(4)])).weg(Weg::neu(&[])).von_bis(10., 5000.);
+    assert!(w.anmelden(g));
+    for _ in 0..20_000 {
+        w.schritt();
+        let klein = |f: Fall| matches!(f, Fall::Dorf(k) if faelle::UNTER_SICH.contains(&k));
+        assert!(!w.gelegenheiten().iter().any(|g| klein(g.was)));
+        if let Some(u) = w.urteil(Fall::Dorf(faelle::RUECKZAHLUNG)) {
+            assert!(u.weg == Some(0) && w.taler >= taler, "die Taler sind nicht da");
+            return;
+        }
+    }
+    panic!("niemand zahlt zurück");
+}
 /// Two ways somebody would go, a price, and something that stays: judged from the numbers.
 #[test]
 fn jede_frage_lohnt() {

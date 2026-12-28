@@ -582,7 +582,7 @@ impl Welt {
             }
             // Only a feast costs so much that they have to ask. The rest they fetch as soon as it is there.
             let still = was != Anliegen::Fest;
-            if arten.contains(&was) || gefragt.contains(&haushalt) || !still && (self.baut || !self.frage_passt(true)) {
+            if arten.contains(&was) || gefragt.contains(&haushalt) || !still && (self.baut || !self.frage_passt(true) || !self.herr_hat_ruhe()) {
                 continue;
             }
             let Some(m) = self.leute.iter().find(|m| m.haushalt == haushalt && m.tauglich() && m.rolle == Rolle::Dorf) else { continue };

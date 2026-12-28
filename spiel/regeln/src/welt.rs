@@ -510,6 +510,9 @@ pub struct Welt {
     /// Whose card lies open: as long as the player reads, nobody runs out of time.
     #[serde(skip)]
     pub liest: Option<u32>,
+    /// How many times faster than life the days go by just now, chosen by the player. Only the patience between two questions asks for it.
+    #[serde(skip)]
+    pub eile: f32,
     /// The beasts and things the stories speak of.
     #[serde(default)]
     pub requisiten: Vec<crate::requisit::Requisit>,

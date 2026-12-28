@@ -122,6 +122,15 @@ use Ruf::*;
 use Wenn::*;
 const K: Klage = Klage { thema: Thema::Haus, wer: Wer::Alle, mit: Mit::Nachbar, wo: Wo::Hier, wenn: &[], danach: false, frist: 0., wege: &[], sonst: &[] };
 
+/// Small matters nobody goes to the lord with: where a bench stands, whose turn it is at the grindstone, who sits next to whom. The players
+/// clicked them away. What is left has a price, a wrong or a danger to it.
+#[rustfmt::skip]
+pub const UNTER_SICH: &[u8] = &[
+    0, 1, 2, 5, 6, 8, 17, 22, 23, 25, 26, 34, 35, 37, 39, 43, 44, 45, 51, 52, 53, 55, 57, 58,
+    64, 67, 73, 74, 75, 76, 78, 79, 80, 81, 82, 85, 86, 87, 88, 89, 91, 92, 93, 94, 96, 97, 98, 99,
+    100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 122, 123, 124, 125,
+    126, 127, 128, 129, 130, 131, 132, 133, 135, 136, 137, 138, 139, 140, 142,
+];
 /// Somebody cannot sleep because of it: these come by night and only then.
 pub(crate) const NACHTS: Wenn = Uhr(22., 4.5);
 

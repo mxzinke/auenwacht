@@ -1,6 +1,8 @@
 //! The mouse: what lies under it, and what a click does.
 use crate::*;
 
+/// So many seconds lie between seeing somebody and the click on them.
+const HAND: f32 = 0.25;
 impl Spiel {
     /// One step back: a sheet, then the tool, then the choice, then the open row of houses.
     pub(crate) fn zurueck(&mut self) {
@@ -135,7 +137,10 @@ impl Spiel {
                     return None;
                 }
                 let halb = (k.unproject_position(p + Vector3::new(0., 0.85, 0.)) - k.unproject_position(p)).length().max(11.);
-                let d = (k.unproject_position(p) - self.maus) / Vector2::new(halb * 0.62, halb * 1.1);
+                let weit = |p: Vector3| ((k.unproject_position(p) - self.maus) / Vector2::new(halb * 0.62, halb * 1.1)).length();
+                // Whoever walks has gone on by the time the finger is down, the more so the faster the days go by: a click where they just were counts too.
+                let eben = Vector3::new(m.blick.sin(), 0., m.blick.cos()) * (m.tempo * self.welt.eile * HAND).min(1.6);
+                let d = [0., 0.5, 1.].into_iter().map(|x| weit(p - eben * x)).fold(f32::MAX, f32::min);
                 // Whoever stands behind a roof is not what one points at.
                 let frei = || {
                     let r = p - auge;
@@ -143,7 +148,6 @@ impl Spiel {
                 };
                 // In the corn half of somebody is hidden, there a near miss counts too.
                 let feld = || self.welt.bauten.iter().any(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(m.ort, 0.));
-                let d = d.length();
                 (d < 1.6 && (kampf(m) || strahl.davor(p)) && (d < 1. || feld() || matches!(m.rolle, Rolle::Raeuber(_)) && kampf(m)) && (kampf(m) || frei())).then_some((d, m.id))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));

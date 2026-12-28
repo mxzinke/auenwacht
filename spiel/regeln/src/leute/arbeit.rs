@@ -297,13 +297,19 @@ impl Welt {
             if (b.reif() || b.liegt()) && (b.ort[0] - revier[0]).abs() < crate::bauen::REVIER && abstand(b.ort, revier) < crate::bauen::REVIER {
                 // One that lies there already is finished first.
                 let d = abstand(b.ort, von) - if b.liegt() { 100. } else { 0. };
-                if d < weit && self.land.gebiete[self.land.gebiet(b.ort)].eigen && !self.belegt(i as u32) && (b.liegt() || self.faellbar(b.ort)) {
+                let hof = self.land.besitzer(self.land.gebiet(b.ort));
+                // Before anybody freezes they fell what belongs to nobody, but only once our own wood has run out.
+                let d = if hof == crate::orte::SPIELER { d } else { d + 1000. };
+                if d < weit && self.darf_faellen(hof) && !self.belegt(i as u32) && (b.liegt() || self.faellbar(b.ort)) {
                     beste = Some(i);
                     weit = d;
                 }
             }
         }
         beste
+    }
+    fn darf_faellen(&self, hof: crate::orte::Besitzer) -> bool {
+        hof == crate::orte::SPIELER || self.holz_bleibt && hof == crate::orte::NIEMAND
     }
     pub(crate) fn belegt(&self, baum: u32) -> bool {
         self.leute.iter().any(|m| {

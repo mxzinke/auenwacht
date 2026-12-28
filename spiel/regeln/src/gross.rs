@@ -624,12 +624,41 @@ impl Land {
     }
 }
 /// Picks one that nobody has yet.
-fn name(z: &mut Zufall, da: &mut Vec<&'static str>, liste: &[&'static str]) -> String {
+fn name(z: &mut Zufall, da: &mut Vec<&'static str>, liste: &'static [&'static str]) -> String {
     let k = z.unter(liste.len());
-    let n = (0..liste.len()).map(|i| liste[(k + i) % liste.len()]).find(|n| !da.contains(n)).unwrap_or(liste[k]);
+    let rund = |l: &'static [&'static str]| (0..l.len()).map(move |i| l[(k + i) % l.len()]);
+    // Wide clearings use up their five names, and nobody wants three Altes Feld on one map.
+    let n = rund(liste).chain(rund(&UEBERALL)).find(|n| !da.contains(n)).unwrap_or(liste[k]);
     da.push(n);
     n.into()
 }
+/// What a stretch of land may be called wherever it lies.
+const UEBERALL: [&str; 24] = [
+    "Am Grenzstein",
+    "Bettelmannsruh",
+    "Drei Steine",
+    "Fuchsloch",
+    "Galgenblick",
+    "Hasensprung",
+    "Herrgottsruh",
+    "Hexentanz",
+    "Hinterm Hügel",
+    "Hungerwinkel",
+    "Kälberschwanz",
+    "Krähwinkel",
+    "Krumme Meile",
+    "Langes Elend",
+    "Mönchsgrund",
+    "Niemandsacker",
+    "Pfaffenhut",
+    "Schelmenwinkel",
+    "Schneckental",
+    "Streitacker",
+    "Teufelsacker",
+    "Wendehals",
+    "Windwinkel",
+    "Zankapfel",
+];
 const ORTE: [&str; 40] = [
     "Adlersberg",
     "Birkenau",

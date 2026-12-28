@@ -220,7 +220,11 @@ impl Welt {
     }
     /// The middle of the thickest wood nearby.
     pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {
-        let reif: Vec<Ort> = self.land.baeume.iter().filter(|b| b.reif() && self.land.gebiete[self.land.gebiet(b.ort)].eigen && self.faellbar(b.ort)).map(|b| b.ort).collect();
+        // Short of wood in the cold half of the year they also go where nobody rules, see `naechster_baum`.
+        self.waldrand_bei(ort, crate::orte::SPIELER).or_else(|| self.holz_bleibt.then(|| self.waldrand_bei(ort, crate::orte::NIEMAND)).flatten())
+    }
+    fn waldrand_bei(&self, ort: Ort, hof: crate::orte::Besitzer) -> Option<Ort> {
+        let reif: Vec<Ort> = self.land.baeume.iter().filter(|b| b.reif() && self.land.besitzer(self.land.gebiet(b.ort)) == hof && self.faellbar(b.ort)).map(|b| b.ort).collect();
         (0..120)
             .map(|k| {
                 let (r, a) = (6. + (k / 12) as f32 * 8., k as f32 * 0.5236);

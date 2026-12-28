@@ -1,6 +1,6 @@
 //! The director: watches how much is open and how long it has been quiet, brings one thing after the other, and holds back when it gets
 //! crowded. He makes nothing up: everything he shows was registered by some module or follows from who lives here and what they have.
-use crate::faelle::{FAELLE, Klage, Thema};
+use crate::faelle::{FAELLE, Klage, Thema, UNTER_SICH};
 use crate::gelegenheit::{Drang, Fall, Folge, Gelegenheit, Leumund, Urteil};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::welt::Was;
@@ -9,19 +9,13 @@ use crate::{SCHRITT, TAG, Welt};
 use serde::{Deserialize, Serialize};
 
 /// So long people wait for an answer that does not hurry, in real seconds. Then they see to it themselves.
-const GEDULDIG: f32 = 480.;
-/// Never more questions at once, and never more of them with a clock.
-pub const OFFEN: usize = 3;
-pub const MIT_FRIST: usize = 2;
-/// Real seconds between two new questions: with an empty table, and with one still on it. Faster than that everything would be told within the
-/// first hour, and slower one sits and waits.
-const ATEM: f32 = 115.;
-const GEDULD: f32 = 150.;
-/// In the evening one more comes a little earlier, before they are all in bed.
-const ABENDS: f32 = 19.4;
-const VOR_DER_NACHT: f32 = 45.;
-/// The one of the night lies halfway between the last of the evening and the first of the morning.
-const MITTEN_IN_DER_NACHT: f32 = 90.;
+const GEDULDIG: f32 = 240.;
+/// Never two questions at once.
+pub const OFFEN: usize = 1;
+pub const MIT_FRIST: usize = 1;
+/// Seconds before the screen between two questions, whoever asks. The lord has a village to build, and a question is only worth something
+/// if there are few of them. Never by the clock: one pause is longer than the other.
+pub const ATEM: (f32, f32) = (210., 330.);
 /// By day anything may come. By night only what keeps somebody awake, and that once.
 const TAGS: std::ops::Range<f32> = 5.6..22.4;
 /// Even what hurries leaves time to look up.
@@ -55,6 +49,12 @@ pub struct Regie {
     /// The night in which somebody could not sleep last.
     #[serde(default)]
     nacht: u32,
+    /// How long it has been quiet before the screen, see `eile`.
+    #[serde(default)]
+    ruhe: f32,
+    /// And how long it stays quiet this time.
+    #[serde(default)]
+    pause: f32,
 }
 impl Welt {
     /// Real seconds played so far. All patience of the director is measured by it, never by the calendar: a night goes by in two minutes, and
@@ -122,6 +122,14 @@ impl Welt {
             || self.bauten.iter().any(|b| b.brand > 0.)
             || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb)
     }
+    /// Time to bring something new. Whoever makes the days go by faster is not asked more often for it.
+    pub(crate) fn herr_hat_ruhe(&self) -> bool {
+        self.regie.ruhe >= self.regie.pause.max(ATEM.0)
+    }
+    fn regie_atmet(&mut self) {
+        (self.regie.letzte, self.regie.ruhe) = (self.takt, 0.);
+        self.regie.pause = self.zufall.zwischen(ATEM.0, ATEM.1);
+    }
     fn regie_seit(&self) -> f32 {
         self.takt.saturating_sub(self.regie.letzte) as f32 * SCHRITT
     }
@@ -132,8 +140,10 @@ impl Welt {
         // What others have asked counts like his own.
         let neu = [self.vorfall_fragt().map_or(self.regie.gesehen[0], |v| v.id), self.bitten.iter().rev().find(|b| !b.still).map_or(0, |b| b.id)];
         if neu != self.regie.gesehen {
-            (self.regie.gesehen, self.regie.letzte) = (neu, self.takt);
+            self.regie.gesehen = neu;
+            self.regie_atmet();
         }
+        self.regie.ruhe += 1. / self.eile.max(1.);
         if self.regie_ruht() {
             return;
         }
@@ -143,28 +153,15 @@ impl Welt {
             return;
         }
         let seit = self.regie_seit();
-        let leer = self.offene_fragen() == 0;
-        // The last one of the day comes before they go to bed, or else nothing would happen until long after sunrise.
         let tags = TAGS.contains(&self.stunde());
         // One number from noon to noon.
         let nacht = (self.zeit / TAG as f64 + 0.5) as u32;
-        let ruhe = if leer && !tags {
-            MITTEN_IN_DER_NACHT
-        } else if leer && self.stunde() > ABENDS {
-            VOR_DER_NACHT
-        } else if leer && self.baustufe().is_some() && self.her(crate::welt::BEGINN) < 900. {
-            60.
-        } else if leer {
-            ATEM
-        } else {
-            GEDULD
-        };
         if seit < LUFT {
             return;
         }
         self.regie.versuch = self.takt + 50;
         if !tags {
-            if seit >= ruhe && self.regie.nacht != nacht && self.frage_passt(false) {
+            if self.herr_hat_ruhe() && self.regie.nacht != nacht && self.frage_passt(false) {
                 if let Some(g) = self.regie_sucht() {
                     self.regie.nacht = nacht;
                     self.regie_zeigt(g);
@@ -174,9 +171,10 @@ impl Welt {
         }
         let zeit = self.spielzeit();
         self.regie.wartet.retain(|g| zeit <= g.verfaellt);
+        self.regie_erledigt();
         // Registered first, the most urgent before the rest; then what the people have among themselves.
         let mut dran: Vec<usize> =
-            (0..self.regie.wartet.len()).filter(|&i| self.regie.wartet[i].ab <= zeit && (seit >= ruhe || self.regie.wartet[i].drang == Drang::Jetzt)).collect();
+            (0..self.regie.wartet.len()).filter(|&i| self.regie.wartet[i].ab <= zeit && (self.herr_hat_ruhe() || self.regie.wartet[i].drang == Drang::Jetzt)).collect();
         dran.sort_by(|&a, &b| {
             let w = &self.regie.wartet;
             w[b].drang.cmp(&w[a].drang).then(w[a].ab.total_cmp(&w[b].ab))
@@ -188,9 +186,22 @@ impl Welt {
                 return self.regie_zeigt(g);
             }
         }
-        if seit >= ruhe && self.frage_passt(false) {
+        if self.herr_hat_ruhe() && self.frage_passt(false) {
             if let Some(g) = self.regie_sucht() {
                 self.regie_zeigt(g);
+            }
+        }
+    }
+    /// What is owed is paid back without a word from the lord: nobody has to nod to that.
+    fn regie_erledigt(&mut self) {
+        let zeit = self.spielzeit();
+        let klein = |g: &Gelegenheit| matches!(g.was, Fall::Dorf(k) if UNTER_SICH.contains(&k));
+        while let Some(i) = self.regie.wartet.iter().position(|g| g.ab <= zeit && klein(g)) {
+            let g = self.regie.wartet.remove(i);
+            let id = g.id;
+            self.regie.offen.push(g);
+            if !self.richte(id, 0) {
+                self.regie.offen.retain(|g| g.id != id);
             }
         }
     }
@@ -235,6 +246,7 @@ impl Welt {
             let was = Fall::Dorf(k as u8);
             let neulich = |u: &Urteil| u.was == was && self.spielzeit() - u.zeit < WIEDER;
             if f.danach
+                || UNTER_SICH.contains(&(k as u8))
                 || tags == f.wenn.contains(&crate::faelle::NACHTS)
                 || eng && f.frist > 0.
                 || zuletzt.contains(&f.thema)
@@ -264,7 +276,7 @@ impl Welt {
     }
     pub(crate) fn regie_zeigt(&mut self, mut g: Gelegenheit) {
         self.regie_nennt(&mut g);
-        self.regie.letzte = self.takt;
+        self.regie_atmet();
         if g.id == 0 {
             self.naechste += 1;
             g.id = self.naechste;
@@ -295,12 +307,12 @@ impl Welt {
     }
     /// The clocks run in real seconds, not while the lord reads it. What nobody answers is settled without the lord, and nobody bears him a grudge.
     fn regie_fristen(&mut self) {
-        let liest = self.liest;
+        let (liest, schritt) = (self.liest, 1. / self.eile.max(1.));
         let mut um = vec![];
         for g in &mut self.regie.offen {
             let gelesen = liest.is_some_and(|m| m == g.mensch || Some(m) == g.zweiter);
             if !gelesen && !matches!(g.was, crate::stunde::GRUSS | crate::stunde::KRAEMER) {
-                g.steht += 1.;
+                g.steht += schritt;
                 if g.steht >= g.frist.unwrap_or(GEDULDIG) {
                     um.push(g.id);
                 }

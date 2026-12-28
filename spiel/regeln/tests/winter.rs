@@ -38,7 +38,7 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
 #[test]
 fn wer_auf_die_warnung_hoert_friert_nicht() {
     let laeufe: Vec<_> = std::thread::scope(|s| {
-        (0..3)
+        (0..4)
             .map(|k| [(0, false), (1, true)].map(|(n, folgt)| s.spawn(move || winter(k, n, folgt))))
             .collect::<Vec<_>>()
             .into_iter()
@@ -52,7 +52,7 @@ fn wer_auf_die_warnung_hoert_friert_nicht() {
         // One hearth that goes out for a night because the log is still on its way is no want.
         assert!(hoert.1 <= 8 && hoert.2 == 0, "Saat {saat}: trotz Vorsorge {hoert:?}");
     }
-    assert!(laeufe.iter().filter(|l| l[0].1 > 24).count() == 3, "Ohne Vorsorge tut es nicht weh: {laeufe:?}");
+    assert!(laeufe.iter().filter(|l| l[0].1 > 24).count() == 4, "Ohne Vorsorge tut es nicht weh: {laeufe:?}");
 }
 /// All trunks and billets away but these.
 fn holz(w: &mut Welt, staemme: u16) {

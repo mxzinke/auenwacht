@@ -37,13 +37,14 @@ fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
     assert!(w.feuer.is_none());
     // How far it is to the wood depends on how the village grew.
     let frist = (w.vorfall.as_ref().unwrap().bis - w.zeit) as f32;
-    assert!(bis(&mut w, frist, |w| w.feuer.is_some() && w.vorfall_offen().is_some()), "{:?}", w.vorfall);
+    assert!(bis(&mut w, frist, |w| w.feuer.is_some()), "{:?}", w.vorfall);
     assert_eq!(w.buch.raus[Ware::Brennholz as usize], holz + 1);
     let ort = w.feuer.as_ref().unwrap().ort;
     let am = |w: &Welt| w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 4.5).count();
     assert!(bis(&mut w, 60., |w| am(w) >= 5), "nur {} am Feuer", am(&w));
     assert!(bis(&mut w, 60., |w| w.dorf().any(|m| m.haltung == Haltung::Sitzen && abstand(m.ort, ort) < 2.6)));
-    w.befehl(Befehl::Entscheide(0)).unwrap();
+    // They light it because they feel like it: nobody has to be asked.
+    assert!(w.vorfall_offen().is_none());
     assert!(bis(&mut w, 200., |w| w.stunde() > 22.9));
     assert!(am(&w) >= 4 && w.feuer.is_some(), "{} um {}", am(&w), w.stunde());
     assert!(bis(&mut w, 200., |w| w.feuer.is_none()));

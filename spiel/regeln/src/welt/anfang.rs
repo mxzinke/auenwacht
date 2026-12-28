@@ -205,6 +205,7 @@ impl Welt {
             vorfaelle: vec![],
             chronik: vec![],
             liest: None,
+            eile: 1.,
             szene: None,
             szenen: vec![],
             letzte_szene: 0.,

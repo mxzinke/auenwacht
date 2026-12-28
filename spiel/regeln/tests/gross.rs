@@ -28,6 +28,17 @@ fn ein_grosses_land_haengt_zusammen() {
     }
 }
 #[test]
+fn kein_name_steht_zweimal_auf_der_karte() {
+    for saat in 0..4 {
+        let w = Welt::gross(saat);
+        let mut namen: Vec<_> = w.land.gebiete.iter().map(|g| g.name.as_str()).chain(w.land.orte.weiler.iter().map(|d| d.name.as_str())).collect();
+        let alle = namen.len();
+        namen.sort();
+        namen.dedup();
+        assert_eq!(namen.len(), alle, "Saat {saat}: {namen:?}");
+    }
+}
+#[test]
 fn ein_grosser_stand_kommt_heil_zurueck() {
     let text = land().speichern();
     let w = Welt::laden(&text).unwrap();

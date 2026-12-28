@@ -87,6 +87,15 @@ Was du baust und wie du urteilst, prägt das Dorf. **Streng** wirken Pranger und
 
 ## 5. Streit, Vergehen und Urteile
 
+### Wie oft jemand fragt
+
+Eine Entscheidung zählt nur, wenn es wenige sind.
+
+- **Nie zwei auf einmal.** Zwischen zwei Fragen liegen drei bis fünf Minuten, egal ob sie aus dem Dorf, von Besuchern oder von Bittstellern kommen. Nur ein Händler, der gleich weiterfährt, darf sich vordrängen.
+- **Es zählt die Zeit vor dem Bildschirm.** Bei vierfachem Tempo fragt niemand öfter.
+- **Gefragt wird nur, wenn etwas dranhängt:** Taler oder Waren in spürbarer Menge, ein Unrecht, eine Gefahr oder das Leben einer Familie. Wo die Bank steht und wer zuerst an den Schleifstein darf, machen die Leute unter sich aus.
+- **Kein Nicken.** Wer Geld zurückbringt oder ein Geschenk schickt, tut es einfach.
+
 ### Kleine Streits
 
 Kleine Streits bleiben. Jeder folgt aber denselben vier Regeln:
