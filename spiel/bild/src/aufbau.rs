@@ -23,8 +23,8 @@ enum Was {
     /// Cloth and carpentry, and what lies on it.
     Stand(u8, Auslage),
     Zier(Zier),
-    /// Length in decimetres, and how many centimetres the far bank lies higher.
-    Bruecke(Uebergang, u16, i16),
+    /// Length in decimetres, and a number for its place: no two banks are alike.
+    Bruecke(Uebergang, u16, u32),
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Auslage {
@@ -198,6 +198,7 @@ struct Soll {
     bis: f32,
     /// Where the ground does not say it.
     hoch: Option<f32>,
+    bruecke: Option<Bruecke>,
 }
 struct Stueck {
     was: Was,
@@ -268,21 +269,31 @@ fn sorte(g: Gast, herbst: bool) -> Was {
         Gast::Kornhaendler => Was::Stand(2, if herbst { Auslage::Korn } else { Auslage::Saecke }),
     }
 }
+fn gleiche_stelle(t: &Stueck, s: &Soll) -> bool {
+    matches!((t.was, s.was), (Was::Bruecke(a, ..), Was::Bruecke(b, ..)) if a == b) && abstand(t.ort, s.ort) < 1.6
+}
 fn uebergang(b: &Bruecke) -> Was {
     let art = match b.decke {
         None => Uebergang::Furt,
         Some(Decke::Kies) => Uebergang::Steg,
         Some(Decke::Pflaster) => Uebergang::Bogen,
     };
-    Was::Bruecke(art, (b.lang() * 10.).round() as u16, ((b.hoch[1] - b.hoch[0]) * 100.).round() as i16)
+    let wo = [b.von[0], b.von[1], b.nach[0], b.nach[1]].map(|v| (v * 20.).round() as i32 as u32);
+    Was::Bruecke(art, (b.lang() * 10.).round() as u16, wo.into_iter().fold(0, |h, v| h.wrapping_mul(0x9e37_79b1) ^ v))
 }
 fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, Soll)> {
     let mut v = vec![];
-    for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau()) {
-        let ort = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
+    let mitte = |b: &Bruecke| [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
+    // As long as the old one carries everybody the masons keep what they have ready beside it.
+    let alt = |b: &Bruecke| welt.bruecken().iter().any(|a| a.decke.is_some() && abstand(mitte(a), mitte(b)) < 3.);
+    for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau().into_iter().filter(|(b, _)| !alt(b))) {
+        let ort = mitte(&b);
         let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
         let id = 9 << 40 | (ort[0] * 2.) as u64 * 4096 | (ort[1] * 2.) as u64;
-        v.push((id << 2 | b.decke.map_or(0, |d| d.stufe()) as u64, Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.) }));
+        v.push((
+            id << 2 | b.decke.map_or(0, |d| d.stufe()) as u64,
+            Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.), bruecke: Some(b) },
+        ));
     }
     let zuber = if !Natur::Blumen.zeit_im_jahr(welt.uhr()) && welt.jahreszeit() != 2 {
         Zier::Tannenzuber
@@ -301,10 +312,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             let hoch = (y > 0.).then(|| crate::haeuser::boden(welt, b.art, b.ort, b.dreh) + y);
             // Whoever plants asters takes the tulips out: another season is another tub.
             let id = 18 << 40 | (b.id as u64) << 8 | (k as u64) << 4 | zuber as u64 % 16;
-            v.push((id, Soll { was: Was::Zier(zuber), saat: k as u64, ort: b.welt([x, z]), dreh: b.dreh + k as f32, zeit: 2., bis: 1., hoch }));
+            v.push((id, Soll { was: Was::Zier(zuber), saat: k as u64, ort: b.welt([x, z]), dreh: b.dreh + k as f32, zeit: 2., bis: 1., hoch, bruecke: None }));
         }
     }
-    let mut her = |id: u64, was: Was, saat: u64, ort: Ort, dreh: f32, zeit: f32, bis: f32| v.push((id, Soll { was, saat, ort, dreh, zeit, bis, hoch: None }));
+    let mut her = |id: u64, was: Was, saat: u64, ort: Ort, dreh: f32, zeit: f32, bis: f32| v.push((id, Soll { was, saat, ort, dreh, zeit, bis, hoch: None, bruecke: None }));
     for z in zierde {
         let was = match z.was {
             Zierde::Laterne => Zier::Laterne,
@@ -321,12 +332,16 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let n = b.fehlt(Ware::Stein) as f32 / b.preis()[Ware::Stein].max(1) as f32;
         let da = 1. - n;
         for (k, z, s, bis) in [(0, Zier::Sandhaufen, 0.36, 1.), (1, Zier::Steinstapel, 0.62, if da > 0. { (da - b.fortschritt * 0.8).clamp(0.12, 1.) } else { 0. })] {
-            let (m, dreh) = punkt(&b.zug, l * s);
-            let platz = [1., -1.].map(|r| {
-                let (q, w) = (dreh + r * QUER, b.decke.breite() / 2. + 1.);
-                ([m[0] + q.sin() * w, m[1] + q.cos() * w], q)
+            // Where the road goes over a brook they lie on the bank before it.
+            let platz = [0., 0.12, -0.12, 0.24, -0.24].into_iter().flat_map(|d| {
+                let (m, dreh) = punkt(&b.zug, l * (s + d));
+                [1., -1.].map(|r| {
+                    let (q, w) = (dreh + r * QUER, b.decke.breite() / 2. + 1.);
+                    ([m[0] + q.sin() * w, m[1] + q.cos() * w], q)
+                })
             });
-            if let Some((o, q)) = platz.into_iter().find(|(o, _)| welt.strasse_frei(*o).is_ok() && welt.karte_frei(*o) && welt.land.fest(*o) == 0) {
+            let frei = |o: Ort| welt.strasse_frei(o).is_ok() && welt.karte_frei(o) && welt.land.fest(o) == 0 && !welt.land.im_bach(o) && !welt.land.am_bach(o, 0.5);
+            if let Some((o, q)) = platz.into_iter().find(|(o, _)| frei(*o)) {
                 her(3 << 40 | (b.id as u64) << 4 | (8 + k), Was::Zier(z), k, o, q, 7., bis);
             }
         }
@@ -581,11 +596,12 @@ impl Aufbauten {
             let bau = match s.was {
                 Was::Stand(n, _) => zimmerei::stand(n, saat),
                 Was::Zier(z) => zimmerei::ziere(z, saat),
-                Was::Bruecke(art, dm, cm) => {
-                    let decke = [None, Some(Decke::Kies), Some(Decke::Pflaster)][art as usize];
-                    let lang = dm as f32 / 10.;
-                    let bahn = Bruecke { von: [0.; 2], nach: [0., lang], decke, hoch: [0.; 2] };
-                    zimmerei::uebergang(art, lang, decke.map_or(2., Decke::breite), cm as f32 / 100., saat, |t| bahn.bahn(t))
+                Was::Bruecke(art, _, wo) => {
+                    let b = s.bruecke.unwrap();
+                    let mitte = (b.hoch[0] + b.hoch[1]) / 2.;
+                    let breit = b.decke.map_or(2., Decke::breite);
+                    let bahn = |t: f32, q: f32| if b.decke.is_some() { b.bahn(t, q) } else { welt.land.trittstein(&b, t * b.lang()) } - mitte;
+                    zimmerei::uebergang(art, b.lang(), breit, wo as u64, bahn)
                 }
             };
             let netze = [netz(&bau.nah, stoffe), netz(&bau.fern, stoffe)];
@@ -793,7 +809,7 @@ impl Aufbauten {
             feuer,
             glut: if sofort && brennt && (!gross || johannis(welt).is_some_and(|h| h <= 0.)) { 1. } else { 0. },
             brennt,
-            steht: if sofort { 1. } else { 0. },
+            steht: if sofort { s.bis } else { 0. },
             ziel: 0.,
             zeit: s.zeit,
             holz: 1.,
@@ -824,17 +840,14 @@ impl Aufbauten {
                 self.zierde_takt = 12.;
                 self.zierde = welt.zierde();
             }
-            let lager = self.lager.iter().map(|&(id, z, saat, ort, dreh, zeit, bis)| (id, Soll { was: Was::Zier(z), saat, ort, dreh, zeit, bis, hoch: None }));
+            let lager = self.lager.iter().map(|&(id, z, saat, ort, dreh, zeit, bis)| (id, Soll { was: Was::Zier(z), saat, ort, dreh, zeit, bis, hoch: None, bruecke: None }));
             for (id, s) in soll(welt, &self.zierde, bande).into_iter().chain(lager).collect::<Vec<_>>() {
-                let id = match s.was {
-                    // The trail over a ford shifts a little from day to day, the stones do not.
-                    Was::Bruecke(art, dm, _) => {
-                        self.alle.iter().find(|(_, t)| matches!(t.was, Was::Bruecke(a, d, _) if a == art && d.abs_diff(dm) < 8) && abstand(t.ort, s.ort) < 1.6).map_or(id, |t| *t.0)
-                    }
-                    _ => id,
-                };
+                // The road it belongs to is a little longer now, or the bank was levelled: the new one is there at once, as far as the old one was.
+                let alt = matches!(s.was, Was::Bruecke(..)).then(|| self.alle.iter().find(|(_, t)| gleiche_stelle(t, &s) && t.was != s.was).map(|(i, t)| (*i, t.steht))).flatten();
+                let da = alt.and_then(|(i, steht)| self.alle.remove(&i).map(|mut t| (t.knoten.queue_free(), steht).1));
                 if !self.alle.contains_key(&id) {
                     let mut neu = self.stelle(welt, &s, haeuser, &haeuser.stoffe, anfang);
+                    neu.steht = da.unwrap_or(neu.steht);
                     zeige_bis(&mut neu);
                     self.alle.insert(id, neu);
                 }

@@ -25,6 +25,7 @@ pub(super) fn bedingung(was: &str) -> (&'static str, &'static str, &'static str)
         "dach" => ("grund", "dach", "Alle unter eigenem Dach"),
         "winter" => ("zeit", "winter", "Ein Winter ohne Not"),
         "strasse" => ("bau", "hauptstrasse", "Feste Hauptstraße vom Burgtor über den Markt"),
+        "herrensitz" => ("bau", "burg", "Eine Burg"),
         "burg" => ("bau", "burg", "Ausbau der Burg"),
         "land" => ("knopf", "karte", "Gebiete im Tal"),
         "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
@@ -45,6 +46,13 @@ pub(super) fn burgwirkung(welt: &Welt) -> Vec<Folge> {
         folge("knopf", "dieb", format!("{neu} %"), true, format!("Kommt ein Räuber an die Truhe, erwischt er {neu} von 100 Talern. Jetzt wären es {alt}.")),
         folge("rang", "reichsstadt", format!("{n}/{alle}"), true, format!("Teil {n} von {alle}. Für die Reichsstadt müssen alle stehen.")),
         mehrkosten(welt, welt.unterhalt_mehr(1, 0)),
+    ]
+}
+/// What the first castle is good for.
+pub(super) fn burgfolgen() -> Vec<Folge> {
+    vec![
+        folge("grund", "dach", String::new(), true, "Eine Halle, in der schläft, wer kein Haus hat".into()),
+        folge("rang", "dorf", String::new(), true, "Ohne Burg werden wir kein Dorf".into()),
     ]
 }
 pub(super) fn mauerwirkung(welt: &Welt, stufe: u8) -> Vec<Folge> {
@@ -115,9 +123,16 @@ impl Werk {
         }
         s.add_child(&z);
         if (welt.rang as usize) <= stufe {
-            let (art, rang) = (Art::BURG[stufe], Rang::ALLE[stufe + 1]);
+            s.add_child(&self.rangweg(welt, Art::BURG[stufe].name(), Rang::ALLE[stufe + 1]));
+        }
+        s
+    }
+    /// What is built from this rank on, and what the rank still asks for.
+    pub(super) fn rangweg(&self, welt: &Welt, was: &str, rang: regeln::wunsch::Rang) -> Gd<VBoxContainer> {
+        let mut s = self.stapel(6);
+        {
             let mut k = self.zeile(8);
-            k.add_child(&self.text(&format!("{} ab {}", art.name(), rang.name()), 18, false));
+            k.add_child(&self.text(&format!("{was} ab {}", rang.name()), 18, false));
             k.add_child(&self.luft());
             s.add_child(&k);
             let mut k = self.zeile(12);

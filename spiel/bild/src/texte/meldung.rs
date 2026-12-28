@@ -39,7 +39,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Warm => "Warme Stube",
         Grund::Kalt => "Friert",
         Grund::Dach => "Eigenes Dach",
-        Grund::KeinDach => "Schläft in der Halle",
+        Grund::KeinDach => "Kein eigenes Dach",
         Grund::Abwechslung => "Immer etwas anderes im Topf",
         Grund::Eintoenig => "Schon wieder dasselbe",
         Grund::Bier => "Bier",
@@ -139,7 +139,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
     match &m.was {
         Was::Fertig(a) => gut("bau", &hausbild(*a), format!("Der Bau „{}“ ist fertig.", a.name())),
         Was::Zuzug(n, k) => gut("grund", "dach", format!("Familie {n} zieht ein. Das Dorf wächst um {k}.")),
-        Was::Umzug(n) => gut("grund", "dach", format!("Familie {n} zieht aus der Burghalle ins eigene Haus.")),
+        Was::Umzug(n) => gut("grund", "dach", format!("Familie {n} zieht ins eigene Haus.")),
         Was::Wegzug(n) => schlecht("grund", "koffer", format!("Familie {n} ist weggezogen.")),
         Was::Koffer(n) => schlecht("grund", "koffer", format!("Familie {n} will wegziehen. Schau nach, was ihr fehlt.")),
         Was::Krank(n) => schlecht("grund", "krank", format!("{n} ist krank.")),

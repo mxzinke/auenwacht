@@ -536,7 +536,7 @@ pub struct Mensch {
     pub tot: Option<f32>,
     pub fort: bool,
 }
-type Plan = VecDeque<Tun>;
+pub(crate) type Plan = VecDeque<Tun>;
 /// Seconds a whole gate stands four men and a trunk: of wood, of oak between stone.
 /// Wood gives time to wake up and send the guards, stone holds nearly until the cock crows.
 pub const TORHAELT: [f32; 2] = [150., 250.];

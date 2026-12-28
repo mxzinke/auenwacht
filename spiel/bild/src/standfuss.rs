@@ -72,8 +72,6 @@ thread_local! {
     /// modelled on tiptoe. Whoever stands still shows it, for all of its kind.
     /// By number: a name of Godot would still be held here when Godot has already left.
     static SOHLEN: RefCell<HashMap<u32, f32>> = RefCell::default();
-    /// Whether the ground takes prints just now.
-    pub static MERKT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 #[derive(GodotClass)]
 #[class(base=SkeletonModifier3D, init, internal)]
@@ -226,8 +224,8 @@ impl ISkeletonModifier3D for Standfuss {
         }
         let sohle = self.sohle.map(|s| s * gross);
         let n = self.glieder.len();
-        let merkt = MERKT.get();
-        if !merkt {
+        // Nobody asks after the feet of whoever is carried or lies.
+        if self.tritte.len() > 8 {
             self.tritte.clear();
         }
         // Ankle, and its turn, for each leg.
@@ -308,7 +306,7 @@ impl ISkeletonModifier3D for Standfuss {
             }
             let stand = l.steht;
             l.steht = matches!(l.fuss, Fuss::Steht(..));
-            if let (Fuss::Steht(o, b), false, true) = (l.fuss, stand, merkt) {
+            if let (Fuss::Steht(o, b), false) = (l.fuss, stand) {
                 self.tritte.push((o, b));
             }
             let mut heben = 0.;

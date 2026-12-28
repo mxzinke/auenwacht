@@ -219,10 +219,10 @@ impl Spiel {
                 }
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
-            // A fresh valley by its number: tal 5003
-            "tal" => {
+            // A fresh valley by its number, as the tests know it or as a new game begins: tal 5003, gruendung 5003
+            "tal" | "gruendung" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    *self.welt = Welt::neu(saat);
+                    *self.welt = if z[0] == "gruendung" { Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat)) } else { Welt::neu(saat) };
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
@@ -425,11 +425,28 @@ impl Spiel {
                 }
             }
             "lagerplatz" => {
-                // A camp before the gate though the castle stands: so many tents, so much of the load, the castle built so far.
+                // In a valley of `gruendung`: so much of the load left, the castle built so far, so many families gone into a house.
+                use regeln::{befehl::Befehl, wunsch::Rang};
                 let w = &mut self.welt;
-                let da = z.len() > 1;
-                w.bauten[0].fortschritt = if da { zahl(3).clamp(0., 1.) } else { 1. };
-                lagerplatz::stelle_probe(da.then(|| lagerplatz::probe(w, zahl(1) as usize, z.get(2).map_or(1., |_| zahl(2)))));
+                if !w.lagerplatz() {
+                    godot_print!("SPUR ERROR lagerplatz: hier steht schon eine Burg");
+                    return true;
+                }
+                Ware::ALLE.into_iter().for_each(|x| w.bauten[0].lager[x] = (w.bauten[0].lager[x] as f32 * zahl(1)).ceil() as u16);
+                let burg = zahl(2);
+                if burg > 0. && w.burgbaustelle().is_none() {
+                    w.rang = w.rang.max(Rang::Hofdorf);
+                    let _ = w.befehl(Befehl::Burg);
+                }
+                if burg >= 1. {
+                    let erste = w.bauten[0].id;
+                    w.bauten.retain(|b| b.art != Art::Burg || b.id == erste);
+                    w.bauten[0].zeltlager = false;
+                } else if let Some(b) = w.bauten.iter_mut().skip(1).find(|b| b.art == Art::Burg) {
+                    b.fortschritt = burg;
+                }
+                let burg = w.bauten[0].id;
+                w.haushalte.iter_mut().filter(|h| h.haus.is_none()).take(zahl(3) as usize).for_each(|h| h.haus = Some(burg));
             }
             "leg" => {
                 let mut n = Node3D::new_alloc();

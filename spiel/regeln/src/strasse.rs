@@ -42,10 +42,27 @@ pub struct Bruecke {
     pub decke: Option<Decke>,
     /// Heights of both ends.
     pub hoch: [f32; 2],
+    /// How much the bank rises there for each metre across: the deck begins flush with it and is level by the time it is over the water.
+    #[serde(default)]
+    pub quer: [f32; 2],
 }
+/// Stepping stones show so much above the water, and reach so far to either side of the line one walks.
+const TROCKEN: f32 = 0.07;
+const TRITT: f32 = 0.42;
 impl Bruecke {
     pub fn lang(&self) -> f32 {
         abstand(self.von, self.nach)
+    }
+    /// What runs along both sides of a deck, as place, turn and size, a little thicker than it is. A ford has nothing.
+    pub fn gelaender(&self) -> impl Iterator<Item = (Ort, f32, Ort)> + use<> {
+        let b = *self;
+        let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
+        b.decke.into_iter().flat_map(move |d| {
+            [-1., 1.].map(|r| {
+                let q = r * d.breite() / 2.;
+                ([(b.von[0] + b.nach[0]) / 2. + q * dreh.cos(), (b.von[1] + b.nach[1]) / 2. - q * dreh.sin()], dreh + std::f32::consts::FRAC_PI_2, [b.lang() + 0.3, 0.4])
+            })
+        })
     }
     /// Metres along and across.
     fn lage(&self, p: Ort) -> (f32, f32) {
@@ -54,11 +71,13 @@ impl Bruecke {
         let d = [p[0] - self.von[0], p[1] - self.von[1]];
         (d[0] * v[0] + d[1] * v[1], d[0] * v[1] - d[1] * v[0])
     }
-    /// How high one walks on it, `t` from 0 to 1 along it.
-    pub fn bahn(&self, t: f32) -> f32 {
+    /// How high one walks on it, `t` from 0 to 1 along it, `q` metres beside the middle.
+    pub fn bahn(&self, t: f32, q: f32) -> f32 {
         let grund = self.hoch[0] + (self.hoch[1] - self.hoch[0]) * t;
         let rand = (t.min(1. - t) * self.lang()).max(0.);
+        let eben = |t: f32| (1. - t * self.lang() / (self.lang() * 0.42).min(2.2)).clamp(0., 1.);
         grund
+            + q * (self.quer[0] * eben(t) + self.quer[1] * eben(1. - t))
             + match self.decke {
                 None => 0.,
                 Some(Decke::Kies) => 0.42 * (rand / 1.3).min(1.),
@@ -68,7 +87,7 @@ impl Bruecke {
     pub fn hoehe(&self, p: Ort) -> Option<f32> {
         let (s, q) = self.lage(p);
         let breit = self.decke?.breite() / 2. + 0.2;
-        ((0. ..=self.lang()).contains(&s) && q.abs() <= breit).then(|| self.bahn(s / self.lang()))
+        ((0. ..=self.lang()).contains(&s) && q.abs() <= breit).then(|| self.bahn(s / self.lang(), q))
     }
 }
 /// What a stretch would cost and bring.
@@ -498,6 +517,11 @@ impl Land {
         }
         self.belag_neu();
     }
+    /// The top of a stepping stone `s` metres along a ford: just out of the water, or level with the bank.
+    pub fn trittstein(&self, b: &Bruecke, s: f32) -> f32 {
+        let p = [0, 1].map(|k| b.von[k] + (b.nach[k] - b.von[k]) * (s / b.lang().max(0.1)));
+        (self.y(p) + 0.03).max(self.bachspiegel(p).map_or(-9., |w| w + TROCKEN))
+    }
     /// The runs of a line through brooks, with a step of bank on either side.
     fn querungen(&self, z: &[Ort], decke: Option<Decke>, aus: &mut Vec<Bruecke>) {
         let l = laenge(z);
@@ -515,8 +539,22 @@ impl Land {
                 e = k;
             }
             let rand = if decke.is_some() { 1.7 } else { 0.4 };
-            let (a, b) = ((i as f32 / 4. - rand).max(0.), (e as f32 / 4. + rand).min(l));
-            let (von, nach) = (punkt(z, a).0, punkt(z, b).0);
+            let (mut a, mut b) = (i as f32 / 4. - rand, e as f32 / 4. + rand);
+            // Where the road ends at the brook the deck goes on until it is over.
+            let ort = |s: f32| {
+                let (p, dreh) = punkt(z, s.clamp(0., l));
+                let mehr = s - s.clamp(0., l);
+                [p[0] + mehr * dreh.sin(), p[1] + mehr * dreh.cos()]
+            };
+            if decke.is_some() {
+                for _ in 0..6 {
+                    a -= if self.im_bach(ort(a)) { 0.5 } else { 0. };
+                    b += if self.im_bach(ort(b)) { 0.5 } else { 0. };
+                }
+            } else {
+                (a, b) = (a.max(0.), b.min(l));
+            }
+            let (von, nach) = (ort(a), ort(b));
             let mitte = [(von[0] + nach[0]) / 2., (von[1] + nach[1]) / 2.];
             // Nobody gets his feet wet beside a bridge.
             // And no two decks grow into each other, however the roads run together.
@@ -529,7 +567,13 @@ impl Land {
                     })
             };
             if b - a > 1.4 && !aus.iter().any(schon) {
-                aus.push(Bruecke { von, nach, decke, hoch: [self.y(von), self.y(nach)] });
+                let mut b = Bruecke { von, nach, decke, hoch: [self.y(von), self.y(nach)], quer: [0.; 2] };
+                if let Some(d) = decke {
+                    let l = b.lang();
+                    let r = [(nach[1] - von[1]) / l, (von[0] - nach[0]) / l].map(|r| r * d.breite() * 0.5);
+                    b.quer = [von, nach].map(|p| ((self.y([p[0] + r[0], p[1] + r[1]]) - self.y([p[0] - r[0], p[1] - r[1]])) / d.breite()).clamp(-0.4, 0.4));
+                }
+                aus.push(b);
             }
             i = e + 1;
         }
@@ -1071,9 +1115,22 @@ impl Welt {
             for s in self.land.strassen.iter().rev() {
                 self.land.querungen(&s.punkte, Some(s.decke), &mut aus);
             }
+            let ab = aus.len();
             for (_, _, z) in &self.wegenetz().kanten {
                 self.land.querungen(&rund(z, 6, |_| true), None, &mut aus);
             }
+            // The trail over a ford shifts a little from day to day, the stones do not.
+            for b in &mut aus[ab..] {
+                let gleich = |a: &&Bruecke| a.decke.is_none() && (a.lang() - b.lang()).abs() < 1. && abstand(a.von, b.von) < 1.3 && abstand(a.nach, b.nach) < 1.3;
+                if let Some(a) = self.bruecken.iter().find(gleich) {
+                    *b = *a;
+                }
+            }
+        }
+        // Nobody walks through a parapet: where there is another one the ways are looked for anew.
+        let gelaender = |b: &[Bruecke]| b.iter().flat_map(|b| b.gelaender()).collect::<Vec<_>>();
+        if gelaender(&self.bruecken) != gelaender(&aus) {
+            self.hof_geaendert();
         }
         self.bruecken = aus;
     }
@@ -1119,6 +1176,17 @@ impl Welt {
         };
         self.bauten.iter().filter(|b| b.art == Mauer).filter_map(hier).fold(0., f32::max)
     }
+    /// The ground for whoever goes on foot: he takes the stepping stones, where hooves and wheels wade beside them.
+    pub fn tritt_hoehe(&self, p: Ort) -> f32 {
+        let y = self.boden_hoehe(p);
+        let stein = |b: &Bruecke| {
+            let (s, q) = b.lage(p);
+            // Down from the last stone in one step.
+            let auf = ((TRITT + 0.2 - q.abs()) / 0.2).min(1.);
+            (b.decke.is_none() && auf > 0. && (0. ..=b.lang()).contains(&s)).then(|| y + (self.land.trittstein(b, s) - y) * auf)
+        };
+        self.bruecken.iter().filter_map(stein).fold(y, f32::max)
+    }
     /// The ground under the feet, with the bridges and the boards of the stage.
     pub fn boden_hoehe(&self, p: Ort) -> f32 {
         let mut y = self.land.y(p) + self.belaghoehe(p);
@@ -1129,6 +1197,36 @@ impl Welt {
     }
 }
 
+/// Whoever goes over a bridge comes by its ends, not through the railing.
+#[test]
+fn niemand_geht_durch_das_gelaender() {
+    let mut w = Welt::neu(5008);
+    let (p, r) = w
+        .land
+        .laeufe
+        .iter()
+        .flat_map(|l| l.windows(3))
+        .map(|q| ([q[1][0], q[1][1]], (q[2][0] - q[0][0]).atan2(q[2][1] - q[0][1])))
+        .find(|(p, _)| w.land.im_bach(*p) && w.land.gebiete[w.land.gebiet(*p)].eigen)
+        .expect("kein Bach");
+    let ort = |s: f32, q: f32| [p[0] + s * r.cos() + q * r.sin(), p[1] - s * r.sin() + q * r.cos()];
+    for decke in [Decke::Kies, Decke::Pflaster] {
+        w.land.strasse_legen(&gleichmaessig(&[ort(-8., 0.), ort(8., 0.)], 1.), decke);
+        w.bruecken_neu();
+        w.schritt();
+        let b = *w.bruecken().iter().find(|b| b.decke == Some(decke)).expect("keine Brücke");
+        for (von, nach) in [(ort(-6., 3.), ort(6., -3.)), (ort(-6., -4.), ort(6., 4.)), (ort(-6., 0.), ort(6., 0.))] {
+            let weg = w.karte.suche(von, nach).expect("kein Weg hinüber");
+            let ganz: Vec<Ort> = [von].into_iter().chain(weg).collect();
+            assert!(ganz.windows(2).all(|s| b.gelaender().all(|g| !crate::weg::kreuzt(s[0], s[1], &g))), "durch das Geländer: {ganz:?}");
+            // A wagon trails behind: it keeps off the pillars, too.
+            let weg = w.karte.fuer_wagen().laufweg(von, nach).expect("kein Weg für den Wagen");
+            let ganz: Vec<Ort> = [von].into_iter().chain(weg).collect();
+            let breit = |g: (Ort, f32, Ort)| (g.0, g.1, [b.lang() + 0.5, 0.8]);
+            assert!(ganz.windows(2).all(|s| b.gelaender().all(|g| !crate::weg::kreuzt(s[0], s[1], &breit(g)))), "der Wagen streift die Brücke {b:?}: {ganz:?}");
+        }
+    }
+}
 /// The quick look with the circles sees the same as turning every house.
 #[test]
 fn die_schnelle_sperre_sperrt_dasselbe() {

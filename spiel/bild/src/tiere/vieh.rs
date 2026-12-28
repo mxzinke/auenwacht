@@ -111,7 +111,7 @@ impl Tiere {
                     },
                 );
             }
-            let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
+            let p = Vector3::new(t.ort[0], welt.boden_hoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.4 * t.groesse, 260.) || feld.reihum(id);
             t.lage = Some((p, t.blick));
             if zeigt && t.steht != t.lage {

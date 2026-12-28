@@ -51,10 +51,16 @@ impl Welt {
             gespann: None,
             pflege: 0,
             kirche: None,
+            selbst: false,
+            zeltlager: false,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
+        // First of all the castle itself, in place of the camp.
+        if self.lagerplatz() {
+            return (self.rang >= crate::wunsch::Rang::Hofdorf && self.burgbaustelle().is_none()).then_some(Burg);
+        }
         let stufe = self.bauten[0].stufe as usize;
         let art = *Art::BURG.get(stufe)?;
         (self.rang as usize > stufe && !self.bauten.iter().any(|b| b.art.burgteil())).then_some(art)
@@ -62,6 +68,11 @@ impl Welt {
     /// Opens the masons' yard beside the gate.
     pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
         let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
+        if art == Burg {
+            let (ort, dreh) = (self.bauten[0].ort, self.bauten[0].dreh);
+            self.setze(Burg, ort, dreh, None, false);
+            return Ok(());
+        }
         let ort = self.burg_platz().ok_or(Nein::Belegt)?;
         let (id, dreh) = (self.bauten[0].id, self.bauten[0].dreh);
         self.setze(art, ort, dreh, Some(id), false);
@@ -186,7 +197,7 @@ impl Welt {
         w
     }
     pub(crate) fn waende_haeuser(&self, w: &mut [bool]) {
-        for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr()) {
+        for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr() && !b.zeltlager) {
             for (ort, dreh, mass) in b.kaesten() {
                 wand(w, ort, dreh, mass, 0.15);
             }
