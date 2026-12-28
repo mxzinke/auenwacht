@@ -97,13 +97,82 @@ pub struct Zug {
     /// Who carries the purse.
     #[serde(default)]
     pub truhe: Option<u32>,
+    /// Somebody on the way will see them here. Gone once they have been there.
+    #[serde(default)]
+    pub hirte: Option<Ort>,
+    /// He looks at them, since then; and he has run ahead of them.
+    #[serde(default)]
+    pub gesehen: Option<f64>,
+    #[serde(default)]
+    pub gewarnt: bool,
     /// Seconds with somebody at their heels.
     #[serde(default)]
     pub verfolgt: f32,
+    /// An army of somebody else: the road it takes, how many metres of it lie behind it, and where that is. Near us these are people.
+    #[serde(default)]
+    pub strecke: Vec<Ort>,
+    #[serde(default)]
+    pub gelaufen: f32,
+    #[serde(default)]
+    pub wo: Ort,
+    /// The band they are here, and how many of it are on their way home again.
+    #[serde(default)]
+    pub bande: Option<u32>,
+    #[serde(default)]
+    pub heim: u16,
+    /// It is about this free hamlet. Then `gegen` is nobody but himself.
+    #[serde(default)]
+    pub weiler: Option<u8>,
+}
+impl Zug {
+    pub(super) fn neu(id: u32, von: Seite, gegen: Seite, art: Zugart, seit: f64, tageszeit: Tageszeit, wunsch: Beutewunsch) -> Self {
+        Self {
+            id,
+            von,
+            gegen,
+            art,
+            stand: Zugstand::Ruestet,
+            seit,
+            rotten: vec![],
+            tageszeit,
+            wunsch,
+            ziel: None,
+            ort: [0.; 2],
+            aussicht: 0.,
+            bemerkt: false,
+            beute: Vorrat::default(),
+            taler: 0,
+            ausgang: Ausgang::Offen,
+            ab: seit,
+            weg: 0.,
+            sicht: [0.; 2],
+            wort: None,
+            koepfe: 0,
+            tiere: vec![],
+            brand: None,
+            truhe: None,
+            hirte: None,
+            gesehen: None,
+            gewarnt: false,
+            verfolgt: 0.,
+            strecke: vec![],
+            gelaufen: 0.,
+            wo: [0.; 2],
+            bande: None,
+            heim: 0,
+            weiler: None,
+        }
+    }
+    pub fn im_gang(&self) -> bool {
+        self.stand != Zugstand::Daheim
+    }
 }
 /// The answers on the way. Without one the eldest of them decides, and he is no hero.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Zugwort {
+    /// A herdsman on the way: a few thalers for his silence, or into the bushes until he is gone. `Weiter` is quickest, but he may run.
+    Schweigegeld,
+    Verstecken,
     /// In sight: on, only the cattle, or home with empty hands.
     Weiter,
     NurVieh,
@@ -125,8 +194,9 @@ pub struct Raubplan {
 /// What can be said about it beforehand.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Rat {
-    /// The hour they would set out, and seconds there and back again with a load.
+    /// The hour they would set out, seconds until then, and seconds there and back again with a load.
     pub ab: f32,
+    pub wartet: f32,
     pub hin: f32,
     pub heim: f32,
     /// Whether they would win if it came to blows, and whether they would be noticed before they are at the door.

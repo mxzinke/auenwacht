@@ -155,7 +155,7 @@ impl Welt {
     }
     /// Sent by a lord who likes us, to fight on our side.
     pub fn ist_freund(&self, m: &Mensch) -> bool {
-        m.rolle == Rolle::Fremder && self.fehde().is_some_and(|f| f.freunde.contains(&m.id))
+        m.rolle == Rolle::Fremder && (m.hilft.is_some() || self.fehde().is_some_and(|f| f.freunde.contains(&m.id)))
     }
     /// Whose people these are, if anybody's.
     pub fn herr_von(&self, m: &Mensch) -> Option<Herr> {
@@ -296,6 +296,10 @@ impl Welt {
 
     /// Reason enough? Whoever thinks nothing of us, else whoever looks over the hedge and counts our roofs.
     fn fehdegrund(&self) -> Option<(Herr, bool, f32)> {
+        // In a wide land nobody sends a letter first, see `herrschaft`.
+        if self.echte_nachbarn() {
+            return None;
+        }
         let frei = |h: &Herr| self.herren.auftrag.as_ref().is_none_or(|a| a.herr != *h);
         let h = Herr::ALLE.into_iter().filter(frei).min_by_key(|h| (self.herren.gunst[*h as usize], (*h as u32 + self.jahr()) % 3))?;
         let g = self.herren.gunst[h as usize];

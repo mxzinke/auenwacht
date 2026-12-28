@@ -3,6 +3,9 @@ use super::Seite;
 use crate::{Ort, Welt};
 use serde::{Deserialize, Serialize};
 
+/// How much faster they get on when the way is long and everybody keeps in step.
+pub(crate) const MARSCH: f32 = 1.9;
+pub(crate) const BELADEN: f32 = 1.35;
 /// Fewer than that is no Rotte, more do not hear each other.
 pub const KLEINSTE: usize = 4;
 pub const GROESSTE: usize = 10;
@@ -68,12 +71,17 @@ pub struct Rotte {
     /// They have been told where they come from: from this side they go in.
     #[serde(default)]
     pub anlauf: Option<Ort>,
+    /// A long way they all walk along.
+    #[serde(default)]
+    pub weg: Vec<Ort>,
 }
 pub const BRICHT: f32 = 0.33;
 pub const FASST_SICH: f32 = 0.5;
 /// With worse odds than that a village calls up its forks, and never more than so many.
 pub const RUFT: f32 = 0.6;
 pub const LANDSTURM: usize = 8;
+/// What a fork at home counts beside a spear. Most of them run as soon as the spears do, see examples/eroberer.rs.
+const GABEL: f32 = 0.3;
 
 impl Rotte {
     /// Has something to do that guards and carriers have not.
@@ -172,6 +180,11 @@ impl Welt {
         let (koepfe, kraft) = Self::zaehlt(r.art);
         Macht { koepfe: n * koepfe, kraft: k / f32::max(n, 1.) * kraft, lage: 1. }
     }
+    /// Theirs at home: forks count for less than they would in the open.
+    fn daheim_wert(&self, r: &Rotte) -> Macht {
+        let m = self.rottenmacht(r);
+        if r.art == Truppenart::Landsturm { Macht { koepfe: m.koepfe * GABEL / Self::zaehlt(r.art).0, ..m } } else { m }
+    }
     /// How a fight of these of ours against the soldiers of a lordship would end, as far as one can count them.
     pub fn aussicht_gegen(&self, rotten: &[u32], nr: u8) -> f32 {
         self.aussicht_bei(rotten, nr, false, false)
@@ -183,11 +196,11 @@ impl Welt {
         // At home, and behind stakes: that is worth something.
         let lage = (1.15 + 0.35 * h.buch.mauer as f32) * if schlafen { 0.6 } else { 1. } * if ahnungslos { 0.8 } else { 1. };
         let ihre = || self.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Herr(nr));
-        let heer = if h.dorf.da { Macht::zusammen(ihre().map(|r| self.rottenmacht(r))) } else { Macht { koepfe: h.buch.heer() as f32, kraft: 1.05, lage: 1. } };
+        let heer = if h.dorf.da { Macht::zusammen(ihre().map(|r| self.daheim_wert(r))) } else { Macht { koepfe: h.buch.heer() as f32, kraft: 1.05, lage: 1. } };
         // If it looks bad for them, the forks come out as well.
         let gabeln = ((h.buch.erwachsene() - heer.koepfe) / 2.).clamp(0., LANDSTURM as f32).floor();
         let ruft = !schlafen && aussicht(wir, heer) > 1. - RUFT && !ihre().any(|r| r.art == Truppenart::Landsturm);
-        let sie = Macht::zusammen([heer, Macht { koepfe: if ruft { gabeln * Self::zaehlt(Truppenart::Landsturm).0 } else { 0. }, kraft: 0.45, lage: 1. }].into_iter());
+        let sie = Macht::zusammen([heer, Macht { koepfe: if ruft { gabeln * GABEL } else { 0. }, kraft: 0.45, lage: 1. }].into_iter());
         aussicht(wir, Macht { lage, ..sie })
     }
 }

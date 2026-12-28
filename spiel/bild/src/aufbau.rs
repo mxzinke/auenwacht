@@ -495,7 +495,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
     let l = burg.art.plan().mass[1] / 2.;
-    for (k, x) in [-11.5f32, 11.5, -15.].into_iter().enumerate().filter(|(k, _)| welt.herren.gunst[*k] > 0) {
+    for (k, x) in [-11.5f32, 11.5, -15.].into_iter().enumerate().filter(|(k, _)| welt.herrengunst(regeln::herren::Herr::ALLE[*k]) > 0) {
         let o = burg.welt([x, l + 3.]);
         if welt.karte_frei(o) {
             her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);

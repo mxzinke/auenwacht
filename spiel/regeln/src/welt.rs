@@ -156,6 +156,19 @@ pub struct Meldung {
 pub enum Was {
     /// Of the lordship with this number and name; `u8::MAX` and none where it is about nobody but us.
     Herrschaft(u8, String, crate::herrschaft::Kunde),
+    /// Two of the others, by name: the first one marches on the second; and whether he has beaten him.
+    Herrenzug(String, String),
+    Herrenkrieg(String, String, bool),
+    /// A free hamlet asks for help, for tomorrow this lord comes; it has been robbed of so many thalers; we have saved it, and now it is
+    /// ours or not yet.
+    Weilerruf(String, String),
+    Weilerraub(String, i32),
+    Weiler(String, bool),
+    /// One of them has bought this piece of free land.
+    Herrenland(String, String),
+    /// Who has died in which house, and who follows. Or nobody does, and it falls to us, for we have married into it.
+    NeuerHerr(String, String, String),
+    Erbschaft(String, String),
     Fertig(Art),
     Zuzug(String, u32),
     /// Out of the hall into a house of their own.
@@ -780,6 +793,7 @@ impl Welt {
         self.fest > 0.
             || !(1. ..12.).contains(&self.stunde()) && self.feier.as_ref().is_some_and(|f| f.raeumt)
             || self.alarm()
+            || self.raub_vor_ort()
             || self.banden.iter().any(|b| b.lager.is_none() && b.herr.is_none() && (!b.rast || b.gemeldet))
             || self.vorfall.as_ref().is_some_and(|v| v.was.nachts())
     }

@@ -77,6 +77,13 @@ pub enum Befehl {
     /// Sends a raid, and answers what it asks on the way.
     Raubzug(crate::herrschaft::zug::Raubplan),
     Zugwort(u32, crate::herrschaft::zug::Zugwort),
+    /// Somebody of ours takes this to that lord; and what we say to one of theirs who waits before the castle.
+    Bote(u8, crate::herrschaft::vertrag::Angebot),
+    Antwort(u32, bool),
+    /// What we want of a lord whose village is in our hands.
+    Siegwort(u8, crate::herrschaft::eroberung::Siegwahl),
+    /// We have lost: thalers, or land.
+    Nachgeben(bool),
     /// These guards go for this robber.
     Greif(Vec<u32>, u32),
     /// What the village does before the band comes.
@@ -317,6 +324,10 @@ impl Welt {
             Befehl::Rotte(b) => self.rottenbefehl(b)?,
             Befehl::Raubzug(p) => self.raubzug_schicken(&p)?,
             Befehl::Zugwort(id, w) => self.zugwort(id, w)?,
+            Befehl::Bote(nr, was) => self.bote_senden(nr, was)?,
+            Befehl::Antwort(id, ja) => self.boten_antwort(id, ja)?,
+            Befehl::Siegwort(nr, w) => self.siegwort(nr, w)?,
+            Befehl::Nachgeben(zahlt) => self.nachgeben(zahlt)?,
             Befehl::Greif(ids, ziel) => {
                 if !self.greife_an(&ids, ziel) {
                     return Err(Nein::Gesperrt);

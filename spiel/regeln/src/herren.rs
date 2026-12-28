@@ -74,36 +74,39 @@ pub const GUNST_FREI: i32 = 9;
 const FUHRE: u16 = 10;
 
 impl Welt {
-    pub fn ansehen(&self) -> i32 {
-        self.herren.gunst.iter().sum()
-    }
     /// How many lords keep their robbers in check.
     pub(crate) fn beschuetzt(&self) -> u16 {
-        self.herren.gunst.iter().filter(|g| **g >= SCHUETZT).count() as u16
+        self.herren_da().into_iter().filter(|h| self.herrengunst(*h) >= SCHUETZT).count() as u16
     }
     pub(crate) fn gunst(&mut self, h: Herr, wie: i32) {
         let (i, tag) = (h as usize, self.tag());
-        let alt = self.herren.gunst[i];
-        self.herren.gunst[i] = (alt + wie).clamp(-3, 5);
         self.herren.seit[i] = tag;
-        if wie > 0 && self.herren.gunst[i] >= SCHICKT {
+        if self.echte_nachbarn() {
+            self.gunst_merken(h, wie);
+        } else {
+            self.herren.gunst[i] = (self.herren.gunst[i] + wie).clamp(-3, 5);
+        }
+        if wie > 0 && self.herrengunst(h) >= SCHICKT {
             self.herren.siedler += 1;
         }
     }
     /// A castle that crumbles makes no friends.
     pub(crate) fn gesunken(&mut self) {
+        if self.echte_nachbarn() {
+            return self.herren_da().into_iter().filter(|h| self.herrengunst(*h) > 0).collect::<Vec<_>>().into_iter().for_each(|h| self.gunst_merken(h, -1));
+        }
         for g in &mut self.herren.gunst {
             *g = (*g - 1).max((*g).min(0));
         }
     }
     /// They have seen the tower from their own windows.
     pub(crate) fn herren_staunen(&mut self) {
-        Herr::ALLE.into_iter().for_each(|h| self.gunst(h, 1));
+        self.herren_da().into_iter().for_each(|h| self.gunst(h, 1));
     }
     /// Whoever thinks least of us gets the best place at the parish fair.
     pub(crate) fn nachbar_einladen(&mut self) {
         if self.rang >= Rang::Marktflecken
-            && let Some(h) = Herr::ALLE.into_iter().min_by_key(|h| self.herren.gunst[*h as usize]).filter(|h| self.herren.gunst[*h as usize] < GUNST_FREI / 3)
+            && let Some(h) = self.herren_da().into_iter().min_by_key(|h| self.herrengunst(*h)).filter(|h| self.herrengunst(*h) < GUNST_FREI / 3)
         {
             self.gunst(h, 1);
         }
@@ -113,7 +116,7 @@ impl Welt {
         let los = self.zufall.unter(1000);
         let n = self.herren.erfuellt;
         // Whoever has not been heard of longest is next.
-        let herr = *Herr::ALLE.iter().min_by_key(|h| (self.herren.seit[**h as usize], (**h as u32 + 3 - n % 3) % 3))?;
+        let herr = self.herren_da().into_iter().filter(|h| self.herr_kann_zahlen(*h, 0)).min_by_key(|h| (self.herren.seit[*h as usize], (*h as u32 + 3 - n % 3) % 3))?;
         let lager = self.land.gebiete.iter().position(|g| !g.eigen && g.lager.is_some());
         // Not without spears in their hands.
         let wachen = (self.dorf().filter(|m| self.ist_wache(m)).count() as u32).min(self.bestand(Waffen));
@@ -144,6 +147,9 @@ impl Welt {
             Ziel::Lager(_) => (50, 8),
             Ziel::Burg(_) => (40, 14),
         };
+        if !self.herr_kann_zahlen(herr, taler) {
+            return None;
+        }
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let ort = [-6., 6., -8., 8., -4.].map(|x| b.welt([x, l + 6.5])).into_iter().find(|o| self.karte_frei(*o)).unwrap_or(b.tuer());
@@ -154,7 +160,7 @@ impl Welt {
     pub(crate) fn herren_stunde(&mut self, h: u32) {
         let tag = self.tag();
         // Regard wants to be kept up: after a year without a good deed it fades.
-        if h == 6 {
+        if h == 6 && !self.echte_nachbarn() {
             for i in 0..3 {
                 if self.herren.gunst[i] > 0 && tag >= self.herren.seit[i] + crate::kalender::JAHR {
                     self.herren.gunst[i] -= 1;
@@ -181,7 +187,9 @@ impl Welt {
             && let Some(a) = self.herren.auftrag.clone().filter(|a| tag >= a.bis && a.gast.is_none())
         {
             // Half a heap is better than none, but nobody sings about it.
-            self.bucht(crate::kasse::Posten::Herren, a.taler * a.gebracht as i32 / (2 * a.menge().max(1)) as i32);
+            let halb = a.taler * a.gebracht as i32 / (2 * a.menge().max(1)) as i32;
+            self.bucht(crate::kasse::Posten::Herren, halb);
+            self.herr_zahlt(a.herr, halb, None);
             self.auftrag_aus(a, 0);
         }
     }
@@ -219,13 +227,18 @@ impl Welt {
         self.gunst(a.herr, if wie > 0 { mehr } else { -1 });
         if wie > 0 {
             self.bucht(crate::kasse::Posten::Herren, a.taler);
+            self.herr_zahlt(a.herr, a.taler, if let Ziel::Waren(w, n) = a.ziel { Some((w, n)) } else { None });
             self.herren.erfuellt += 1;
             for h in &mut self.haushalte {
                 h.dank = (h.dank + 0.15).min(1.);
             }
         }
         self.anlass();
-        self.melde(Was::Auftrag(a.herr, wie), a.ort);
+        let was = match self.herrschaft(a.herr as u8) {
+            Some(h) => Was::Herrschaft(h.nr, h.name.clone(), crate::herrschaft::Kunde::Auftrag(wie > 0)),
+            None => Was::Auftrag(a.herr, wie),
+        };
+        self.melde(was, a.ort);
     }
     /// Once a second: is it done, and who comes for it?
     pub(crate) fn herren_sekunde(&mut self) {
@@ -253,7 +266,7 @@ impl Welt {
             Ziel::Fest => {
                 let feiert = self.fest > 0. && self.geschichte.letztes_fest >= a.seit;
                 if feiert && a.gast.is_none() {
-                    let id = self.gast_kommt(a.herr.name(), a.herr.wer(), Fuhre::Hand);
+                    let id = self.gast_kommt(&self.herr_name(a.herr), self.herr_wer(a.herr), Fuhre::Hand);
                     self.herren.auftrag.as_mut().unwrap().gast = Some(id);
                 } else if a.gast.is_some() && !feiert {
                     self.auftrag_aus(a, 1);

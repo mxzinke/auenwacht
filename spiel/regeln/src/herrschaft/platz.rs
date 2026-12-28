@@ -1,5 +1,5 @@
 //! Where another lordship may sit. The great land hands these over, the rules ask for nothing else.
-use crate::{Ort, Ware};
+use crate::{Ort, Ware, abstand};
 use serde::{Deserialize, Serialize};
 
 pub use crate::orte::Landstrich;
@@ -44,11 +44,32 @@ pub struct Platz {
     pub dreh: f32,
     pub strich: Landstrich,
     pub gebiete: Vec<usize>,
+    /// The square of the village, where it does not lie round the castle but below it.
+    #[serde(default)]
+    pub dorf: Option<Ort>,
 }
 impl Platz {
     /// From the frame of the place to the land; +z is before the gate.
     pub fn welt(&self, p: Ort) -> Ort {
         let (s, c) = self.dreh.sin_cos();
         [self.ort[0] + p[0] * c + p[1] * s, self.ort[1] - p[0] * s + p[1] * c]
+    }
+    pub fn lokal(&self, o: Ort) -> Ort {
+        let (s, c) = self.dreh.sin_cos();
+        let d = [o[0] - self.ort[0], o[1] - self.ort[1]];
+        [d[0] * c - d[1] * s, d[0] * s + d[1] * c]
+    }
+    /// Where people live: whoever comes, comes here.
+    pub fn mitte(&self) -> Ort {
+        self.dorf.unwrap_or(self.ort)
+    }
+    /// Metres to the castle or the village, whichever is nearer.
+    pub fn fern(&self, o: Ort) -> f32 {
+        abstand(o, self.ort).min(abstand(o, self.mitte()))
+    }
+    /// Before the gate, or at the upper end of the square; so far to the side, and so far on towards the village.
+    pub fn wachplatz(&self, quer: f32, vor: f32) -> Ort {
+        let l = self.dorf.map_or(17., |d| abstand(d, self.ort) - 13.);
+        self.welt([quer, l + vor])
     }
 }

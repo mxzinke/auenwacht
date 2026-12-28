@@ -124,6 +124,9 @@ pub struct Bande {
     pub herr: Option<crate::herren::Herr>,
     #[serde(default)]
     pub wartet: bool,
+    /// The people of this lordship. They do not mind being seen.
+    #[serde(default)]
+    pub land: Option<u8>,
     /// The horn has blown for them, and it has been told that they went home with nothing.
     #[serde(default = "ja")]
     pub verkuendet: bool,
@@ -251,7 +254,7 @@ impl Welt {
     /// Whether a band sets out tonight, and how many.
     pub(crate) fn ueberfall_heute(&mut self, wachen: f32) -> Option<u16> {
         // One trouble at a time. Robbers do not like to be seen near a lord's people either.
-        if self.fehde().is_some() {
+        if self.fehde().is_some() || self.herr_kommt() {
             return None;
         }
         let winter = self.land.wesen.raeuber_ab_winter;
@@ -456,7 +459,7 @@ impl Welt {
             return false;
         }
         let vor_dem_tor = matches!(m.haltung, Haltung::Klopfen | Haltung::Stehen) && !m.pfad.is_empty() && m.tempo == 0. && m.seit > 3.;
-        self.hell() || vor_dem_tor
+        self.hell() && self.banden.iter().any(|b| b.id == id && b.land.is_none()) || vor_dem_tor
     }
     /// Raiders shun the light.
     fn hell(&self) -> bool {
@@ -489,7 +492,7 @@ impl Welt {
             return p;
         }
         // Before the cocks crow nobody sets out once more.
-        let hell = self.stunde() > if b.beute > 0 && abstand(m.ort, b.start) < 12. { 4.6 } else { 5. } && self.stunde() < 20.;
+        let hell = b.land.is_none() && self.stunde() > if b.beute > 0 && abstand(m.ort, b.start) < 12. { 4.6 } else { 5. } && self.stunde() < 20.;
         if b.atem > 0. && !b.flieht && m.traegt.is_none() && !self.drinnen(m.ort) {
             self.luft_holen(m, &b, &mut p);
             return p;
@@ -1241,7 +1244,7 @@ impl Welt {
             // Whoever was announced is also seen off, unless somebody has told it already.
             let leer = b.verkuendet && !b.abgezogen && b.lager.is_none() && b.beute == 0 && b.truhe <= 0;
             if (!gefallen.is_empty() || leer) && !self.alarm() {
-                if b.herr.is_none() {
+                if b.herr.is_none() && b.land.is_none() {
                     self.melde(Was::Sieg(b.koepfe), b.start);
                 }
                 // Relief: whoever stood there throws up the arms, one a little later than the other.

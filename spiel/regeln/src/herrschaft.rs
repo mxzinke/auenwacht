@@ -1,15 +1,26 @@
 //! The other lordships of the land. They keep the same books as we do, remember what one did to them, and have people one can meet.
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
 mod aufgebot;
+mod beistand;
 mod beute;
+pub mod boten;
 pub mod buch;
 pub mod dorf;
+pub mod eroberung;
 pub mod gedaechtnis;
+mod haus;
+mod heerweg;
 mod hirn;
+pub mod krieg;
+mod nachbar;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
+pub mod schutz;
+pub mod sinn;
 mod tritte;
+mod ueberfall;
+pub mod vertrag;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;
@@ -39,9 +50,40 @@ pub enum Kunde {
     /// A raid of ours stands within sight and waits for a word; has been seen; has them at its heels; is home with goods for so many
     /// thalers, or without.
     InSicht,
+    /// Somebody on the way has seen them and does not know yet what to think of it.
+    Hirte,
     Bemerkt,
     Verfolgt,
     Heimgekehrt(i32),
+    /// They get ready to come to us, at about this hour; they have thought better of it; they are here, so many; they have gone with
+    /// goods for so many thalers, or with nothing and so many dead.
+    Ruestet(u8),
+    Abgesagt,
+    Angriff(u16),
+    Beraubt(i32),
+    Abgewehrt(u16),
+    /// One of their messengers stands before the castle with this; one of ours is back, and they have said yes or no.
+    Bote(vertrag::Angebot),
+    Antwort(vertrag::Angebot, bool),
+    /// The tribute of this season, below zero if it was ours; and that we could not pay it.
+    Tribut(i32),
+    Zahlungslos,
+    /// So many of theirs have lost their roof and ask for one of ours.
+    Fluechtlinge(u16),
+    /// Their village is in our hands and they ask what we want; it is ours; it seethes there; they have thrown us out; a cart of theirs
+    /// has brought so many thalers.
+    Besiegt,
+    Eingenommen,
+    Gaert,
+    Aufstand,
+    Abgabe(i32),
+    /// So many of theirs have come to stand by us; and they ask the same of us, for tomorrow somebody comes for them.
+    Helfer(u16),
+    Hilferuf,
+    /// We have lost, and they want so many thalers or land.
+    Forderung(i32),
+    /// What he had asked for is done, or we have not kept our word.
+    Auftrag(bool),
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }
@@ -61,6 +103,20 @@ pub struct Herrschaft {
     /// Until then, in seconds of the world, their people and ours go for each other on sight.
     #[serde(default)]
     pub offen_bis: f64,
+    /// Before this day he does nothing hostile.
+    #[serde(default)]
+    pub naechste_tat: u32,
+    /// And before this one he sends nobody to us.
+    #[serde(default)]
+    pub naechster_bote: u32,
+    /// Seconds our people have held their square, and whether they have given in.
+    #[serde(default)]
+    pub bedraengt: f32,
+    #[serde(default)]
+    pub besiegt: bool,
+    /// It belongs to us, and a bailiff looks after it.
+    #[serde(default)]
+    pub vogtei: Option<eroberung::Vogtei>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -79,6 +135,18 @@ pub struct Herrschaften {
     /// Their own dice and numbers: a land without them plays exactly as it did before there were any.
     zufall: Zufall,
     naechste: u32,
+    /// Who has done us wrong, and until which day nobody would blame us for taking land for it.
+    pub ansprueche: Vec<(u8, u32)>,
+    pub vertraege: Vec<vertrag::Vertrag>,
+    pub boten: Vec<boten::Bote>,
+    pub forderung: Option<eroberung::Forderung>,
+    pub weiler: Vec<schutz::Weilerstand>,
+    /// The way from our gate to each of them, see `heerweg`.
+    #[serde(skip)]
+    pub(crate) wege: Vec<Vec<Ort>>,
+    /// And from one of them to the other, the lower number first.
+    #[serde(skip)]
+    pub(crate) querwege: Vec<(u8, u8, Vec<Ort>)>,
     /// Where the player looks. The picture says so; there the people are real.
     #[serde(skip)]
     pub schaut: Option<Ort>,
@@ -96,6 +164,13 @@ impl Default for Herrschaften {
             erreicht: vec![],
             zufall: Zufall(1),
             naechste: 0,
+            ansprueche: vec![],
+            vertraege: vec![],
+            boten: vec![],
+            forderung: None,
+            weiler: vec![],
+            wege: vec![],
+            querwege: vec![],
             schaut: None,
         }
     }
@@ -139,6 +214,11 @@ impl Welt {
                 gedaechtnis,
                 dorf: Default::default(),
                 offen_bis: 0.,
+                naechste_tat: tag + 2 + z.unter(4) as u32,
+                naechster_bote: tag + 1 + z.unter(4) as u32,
+                bedraengt: 0.,
+                besiegt: false,
+                vogtei: None,
             });
         }
         self.herrschaften.zufall = z;
@@ -154,7 +234,8 @@ impl Welt {
     pub fn sitze_beziehen(&mut self, friedlich: bool) {
         let sitze: Vec<_> = self.land.orte.sitze.iter().skip(1).take(MEISTE).cloned().collect();
         let gebiete = |b| (0..self.land.gebiete.len()).filter(|&g| self.land.besitzer(g) == b).collect();
-        let plaetze: Vec<Platz> = sitze.iter().map(|s| Platz { ort: s.burg.ort, dreh: s.burg.dreh, strich: s.boden, gebiete: gebiete(s.besitzer) }).collect();
+        let plaetze: Vec<Platz> =
+            sitze.iter().map(|s| Platz { ort: s.burg.ort, dreh: s.burg.dreh, strich: s.boden, gebiete: gebiete(s.besitzer), dorf: Some(s.dorf.ort) }).collect();
         self.herrschaften_gruenden(&plaetze, friedlich);
         for (h, s) in self.herrschaften.liste.iter_mut().zip(sitze) {
             (h.name, h.wesen.mangel, h.wesen.ueberfluss) = (s.name, s.mangel, s.ueberfluss);
@@ -217,6 +298,17 @@ impl Welt {
             h.gedaechtnis.vergiss(tag, h.wesen.gedaechtnis);
             self.dorf_waechst(nr, false);
         }
+        self.haeuser_tag();
+        self.vertraege_tag();
+        self.vogteien_tag();
+        self.landkauf_tag();
+        self.neid_tag();
+        self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
+        for nr in 0..self.herrschaften.liste.len() {
+            self.sinnen(nr as u8);
+            self.boten_sinnen(nr as u8);
+        }
+        self.boten_unter_sich();
         self.grosse_ziele_pruefen();
         self.nachbarn_fragen();
     }

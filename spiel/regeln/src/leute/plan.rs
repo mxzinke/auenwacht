@@ -178,7 +178,7 @@ impl Welt {
         if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
             return p;
         }
-        if m.rotte.is_some() && self.rotten_plan(m, &mut p) {
+        if m.rotte.is_some() && self.rotten_plan(m, &mut p) || m.bote.is_some() && self.bote_plan(m, &mut p) {
             return p;
         }
         // The horn: the load down, then off. Supper has to wait.

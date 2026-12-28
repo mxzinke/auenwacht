@@ -147,3 +147,38 @@ fn nach_der_stadt_kommt_die_freie_stadt() {
     let offen: Vec<_> = w.bedingungen().iter().map(|b| b.was).collect();
     assert_eq!(offen, ["leute", "burg", "land", "vorhaben", "ansehen"]);
 }
+/// Where real neighbours live, one of them asks, pays out of his own chest and remembers it.
+#[test]
+fn im_grossen_land_bittet_ein_echter_nachbar() {
+    use regeln::herrschaft::{Kunde, Seite, platz::Platz};
+    let nachbarn = |w: &mut Welt| w.herrschaften_gruenden(&[Platz { ort: [104., -100.], dreh: -0.8, ..Default::default() }], true);
+    let mut w = (0..80)
+        .find_map(|saat| {
+            let mut w = Welt::probeland(saat, None);
+            let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
+            w.bau_mut(lager).unwrap().lager[Ware::Bretter] += 30;
+            w.buch.rein[Ware::Bretter as usize] += 30;
+            w.rang = Rang::Marktflecken;
+            w.zeit = 8. * TAG as f64 + 9. * 45.;
+            nachbarn(&mut w);
+            w.herrschaften.liste[0].buch.taler = 300.;
+            w.herrschaften.liste[0].naechster_bote = 99;
+            (w.herold() && w.herren.angebot.as_ref().is_some_and(|a| matches!(a.ziel, Ziel::Waren(..)))).then_some(w)
+        })
+        .expect("er bittet um nichts");
+    let a = w.herren.angebot.clone().unwrap();
+    assert_eq!((w.herren_da(), a.herr), (vec![Herr::Kuno], Herr::Kuno));
+    let h = &w.herrschaften.liste[0];
+    assert_eq!(w.herr_name(a.herr), format!("{} von {}", h.haus.herr.name, h.name));
+    assert!(bis(&mut w, 400., |w| w.vorfall_offen().is_some()), "sein Bote kommt nicht an");
+    w = Welt::laden(&w.speichern()).unwrap();
+    w.befehl(Befehl::Entscheide(0)).unwrap();
+    let (kasse, gunst) = (w.herrschaften.liste[0].buch.taler, w.gunst_von(0, Seite::Wir));
+    assert!(bis(&mut w, 6. * TAG as f64, |w| w.herren.auftrag.is_none()), "{:?}", w.herren.auftrag);
+    assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Herrschaft(0, _, Kunde::Auftrag(true)))));
+    assert!(w.gunst_von(0, Seite::Wir) > gunst + 0.8 && w.herrengunst(Herr::Kuno) == 1 && w.ansehen() == 1, "{}", w.gunst_von(0, Seite::Wir));
+    // Whatever he has earned in these days, it is less than what he has paid.
+    assert!(w.herrschaften.liste[0].buch.taler < kasse, "{kasse} -> {} bei {} Talern", w.herrschaften.liste[0].buch.taler, a.taler);
+    assert_eq!(w.herren.gunst, [0; 3], "die drei alten gibt es hier nicht");
+    w.bilanz().unwrap();
+}

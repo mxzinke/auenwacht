@@ -140,7 +140,7 @@ impl Welt {
             }
             Sache::Herold => {
                 let a = self.herren.angebot.clone()?;
-                let mut v = self.fremder(was, a.herr.name(), a.herr.wer(), 200)?;
+                let mut v = self.fremder(was, &self.herr_name(a.herr), self.herr_wer(a.herr), 200)?;
                 if let crate::herren::Ziel::Waren(w, n) = a.ziel {
                     v.ware = Some((w, n));
                 }

@@ -196,6 +196,10 @@ impl Welt {
         if weg.regen && !karre && !rennt && kind.is_none() && m.rolle == Rolle::Dorf {
             v *= 1.16;
         }
+        let trab = m.marschiert && !rennt && (m.rotte.is_some() || m.bote.is_some());
+        if trab {
+            v *= if m.traegt.is_some() || m.treibt { crate::herrschaft::rotte::BELADEN } else { crate::herrschaft::rotte::MARSCH };
+        }
         if rennt {
             v *= if m.wer == Wer::Kind {
                 2.1
@@ -234,7 +238,7 @@ impl Welt {
             m,
             if m.schlaf {
                 Haltung::Schlafwandeln
-            } else if rennt {
+            } else if rennt || trab && m.traegt.is_none() && !m.treibt {
                 Haltung::Rennen
             } else {
                 Haltung::Gehen

@@ -8,8 +8,8 @@ use regeln::*;
 
 fn plaetze() -> Vec<Platz> {
     vec![
-        Platz { ort: [-66., -62.], dreh: 0.8, strich: Landstrich::Flussaue, gebiete: vec![2] },
-        Platz { ort: [68., -58.], dreh: -0.8, strich: Landstrich::Karst, gebiete: vec![3] },
+        Platz { ort: [-66., -62.], dreh: 0.8, strich: Landstrich::Flussaue, gebiete: vec![2], dorf: None },
+        Platz { ort: [68., -58.], dreh: -0.8, strich: Landstrich::Karst, gebiete: vec![3], dorf: None },
     ]
 }
 fn land(saat: u64, huegel: Option<Ort>) -> Welt {
@@ -189,10 +189,18 @@ fn ein_huegel_wird_oben_gehalten() {
     let r = stelle_auf(&mut w, Truppenart::Landsturm, 6);
     ziel(&mut w, r, Klick::Boden([4., 61.]));
     assert!(bis(&mut w, 160., |w| w.rotte(r).unwrap().stand == Stand::Haelt));
-    // The last ones are still on their way up.
-    bis(&mut w, 15., |_| false);
-    let hoch = w.rottenleute(w.rotte(r).unwrap()).map(|m| w.land.y(m.ort)).fold(f32::MAX, f32::min);
-    assert!(hoch > 4.8, "der unterste steht auf {hoch} m");
+    // The last ones are still on their way up. Once all of them are there nobody comes down again.
+    let hoch = |w: &Welt| w.rottenleute(w.rotte(r).unwrap()).map(|m| w.land.y(m.ort)).fold(f32::MAX, f32::min);
+    let wo = |w: &Welt| w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.id, m.ort, w.land.y(m.ort), m.haltung)).collect::<Vec<_>>();
+    let ab = w.zeit;
+    assert!(bis(&mut w, 60., |w| hoch(w) > 4.8), "nicht alle kommen hinauf: Platz {:?}, {:?}", w.rotte(r).unwrap().platz, wo(&w));
+    println!("alle oben nach {:.0} s", w.zeit - ab);
+    let mut tief = f32::MAX;
+    bis(&mut w, 60., |w| {
+        tief = tief.min(hoch(w));
+        false
+    });
+    assert!(tief > 4.8, "einer geht wieder auf {tief} m hinunter: {:?}", wo(&w));
 }
 /// Eight with spears against a village of three or four soldiers: they walk there and drive them into their castle or fall trying.
 /// Somebody has won in the end, and not everybody is dead.

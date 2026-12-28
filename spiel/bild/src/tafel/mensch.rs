@@ -443,16 +443,18 @@ impl Werk {
     }
     /// The three lords and what they think of us, and what we have promised one of them.
     pub(super) fn nachbarn(&self, welt: &Welt) -> Gd<VBoxContainer> {
-        use regeln::herren::{Herr, SCHICKT, SCHUETZT, Ziel};
+        use regeln::herren::{SCHICKT, SCHUETZT, Ziel};
         let mut t = self.stapel(8);
         let mut z = self.zeile(12);
-        for h in Herr::ALLE {
-            let g = welt.herren.gunst[h as usize];
+        for h in welt.herren_da() {
+            let g = welt.herrengunst(h);
+            let name = welt.herr_haus(h);
+            let wappen = crate::wappen::von_herrn(welt, h).and_then(|w| crate::wappen::schild(w, 26.)).or_else(|| bild("grund", WAPPEN[h as usize]));
             let mut s = self.stapel(3);
             s.set_custom_minimum_size(Vector2::new(104. * SCHRIFT.get(), 0.));
             let mut k = self.zeile(5);
-            k.add_child(&self.bild(bild("grund", WAPPEN[h as usize]), 26., ""));
-            k.add_child(&self.text(h.name(), 16, false));
+            k.add_child(&self.bild(wappen, 26., ""));
+            k.add_child(&self.text(name, 16, false));
             s.add_child(&k);
             s.add_child(&self.balken(g.max(0) as f32 / 5., 92., 10., if g < 0 { SCHLECHT } else { WEISS }));
             let was = match g {
@@ -462,7 +464,7 @@ impl Werk {
                 _ if g >= SCHICKT => "Schickt uns Familien",
                 _ => "Grüßt schon",
             };
-            self.sag(&s.clone().upcast(), &format!("{}: {g} von 5. {was}", h.name()));
+            self.sag(&s.clone().upcast(), &format!("{name}: {g} von 5. {was}"));
             z.add_child(&s);
         }
         t.add_child(&z);
@@ -479,7 +481,7 @@ impl Werk {
                 z.add_child(&self.balken(a.gebracht as f32 / n as f32, 90., 12., WEISS));
                 z.add_child(&self.zahl(&format!("{}/{n}", a.gebracht), 17, false, "So viel liegt schon vor der Burg"));
             } else {
-                z.add_child(&self.text(a.herr.name(), 17, false));
+                z.add_child(&self.text(welt.herr_haus(a.herr), 17, false));
             }
             z.add_child(&self.luft());
             z.add_child(&self.bild(bild("lage", "wartet"), 26., "So lange haben wir Zeit"));

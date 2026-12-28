@@ -197,7 +197,7 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
 pub(super) fn auftrag(welt: &Welt) -> Option<Rat> {
     use regeln::herren::Ziel;
     let a = welt.herren.auftrag.as_ref()?;
-    let (h, rest) = (a.herr.name(), a.bis.saturating_sub(welt.tag()));
+    let (h, rest) = (welt.herr_name(a.herr), a.bis.saturating_sub(welt.tag()));
     let wann = if rest == 0 { "heute Abend".to_string() } else { texte::in_tagen(rest) };
     let r = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: ("grund", "wort".into()), was, art: None, tu, eilt: false });
     match a.ziel {

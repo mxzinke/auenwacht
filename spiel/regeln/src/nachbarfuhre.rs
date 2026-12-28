@@ -70,7 +70,7 @@ impl Welt {
         Ok(())
     }
     /// Room for ox and wagon before the castle.
-    fn abladeplatz(&self) -> Ort {
+    pub(crate) fn abladeplatz(&self) -> Ort {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         [[-5.5, 13.], [5.5, 13.], [-5.5, 17.], [5.5, 17.], [0., 15.], [-9., 10.], [9., 10.]]
