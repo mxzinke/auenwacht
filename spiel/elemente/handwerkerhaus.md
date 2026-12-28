@@ -48,7 +48,7 @@ Still stehen Kettfäden, Webgewichte und alles auf dem Tisch.
 |---|---|---|
 | Wetter | Fängt es an zu regnen oder zu schneien, packen alle ein und gehen, wer sitzt, steht erst auf. Der Teppich bleibt, wie er ist, und wird dort weitergewebt. Tisch und Waren unter der Markise bleiben trocken und schneefrei, Bank und Webstuhl nicht | winter |
 | Wind | siehe Bewegung | sturm |
-| Jahreszeit | Der Blumenkasten blüht und ist im Winter leer. An trockenen Wintertagen wird auch draußen gearbeitet, mit Gugel | winter |
+| Jahreszeit | Der Blumenkasten blüht, im Winter steckt Tanne darin (Blatt `zierrat`). An trockenen Wintertagen wird auch draußen gearbeitet, mit Gugel | winter |
 | Uhrzeit | Nur in der Arbeitszeit, nicht am Markttag. Nachts ist das Haus dunkel, dort wohnt niemand | |
 | Nachbarn | Kommt, wer im Umkreis von 48 m wohnt. Vor der Front wächst kein Obstbaum | vorn, hoch |
 
@@ -66,5 +66,4 @@ Was hier geändert wurde und andere mit trifft:
 - Teppich unterm Arm: Er ist immer rot-weiß-blau gestreift, egal welches Muster auf dem Stuhl war. Vorschlag: `Geraet::teppich` je Muster färben.
 - Webstuhl: Der Litzenstab steht still, während das Schiffchen läuft. Vorschlag: im Takt der Würfe 6 cm vor und zurück, `Webstuhl` kennt den Takt.
 - Teppich an der Stange: Er hängt auch nachts und im Regen draußen. Vorschlag: bei Regen hereinholen, dafür braucht jemand den Weg zur Stange.
-- Blumenkasten (gehört zu `fachwerk.rs`, trifft alle Häuser): Einige Blüten schweben über den Blättern, sie haben keinen Stiel.
 - Webstuhl ab 70 m: Nur Rahmen und Kette, das Tuch fehlt. In Spielhöhe (45 m) ist es da.

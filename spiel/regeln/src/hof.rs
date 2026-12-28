@@ -193,7 +193,7 @@ impl Welt {
                 && !self.land.im_bach(p)
                 && !self.geweiht(p, 0.8)
                 && abstand(p, PLATZ) > 4.
-                && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
+                && !self.bauten.iter().any(|h| h.id != b.id && !h.weicht() && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
     /// Everything that stands around a finished house.
@@ -367,6 +367,10 @@ impl Welt {
             }
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                // An old well is why they stopped here. Everything else comes with the castle.
+                if b.zeltlager {
+                    return v;
+                }
                 v.push(Stueck { was: Laterne, ort: [PLATZ[0] + 2.6, PLATZ[1] + 1.6], dreh: 0.9 });
                 for w in [2.35f32, 3.75, 5.3] {
                     let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];
@@ -547,7 +551,7 @@ impl Welt {
         }
         nah
     }
-    /// Every fence of field and garden.
+    /// Every fence of field and garden, and the parapets of the bridges.
     pub fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
         let feld = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Acker | Weide)).flat_map(|b| b.feldzaun());
         let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
@@ -556,7 +560,8 @@ impl Welt {
         // From the bench behind it the nearest free field may lie on the far side of the loom.
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
         let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
-        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).collect()
+        let gelaender = self.bruecken().iter().flat_map(|b| b.gelaender());
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).chain(gelaender).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {

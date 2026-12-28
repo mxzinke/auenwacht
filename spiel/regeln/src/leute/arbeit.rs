@@ -331,11 +331,13 @@ impl Welt {
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
+        // What came by itself takes what the lord's own sites leave.
+        let (selbst, haus): (Vec<_>, Vec<_>) = haus.partition(|b| b.selbst);
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
         // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
         let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
-        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(kirche).filter(|b| self.erreichbar(b)) {
+        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(selbst).chain(kirche).filter(|b| self.erreichbar(b)) {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
@@ -357,8 +359,17 @@ impl Welt {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
-            // Even a fraction of a stroke needs one builder to finish it.
-            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
+            // Even a fraction of a stroke needs one builder to finish it. Whoever is on the roof comes down a hair before the end
+            // of what lies here, see `Decken`: that is no work left over, then the last board is wanted.
+            let am_dach = b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt));
+            let rest = if bauer > 0 {
+                1e-3
+            } else if am_dach {
+                2e-4
+            } else {
+                0.
+            };
+            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - rest;
             // Nobody carries trunks to where they still stand.
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {

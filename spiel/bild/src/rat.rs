@@ -6,6 +6,7 @@ use regeln::bauen::{Bau, Betrieb, Lage, Weise};
 use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
+mod lehre;
 mod reihe;
 mod vorhaben;
 mod waren;
@@ -117,6 +118,10 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
     if !welt.eingefuehrt(a) || da(a) || a.reihe() {
         return None;
     }
+    // It follows its house as soon as there is wood for it.
+    if welt.kommt_von_allein(a) && hat_platz(welt, a) {
+        return None;
+    }
     let an = a.plan().an;
     if !an.iter().any(|&x| da(x)) || hat_platz(welt, a) {
         return Some(neubau(texte::grundlage(welt, a), false));
@@ -143,7 +148,7 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = not_zuerst(welt) {
         return r;
     }
-    let r = gefahr(welt).unwrap_or_else(|| abwechselnd(welt));
+    let r = gefahr(welt).or_else(|| lehre::lehre(welt)).unwrap_or_else(|| abwechselnd(welt));
     // A house for which there is no room on all our land: then land comes first.
     if let Wunsch::Modus(Modus::Bau(a)) = r.tu
         && !a.anbau()

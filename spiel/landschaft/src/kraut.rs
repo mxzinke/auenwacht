@@ -28,6 +28,7 @@ struct Gruppe {
     halme: bool,
     im_wasser: bool,
     steine: bool,
+    busch: bool,
 }
 /// What grows on and around one plot.
 struct Beet {
@@ -194,7 +195,7 @@ fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMe
     k.set_visibility_range_begin(von);
     let daten = PackedFloat32Array::from(g.daten.as_slice());
     m.set_buffer(&daten);
-    gruppen.push(Gruppe { kacheln: g.kacheln, mitte: g.mitte, anzeigen: m, daten, zahlen: g.zahlen, seerosen: false, halme: false, im_wasser: false, steine: false });
+    gruppen.push(Gruppe { kacheln: g.kacheln, mitte: g.mitte, anzeigen: m, daten, zahlen: g.zahlen, seerosen: false, halme: false, im_wasser: false, steine: false, busch: false });
 }
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, a) * Basis::from_scale(Vector3::new(k, h, k)), ort)
@@ -256,7 +257,9 @@ impl Kraut {
             if a == BUSCH {
                 pflanze(&mut gruppen, eltern, &buendel[BUSCH_FERN], p, *bis, 0.);
             }
-            gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.im_wasser, g.steine) = (a == SEEROSE, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK)));
+            gruppen[vorher..]
+                .iter_mut()
+                .for_each(|g| (g.seerosen, g.im_wasser, g.steine, g.busch) = (a == SEEROSE, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK), a == BUSCH));
         }
         for p in &saat.adern {
             pflanze(&mut gruppen, eltern, &buendel[STEIN], p, 0., 105.);
@@ -286,6 +289,10 @@ impl Kraut {
     /// Boulders get rolled away before the boards of a threshing floor are laid.
     pub fn an_der_tenne(&mut self, tennen: &[Flaeche]) {
         self.raeume(tennen, |g| g.steine, |gross| [gross * 1.1 + 0.2; 2]);
+    }
+    /// Bushes are cleared and boulders rolled away before anybody unloads a cart. The grass stays.
+    pub fn am_ladeplatz(&mut self, plaetze: &[Flaeche]) {
+        self.raeume(plaetze, |g| g.steine || g.busch, |gross| [gross * 0.8; 2]);
     }
     /// Takes away what stands on these plots or as near to them as `rand` says for something of this size.
     fn raeume(&mut self, plaetze: &[Flaeche], welche: impl Fn(&Gruppe) -> bool, rand: impl Fn(f32) -> [f32; 2]) {
