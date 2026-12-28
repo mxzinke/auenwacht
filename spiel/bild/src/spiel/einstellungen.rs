@@ -141,7 +141,9 @@ impl Spiel {
         let Some(mut f) = self.base().get_window() else { return };
         // A Mac tells at once, from inside the call, that the mouse has left the window. Meanwhile this game has to be free to hear it.
         let _frei = self.base_mut();
-        f.set_mode([Mode::FULLSCREEN, Mode::MAXIMIZED][i.min(1)]);
+        // In a plain full screen a Mac pushes its own bar over ours as soon as the mouse touches the upper edge, and there the map is moved.
+        let ganz = if cfg!(target_os = "macos") { Mode::EXCLUSIVE_FULLSCREEN } else { Mode::FULLSCREEN };
+        f.set_mode([ganz, Mode::MAXIMIZED][i.min(1)]);
         if i < 2 {
             return;
         }
