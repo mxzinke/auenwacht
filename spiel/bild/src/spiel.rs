@@ -3,6 +3,7 @@ pub(crate) mod ablauf;
 pub(crate) mod bauen;
 pub(crate) mod eingabe;
 pub(crate) mod einstellungen;
+pub(crate) mod heerbefehle;
 pub(crate) mod kamerafahrt;
 pub(crate) mod messbefehle;
 pub(crate) mod plaetze;

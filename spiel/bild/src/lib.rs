@@ -86,6 +86,7 @@ mod tuer;
 mod umzug;
 mod vorgriff;
 mod vorhang;
+mod wappen;
 mod wehr;
 mod wendelin;
 mod winterzeichen;
@@ -645,6 +646,7 @@ impl INode3D for Spiel {
         vorgriff::ruhe();
         formen::speicher_lassen();
         formen::vergiss();
+        wappen::vergiss();
         haeuser::vergiss();
         leute::vergiss();
         tiere::vergiss();
