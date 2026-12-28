@@ -1,6 +1,7 @@
 //! Is a question worth asking? At least two ways somebody would go, a price one can see, and something that comes of it later.
 //! The little stories are judged by their numbers alone, the older ones by hand.
 use regeln::{
+    gelegenheit::{Folge, Gelegenheit, Seite, Weg},
     klein::{AB, Antwort, KLEIN},
     vorfall::{Fremd, Sache},
     wunsch::Anliegen,
@@ -120,4 +121,32 @@ pub fn alle() -> impl Iterator<Item = Sache> {
         [Verlaufen, Fund, Wette, Nachbar, Hochzeit, Nickerchen, Schlafwandler, Nachtsuche, Herold, Einkauf, Lagerfeuer, Morgenplan, Nachtwache, Zecher, Raschelt, Fruehauf, Hahn];
     let fremd = [Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Fremder);
     gross.into_iter().chain(fremd).chain((0..KLEIN.len() as u8).map(Klein))
+}
+
+/// What one way brings: thalers, goods, him, her, the village, and how the two stand to each other.
+fn wegbilanz(w: &Weg) -> [f32; 6] {
+    let mut b = [0.; 6];
+    b[0] -= w.taler as f32;
+    b[1] -= w.ware.map_or(0., |(w, n)| (w.wert() * n as i32) as f32);
+    for f in &w.folgen {
+        match *f {
+            Folge::Taler(n) => b[0] += n as f32,
+            Folge::Ware(w, n) => b[1] += (w.wert() * n) as f32,
+            Folge::Dank(Seite::Er, x) => b[2] += x,
+            Folge::Dank(Seite::Sie, x) => b[3] += x,
+            Folge::DankAllen(x) => b[4] += x,
+            Folge::Bund(x) => b[5] += x,
+            Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_) => {}
+        }
+    }
+    b
+}
+/// A question of the director, judged by its numbers alone.
+pub fn frage(g: &Gelegenheit) -> Wert {
+    let b: Vec<_> = g.wege.iter().map(wegbilanz).collect();
+    let schlaegt = |a: &[f32; 6], x: &[f32; 6]| a != x && a.iter().zip(x).all(|(a, x)| a >= x);
+    let wege = b.iter().filter(|x| !b.iter().any(|a| schlaegt(a, x))).count() > 1;
+    let preis = b.iter().any(|b| b[0] < 0. || b[1] < 0. || b[2..].iter().any(|x| *x < -MERKLICH));
+    let folge = g.wege.iter().flat_map(|w| &w.folgen).any(|f| matches!(f, Folge::Bund(_) | Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_)));
+    Wert { wege, preis, folge, klasse: if g.zweiter.is_some() { Klasse::Konflikt } else { Klasse::Abwaegen } }
 }

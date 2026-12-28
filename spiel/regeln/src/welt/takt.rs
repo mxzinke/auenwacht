@@ -258,6 +258,7 @@ impl Welt {
             self.fertige_melden();
             self.ausliefern();
             self.vorfall_sekunde();
+            self.regie_sekunde();
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();

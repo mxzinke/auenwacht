@@ -232,7 +232,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Auf Blitz wetten|Auf Morgen wetten|Rennen absagen", "Blitz gewinnt das Schneckenrennen um ein Fühlerhorn und bringt dir 2 Taler ein.|Blitz ist umgedreht und dein Einsatz ist weg. Die Schnecke hatte wohl was vergessen.|Deine Schnecke Morgen hat gewonnen und du bekommst die 2 Taler sogar noch heute!|Weil die Schnecke Morgen zu spät ankommt, verlierst du deinen Einsatz.|Während {n} und {a} wieder arbeiten, machen die Schnecken das Rennen unter sich aus.", "Das Rennen fällt aus, auch wenn die Schnecken noch unterwegs sind."),
     // 19 The hole in the bucket.
     ("Der Eimer von {n} hat ein Loch.", "Soll ich einen neuen Eimer kaufen oder kann ich meinen Daumen heute im Loch stecken lassen?", "Ich sag seit Jahren: Kauf einen Topf.",
-        "Kauf einen Eimer|Halt den Daumen rein", "{n} vermisst beim neuen Eimer fast schon das vertraute Tropfen.|Solange {n} den Daumen ins Loch hält, bleibt der Eimer dicht.", "{n} läuft jetzt schneller, als der Eimer tropft."),
+        "Kauf einen Eimer|Halt den Daumen rein", "{n} vermisst beim neuen Eimer fast schon das vertraute Tropfen.|Solange {n} den Daumen ins Loch hält, bleibt der Eimer dicht.", "{n} rennt jetzt mit dem Eimer heim, damit unterwegs nicht alles rausläuft."),
     // 20 The song.
     ("{n} hält sich wegen des Gesangs von {a} die Ohren zu.", "Ich hör den ganzen Tag nur noch Schnittlauch, weil {a} ein Lied mit genau einem Wort singt!", "Soll ich dir mein Lied vom Schnittlauch noch mal vorsingen?",
         "Sing doch mit|Ein neues Wort, bitte", "Jetzt singen beide „Schnittlauch“, sogar zweistimmig.|{a} hat das Lied geändert und singt jetzt „Schnittlauchs“.", "Obwohl {n} nur ganz leise mitgesummt hat, hat {a} es gehört."),

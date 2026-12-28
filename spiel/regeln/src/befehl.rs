@@ -104,6 +104,11 @@ pub enum Befehl {
     Schlichten(crate::nacht::Urteil),
     /// What the player says to the one with a story.
     Entscheide(u8),
+    /// The way out of this question, see gelegenheit.rs.
+    Urteil {
+        frage: u32,
+        weg: u8,
+    },
     /// Stop, thief!
     Haltet(u32),
     /// Brings a site to the front of the row.
@@ -398,6 +403,11 @@ impl Welt {
             }
             Befehl::Entscheide(k) => {
                 if !self.entscheide(k) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Urteil { frage, weg } => {
+                if !self.richte(frage, weg) {
                     return Err(Nein::Gesperrt);
                 }
             }

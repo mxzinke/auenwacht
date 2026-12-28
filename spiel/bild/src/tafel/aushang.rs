@@ -218,6 +218,9 @@ impl Aushang {
         {
             v.push((x.mensch, m));
         }
+        for g in welt.gelegenheiten() {
+            v.push((g.mensch, regeln::welt::Meldung { zeit: welt.zeit, was: Was::Frage(g.was, g.namen.clone()), ort: g.ort, nr: 0 }));
+        }
         if let Some(m) = letzte(&|w| matches!(w, Was::Bitte(n) if welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == *n))) {
             v.push((GATE, m));
         }
@@ -260,7 +263,7 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Frage(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
                 && texte::meldung(m, welt.ortsname()).is_some()
                 && !gelesen(welt, &m.was)
             {
@@ -529,6 +532,8 @@ fn von_leuten(w: &Was) -> bool {
         w,
         Vorfall(..)
             | Ausgang(..)
+            | Frage(..)
+            | Beschluss(..)
             | Szene(..)
             | Zuzug(..)
             | Umzug(_)
@@ -589,6 +594,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
         Was::Feuerschein(_) => welt.getuschel().or(welt.gehoertes()).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
+        Was::Frage(f, _) => welt.gelegenheiten().iter().find(|g| g.was == *f).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Reichstag | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
         Was::Fehde(..) => Wunsch::Nah(m.ort),

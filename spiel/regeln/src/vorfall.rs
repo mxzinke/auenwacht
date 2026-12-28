@@ -425,6 +425,9 @@ impl Welt {
         if self.vorfall.is_some() {
             return Some("laufende Geschichte");
         }
+        if !self.frage_passt(true) {
+            return Some("genug auf dem Tisch");
+        }
         let nacht = !(7.2..19.6).contains(&self.stunde());
         // Even the first day has its moment, once the hut is staked out and everybody waits for it.
         if self.zeit <= 0.8 * TAG as f64 && !(self.zeit > crate::welt::BEGINN + 90. && self.zu_still()) {

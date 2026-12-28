@@ -88,6 +88,8 @@ fn das_geld_zaehlt_erst_in_der_burg() {
     (w.ohne_vorfaelle, w.steuer.von_hand, w.kerben) = (true, true, [None; WAREN]);
     // So that nothing else comes in.
     w.haendler.clear();
+    w.bitten.clear();
+    (w.regie, w.vorfall) = Default::default();
     w.haushalte.iter_mut().for_each(|h| (h.verdient, h.beutel, h.besteuert) = (900, 1500, 0));
     w.geld_zaehlen();
     let taler = w.taler;

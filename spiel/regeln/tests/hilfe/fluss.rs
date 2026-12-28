@@ -122,6 +122,10 @@ impl Fluss {
             let g = wert::geschichte(x.was);
             da(format!("Geschichte {}", x.id), format!("{:?}", x.was), g.klasse, g.lohnt(), false);
         }
+        for g in w.gelegenheiten() {
+            let x = wert::frage(g);
+            da(format!("Frage {}", g.id), format!("{:?}", g.was), x.klasse, x.lohnt(), false);
+        }
         for b in w.bitten.iter().filter(|b| b.stand == Stand::Offen) {
             let g = wert::bitte(b.was);
             da(format!("Bitte {}", b.id), format!("Bitte {:?}", b.was), g.klasse, g.lohnt(), false);
@@ -186,6 +190,7 @@ impl Fluss {
     fn dringend(w: &Welt) -> usize {
         let eilt = |a: Anliegen| matches!(a, Anliegen::Dach | Anliegen::Holz | Anliegen::Essen);
         w.vorfall_offen().is_some() as usize
+            + w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count()
             + w.bitten.iter().filter(|b| b.stand == Stand::Offen && eilt(b.was)).count()
             + w.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt && b.bis - w.zeit < 0.2 * TAG as f64).count()
             + w.banden.iter().any(|b| b.lager.is_none() && !b.flieht) as usize
@@ -197,6 +202,7 @@ impl Fluss {
     /// Everything somebody waits for until a certain hour.
     fn tickend(w: &Welt) -> usize {
         w.vorfall_offen().is_some() as usize
+            + w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count()
             + w.bitten.iter().filter(|b| b.stand == Stand::Offen || b.stand == Stand::Versprochen && !b.besorgt).count()
             + w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
             + w.haushalte.iter().filter(|h| h.koffer).count()

@@ -1,0 +1,316 @@
+//! The director: watches how much is open and how long it has been quiet, brings one thing after the other, and holds back when it gets
+//! crowded. He makes nothing up: everything he shows was registered by some module or follows from who lives here and what they have.
+use crate::faelle::{FAELLE, Klage, Thema};
+use crate::gelegenheit::{Drang, Fall, Folge, Gelegenheit, Leumund, Urteil};
+use crate::leute::{Haltung, Mensch, Tun, Wirkung};
+use crate::welt::Was;
+use crate::wunsch::Stand;
+use crate::{SCHRITT, TAG, Welt};
+use serde::{Deserialize, Serialize};
+
+/// So long people wait for an answer that does not hurry, in real seconds. Then they see to it themselves.
+const GEDULDIG: f32 = 480.;
+/// Never more questions at once, and never more of them with a clock.
+pub const OFFEN: usize = 3;
+pub const MIT_FRIST: usize = 2;
+/// Real seconds between two new questions: with an empty table, and with one still on it. Faster than that everything would be told within the
+/// first hour, and slower one sits and waits.
+const ATEM: f32 = 135.;
+const GEDULD: f32 = 165.;
+/// Even what hurries leaves time to look up.
+const LUFT: f32 = 15.;
+/// Nobody asks the lord anything before he has seen his valley.
+const ANKUNFT: f32 = 150.;
+/// Until the same may come up again among other people: longer than anybody plays in one go.
+const WIEDER: f64 = 4. * 3600.;
+/// Registered but never shown: longer nobody waits for his turn.
+const WARTESCHLANGE: usize = 24;
+/// Every so many seconds whoever has a question lifts an arm.
+const WINKT: u64 = 30;
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Regie {
+    pub offen: Vec<Gelegenheit>,
+    pub(crate) wartet: Vec<Gelegenheit>,
+    pub urteile: Vec<Urteil>,
+    /// How two houses stand to each other, the smaller number first.
+    pub bande: Vec<(u32, u32, f32)>,
+    pub leumund: Leumund,
+    /// The step of the last new question of any kind, and which story and request that was.
+    letzte: u64,
+    gesehen: [u32; 2],
+    /// Who had something to say last.
+    #[serde(default)]
+    pub(crate) gesichter: Vec<u32>,
+    /// The step after which the next one is looked for.
+    #[serde(default)]
+    versuch: u64,
+}
+impl Welt {
+    /// Real seconds played so far. All patience of the director is measured by it, never by the calendar: a night goes by in two minutes, and
+    /// then everything would be due at once.
+    pub fn spielzeit(&self) -> f64 {
+        self.takt as f64 * SCHRITT as f64
+    }
+    /// Registers something to decide. The director shows it when there is room, at the earliest at `ab`. False if that is known already.
+    pub fn anmelden(&mut self, mut g: Gelegenheit) -> bool {
+        let doppelt = |x: &Gelegenheit| x.was == g.was && x.mensch == g.mensch;
+        if g.wege.is_empty() || self.regie.offen.iter().chain(&self.regie.wartet).any(doppelt) || self.wer(g.mensch).is_none() {
+            return false;
+        }
+        self.naechste += 1;
+        g.id = self.naechste;
+        g.ab += self.spielzeit();
+        g.verfaellt += self.spielzeit();
+        if g.namen.is_empty() {
+            let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
+            g.namen = g.zweiter.map_or_else(|| name(g.mensch), |z| format!("{}|{}", name(g.mensch), name(z)));
+        }
+        self.regie.wartet.push(g);
+        if self.regie.wartet.len() > WARTESCHLANGE {
+            // The one that hurries least gives way.
+            let k = (0..self.regie.wartet.len()).min_by(|&a, &b| {
+                let w = &self.regie.wartet;
+                w[a].drang.cmp(&w[b].drang).then(w[b].ab.total_cmp(&w[a].ab))
+            });
+            k.map(|k| self.regie.wartet.remove(k));
+        }
+        true
+    }
+    /// Takes back what no longer holds, shown or not.
+    pub fn frage_zurueck(&mut self, was: Fall) {
+        self.regie.offen.retain(|g| g.was != was);
+        self.regie.wartet.retain(|g| g.was != was);
+    }
+    /// How a case was decided the last time: for what other modules make of it.
+    pub fn urteil(&self, was: Fall) -> Option<&Urteil> {
+        self.regie.urteile.iter().rev().find(|u| u.was == was)
+    }
+    /// All that waits for a word of the lord, whoever brought it up.
+    pub fn offene_fragen(&self) -> usize {
+        self.regie.offen.len()
+            + self.vorfall_offen().is_some() as usize
+            + self.bitten.iter().filter(|b| b.stand == Stand::Offen).count()
+            + self.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
+    }
+    /// All that is lost or broken after a certain hour, words the lord has given among them.
+    pub fn laufende_fristen(&self) -> usize {
+        self.offene_fragen() - self.regie.offen.iter().filter(|g| g.frist.is_none()).count() + self.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt).count()
+    }
+    /// Room for one more question, with a clock or without.
+    pub(crate) fn frage_passt(&self, mit_frist: bool) -> bool {
+        self.offene_fragen() < OFFEN && (!mit_frist || self.laufende_fristen() < MIT_FRIST)
+    }
+    /// A fight, a fire, or the lord has a house in his hands: nobody comes with anything, and no clock runs.
+    pub fn regie_ruht(&self) -> bool {
+        self.baut || self.alarm() || self.bauten.iter().any(|b| b.brand > 0.) || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb)
+    }
+    fn regie_seit(&self) -> f32 {
+        self.takt.saturating_sub(self.regie.letzte) as f32 * SCHRITT
+    }
+    /// Once a second.
+    pub(crate) fn regie_sekunde(&mut self) {
+        self.regie_abgang();
+        // What others have asked counts like his own.
+        let neu = [self.vorfall_offen().map_or(self.regie.gesehen[0], |v| v.id), self.bitten.last().map_or(0, |b| b.id)];
+        if neu != self.regie.gesehen {
+            (self.regie.gesehen, self.regie.letzte) = (neu, self.takt);
+        }
+        if self.regie_ruht() {
+            return;
+        }
+        self.regie_fristen();
+        self.regie_winken();
+        if self.ohne_vorfaelle || self.nur_kinder_da() || (self.takt as f32) * SCHRITT < ANKUNFT || self.takt < self.regie.versuch {
+            return;
+        }
+        let seit = self.regie_seit();
+        let ruhe = if self.offene_fragen() == 0 { ATEM } else { GEDULD };
+        if seit < LUFT || !(5.6..22.4).contains(&self.stunde()) {
+            return;
+        }
+        self.regie.versuch = self.takt + 50;
+        let zeit = self.spielzeit();
+        self.regie.wartet.retain(|g| zeit <= g.verfaellt);
+        // Registered first, the most urgent before the rest; then what the people have among themselves.
+        let mut dran: Vec<usize> =
+            (0..self.regie.wartet.len()).filter(|&i| self.regie.wartet[i].ab <= zeit && (seit >= ruhe || self.regie.wartet[i].drang == Drang::Jetzt)).collect();
+        dran.sort_by(|&a, &b| {
+            let w = &self.regie.wartet;
+            w[b].drang.cmp(&w[a].drang).then(w[a].ab.total_cmp(&w[b].ab))
+        });
+        for i in dran {
+            let g = &self.regie.wartet[i];
+            if self.frage_passt(g.frist.is_some()) && self.regie_frei(g) {
+                let g = self.regie.wartet.remove(i);
+                return self.regie_zeigt(g);
+            }
+        }
+        if seit >= ruhe && self.frage_passt(false) {
+            if let Some(g) = self.regie_sucht() {
+                self.regie_zeigt(g);
+            }
+        }
+    }
+    /// In no story or scene: a gesture in between would wipe out what they are about to do there.
+    fn nichts_vor(&self, m: &Mensch) -> bool {
+        let szene = self.szene.as_ref().is_some_and(|s| s.mensch == m.id || s.zweiter == Some(m.id));
+        let vorfall = self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id));
+        !szene && !vorfall && !Self::beauftragt(m)
+    }
+    /// Awake, on their feet and not busy with another story.
+    pub(crate) fn ansprechbar(&self, m: &Mensch) -> bool {
+        let schon = self.regie.offen.iter().any(|g| g.mensch == m.id || g.zweiter == Some(m.id));
+        m.id != 0
+            && m.tauglich()
+            && Self::rufbar(m)
+            && self.nichts_vor(m)
+            && m.haltung != Haltung::Liegen
+            && !schon
+            && !self.am_tor(m)
+            && !self.liegt_im_sterben(m)
+    }
+    fn regie_frei(&self, g: &Gelegenheit) -> bool {
+        // Whoever is not from here stands where the module has put them.
+        let geht = |id: u32| self.wer(id).is_some_and(|m| m.rolle != crate::leute::Rolle::Dorf && m.tot.is_none() && !m.fort || self.ansprechbar(m));
+        geht(g.mensch) && g.zweiter.is_none_or(geht)
+    }
+    /// Something the people have among themselves, never twice the same and never the same matter twice in a row.
+    fn regie_sucht(&mut self) -> Option<Gelegenheit> {
+        let eng = !self.frage_passt(true);
+        let zuletzt: Vec<Thema> = self
+            .regie
+            .urteile
+            .iter()
+            .rev()
+            .filter_map(|u| faelle(u.was))
+            .take(2)
+            .map(|k| k.thema)
+            .chain(self.regie.offen.iter().filter_map(|g| faelle(g.was)).map(|k| k.thema))
+            .collect();
+        let mut v: Vec<(f32, u8)> = vec![];
+        for (k, f) in FAELLE.iter().enumerate() {
+            let was = Fall::Dorf(k as u8);
+            let neulich = |u: &Urteil| u.was == was && self.spielzeit() - u.zeit < WIEDER;
+            if f.danach
+                || eng && f.frist > 0.
+                || zuletzt.contains(&f.thema)
+                || self.regie.urteile.iter().any(neulich)
+                || self.regie.offen.iter().chain(&self.regie.wartet).any(|g| g.was == was)
+                || !self.fall_passt(f)
+            {
+                continue;
+            }
+            // What depends on more fits better just now.
+            v.push((f.wenn.len().min(3) as f32, k as u8));
+        }
+        for x in &mut v {
+            x.0 += self.zufall.zwischen(0., 2.5);
+        }
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.into_iter().find_map(|(_, k)| self.fall_besetzt(k))
+    }
+    fn regie_zeigt(&mut self, mut g: Gelegenheit) {
+        self.regie.letzte = self.takt;
+        if g.id == 0 {
+            self.naechste += 1;
+            g.id = self.naechste;
+        }
+        let (wer, z, ort) = (g.mensch, g.zweiter, g.ort);
+        self.melde(Was::Frage(g.was, g.namen.clone()), ort);
+        self.regie.offen.push(g);
+        // They come together where it is about, and go on with their work after a while. The question stays.
+        let dorf = |w: &Self, id: u32| w.wer(id).is_some_and(|m| m.rolle == crate::leute::Rolle::Dorf);
+        let tu = |h: Haltung| Tun::Tu(h, crate::schritte::dauer(h), Wirkung::Nichts);
+        if dorf(self, wer) {
+            let blick = z.map_or(self.bauten[0].tuer(), |_| ort);
+            self.rufe(wer, vec![Tun::Geh(ort), Tun::Schau(blick), tu(Haltung::Zeigen), tu(Haltung::Reden), tu(Haltung::Winken), tu(Haltung::Reden)]);
+        }
+        if let Some(z) = z.filter(|&z| dorf(self, z)) {
+            let da = self.wer(z).map_or(ort, |m| m.ort);
+            let daneben = self.gegenueber(ort, da);
+            self.rufe(z, vec![Tun::Geh(daneben), Tun::Schau(ort), tu(Haltung::Reden), tu(Haltung::Zeigen), tu(Haltung::Reden), tu(Haltung::Winken)]);
+        }
+    }
+    /// Who is dead, ill or gone asks nothing any more.
+    fn regie_abgang(&mut self) {
+        let da = |id: u32| self.leute.iter().any(|m| m.id == id && m.tot.is_none() && !m.fort && !m.krank);
+        let weg: Vec<u32> = self.regie.offen.iter().filter(|g| !da(g.mensch) || g.zweiter.is_some_and(|z| !da(z))).map(|g| g.id).collect();
+        if !weg.is_empty() {
+            self.regie.offen.retain(|g| !weg.contains(&g.id));
+        }
+    }
+    /// The clocks run in real seconds, not while the lord reads it. What nobody answers is settled without the lord, and nobody bears him a grudge.
+    fn regie_fristen(&mut self) {
+        let liest = self.liest;
+        let mut um = vec![];
+        for g in &mut self.regie.offen {
+            let gelesen = liest.is_some_and(|m| m == g.mensch || Some(m) == g.zweiter);
+            if !gelesen {
+                g.steht += 1.;
+                if g.steht >= g.frist.unwrap_or(GEDULDIG) {
+                    um.push(g.id);
+                }
+            }
+        }
+        for id in um {
+            let Some(i) = self.regie.offen.iter().position(|g| g.id == id) else { continue };
+            let g = self.regie.offen.remove(i);
+            self.folgen_tragen(&g, &g.sonst);
+            self.beschlossen(&g, None);
+        }
+    }
+    pub(crate) fn beschlossen(&mut self, g: &Gelegenheit, weg: Option<u8>) {
+        self.regie.urteile.push(Urteil { was: g.was, weg, zeit: self.spielzeit() });
+        if self.regie.urteile.len() > 400 {
+            self.regie.urteile.remove(0);
+        }
+        let ort = self.wer(g.mensch).map_or(g.ort, |m| m.ort);
+        self.melde(Was::Beschluss(g.was, g.namen.clone(), weg), ort);
+        // One sees at once who is content with it.
+        let froh = |s| {
+            weg.and_then(|k| g.wege.get(k as usize))
+                .map_or(0., |w| w.folgen.iter().map(|f| if let Folge::Dank(x, n) = f { if *x == s { *n } else { 0. } } else { 0. }).sum::<f32>())
+        };
+        for (id, x) in [(Some(g.mensch), froh(crate::gelegenheit::Seite::Er)), (g.zweiter, froh(crate::gelegenheit::Seite::Sie))] {
+            let h = if x > 0.05 {
+                Haltung::Jubeln
+            } else if x < -0.05 {
+                Haltung::Strecken
+            } else {
+                Haltung::Verbeugen
+            };
+            if let Some(id) = id.filter(|&id| self.wer(id).is_some_and(|m| self.nichts_vor(m))) {
+                self.rufe(id, vec![Tun::Tu(h, crate::schritte::dauer(h), Wirkung::Nichts)]);
+            }
+        }
+    }
+    /// What comes of it later waits in the queue with everything else.
+    pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, was: Fall, tage: f32) {
+        // A whole day takes as long either way.
+        let ab = (tage * TAG) as f64;
+        let neu = match was {
+            Fall::Dorf(k) => self.fall_mit(k, g.mensch, g.zweiter),
+            // Other modules register their own, see `eigene_folge`.
+            _ => None,
+        };
+        if let Some(neu) = neu {
+            self.anmelden(Gelegenheit { ab, verfaellt: ab + 6. * TAG as f64, drang: Drang::Bald, ..neu });
+        }
+    }
+    /// Now and then whoever waits lifts an arm, if there is nothing else in the hands.
+    fn regie_winken(&mut self) {
+        if self.takt / 10 % WINKT != 0 {
+            return;
+        }
+        let ruht = |m: &Mensch| Self::rufbar(m) && m.drin.is_none() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
+        for id in self.regie.offen.iter().map(|g| g.mensch).collect::<Vec<_>>() {
+            if self.wer(id).is_some_and(|m| ruht(m) && self.nichts_vor(m)) {
+                self.rufe(id, vec![Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]);
+            }
+        }
+    }
+}
+fn faelle(was: Fall) -> Option<&'static Klage> {
+    if let Fall::Dorf(k) = was { FAELLE.get(k as usize) } else { None }
+}

@@ -313,6 +313,13 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
         let k = if suche.tuechtig && tuechtig::herold(w) { 0 } else { [0, 1, 2][w.tag() as usize % 3] };
         let _ = [k, 0, 1].into_iter().any(|k| w.befehl(Befehl::Entscheide(k)).is_ok());
     }
+    // Now this way, now that one, whatever the purse allows.
+    let offen: Vec<_> = w.gelegenheiten().iter().filter(|_| !suche.uebergeht).map(|g| (g.id, g.wege.len() as u32)).collect();
+    for (id, n) in offen {
+        if suche.bedacht(id, jetzt) {
+            let _ = (0..n).map(|k| ((id + k) % n) as u8).any(|weg| w.befehl(Befehl::Urteil { frage: id, weg }).is_ok());
+        }
+    }
     // Promises only what is likely to come true.
     for b in w.bitten.clone().iter().filter(|b| b.stand == wunsch::Stand::Offen && suche.bedacht(b.id, jetzt)) {
         use wunsch::Anliegen::*;

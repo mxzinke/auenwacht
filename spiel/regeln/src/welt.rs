@@ -262,6 +262,9 @@ pub enum Was {
     Vorfall(crate::vorfall::Sache, String),
     /// How it ended, and with what number.
     Ausgang(crate::vorfall::Sache, String, i32),
+    /// Something to decide, and whose it is; how it was decided, or None if they saw to it themselves.
+    Frage(crate::gelegenheit::Fall, String),
+    Beschluss(crate::gelegenheit::Fall, String, Option<u8>),
     /// Something to look at in the night: which, and who.
     Szene(u8, String),
     /// What the plan of last evening has brought by noon.
@@ -547,6 +550,12 @@ pub struct Welt {
     /// The winter would be too long for the wood that is here: until spring none of it is sold.
     #[serde(default)]
     pub holz_bleibt: bool,
+    /// What waits for a word of the lord, what was decided, and what people say of him.
+    #[serde(default)]
+    pub regie: crate::regisseur::Regie,
+    /// The lord has a house in his hands: nobody comes with a question. The picture sets it.
+    #[serde(skip)]
+    pub baut: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
     /// The other lordships and every Rotte, ours too. Empty in saves from before there were any.
@@ -841,7 +850,7 @@ impl Welt {
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort, nr });
         if self.meldungen.len() > 60 {
             // Small talk goes first, or by the evening nobody finds the harvest any more. The newest stay as they are.
-            let alt = self.meldungen.iter().take(30).position(|m| matches!(m.was, Was::Vorfall(..) | Was::Ausgang(..) | Was::Szene(..)));
+            let alt = self.meldungen.iter().take(30).position(|m| matches!(m.was, Was::Vorfall(..) | Was::Ausgang(..) | Was::Szene(..) | Was::Frage(..) | Was::Beschluss(..)));
             self.meldungen.remove(alt.unwrap_or(0));
         }
     }

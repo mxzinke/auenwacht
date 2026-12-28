@@ -1,6 +1,7 @@
 //! Ranks of the place, new trades one at a time, and the round at the gate.
 use crate::bauen::{Art, Art::*};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
+use crate::regisseur::{MIT_FRIST, OFFEN};
 use crate::welt::{BEGINN, Haushalt, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -542,7 +543,9 @@ impl Welt {
         neu.sort_by(|a, b| b.0.total_cmp(&a.0));
         // Never three times the same.
         let mut n = self.bitten.iter().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)).count();
-        let bis = (n + hoechstens).min(3);
+        // The director counts what else is open: nobody has more than three questions before him.
+        let frei = OFFEN.saturating_sub(self.offene_fragen()).min(MIT_FRIST.saturating_sub(self.laufende_fristen()));
+        let bis = (n + hoechstens.min(frei)).min(3);
         let mut arten: Vec<Anliegen> = vec![];
         let mut gefragt: Vec<u32> = vec![];
         for (_, haushalt, was) in neu {
