@@ -90,3 +90,17 @@ fn die_zufahrt_bleibt_beim_laden_und_alte_staende_kommen_ohne_aus() {
     assert_eq!(geladen.eingang(), w.eingang());
     assert_eq!(geladen.einwohner(), w.einwohner());
 }
+
+#[test]
+fn keine_strasse_endet_kurz_vor_dem_lager() {
+    for saat in 5001..5005 {
+        let w = Welt::gross_gegruendet(saat, &Aufbruch::vorschlag(saat));
+        let (o, heim) = (&w.land.orte.strassen, w.land.zufahrt().to_vec());
+        for (i, s) in o.iter().enumerate().skip(1) {
+            for &p in [s.punkte.first(), s.punkte.last()].into_iter().flatten().filter(|p| abstand(**p, regeln::hof::PLATZ) < 60.) {
+                let nah = o.iter().enumerate().filter(|x| x.0 != i).map(|x| &x.1.punkte).chain([&heim]).map(|z| regeln::strasse::naechster(z, p).0).fold(99., f32::min);
+                assert!(regeln::strasse::naechster(&heim, p).0 < 1.5, "{saat}: Straße {i} endet bei {p:?}, {nah:.1} m neben der nächsten");
+            }
+        }
+    }
+}

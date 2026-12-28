@@ -173,7 +173,10 @@ pub(crate) fn strassen(land: &Land) -> Vec<(usize, f32, bool)> {
                     let breit = ((heim - 14.) / 50.).min((bis_hof - 15.) / 60.).clamp(0., 1.);
                     let ende = (bis_hof / 10.).clamp(0., 1.);
                     let getreten = 0.50 + 0.22 * rauschen(o[0] / 5., o[1] / 5., 6153);
-                    let k = ((0.85 + (voll - 0.85) * breit - weit) / 0.8).clamp(0., getreten + (0.85 - getreten) * breit) * ende;
+                    // Beside the wide track of the settlers a narrow path pales. So that it does not stop short of it, it is trodden hard where they meet.
+                    let trifft = if breit < 1. && weit < 2. && land.zufahrt().len() > 1 { ((14. - regeln::strasse::naechster(land.zufahrt(), o).0) / 6.).clamp(0., 1.) } else { 0. };
+                    let getreten = getreten + (0.95 - getreten) * trifft;
+                    let k = ((0.85 + 0.35 * trifft + (voll - 0.85) * breit - weit) / 0.8).clamp(0., getreten + (0.85 - getreten) * breit) * ende;
                     let pfad = breit < 1. && weit < 1.5 && heim > 48.;
                     if k > 0. || pfad {
                         let alt = da.entry(f).or_insert((0., true));

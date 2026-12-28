@@ -117,6 +117,9 @@ fn tritte(weg: &[Ort]) -> impl Iterator<Item = Ort> + '_ {
 }
 
 impl Land {
+    pub fn zufahrt(&self) -> &[Ort] {
+        &self.zufahrt
+    }
     /// Last field of the road, where it passes under the trees beyond the valley.
     pub fn passausgang(&self) -> Option<Ort> {
         self.zufahrt.last().copied().filter(|&p| self.raster.klein() && self.raster.zum_rand(p) <= 1.)

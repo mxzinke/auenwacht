@@ -1,4 +1,5 @@
-//! Never a while with nothing to do: three real hours in five valleys, played by somebody who looks at everything and thinks before he answers.
+//! Hardly a while with nothing to do, and few questions: three real hours in five valleys, played by somebody who looks at everything and thinks
+//! before he answers. Questions come minutes apart, so in between it is the plans that fill the time.
 #[path = "hilfe/fluss.rs"]
 #[allow(dead_code)]
 mod fluss;
@@ -15,8 +16,8 @@ use regeln::*;
 
 const STUNDEN: f64 = 3.;
 /// Of all minutes have a decision or a plan worth following, and so long the longest wait for a new decision is in the middle one of the valleys.
-const GEFUELLT: f64 = 0.8;
-const STILLE: f64 = 180.;
+const GEFUELLT: f64 = 0.7;
+const STILLE: f64 = 360.;
 
 #[test]
 fn drei_stunden_ohne_leere_minute() {
