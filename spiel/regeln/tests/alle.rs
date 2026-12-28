@@ -53,6 +53,7 @@ mod stille;
 mod strasse;
 mod taeler;
 mod taufe;
+mod termine;
 mod vorfall;
 mod vorhaben;
 mod werkbank;

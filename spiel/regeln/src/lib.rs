@@ -76,6 +76,7 @@ pub mod szene;
 pub mod tal;
 pub mod tauglich;
 pub mod tenne;
+pub mod termine;
 pub mod trage;
 pub mod truppe;
 pub mod vorfall;

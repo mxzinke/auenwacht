@@ -70,7 +70,11 @@ impl Tafel {
         self.rang.setze(st, || {
             let mut r = w.rahmen("schild", 12.);
             let mut z = w.zeile(12);
-            z.add_child(&w.bild(bild("rang", &schluessel(welt.rang.name())), 78., &format!("{} ist {}.", welt.ortsname(), texte::rangwort(welt.rang))));
+            z.add_child(&w.bild(
+                bild("rang", &schluessel(welt.rang.name())),
+                78.,
+                &format!("{} ist {}.\nGegründet am {}.", welt.ortsname(), texte::rangwort(welt.rang), texte::datum(0)),
+            ));
             let mut s = w.stapel(5);
             let mut k = w.zeile(8);
             let mut n = w.titel(welt.ortsname(), 25, true);
@@ -314,7 +318,7 @@ impl Tafel {
     }
     pub(super) fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
-        let st = stempel(|h| (welt.tag(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h));
+        let st = stempel(|h| (welt.tag(), welt.termine(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h));
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
         // Below the bar over a fight, never on it.
@@ -337,20 +341,12 @@ impl Tafel {
                 s.upcast()
             })
         });
-        let zeiger = &mut self.zeiger;
+        let (zeiger, nadel, datum) = (&mut self.zeiger, &mut self.nadel, &mut self.datum);
         self.uhr.setze(st, || {
             let mut r = w.rahmen("leiste", 10.);
             let mut z = w.zeile(10);
-            let mut blatt = w.bild(
-                bild("zeit", "sonnenuhr"),
-                92.,
-                &format!(
-                    "{} im {}. Jahr unseres Dorfes{}",
-                    texte::JAHRESZEIT[jz],
-                    welt.jahr() + 1,
-                    if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" }
-                ),
-            );
+            let streng = if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" };
+            let mut blatt = w.bild(bild("zeit", "sonnenuhr"), 92., &format!("Oben steht die Sonne am Mittag, unten der Mond um Mitternacht.{streng}"));
             let mut n = w.bild(bild("zeit", "zeiger"), 92., "");
             blatt.add_child(&n);
             n.set_size(Vector2::new(92., 92.));
@@ -364,15 +360,18 @@ impl Tafel {
                 e.set_position(Vector2::new(-8., 80.));
             }
             z.add_child(&blatt);
-            let mut sp = w.stapel(6);
-            let mut t = w.zeile(5);
+            let mut sp = w.stapel(3);
+            let mut t = w.zeile(6);
             t.add_child(&w.bild(bild("zeit", ["fruehling", "sommer", "herbst", "winter"][jz]), 32., ""));
-            t.add_child(&w.titel(&texte::datum(welt.tag()), 21, true));
+            t.add_child(&w.datumsblatt(welt, std::mem::replace(datum, welt.tag()) + 1 == welt.tag()));
             if welt.jahrbuch.gelesen.is_some() {
                 w.sag(&t.clone().upcast(), "Das alte Jahr");
                 w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Jahr)));
             }
             sp.add_child(&t);
+            let (band, spitze) = w.jahresband(welt);
+            *nadel = Some(spitze);
+            sp.add_child(&band);
             let mut t = w.zeile(4);
             for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
                 t.add_child(&w.knopf(bild("knopf", n), 38., s.tempo == v, wort, Wunsch::Tempo(v)));

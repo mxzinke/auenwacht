@@ -322,6 +322,7 @@ impl Welt {
         self.wuensche_stunde(h);
         self.vorrat_stunde(h);
         self.markt_stunde(h);
+        self.termin_stunde(h);
         self.gefahr_stunde();
         self.wunden_heilen();
         if h == 6 {

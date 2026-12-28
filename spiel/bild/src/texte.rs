@@ -285,3 +285,38 @@ pub const GRUENDUNGSTAG: &str = "1. April 1404";
 pub fn datum(tag: u32) -> String {
     regeln::kalender::Datum::von(tag).to_string()
 }
+
+/// What waits for its date.
+pub fn termin(t: regeln::termine::Termin) -> &'static str {
+    use regeln::termine::Termin::*;
+    match t {
+        Fruehling => "Frühlingsanfang",
+        Maitanz => "Maitanz",
+        Maimarkt => "Maimarkt",
+        Schur => "Schafschur",
+        Johanni => "Johannisfeuer",
+        Saat => "Letzte Saat",
+        Reichstag => "Reichstag",
+        Ernte => "Kornernte",
+        Kohl => "Kohlernte",
+        Erntedank => "Erntedank",
+        Jahrmarkt => "Jahrmarkt",
+        Weihnachtsmarkt => "Weihnachtsmarkt",
+        Winter => "Winter",
+    }
+}
+/// How long until winter, or how much of it is left.
+pub fn winterfrist(welt: &Welt) -> String {
+    use regeln::kalender::{Datum, WINTER, naechster};
+    let bis = |im: u32| {
+        let tag = naechster(welt.tag() + 1, im);
+        (Datum::von(tag).kurz(), in_tagen(tag - welt.tag()))
+    };
+    if welt.jahreszeit() == 3 {
+        let (am, wann) = bis(0);
+        format!("Der Frühling beginnt am {am}, {wann}.")
+    } else {
+        let (am, wann) = bis(WINTER);
+        format!("Der Winter beginnt am {am}, {wann}.")
+    }
+}
