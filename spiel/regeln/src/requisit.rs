@@ -971,7 +971,7 @@ impl Welt {
                 self.requisiten[k].gerufen = self.zeit;
                 continue;
             }
-            if r.was.lebt() && !matches!(r.bei, Bei::Hand(_)) && self.zeit - r.gerufen < 7. {
+            if r.was.lebt() && !matches!(r.bei, Bei::Hand(_)) && self.her(r.gerufen) < 7. {
                 continue;
             }
             if r.was.lebt() {
@@ -997,7 +997,8 @@ impl Welt {
             }
             if r.gerufen == 0. && !r.was.klein() {
                 // First they finish what they are doing with it.
-                self.requisiten[k].gerufen = self.zeit - if r.bei == Bei::Boden { 34. } else { 0. };
+                let seit = self.spaeter(if r.bei == Bei::Boden { -34. } else { 0. });
+                self.requisiten[k].gerufen = seit;
                 continue;
             }
             match r.bei {
@@ -1010,7 +1011,7 @@ impl Welt {
                 },
                 Bei::Auf(_) => {}
                 Bei::Boden => {
-                    if r.gross < 1. || self.zeit - r.gerufen < 40. || matches!(r.was, Mond | Blasen | Faden) || r.hoch > 1.5 {
+                    if r.gross < 1. || self.her(r.gerufen) < 40. || matches!(r.was, Mond | Blasen | Faden) || r.hoch > 1.5 {
                         if matches!(r.was, Mond | Blasen | Faden) {
                             self.requisiten[k].soll = 0.;
                         } else if r.hoch > 1.5 {
@@ -1053,7 +1054,7 @@ impl Welt {
     /// Home with it, and it stays inside.
     fn requisit_heim(&mut self, k: usize, id: u32) {
         let (nr, i, seit) = (self.requisiten[k].nr, self.requisiten[k].i, self.requisiten[k].gerufen);
-        if self.zeit - seit < 6. {
+        if self.her(seit) < 6. {
             return;
         }
         self.requisiten[k].gerufen = self.zeit;

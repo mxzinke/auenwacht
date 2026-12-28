@@ -24,7 +24,7 @@ fn main() {
         let (mut h, mut kinder, mut gross, mut hackt, mut seh) = (99, 0, 0, 0, 0);
         while w.jahresgang() > 0.5 || w.jahresgang() < 0.08 {
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 10 == 0 {
+            if w.takt % 10 == 0 {
                 if std::env::var_os("WARUM").is_some()
                     && (w.zeit as u64).is_multiple_of(90)
                     && let Some(b) = &w.bahn

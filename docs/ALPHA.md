@@ -8,19 +8,15 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, nachts
 
 ## Spielspaß
 
-- [ ] **Anfang von null.** Nur Zelt, Karren und Feuer, jedes Mal eine andere Gruppe und Ladung, mit eigener Wahl. Die Burg ist das erste große Bauwerk. *In Arbeit*
-- [ ] **Gute Einleitung.** Wendelin erklärt in kleinen Schritten, immer nur eine Sache. Seine Begrüßung wird dafür neu geschrieben. *In Arbeit*
-- [ ] **Eigener Dorfname.** Beim Gründen eintippen, später gegen Gold umbenennen, mit Urkunde und Siegel. *In Arbeit*
-- [ ] **Frei bauen.** Das Haus steht, wo man klickt. Geht es nicht, steht der Grund am Mauszeiger. *In Arbeit*
 - [ ] **Zügig bauen.** Wohnhaus und Bauernhof je unter fünf Minuten, keine hängenden Baustellen. *In Arbeit*
 - [ ] **Echter Kalender.** Beginn am 1. April 1404. Man erlebt zwei Tage je Monat, also 24 im Jahr, in der kurzen Nacht springt das Datum weiter. Feste liegen auf ihrem wahren Tag, Wochentage gibt es nicht. Tag, Monat und Jahreszeit bekommen eine neue Anzeige. *In Arbeit*
 - [ ] **Der Winter ist eine echte Gefahr.** Wer im Herbst vorsorgt, kommt durch, wer ihn verschläft, verliert Leute oder das Dorf. Er kündigt sich an, und man hat bis zum Tauwetter ständig etwas zu entscheiden. *In Arbeit*
-- [ ] **Kurze Nacht, eigenes Wetter, Tempo 2× und 4×.** *Umgesetzt, wird getestet*
+- [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Leute mit erkennbarem Zweck.** Weniger namenlose Träger, kürzere Leerwege. Beim Zeigen auf jemanden sieht man, was er tut und wohin er will. *Beauftragt*
 - [ ] **Tiere mit Gründen.** Jede Art hat Anlass, Rückzugsort und Schlaf und reagiert auf Regen, Winter, Lärm und Kampf. *Beauftragt*
-- [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Es gibt weniger Botengänge, dafür echte Entscheidungen mit Folgen. Nichts drängt sich auf, keine hält das Spiel auf, im Kampf zählt nur der Kampf. *In Arbeit*
-- [ ] **Geführte erste Stunde.** Schritt für Schritt vom Zelt bis zum ersten Nachbarn, ohne zu drängeln. *In Arbeit*
-- [ ] **Immens größeres Land.** 1024 × 1024 m, jedes Mal anders, mit 16 bis 20 Gebieten. *In Arbeit*
+- [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Gemessen sind heute 26 % der Minuten mit einer lohnenden Entscheidung, Ziel sind alle. Es gibt weniger Botengänge, dafür echte Entscheidungen mit Folgen. Nichts drängt sich auf, keine hält das Spiel auf, im Kampf zählt nur der Kampf. *In Arbeit*
+- [ ] **Geführte erste Stunde.** Das Dorf lehrt, immer nur eine Sache, vom Feuer bis zum ersten Nachbarn, ohne zu drängeln. Wendelins Begrüßung wird dafür neu geschrieben. *In Arbeit*
+- [ ] **Immens größeres Land.** 1024 × 1024 m, jedes Mal anders, mit 16 bis 20 Gebieten. Das Bild trägt die Größe schon ohne spürbaren Verlust, die Regeln folgen. *In Arbeit*
 - [ ] **Andere Herrschaften.** Eigene Burgen und Dörfer, die handeln, heiraten, angreifen und sich angreifen lassen. Beim Gründen wählbar: mit Gegnern oder friedlich. *In Arbeit*
 - [ ] **Überfallen und erobern.** Eigene Rotten führen, plündern, belagern, Land halten. *In Arbeit*
 - [ ] **Nichts nur abklicken.** Was ohnehin getan werden muss, läuft von allein. *In Arbeit*
@@ -32,7 +28,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, nachts
 
 ## Aussehen
 
-- [ ] **Alle 3D-Elemente einzeln geprüft.** 41 von 70 sind eingefügt, 10 in Arbeit. Es fehlen vor allem Natur, Tiere und Leute.
+- [ ] **Alle 3D-Elemente einzeln geprüft.** 42 von 70 sind eingefügt, 10 in Arbeit. Es fehlen vor allem Natur, Tiere und Leute.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
 - [ ] **Ruhiges Bild auf dem Mac bestätigt.** Eingebaut ist es, ob die Schärfe so passt, zeigt der nächste Build.
@@ -55,8 +51,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, nachts
 
 ## Reihenfolge
 
-1. **Nächste Fassung:** frei und zügig bauen, Nacht, Wetter, Tempo, Dorfname, neue Sätze, ruhiges Bild
-2. **Danach:** Anfang von null mit Einleitung, Leute und Tiere, Aufgaben passend zum Geschehen
+1. **Nächste Fassung:** Anfang von null, Dorfname, frei und zügig bauen, Nacht, Wetter, Tempo, geführte erste Stunde, ruhiges Bild
+2. **Danach:** Markt und Steuern, Kalender und Winter, Leute und Tiere, immer etwas zu tun
 3. **Danach:** großes Land, andere Herrschaften, Überfall und Eroberung
 4. **Dann:** restliche Elemente, Jahr und Lücken, Abstimmung, Windows, Abnahme
 

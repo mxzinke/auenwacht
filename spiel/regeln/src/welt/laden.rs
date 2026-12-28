@@ -69,7 +69,7 @@ impl Welt {
             }
         }
         if self.nass < 0. {
-            self.nass = crate::wetter::nass(self.uhr());
+            self.nass = self.himmel().nass(self.uhr());
             self.bruecken_neu();
             self.hauptweg_neu();
         }
@@ -93,6 +93,10 @@ impl Welt {
             w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);
         }
         w.bauten.sort_by_key(|b| b.id);
+        // From before the nights were short: every step was a tenth of a second by the calendar too.
+        if w.takt == 0 {
+            w.takt = (w.zeit * 10.).round() as u64;
+        }
         for b in w.bauten.iter_mut().filter(|b| b.art == Weg && b.zug.is_empty()) {
             (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], crate::Decke::Pflaster);
         }

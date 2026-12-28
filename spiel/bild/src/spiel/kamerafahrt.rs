@@ -52,7 +52,7 @@ impl Spiel {
         let m = p.iter().fold([0f32; 2], |s, p| [s[0] + p[0] / n, s[1] + p[1] / n]);
         let weit = p.iter().map(|p| abstand(*p, m)).fold(0f32, f32::max);
         k.springe(m[0], m[1]);
-        k.soll.weit = k.soll.weit.max(weit * 2.7).min(kamera::WEIT);
+        k.soll.weit = k.soll.weit.max(weit * 2.7).min(kamera::STADT);
         k.soll.neig = k.soll.neig.max(0.85);
     }
     /// The camera at the side of whoever is followed.

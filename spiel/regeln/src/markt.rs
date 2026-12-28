@@ -529,7 +529,7 @@ impl Welt {
             let was = [Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(3)];
             p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         } else if crate::abstand(m.ort, platz) < 0.5 {
-            (self.staende[i].da, self.staende[i].ab) = (true, self.zeit + STANDBAU as f64);
+            (self.staende[i].da, self.staende[i].ab) = (true, self.spaeter(STANDBAU as f64));
             stand_auf(p);
         }
         true
@@ -563,13 +563,13 @@ impl Welt {
     }
     /// Whoever wants to sell at nine sets out in time: before daybreak each looks how long the way is, one per tick.
     pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {
-        let tag = crate::TAG as u64 * 10;
         let gaeste = if self.markttag() { self.gaeste(self.tag()) } else { vec![] };
-        let k = (takt % tag).wrapping_sub(LOS * tag / 24) as usize;
-        if k == 0 {
+        let frueh = self.stunde() as u64 == LOS;
+        if frueh && crate::welt::stunde_um(self.zeit - crate::SCHRITT as f64 * self.uhrgang()) < LOS as f32 {
             self.anreise.clear();
         }
-        if let Some(g) = gaeste.get(k) {
+        let k = self.anreise.len();
+        if let Some(g) = gaeste.get(k).filter(|_| frueh) {
             let (platz, blick) = self.standort(k);
             let mut o = self.eingang();
             let mut weit = 0.;
@@ -581,7 +581,7 @@ impl Welt {
                 }
             }
             let oeffnet = (self.tag() as f64 + 8.6 / 24.) * crate::TAG as f64;
-            self.anreise.push((*g, (oeffnet - (weit / OCHSENGANG) as f64).max(self.zeit)));
+            self.anreise.push((*g, crate::welt::verschoben(oeffnet, -(weit / OCHSENGANG) as f64).max(self.zeit)));
         }
         // Whoever drives up to the square is announced, not only once his stall stands.
         if takt % 10 == 0
@@ -596,7 +596,7 @@ impl Welt {
             for (k, (g, wann)) in self.anreise.clone().into_iter().enumerate() {
                 if wann <= self.zeit && k < gaeste.len() {
                     // One wagon after the other: who finds the road taken waits outside, but not for ever.
-                    let Some(ort) = self.ankunft(k, self.zeit - wann > 240.) else { continue };
+                    let Some(ort) = self.ankunft(k, self.her(wann) > 240.) else { continue };
                     self.kommen(g, k, ort);
                     // The seat of the others stays what it was.
                     self.anreise[k].1 = f64::MAX;

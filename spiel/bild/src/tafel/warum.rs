@@ -341,7 +341,7 @@ mod probe {
         let mut summe = [0; 4];
         while w.zeit < 1.8 * regeln::TAG as f64 {
             w.schritt();
-            if w.arbeitszeit() && (w.zeit * 10.) as u64 % 50 == 0 {
+            if w.arbeitszeit() && w.takt % 50 == 0 {
                 let n = freie(&w);
                 assert_eq!(n.iter().sum::<usize>(), freie_leute(&w).count());
                 (0..4).for_each(|i| summe[i] += n[i]);

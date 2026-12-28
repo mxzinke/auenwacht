@@ -5,7 +5,7 @@ mod spieler;
 use regeln::{eis::TRAEGT, leute::Tun, *};
 
 fn eis(zeit: f64) -> wetter::Eis {
-    wetter::eis(zeit, 1.)
+    wetter::Himmel(1).eis(zeit, 1.)
 }
 /// Second year, so many days after the first day of spring.
 fn am(tag: f64) -> f64 {
@@ -40,7 +40,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
     let mut s = spieler::Suche::default();
     while w.tag() < 8 && !w.bauten.iter().any(|b| b.art == Art::Fischer && b.fertig()) {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -54,7 +54,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
         if let Some(z) = &mut zwilling {
             z.schritt();
         }
-        let takt = (w.zeit * 10.).round() as u64;
+        let takt = w.takt;
         if takt % 10 != 0 {
             continue;
         }

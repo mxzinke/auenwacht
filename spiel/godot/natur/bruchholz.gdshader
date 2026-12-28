@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "res://natur/fuge.gdshaderinc"
 #include "mond.gdshaderinc"
+#include "res://natur/seiten.gdshaderinc"
 uniform sampler2D wege : repeat_disable,filter_linear;
 uniform sampler2D grund : repeat_disable,filter_linear;
 uniform sampler2D strassen : repeat_disable,filter_linear;
@@ -9,13 +10,14 @@ uniform sampler2D borke : source_color,repeat_enable,filter_linear_mipmap;
 #include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
-    vec2 p=fuss.xz/256.+.5;
-    vec4 weg=textureLod(wege,p,0.);
-    if(weg.b<.36 || weg.r>.08 || weg.g>.1 || textureLod(grund,p,0.).r>.01 || max(textureLod(strassen,p,0.).r,textureLod(strassen,p,0.).g)>.25) VERTEX=fuss;
+    vec2 p=FEINORT(fuss.xz,seite_bei(fuss.xz));
+    vec4 weg=textureLod(wege,LANDORT(fuss.xz),0.);
+    if(weg.b<.36 || weg.r>.08 || textureLod(grund,p,0.).r>.01 || max(textureLod(strassen,p,0.).r,textureLod(strassen,p,0.).g)>.25) VERTEX=fuss;
     // The whole length keeps clear of walls, fences and roads, not only its middle.
     float eng=0.;
     for (int i=0;i<6;i++) {
-        vec2 q=p+MODEL_MATRIX[0].xz*(float(i)*.62-1.67)/256.;
+        vec2 q=fuss.xz+MODEL_MATRIX[0].xz*(float(i)*.62-1.67);
+        q=FEINORT(q,seite_bei(q));
         vec4 hof=textureLod(grund,q,0.);
         vec4 bau=textureLod(strassen,q,0.);
         eng=max(eng,max(max(hof.r,hof.b*4.),max(bau.r,max(bau.g,bau.a*5.))));

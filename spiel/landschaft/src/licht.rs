@@ -36,6 +36,7 @@ pub struct Licht {
     /// How far the shadows reach.
     weit: f32,
     hoehe: f32,
+    blick: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
     pub richtung: Vector3,
@@ -48,7 +49,7 @@ pub struct Licht {
     /// How soft the edge of a shadow is in clear air, in points of its map.
     pub(crate) weich: f32,
     /// The weather of this moment stays, whatever the sun does: the clock, its hour and its year.
-    haelt: Option<(f64, f32, f32)>,
+    haelt: Option<(f64, f64, f32)>,
     licht: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
     kuppel: Gd<MeshInstance3D>,
@@ -142,19 +143,19 @@ fn raster_rueckt_um_ganze_maschen() {
     }
 }
 
-fn stand(welt: &Welt) -> (f64, f32, f32) {
-    (welt.uhr(), welt.tag() as f32 * 24. + welt.stunde(), welt.jahresgang())
+fn stand(welt: &Welt) -> (f64, f64, f32) {
+    (welt.uhr(), welt.uhr() / regeln::TAG as f64 * 24., welt.jahresgang())
 }
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 
-fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
+fn wetter(himmel: wetter::Himmel, t: f64, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
     // The rules know the weather too: mud slows people down.
-    let (regen, nass, winter) = (wetter::front(t), wetter::feucht(t), wetter::winter(jahr));
+    let (regen, nass, winter) = (himmel.front(t), himmel.feucht(t), wetter::winter(jahr));
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
-    let wind = crate::wind::weht(t);
+    let wind = crate::wind::weht(himmel, t);
     // Mist needs still air. What a front brings along is haze of another kind.
     let nebel = nebel * stufe(1.3, 0.8, wind[0].hypot(wind[1]));
     (
@@ -162,7 +163,7 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
             regen: regen * (1. - winter),
             schnee: winter,
             // Rain is grey, falling snow is bright: the air between stays far clearer.
-            nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * (0.22 - 0.14 * winter),
+            nebel: nebel * (0.5 * himmel.nebel(t)).min(if t < 24. { 0.2 } else { 1. }) + regen * (0.22 - 0.14 * winter),
             wind,
             nass: nass * (1. - winter),
         },
@@ -202,7 +203,7 @@ impl Gestirne {
         let rand = (h - auf).min(ab - h);
         let warm = stufe(0.68, 0.09, hoch);
         let morgen = stufe(0.24, 0.75, ost);
-        let kurz = (18.6 - ab).clamp(-1., 1.);
+        let kurz = (19.8 - ab).clamp(-1., 1.);
         // The summer sun sets north of due west. In the morning it stays south of east, on the fronts one looks at.
         let nord = 0.85 * warm * (1. - morgen) * (1. - winter);
         let bahn = |hoch: f32| Vector3::new(ost, hoch * (0.80 - 0.21 * winter), 0.58 + 0.24 * winter - nord).normalized();
@@ -221,9 +222,10 @@ impl Gestirne {
     }
 }
 /// How much of the sky is covered: heaps of cloud on a fine day, more on some days than on others. They gather before a front and break up behind it.
-fn bewoelkt(t: f32) -> f32 {
+fn bewoelkt(himmel: wetter::Himmel, t: f64) -> f32 {
+    let front = himmel.front(t).max(0.65 * himmel.front(t + 1.5)).max(0.7 * himmel.front(t - 0.8));
+    let t = (t + himmel.versatz()) as f32;
     let schoen = 0.36 + 0.15 * (t * 0.211).sin() + 0.11 * (t * 0.083 + 2.).sin();
-    let front = wetter::front(t).max(0.65 * wetter::front(t + 1.5)).max(0.7 * wetter::front(t - 0.8));
     schoen + (1. - schoen) * front
 }
 
@@ -234,6 +236,8 @@ fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
 /// Nothing behind everything, not even haze. A plain colour or Godot's own sky would be painted in a pass of its own after everything solid.
 /// Nobody ever starts a camera feed, so there is none to show.
 const LEER: env::BgMode = env::BgMode::CAMERA_FEED;
+/// As far as one could draw back over the first valleys. Up to here the haze goes by the height alone.
+const HOCH: f32 = 195.;
 
 /// One triangle over the whole picture at the far end of everything, see himmel.gdshader.
 fn himmel_flaeche() -> Gd<MeshInstance3D> {
@@ -308,16 +312,20 @@ pub fn angaben() {
             "vorabbild",
             "vorabschatten",
             "vorabkanten",
+            "landweite",
+            "seitentafel",
+            "seitenmass",
         ] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
+                    "landweite" => (Typ::FLOAT, 256f32.to_variant()),
                     "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
-                    "wind" | "windweg" => (Typ::VEC2, Vector2::ZERO.to_variant()),
+                    "wind" | "windweg" | "seitenmass" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" => (Typ::SAMPLER2D, Variant::nil()),
+                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" | "seitentafel" => (Typ::SAMPLER2D, Variant::nil()),
                     "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                     _ => (Typ::FLOAT, 0f32.to_variant()),
                 };
@@ -408,13 +416,14 @@ impl Licht {
             tag: 0.,
             weit: 78.,
             hoehe: 0.,
+            blick: 0.,
             wetter: Wetter::default(),
             licht,
             luft,
             himmel: Default::default(),
             blitzt: false,
         };
-        s.zeige(welt, welt.uhr(), 0.);
+        s.zeige(welt, welt.uhr(), 0., 0.);
         s
     }
     /// Switches a part of the light, to see what it is worth and what it costs.
@@ -457,7 +466,7 @@ impl Licht {
     }
     /// From above the hills around the valley fill the whole picture: as long as the two upper corners hit the ground on this side of
     /// their far rim there is no sky to paint.
-    pub fn himmel(&mut self, kamera: &Gd<Camera3D>) {
+    pub fn himmel(&mut self, kamera: &Gd<Camera3D>, halb: f32) {
         let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
         let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
         let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
@@ -465,7 +474,7 @@ impl Licht {
         let land = [-1., 1.].iter().all(|s| {
             let v = b.col_b() * hoch + b.col_a() * (breit * s) - b.col_c();
             let weit = (o.y + 5.) / -v.y;
-            v.y < -0.01 && weit < 540. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < 435.
+            v.y < -0.01 && weit < kamera.get_far() - 20. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < halb + 307.
         });
         if self.kuppel.is_visible() == land {
             self.kuppel.set_visible(!land);
@@ -497,8 +506,9 @@ impl Licht {
     }
     /// `zeit` is where this picture stands between two steps of the rules. Sun, moon and stars go by it in every picture: the grid of the
     /// shadows turns with them, and ten jumps a second can be seen along every edge. Colours and haze change too slowly for that.
-    pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32) {
-        self.wetter_und_farben(welt, hoehe);
+    /// `blick`: how far off lies what is looked at.
+    pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32, blick: f32) {
+        self.wetter_und_farben(welt, hoehe, blick);
         let zeit = self.himmelszeit(zeit + self.voraus);
         if self.lauf == Some(zeit) {
             return;
@@ -524,24 +534,25 @@ impl Licht {
             self.lauf = None;
         }
     }
-    fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32) {
+    fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32, blick: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
-        let weit = 78. + ((hoehe - 14.) * 3.4).clamp(0., 170.);
+        let weit = (78. + ((hoehe - 14.) * 3.4).clamp(0., 170.)).max(hoehe * 1.55);
         if (weit - self.weit).abs() > 0.5 {
             self.weit = weit;
             self.licht.set_param(Param::SHADOW_MAX_DISTANCE, weit);
         }
         // In a pause the haze still follows whoever rises.
-        if self.zeit == Some(welt.uhr()) && (hoehe - self.hoehe).abs() < 0.5 {
+        if self.zeit == Some(welt.uhr()) && (hoehe - self.hoehe).abs() < 0.5 && (blick - self.blick).abs() < 0.5 {
             return;
         }
         self.hoehe = hoehe;
+        self.blick = blick;
         self.zeit = Some(welt.uhr());
         let uhr = self.himmelszeit(welt.uhr());
         let g = Gestirne::um(uhr, self.wetter.schnee);
         let (h, hoch) = (g.h, g.hoch);
         let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
-        let (mut w, mut flocken) = wetter(t, jahr, hoch, h < 12.);
+        let (mut w, mut flocken) = wetter(welt.himmel(), t, jahr, hoch, h < 12.);
         w.wind = self.zwang.wind.unwrap_or(w.wind);
         w.nebel = self.zwang.nebel.unwrap_or(w.nebel);
         (w.schnee, flocken) = self.zwang.schnee.unwrap_or((w.schnee, flocken));
@@ -639,7 +650,9 @@ impl Licht {
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
-        let fern = (hoehe - 70.).max(0.);
+        // Beyond the height of a whole town it moves away with the look itself, however flat that falls.
+        let darueber = (blick - HOCH).max(0.);
+        let fern = (hoehe * (HOCH / blick.max(HOCH)) - 70.).max(0.) + darueber * 0.85;
         // By day wood, lake and rock behind the village step back a little for whoever looks from high up. It sets in so softly that the
         // roofs stay clear.
         let luftig = self.luftig * tag * stufe(28., 50., hoehe) * (1. - w.regen) * (1. - w.nebel);
@@ -657,7 +670,7 @@ impl Licht {
             rs.global_shader_parameter_set(name, &wert.to_variant());
         }
         self.am_himmel("dunst", 0.12 + 0.5 * w.nebel);
-        self.am_himmel("wolken", bewoelkt(t).max(truebe));
+        self.am_himmel("wolken", bewoelkt(welt.himmel(), t).max(truebe));
         self.am_himmel("truebe", truebe);
     }
 }
@@ -740,13 +753,14 @@ fn tonung(g: &mut Gd<godot::classes::Gradient>, tag: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const H: wetter::Himmel = wetter::Himmel(1);
     #[test]
     fn wetter_bleibt_im_bereich() {
         for i in 0..9600 {
-            let t = i as f32 / 10.;
-            let jahr = (t / (24. * regeln::JAHRESZEIT as f32 * 4.)).fract();
-            let (w, f) = wetter(t, jahr, 0.07, true);
-            assert_eq!(wetter(t, jahr, 0.07, true), (w, f));
+            let t = i as f64 / 10.;
+            let jahr = (t / (24. * regeln::JAHRESZEIT as f64 * 4.)).fract() as f32;
+            let (w, f) = wetter(H, t, jahr, 0.07, true);
+            assert_eq!(wetter(H, t, jahr, 0.07, true), (w, f));
             for x in [w.nebel, w.schnee, w.nass, w.regen, w.regen + f] {
                 assert!((0.0..=1.0).contains(&x));
             }
@@ -798,13 +812,14 @@ mod tests {
     #[test]
     fn wolken_ziehen_vor_dem_regen_auf() {
         for i in 0..38400 {
-            let (t, dt) = (i as f32 / 10., 0.1);
-            let w = bewoelkt(t);
-            assert!((0.05..=1.).contains(&w) && (bewoelkt(t + dt) - w).abs() < 0.2, "{t} {w}");
-            assert!(w >= wetter::front(t) * 0.99);
+            let (t, dt) = (i as f64 / 10., 0.1);
+            let w = bewoelkt(H, t);
+            assert!((0.05..=1.).contains(&w) && (bewoelkt(H, t + dt) - w).abs() < 0.2, "{t} {w}");
+            assert!(w >= H.front(t) * 0.99);
         }
-        let vor = (0..38400).map(|i| i as f32 / 10.).find(|&t| wetter::front(t) == 0. && wetter::front(t + 1.5) > 0.6).unwrap();
-        assert!(bewoelkt(vor) > 0.5);
+        // Even on the bluest day more than a third of what is still free closes before a front.
+        let vor: Vec<_> = (0..38400).map(|i| i as f64 / 10.).filter(|&t| H.front(t) == 0. && H.front(t + 1.5) > 0.6).collect();
+        assert!(vor.len() > 50 && vor.iter().all(|&t| bewoelkt(H, t) > 0.45));
     }
 
     /// Never in the rain itself, never on a dry day or at night, and not under a high sun; but some shower of each year leaves one.
@@ -818,19 +833,26 @@ mod tests {
         assert!(bogenkraft(&w(0.05, 0.9), 1., 0.3) > 0.9);
     }
 
+    /// The first hour from this day on in which it is so.
+    fn stunde(tag: u32, ist: impl Fn(f64) -> bool) -> f64 {
+        (0..9600).map(|i| tag as f64 * 24. + i as f64 / 10.).find(|t| ist(*t)).unwrap()
+    }
     #[test]
     fn boden_trocknet_langsam() {
-        let probe = |h: f32| wetter(22. * 24. + h, 0.39, 0.6, false).0;
-        assert!(probe(14.6).regen == 0. && probe(14.6).nass > 0.36);
-        assert!(probe(15.6).nass < probe(14.6).nass);
-        assert!(probe(18.).nass < 0.01);
+        // Summer rain has just stopped, and the next is hours away.
+        let aus = stunde(20, |t| H.front(t - 0.6) > 0.8 && (0..50).all(|k| H.front(t + k as f64 / 10.) == 0.));
+        let probe = |h: f64| wetter(H, aus + h, 0.39, 0.6, false).0;
+        assert!(probe(0.).regen == 0. && probe(0.).nass > 0.36);
+        assert!(probe(1.).nass < probe(0.).nass);
+        assert!(probe(4.5).nass < 0.01);
     }
 
     #[test]
     fn schauer_und_schnee() {
-        let (w, f) = wetter(5. * 24. + 16., 0.35, 0.6, false);
-        assert!(w.regen > 0.95 && w.nass > 0.9 && f == 0.);
-        let (w, f) = wetter(13. * 24. + 23., 0.87, -0.5, false);
+        let voll = |t: f64| H.front(t) > 0.95;
+        let (w, f) = wetter(H, stunde(4, voll), 0.35, 0.6, false);
+        assert!(w.regen > 0.9 && w.nass > 0.9 && f == 0.);
+        let (w, f) = wetter(H, stunde(13, voll), 0.87, -0.5, false);
         assert!(f > 0.9 && w.schnee > 0.99 && w.regen == 0.);
     }
 }

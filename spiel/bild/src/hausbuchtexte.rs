@@ -163,9 +163,10 @@ fn leute(n: impl std::fmt::Display) -> Stueck {
 fn dauer(sek: f32) -> Stueck {
     Bild(z("zeit", "sonnenuhr"), uhr(sek), "So lange dauert es, gemessen an der Sonnenuhr")
 }
-/// Seconds of the rules as time on the village clock.
+/// Seconds of the rules as time on the village clock, by daylight in spring and autumn.
 pub fn uhr(sek: f32) -> String {
-    let h = sek * 24. / regeln::TAG;
+    let (auf, ab) = regeln::welt::sonne_am(0.125);
+    let h = sek * (ab - auf) / (regeln::TAG - regeln::welt::NACHT as f32);
     if h < 0.95 { format!("{:.0} Min.", (h * 12.).round() * 5.) } else { format!("{} Std.", komma((h * 2.).round() / 2.)) }
 }
 /// With the comma people write, and none where nothing stands behind it.
@@ -487,6 +488,7 @@ mod proben {
     #[test]
     fn worte_im_text_gelten_noch() {
         assert_eq!(regeln::TAG, 18. * 60., "Ein Tag dauert 18 Minuten");
+        assert_eq!(regeln::welt::NACHT, 2. * 60., "Dunkel sind davon zwei");
         assert_eq!(regeln::JAHRESZEIT, 4, "Vier Jahreszeiten zu je vier Tagen, Markt jeden vierten");
         assert_eq!(Art::Wachturm.plan().haende, 4, "Vier Wachen");
         assert_eq!((Art::Fischer.plan().haende, Art::Karrenschuppen.plan().haende), (2, 2), "Zwei Leute");

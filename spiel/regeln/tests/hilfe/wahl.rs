@@ -28,9 +28,13 @@ pub struct Wahl {
     stand: (usize, usize, u32, usize),
     plaetze: Vec<(Art, bool)>,
 }
+/// Seconds in front of the screen: at night the clock goes faster than those.
+fn echt(w: &Welt) -> f64 {
+    w.takt as f64 * SCHRITT as f64
+}
 impl Wahl {
     pub fn neu(w: &Welt) -> Self {
-        Self { start: w.zeit, ..Self::default() }
+        Self { start: echt(w), ..Self::default() }
     }
     fn platz(&mut self, w: &Welt, art: Art) -> bool {
         let stand = (w.bauten.len(), w.bauten.iter().filter(|b| b.fertig()).count(), w.land.gestalt, w.land.gebiete.iter().filter(|g| g.eigen).count());
@@ -96,9 +100,9 @@ impl Wahl {
         false
     }
     pub fn schau(&mut self, w: &Welt) {
-        let grenze = w.zeit.min(self.start + 7200.);
+        let grenze = echt(w).min(self.start + 7200.);
         if let Some(ab) = self.seit {
-            if grenze - ab > 180.001 && w.zeit < self.start + 7206. {
+            if grenze - ab > 180.001 && echt(w) < self.start + 7206. {
                 if self.luecken.last().is_none_or(|l| l.ab != ab) {
                     self.luecken.push(Luecke { ab, ..Luecke::default() });
                 }
@@ -116,14 +120,14 @@ impl Wahl {
             self.ohne_erkunden.merke(ab, grenze, &self.warum);
         }
         if let Some(ab) = self.ab {
-            if w.zeit - ab > 180. {
+            if echt(w) - ab > 180. {
                 match self.lang.last_mut() {
-                    Some(l) if l.0 == ab => l.1 = w.zeit - ab,
-                    _ => self.lang.push((ab, w.zeit - ab)),
+                    Some(l) if l.0 == ab => l.1 = echt(w) - ab,
+                    _ => self.lang.push((ab, echt(w) - ab)),
                 }
             }
             self.anfang.merke(ab, grenze, &self.warum);
-            self.ganz.merke(ab, w.zeit, &self.warum);
+            self.ganz.merke(ab, echt(w), &self.warum);
         }
         if self.offen(w) {
             self.ab = None;
@@ -131,7 +135,7 @@ impl Wahl {
             return;
         }
         if self.seit.is_none() {
-            self.seit = Some(w.zeit);
+            self.seit = Some(echt(w));
             let baut: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| (b.art, w.lage(b.id))).collect();
             let wartet = if w.offen + 1 == REIHE.len() {
                 "alle Gewerke"
@@ -158,7 +162,7 @@ impl Wahl {
             self.ab = None;
             return;
         }
-        self.ab.get_or_insert(w.zeit);
+        self.ab.get_or_insert(echt(w));
     }
 }
 impl Luecke {
@@ -171,7 +175,6 @@ impl Luecke {
         if self.dauer == 0. {
             return "durchgehend eine Wahl".into();
         }
-        let minute = (self.ab * 1440. / TAG as f64).round() as u32;
-        format!("{:.1} min ab Tag {} {:02}:{:02}, {}", self.dauer / 60., minute / 1440 + 1, minute / 60 % 24, minute % 60, self.warum)
+        format!("{:.1} min ab Minute {:.1}, {}", self.dauer / 60., self.ab / 60., self.warum)
     }
 }

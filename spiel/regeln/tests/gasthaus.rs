@@ -21,7 +21,8 @@ fn auf(w: &mut Welt, tag: u32, stunde: f64) {
     w.zeit = (tag as f64 + stunde / 24.) * TAG as f64;
 }
 fn bis(w: &mut Welt, stunden: f32, mut fertig: impl FnMut(&Welt) -> bool) -> bool {
-    for _ in 0..(stunden / 24. * TAG * 10.) as usize {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    while w.zeit < ende {
         w.schritt();
         if fertig(w) {
             return true;
