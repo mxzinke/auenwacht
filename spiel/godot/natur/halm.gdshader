@@ -44,7 +44,7 @@ void vertex(){
     else {
         float h=VERTEX.y-fuss.y;
         VERTEX=mix(fuss,VERTEX,clamp(k*1.6,0.,1.));
-        VERTEX.y=fuss.y+h*k;
+        VERTEX.y=fuss.y+h*k*(1.-.14*nass);
         if (weit<26.) {
             vec3 t=zertreten(fuss.xz,gaenger,gaenger2,.55);
             VERTEX.xz+=t.xy*.22*UV.x;

@@ -145,7 +145,7 @@ void vertex(){
         // Reed stands dry and yellow from the late autumn until the new shoots come.
         if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
         // Bracken turns first of all, and its rust stays until the snow.
-        if (nr==7.) ton=mix(ton,mix(vec3(.300,.150,.030),vec3(.200,.085,.026),smoothstep(.60,.74,jahresgang)),max(smoothstep(.47,.62,jahresgang+.05*wurf),1.-smoothstep(.02,.08,jahresgang)));
+        if (nr==7.) ton=mix(ton,mix(vec3(.225,.112,.024),vec3(.150,.066,.022),smoothstep(.60,.74,jahresgang)),max(smoothstep(.47,.62,jahresgang+.05*wurf),1.-smoothstep(.02,.08,jahresgang)));
         if (nr==15.) ton=mix(vec3(.044,.116,.030),vec3(.170,.120,.030),smoothstep(.50,.66,jahresgang+.05*wurf));
         ton=geschaut(ton,fuss.xz);
     } else ton=vec3(0.);
@@ -171,6 +171,8 @@ void vertex(){
         VERTEX.xz=fuss.xz+(VERTEX.xz-fuss.xz)*mix(.52,1.,min(h,1.));
         VERTEX.y-=.10;
     }
+    // Rain weighs it down.
+    if (art==1 && rose+schilf==0.) VERTEX.y-=.14*nass*h;
     // Snow buries what is low, the reed stands in it.
     if (art!=3) VERTEX.y-=schnee*(schilf>0. ? .04 : .45)*h;
     SONNENWAERTS_WELT
