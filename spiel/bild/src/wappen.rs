@@ -50,13 +50,9 @@ fn gemalt(was: Bild, px: f32) -> Option<Gd<Texture2D>> {
     Some(t)
 }
 /// The arms of whoever owns a territory, 2 is the first lord. Nobody and we ourselves have none here.
-pub fn von(welt: &regeln::Welt, besitzer: regeln::orte::Besitzer) -> Option<Wappen> {
+pub fn des_besitzers(welt: &regeln::Welt, besitzer: regeln::orte::Besitzer) -> Option<Wappen> {
     let nr = besitzer.checked_sub(2)?;
-    Some(welt.herrschaft(nr).map_or(vorgabe(nr), |h| gezeichnet(&h.wappen)))
-}
-/// The rules say what is on the shield, the painter wants it in numbers.
-fn gezeichnet(w: &regeln::herrschaft::wesen::Wappen) -> Wappen {
-    Wappen { figur: w.figur as u8, teilung: w.teilung as u8, tuch: w.tuch }
+    Some(welt.herrschaft(nr).map_or(vorgabe(nr), |h| von(&h.wappen)))
 }
 /// As long as nobody has said what a lord wears.
 fn vorgabe(nr: u8) -> Wappen {
@@ -65,7 +61,7 @@ fn vorgabe(nr: u8) -> Wappen {
 /// The colour of everybody on the map, by the number in `Land::besitzer`: nobody, our blue, then the first cloth of each lord.
 pub fn farben(welt: &regeln::Welt) -> Vec<[u8; 3]> {
     let herren = welt.land.orte.sitze.iter().map(|s| s.besitzer).max().unwrap_or(0);
-    (0..=herren).map(|b| von(welt, b).map_or(BLAU, |w| TUECHER_FARBEN[w.tuch[0] as usize % TUECHER_FARBEN.len()])).collect()
+    (0..=herren).map(|b| des_besitzers(welt, b).map_or(BLAU, |w| TUECHER_FARBEN[w.tuch[0] as usize % TUECHER_FARBEN.len()])).collect()
 }
 /// The shield of a lord, for a place `px` wide.
 pub fn schild(w: Wappen, px: f32) -> Option<Gd<Texture2D>> {

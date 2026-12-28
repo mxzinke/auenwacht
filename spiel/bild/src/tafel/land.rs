@@ -115,7 +115,7 @@ impl Werk {
     pub(super) fn erwerb(&self, welt: &Welt, i: usize) -> Gd<HBoxContainer> {
         let g = &welt.land.gebiete[i];
         let mut z = self.zeile(9);
-        if let Some(w) = crate::wappen::von(welt, welt.land.besitzer(i)).filter(|_| g.kenntnis > Kenntnis::Unbekannt) {
+        if let Some(w) = crate::wappen::des_besitzers(welt, welt.land.besitzer(i)).filter(|_| g.kenntnis > Kenntnis::Unbekannt) {
             z.add_child(&self.bild(crate::wappen::schild(w, 44.), 44., ""));
             if let Some((wer, gesicht, name)) = landtafel::hausherr(welt, i) {
                 z.add_child(&self.bild(bildnis(wer, gesicht), 44., ""));

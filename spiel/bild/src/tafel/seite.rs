@@ -359,7 +359,7 @@ impl Tafel {
             b.set_clip_contents(true);
             // Whose castle stands where, as far as somebody has seen it.
             for s in welt.land.orte.sitze.iter().filter(|s| welt.land.gebiete[s.gebiet].kenntnis > regeln::orte::Kenntnis::Unbekannt) {
-                let Some(a) = crate::wappen::von(welt, welt.land.besitzer(s.gebiet)) else { continue };
+                let Some(a) = crate::wappen::des_besitzers(welt, welt.land.besitzer(s.gebiet)) else { continue };
                 let mut k = w.bild(crate::wappen::schild(a, 19.), 19., "");
                 k.set_mouse_filter(MouseFilter::IGNORE);
                 b.add_child(&k);

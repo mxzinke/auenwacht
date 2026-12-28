@@ -148,7 +148,7 @@ impl Werk {
         n.belegt.push(Rect2::new(p, gr));
         b.set_position(p.round());
         // The shield hangs over his castle.
-        if let (Some(o), Some(w)) = (burg, wappen::von(welt, herr)) {
+        if let (Some(o), Some(w)) = (burg, wappen::des_besitzers(welt, herr)) {
             let mut s = self.bild(wappen::schild(w, 34.), 34., "");
             s.set_mouse_filter(MouseFilter::IGNORE);
             n.karte.add_child(&s);
@@ -210,7 +210,7 @@ impl Werk {
     fn gebietszettel(&self, welt: &Welt, i: usize) -> Zettel {
         let (w, x) = (self.clone(), &welt.land.gebiete[i]);
         let herr = welt.land.besitzer(i);
-        let arme = wappen::von(welt, herr);
+        let arme = wappen::des_besitzers(welt, herr);
         let sitz = welt.land.orte.sitze.iter().find(|s| s.gebiet == i && herr > SPIELER && x.kenntnis == Kenntnis::Erkundet).map(|s| (s.ueberfluss, s.mangel));
         let stand = match herr {
             SPIELER => "Gehört uns".to_string(),
@@ -280,7 +280,7 @@ impl Werk {
             _ => Haufen::Herr,
         };
         let mut z = self.zeile(7);
-        if let Some(a) = wappen::von(welt, herr) {
+        if let Some(a) = wappen::des_besitzers(welt, herr) {
             z.add_child(&self.bild(wappen::schild(a, 32.), 32., ""));
         }
         z.add_child(&self.titel(gebietsname(welt, i), 18, true));
