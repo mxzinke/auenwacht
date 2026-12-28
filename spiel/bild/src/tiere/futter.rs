@@ -63,8 +63,10 @@ pub(super) fn nachtlager(welt: &Welt, b: &regeln::Bau, sorte: Sorte, nr: u32) ->
         v.sort_by(|p, q| abstand(p.ort, b.ort).total_cmp(&abstand(q.ort, b.ort)));
         v.into_iter().find_map(eigen)
     };
-    match eigen(b).or_else(nachbar).and_then(|s| vor(&s, if sorte == Sorte::Hund { 0.35 } else { q })) {
+    match (if sorte == Sorte::Katze { None } else { eigen(b).or_else(nachbar) }).and_then(|s| vor(&s, if sorte == Sorte::Hund { 0.35 } else { q })) {
         Some(p) => p,
+        // In at the door, where else. Only the dog lies down beside it.
+        None if schluepft(sorte) => b.tuer(),
         None => b.welt([neben_der_tuer(b) * 1.3 + q, b.art.plan().mass[1] * 0.5 + 0.75]),
     }
 }
@@ -106,6 +108,14 @@ pub(super) fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
             let b = welt.bau(t.heim)?;
             let z = b.art.plan().mass[1] * 0.5;
             (0..10).map(|i| b.welt([((t.nr + i) % 5) as f32 * 0.91 - 1.82, z + 2.35 + (i / 5) as f32])).find(|&p| welt.karte_frei(p) && !im_mauerwerk(welt, p)).and_then(platz)
+        }
+        // Under the snow there is nothing: buds and bark from the nearest tree.
+        Sorte::Reh if !Natur::Weidegras.zeit_im_jahr(welt.uhr()) => {
+            let nah = welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && b.wuchs > 0.3).map(|b| (abstand(b.ort, ort), b.ort));
+            let (l, o) = nah.filter(|x| x.0 < 30.).min_by(|a, b| a.0.total_cmp(&b.0))?;
+            let k = 1.25 / l.max(0.1);
+            let stand = [o[0] + (ort[0] - o[0]) * k, o[1] + (ort[1] - o[1]) * k];
+            welt.karte_frei(stand).then(|| Futter { stand, blick: (o[0] - stand[0]).atan2(o[1] - stand[1]), ding: None })
         }
         Sorte::Reh => (welt.karte_frei(ort) && welt.bauten.iter().all(|b| abstand(b.ort, ort) > 20.)).then(|| platz(ort)).flatten(),
         Sorte::Kraehe => {

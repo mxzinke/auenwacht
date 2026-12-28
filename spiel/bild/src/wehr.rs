@@ -26,8 +26,10 @@ pub fn fuss(welt: &Welt, b: &Bau) -> f32 {
 pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
     let w = b.wehr.as_ref().unwrap();
     let y = fuss(welt, b);
-    let nahe =
-        |p: Ort| welt.bauten.iter().filter(move |x| x.id != b.id && x.art != Art::Eckturm && x.wehr.as_ref().is_some_and(|v| abstand(v.a, p) < 0.25 || abstand(v.b, p) < 0.25));
+    let nahe = |p: Ort| {
+        crate::haeuser::nachbarn::alle(welt)
+            .filter(move |x| x.id != b.id && x.art != Art::Eckturm && x.wehr.as_ref().is_some_and(|v| abstand(v.a, p) < 0.25 || abstand(v.b, p) < 0.25))
+    };
     let zart = match b.art {
         Art::Tor => zimmerei::Art::Tor,
         Art::Eckturm => zimmerei::Art::Eckturm,
@@ -67,7 +69,7 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
     for (k, p) in [w.a, w.b].into_iter().enumerate() {
         aus.grund[k] = welt.land.y(p) - y;
         aus.frei[k] = true;
-        aus.turm[k] = welt.bauten.iter().any(|x| x.art == Art::Eckturm && abstand(x.ort, p) < 0.25);
+        aus.turm[k] = crate::haeuser::nachbarn::alle(welt).any(|x| x.art == Art::Eckturm && abstand(x.ort, p) < 0.25);
         if let Some(x) = nahe(p).next() {
             let v = x.wehr.as_ref().unwrap();
             // Drawn the other way round, its outside is ours all the same.
@@ -125,7 +127,9 @@ fn auslauf(welt: &Welt, b: &Bau, ende: Ort, k: usize) -> Option<Auslauf> {
     if !nass && ![0.9, 1.8, 2.6].iter().any(|&x| welt.land.ist_fels(ort(x))) {
         return None;
     }
-    let frei = |x: &f32| !welt.bauten.iter().any(|h| !h.art.wehr() && h.art != Art::Weg && [-0.6, 0., 0.6].iter().any(|&z| h.drin([ort(*x)[0] + z * s, ort(*x)[1] + z * c], 0.35)));
+    let frei = |x: &f32| {
+        !crate::haeuser::nachbarn::alle(welt).any(|h| !h.art.wehr() && h.art != Art::Weg && [-0.6, 0., 0.6].iter().any(|&z| h.drin([ort(*x)[0] + z * s, ort(*x)[1] + z * c], 0.35)))
+    };
     let weit = (1..=7).map(|i| i as f32 * 0.5).take_while(frei).last().unwrap_or(0.);
     let runden = |x: f32| (x * 20.).round() / 20.;
     Some(Auslauf {
@@ -174,7 +178,7 @@ pub fn stempel(welt: &Welt) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     welt.land.gestalt.hash(&mut h);
-    for b in &welt.bauten {
+    for b in crate::haeuser::nachbarn::alle(welt) {
         if let Some(w) = &b.wehr {
             (b.id, b.stufe, w.steht, w.pforte).hash(&mut h);
             [w.a[0], w.a[1], w.b[0], w.b[1]].map(f32::to_bits).hash(&mut h);

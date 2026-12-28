@@ -1,5 +1,7 @@
 //! The orders of a trace about other lords and troops: they put into the picture what would take long to play for.
 use crate::*;
+use regeln::Ware;
+use regeln::herrschaft::rotte::{Klick, Rottenbefehl, Truppenart};
 use zimmerei::heraldik::{Rottenzeichen, Wappen};
 use zimmerei::{Burgplan, Fremdburg, Gemuet};
 
@@ -13,10 +15,29 @@ impl Spiel {
     /// dorfhaus KIND LANDSCAPE X Z TURN [SEED]. fremddorf PLAN STAGE LANDSCAPE X Z [SEED] [LORD]: such a castle with its village around.
     /// trachten LIST X Z TURN [WORD …]: lines people up in these clothes, facing TURN. LIST is mann3,frau:wirt,mann2:schmied: whose face, and
     /// after the colon the dress from bewegung/tracht.py. WORD: winter, regen, arm, barhaupt, rang, verband, buendel, kind, or a posture.
+    /// nachbar [NR] [WALL] [SHARE]: where the real lords live and what they are drawn with; WALL 0 to 3 for the castle of NR, SHARE 0 to 1 for his last home.
+    /// rotte KIND NUMBER [X Z]: calls one up with its weapons in store, chooses it, sends it there. feind NR: this lord is at war with us for four days.
+    /// gunst NR DEED [MASS]: we did this to that lord today, by the name of the deed in the rules (handel, geschenk, brand …).
     pub(crate) fn heerbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let zahl = |i: usize| z(i).max(0.) as u8;
-        if !matches!(l[0].as_str(), "wappen" | "mast" | "rottenfahne" | "roecke" | "trachten" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf") {
+        if !matches!(
+            l[0].as_str(),
+            "wappen"
+                | "mast"
+                | "rottenfahne"
+                | "roecke"
+                | "trachten"
+                | "musterbogen"
+                | "ablegen"
+                | "fremdburg"
+                | "dorfhaus"
+                | "fremddorf"
+                | "nachbar"
+                | "rotte"
+                | "feind"
+                | "gunst"
+        ) {
             return false;
         }
         let ort = [z(2), z(3)];
@@ -89,6 +110,71 @@ impl Spiel {
                     stelle(&k);
                 }
                 godot_print!("SPUR {was}: {} Flächen nah, {} fern", flaechen[0], flaechen[1]);
+            }
+            // One of ours with its weapons in store, chosen and perhaps on its way.
+            "rotte" => {
+                let art = match l.get(1).map_or("", |w| w) {
+                    "bogen" => Truppenart::Bogen,
+                    "landsturm" => Truppenart::Landsturm,
+                    _ => Truppenart::Spiess,
+                };
+                let n = zahl(2).clamp(4, 10);
+                if art != Truppenart::Landsturm {
+                    self.welt.bauten[0].lager[Ware::Waffen] += n as u16;
+                }
+                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: n }));
+                let id = self.welt.unsere_rotten().map(|r| r.id).max();
+                if let (Ok(()), Some(id)) = (&geht, id) {
+                    (self.modus, self.wahl) = (Modus::Heer, Wahl::Nichts);
+                    self.fuehrung.wahl.push(id);
+                    if l.len() > 4 {
+                        let o = Klick::Boden([z(3), z(4)]);
+                        godot_print!("SPUR Ziel {:?}", self.welt.befehl(Befehl::Rotte(Rottenbefehl::Ziel(id, o))));
+                    }
+                }
+                let mitte = id.and_then(|i| self.welt.rotte(i)).map(|r| r.sammelplatz);
+                godot_print!("SPUR Rotte {geht:?} {id:?}, Sammelplatz {mitte:.0?}, {} Leute frei", self.welt.aufgebot().len());
+            }
+            // From now on this lord is at war with us.
+            "feind" => {
+                let bis = self.welt.zeit + 4. * regeln::TAG as f64;
+                self.welt.herrschaften.liste.iter_mut().filter(|h| h.nr == zahl(1)).for_each(|h| h.offen_bis = bis);
+                let alle: Vec<u32> = self.welt.unsere_rotten().map(|r| r.id).collect();
+                godot_print!("SPUR Feind {}, Aussicht mit allen {:.2}", zahl(1), self.welt.aussicht_gegen(&alle, zahl(1)));
+            }
+            "gunst" => {
+                use regeln::herrschaft::{Seite, gedaechtnis::Tat};
+                let tag = self.welt.tag();
+                let tat = Tat::ALLE.into_iter().find(|t| format!("{t:?}").eq_ignore_ascii_case(l.get(2).map_or("", |w| w)));
+                if let (Some(t), Some(h)) = (tat, self.welt.herrschaften.liste.iter_mut().find(|h| h.nr == zahl(1))) {
+                    h.gedaechtnis.merke(Seite::Wir, t, if l.len() > 3 { z(3) } else { 1. }, tag, h.wesen.gedaechtnis);
+                }
+                godot_print!("SPUR Gunst {}: {:.1}, {:?}", zahl(1), self.welt.gunst_von(zahl(1), Seite::Wir), self.welt.gunst_grund(zahl(1), Seite::Wir));
+            }
+            "nachbar" => {
+                let liste = &mut self.welt.herrschaften.liste;
+                if let Some(h) = l.get(1).and_then(|n| n.parse::<usize>().ok()).and_then(|n| liste.get_mut(n)) {
+                    h.buch.mauer = l.get(2).and_then(|n| n.parse().ok()).unwrap_or(h.buch.mauer).min(3);
+                    if let (Some(n), Some(b)) = (l.get(3).and_then(|n| n.parse().ok()), h.dorf.bauten.iter_mut().rfind(|b| b.art == Art::Wohnhaus)) {
+                        b.fortschritt = n;
+                    }
+                }
+                for h in &self.welt.herrschaften.liste {
+                    let o = h.platz.ort;
+                    let plan = h.dorf.bauten.first().map(|b| haeuser::nachbarn::burg_von(&self.welt, h, b).plan);
+                    let (dreh, bauten) = (h.platz.dreh.to_degrees() + 25., h.dorf.bauten.len());
+                    godot_print!(
+                        "SPUR Nachbar {} {}: {:?} in {:?}, Mauer {}, {bauten} Bauten; sicht {:.0} {:.0} {dreh:.0} 75 .5",
+                        h.nr,
+                        h.name,
+                        plan,
+                        h.platz.strich,
+                        h.buch.mauer,
+                        o[0],
+                        o[1]
+                    );
+                }
+                godot_print!("SPUR {}", t.haeuser.doerfer_zaehlen());
             }
             "roecke" => {
                 t.leute.probe_rock = l.get(1).and_then(|w| w.parse().ok());

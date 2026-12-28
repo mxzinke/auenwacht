@@ -430,7 +430,7 @@ impl Leute {
             wer: m.wer,
             kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 },
             herr: welt.herr_von(m),
-            rock: self.probe_rock,
+            rock: self.probe_rock.or(if let Rolle::Nachbar(h) = m.rolle { welt.herrschaft(h).map(|h| h.wappen.tuch[0]) } else { None }),
             kleid,
             regen: regen && !winter,
             winter: winter && !hemd,

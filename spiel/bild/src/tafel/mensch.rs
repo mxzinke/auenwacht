@@ -231,6 +231,14 @@ impl Werk {
             Some(z) => t.add_child(&z),
             None => t.add_child(&self.satz(&texte::denkt(welt, m, s.regen), 17, 290.)),
         }
+        if let Rolle::Nachbar(nr) = m.rolle
+            && let Some(h) = welt.herrschaft(nr)
+            && let Some(b) = h.dorf.bauten.first()
+        {
+            let mut z = self.zeile(8);
+            z.add_child(&self.knopf(wappen::schild(wappen::von(&h.wappen), 56.), 56., false, &format!("Mehr über {}", h.name), Wunsch::Wahl(Wahl::Nachbar(b.id))));
+            t.add_child(&z);
+        }
         if let Some(h) = heim {
             let mut z = self.zeile(8);
             if let Some(b) = h.haus {

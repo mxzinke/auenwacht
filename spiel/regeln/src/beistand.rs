@@ -1,7 +1,7 @@
 //! Who comes when a house cannot help itself: neighbours with wood and soup, two brothers for the dead, an aunt for children left alone.
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Haushalt, Was};
-use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
+use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -212,7 +212,7 @@ impl Welt {
     }
     /// The monastery has still something to give this winter.
     fn kloster_gibt(&self) -> bool {
-        self.geschichte.gaben == 0 || self.tag() + 1 >= self.geschichte.gaben + 3 * JAHRESZEIT
+        self.geschichte.gaben == 0 || self.tag() + 1 >= self.geschichte.gaben + crate::kalender::JAHR / 2
     }
     /// Everybody lies in bed and in one house it is getting serious: somebody has to be sent for.
     fn elend(&self) -> bool {

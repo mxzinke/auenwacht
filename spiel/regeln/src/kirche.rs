@@ -101,7 +101,7 @@ const ABBAU: f32 = 420.;
 /// The rate for the first stone; the master comes for it.
 pub const GRUNDSTEIN: i32 = 100;
 /// The day of the year on which an imperial town keeps its feast: the last of summer.
-pub const REICHSTAG: u32 = 7;
+pub const REICHSTAG: u32 = crate::kalender::am(8, 24);
 
 /// What the master wants for the next part, and what there is to choose.
 pub fn raten(teil: Option<Abschnitt>, stufe: u8) -> Vec<(Wahl, i32)> {
@@ -576,7 +576,7 @@ impl Welt {
     }
     /// Once a year an imperial town celebrates that it is one.
     pub fn reichstag(&self) -> bool {
-        self.rang >= Rang::Reichsstadt && self.tag() % 16 == REICHSTAG
+        self.rang >= Rang::Reichsstadt && self.im_jahr() == REICHSTAG
     }
     /// What the master and the pilgrims do.
     pub(crate) fn kirchengast_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {

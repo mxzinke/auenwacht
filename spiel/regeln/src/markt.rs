@@ -1,6 +1,7 @@
 //! A market every day, with our own stalls. Strangers with wagons come as the seed of the valley has it.
 use crate::bauen::{Art::*, Nein};
-use crate::festzeit::{Festzeit, JAHR, festzeit, jahrmarkt_am};
+use crate::festzeit::{Festzeit, festzeit, jahrmarkt_am};
+use crate::kalender::{self, JAHR, RUNDE};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Was};
 use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
@@ -140,7 +141,7 @@ pub fn je_taler(w: Ware, jahrmarkt: bool) -> i32 {
     (UMSATZ[jahrmarkt as usize] / w.wert()).max(JE_TALER[jahrmarkt as usize])
 }
 /// Within so many days everybody can count on somebody with iron and salt. It has nothing to do with the calendar.
-pub const SPANNE: u32 = 4;
+pub const SPANNE: u32 = RUNDE;
 /// Dealers a day: before and after there is a right to a market.
 pub const HAENDLER_JE_TAG: [f32; 2] = [0.5, 0.75];
 /// How many of them that makes in such a span.
@@ -385,7 +386,7 @@ impl Welt {
         };
         let mut wer: Vec<Gast> = (spanne * n..(spanne + 1) * n).map(reihe).collect();
         // In winter corn is what he does best business with.
-        if tag % JAHR / crate::JAHRESZEIT == 3
+        if kalender::jahreszeit(tag) == 3
             && !wer.contains(&Kornhaendler)
             && let Some(g) = wer.iter_mut().find(|g| **g == Tuchhaendlerin)
         {
@@ -426,8 +427,8 @@ impl Welt {
         }
         // Every village has its market before Christmas, once last night's feast is cleared away.
         let advent = festzeit(self.tag()) == Festzeit::Weihnacht && (8..=11).contains(&h) && self.dorf().count() >= 16;
-        if advent && self.feier.is_none() && !self.alarm() && self.weihnacht < self.tag() / JAHR + 1 {
-            self.weihnacht = self.tag() / JAHR + 1;
+        if advent && self.feier.is_none() && !self.alarm() && self.weihnacht < self.jahr() + 1 {
+            self.weihnacht = self.jahr() + 1;
             self.feste_feiern(crate::fest::Anlass::Markt);
         } else if h == 10 && self.jahrmarkt() && self.haendler.len() > 1 {
             self.feste_feiern(crate::fest::Anlass::Markt);
@@ -927,7 +928,7 @@ impl Welt {
     }
     fn knapp_im_winter(&self) -> bool {
         let essen: u32 = Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum::<u32>() + self.bestand(Korn);
-        self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(self.tag() / JAHR) && essen < 4 * self.haushalte.len() as u32
+        self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(self.jahr()) && essen < 4 * self.haushalte.len() as u32
     }
     /// Cabbage, which goes straight into the pot: what he lends now, and what he wants back.
     pub fn leihe(&self, h: &Haendler) -> (u16, u16) {
@@ -943,7 +944,7 @@ impl Welt {
         self.haendler[i].wagen[Kohl] -= n;
         self.abladen(i, Kohl, n);
         (self.schuld, self.schuldware) = (schuld, Kohl);
-        self.geliehen = Some(self.tag() / JAHR);
+        self.geliehen = Some(self.jahr());
         true
     }
     pub(crate) fn kaufe(&mut self, id: u32, w: Ware, menge: u16) -> Result<(), Nein> {

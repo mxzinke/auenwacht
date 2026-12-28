@@ -1,10 +1,10 @@
 //! Every third winter or so is a hard one, never the first. Who can read the signs of autumn has the wood for it.
+use crate::kalender::{self, HERBST, WINTER};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{JAHRESZEIT, Ort, TAG, Welt, abstand};
+use crate::{Ort, TAG, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
-const JAHR: u32 = 4 * JAHRESZEIT;
 /// How much more the ovens want in the middle of such a winter, and how much harder it freezes.
 pub const OFEN: f32 = 1.4;
 const FROST: f32 = 1.9;
@@ -59,17 +59,18 @@ impl Welt {
     }
     /// The ice of a moment, now or soon.
     pub fn eis_um(&self, zeit: f64) -> crate::wetter::Eis {
-        let jahr = zeit / (JAHR as f64 * TAG as f64);
-        let winter = jahr.floor() as u32 + (jahr.fract() > 0.5) as u32;
+        let winter = kalender::jahr((zeit / TAG as f64) as u32) + (kalender::gang(zeit) > 0.5) as u32;
         self.himmel().eis(zeit, if winter > 0 && self.winter.streng == winter { FROST } else { 1. })
     }
     /// How far each skein of geese has come across the valley, 0 to 1, and where it flies to. Early in a hard year.
     pub fn gaensezug(&self) -> impl Iterator<Item = (u32, f32, f32)> + '_ {
-        let (t, h) = (self.tag() % JAHR, self.stunde());
+        let (t, h) = (self.im_jahr(), self.stunde());
+        const SPAETER: u32 = HERBST + 1;
+        const MARTINI: u32 = kalender::am(11, 11);
         let ab = match t {
             _ if self.rang < Rang::Marktflecken => None,
-            8 | 9 if self.strenger_winter() => Some(if h < 12. { 7.2 } else { 16.4 }),
-            11 if !self.strenger_winter() => Some(15.5),
+            HERBST..=SPAETER if self.strenger_winter() => Some(if h < 12. { 7.2 } else { 16.4 }),
+            MARTINI if !self.strenger_winter() => Some(15.5),
             _ => None,
         };
         let hin = 0.6 + (self.saat % 7) as f32 * 0.09;
@@ -77,7 +78,7 @@ impl Welt {
     }
     /// Once an hour.
     pub(crate) fn winter_stunde(&mut self, h: u32) {
-        let (t, jahr) = (self.tag() % JAHR, self.jahr());
+        let (t, jahr) = (self.im_jahr(), self.jahr());
         if self.rang < Rang::Marktflecken {
             return;
         }
@@ -85,15 +86,15 @@ impl Welt {
             self.winter.markt = self.tag() + 1;
         }
         // Whoever has only just got market rights, or begun to pay his guards, has enough on his mind.
-        if t == 2 * JAHRESZEIT && h == 0 && faellig(self.saat, jahr) && self.tag() + 1 >= self.winter.markt.max(self.kasse.ab) + JAHRESZEIT {
+        if t == HERBST && h == 0 && faellig(self.saat, jahr) && self.tag() + 1 >= self.winter.markt.max(self.kasse.ab) + kalender::RUNDE {
             self.winter.streng = jahr + 1;
         }
-        if t == 2 * JAHRESZEIT && h == 8 && self.strenger_winter() {
+        if t == HERBST && h == 8 && self.strenger_winter() {
             let ort = self.bauten[0].ort;
             self.melde(Was::Gaense, ort);
         }
         if h == 3 {
-            self.winter.faehrte = if self.strenger_winter() && t > 3 * JAHRESZEIT { self.faehrte() } else { vec![] };
+            self.winter.faehrte = if self.strenger_winter() && t > WINTER { self.faehrte() } else { vec![] };
             if !self.winter.faehrte.is_empty() && self.winter.gehoert != jahr + 1 {
                 self.winter.gehoert = jahr + 1;
                 let ort = self.winter.faehrte[self.winter.faehrte.len() / 2];

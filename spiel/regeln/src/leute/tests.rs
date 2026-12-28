@@ -440,11 +440,11 @@ fn am_stand_nur_kaufen_was_da_ist() {
     w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true, ab: 0. });
     w.leute.clear();
     let mut p = Plan::new();
-    // Just to look one comes from this far on market day only.
+    // Just to look one comes from this far when strangers are at the market only.
     assert!(!w.marktgang(&m, &mut p));
-    let jetzt = std::mem::replace(&mut w.zeit, 3.4 * crate::TAG as f64);
+    w.anreise.push((crate::markt::Gast::Kraemer, f64::MAX));
     assert!(w.marktgang(&m, &mut p));
-    w.zeit = jetzt;
+    w.anreise.clear();
     assert!(p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Reden, ..))));
     assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
     w.bau_mut(id).unwrap().lager[Brot] = 1;

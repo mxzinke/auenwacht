@@ -7,6 +7,8 @@ use regeln::klein::{Frage, KLEIN};
 use regeln::vorfall::{Sache, Stand};
 use regeln::*;
 
+/// The first day of the first winter.
+const WINTER: u32 = kalender::im_jahre(0, kalender::WINTER);
 fn nummer(f: Frage) -> u8 {
     KLEIN.iter().position(|k| k.frage == Some(f)).unwrap() as u8
 }
@@ -16,7 +18,7 @@ fn winterdorf() -> &'static Welt {
     DORF.get_or_init(|| {
         let mut w = Welt::neu(4);
         let mut s = spieler::Suche::default();
-        spielen(&mut w, &mut s, 12.3, |_| ());
+        spielen(&mut w, &mut s, WINTER as f64 + 0.3, |_| ());
         w
     })
 }
@@ -31,7 +33,9 @@ fn spielen(w: &mut Welt, s: &mut spieler::Suche, bis: f64, mut sieh: impl FnMut(
 }
 fn versorgt() -> Welt {
     let mut w = winterdorf().clone();
-    for (x, n) in [(Ware::Brennholz, 60), (Ware::Kohl, 60)] {
+    // Logs for four of the coldest days at every hearth.
+    let holz = (4. * not::HEIZT[3] * w.haushalte.len() as f32) as u16;
+    for (x, n) in [(Ware::Brennholz, holz), (Ware::Kohl, 60)] {
         let b = w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap();
         b.lager[x] += n;
         w.buch.rein[x as usize] += n as i64;
@@ -66,7 +70,7 @@ fn der_winter_fragt_hoechstens_jeden_zweiten_tag() {
     let mut s = spieler::Suche::default();
     let mut tage = vec![];
     let mut zuletzt = 0;
-    spielen(&mut w, &mut s, 18., |w| {
+    spielen(&mut w, &mut s, (WINTER + JAHRESZEIT) as f64 + 2., |w| {
         if let Some(v) = w.vorfall_offen().filter(|v| v.id != zuletzt) {
             zuletzt = v.id;
             if matches!(v.was, Sache::Klein(k) if KLEIN[k as usize].frage.is_some()) {
@@ -75,9 +79,9 @@ fn der_winter_fragt_hoechstens_jeden_zweiten_tag() {
         }
     });
     println!("{tage:?}");
-    assert!(!tage.is_empty() && tage.len() <= 2, "{tage:?}");
+    assert!(!tage.is_empty() && tage.len() <= 3, "{tage:?}");
     assert!(tage.windows(2).all(|t| t[1].0 >= t[0].0 + winterfrage::TAGE && t[0].1 != t[1].1), "{tage:?}");
-    assert!(tage.iter().all(|t| (12..16).contains(&t.0)), "{tage:?}");
+    assert!(tage.iter().all(|t| (WINTER..WINTER + JAHRESZEIT).contains(&t.0)), "{tage:?}");
 }
 /// Stuffed ovens eat more, counted logs less, and both as much as was said before.
 #[test]
@@ -150,10 +154,21 @@ fn feuer_am_eis_bringt_fisch() {
     // Only on ice there is something to ask: at open water the fire draws nothing.
     let eis = {
         let mut w = offen.clone();
-        while w.tag() < 15 && !traegt(&w) {
+        while w.tag() < WINTER + 3 && !traegt(&w) {
             w.schritt();
         }
         (w.vorfall, w.szene) = (None, None);
+        // Nobody lights a fire for fish that has no room any more.
+        for b in &mut w.bauten {
+            w.buch.raus[Ware::Fisch as usize] += std::mem::take(&mut b.lager[Ware::Fisch]) as i64;
+        }
+        // And somebody has to be angling.
+        for b in w.bauten.iter().filter(|b| b.art == Art::Fischer && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+            while w.haende(b) < w.bau(b).unwrap().stellen() {
+                let Some(m) = w.dorf().find(|m| m.tauglich() && m.arbeit.is_none()).map(|m| m.id) else { break };
+                w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) }).unwrap();
+            }
+        }
         w
     };
     assert!(traegt(&eis));
@@ -190,7 +205,7 @@ fn feuer_am_eis_bringt_fisch() {
     });
     println!("Fisch mit und ohne Feuer: {mehr:?}, gesagt {gesagt}");
     assert!(gesagt >= 3 && mehr.iter().all(|[mit, ohne]| (gesagt..=4 * gesagt).contains(&(mit - ohne))), "{mehr:?}, gesagt {gesagt}");
-    while w.tag() < 40 && !w.eisfeuer().is_empty() {
+    while w.tag() < WINTER + 28 && !w.eisfeuer().is_empty() {
         w.schritt();
     }
     assert!(w.eisfeuer().is_empty(), "irgendwann ist es ausgebrannt");

@@ -610,7 +610,14 @@ impl Bau {
     }
     /// How many can work at it without standing in each other's way.
     pub(crate) fn bauplaetze(&self) -> usize {
-        if self.art == Weg { 2 } else { 4 }
+        // Six at a house, four at a shed.
+        if self.art == Weg {
+            2
+        } else if self.mass().iter().product::<f32>() < 40. {
+            4
+        } else {
+            6
+        }
     }
     /// Where the last stone was laid.
     pub fn front(&self) -> (Ort, f32) {
@@ -1225,6 +1232,8 @@ fn niemand_geht_durch_das_gelaender() {
         .find(|(p, _)| w.land.im_bach(*p) && w.land.gebiete[w.land.gebiet(*p)].eigen)
         .expect("kein Bach");
     let ort = |s: f32, q: f32| [p[0] + s * r.cos() + q * r.sin(), p[1] - s * r.sin() + q * r.cos()];
+    // A road is only laid once the trees in front of the bridge are gone.
+    w.land.baeume.retain(|b| abstand(b.ort, p) > 11.);
     for decke in [Decke::Kies, Decke::Pflaster] {
         w.land.strasse_legen(&gleichmaessig(&[ort(-8., 0.), ort(8., 0.)], 1.), decke);
         w.bruecken_neu();

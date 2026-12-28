@@ -6,23 +6,25 @@ use serde::Deserialize;
 use std::collections::HashSet;
 
 /// What this game writes. Counts up when an older game would misread a save.
-pub(super) const FASSUNG: u8 = 3;
-/// The small valleys are written as before, older games can still read them.
-pub(super) const FASSUNG_TAL: u8 = 2;
+pub(super) const FASSUNG: u8 = crate::kalender::FASSUNG;
 /// The widest land has 1024 metres a side, and nothing gets far beyond its rim.
 const WEIT: f32 = 2000.;
 
+#[derive(Deserialize)]
+struct Kopf {
+    #[serde(default)]
+    fassung: u32,
+}
 /// A save from a game newer than this one. It may hold things nobody here knows, so only its number is read.
 pub(super) fn neuer(text: &str) -> Result<(), String> {
-    #[derive(Deserialize)]
-    struct Kopf {
-        #[serde(default)]
-        fassung: u32,
-    }
     match serde_json::from_str::<Kopf>(text) {
         Ok(k) if k.fassung > FASSUNG as u32 => Err(format!("Der Stand ist aus einer neueren Fassung des Spiels ({} statt {FASSUNG})", k.fassung)),
         _ => Ok(()),
     }
+}
+/// Its year still has sixteen days.
+pub(super) fn vor_dem_kalender(text: &str) -> bool {
+    serde_json::from_str::<Kopf>(text).is_ok_and(|k| k.fassung < crate::kalender::FASSUNG as u32)
 }
 fn da(p: Ort) -> bool {
     p.iter().all(|x| x.abs() < WEIT)

@@ -764,7 +764,7 @@ mod tests {
     fn wetter_bleibt_im_bereich() {
         for i in 0..9600 {
             let t = i as f64 / 10.;
-            let jahr = (t / (24. * regeln::JAHRESZEIT as f64 * 4.)).fract() as f32;
+            let jahr = regeln::kalender::gang(t / 24. * regeln::TAG as f64);
             let (w, f) = wetter(H, t, jahr, 0.07, true);
             assert_eq!(wetter(H, t, jahr, 0.07, true), (w, f));
             for x in [w.nebel, w.schnee, w.nass, w.regen, w.regen + f] {

@@ -230,7 +230,8 @@ fn die_burg_waechst() {
 fn korn_auf_pump() {
     let mut w = Welt::neu(5);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
-    w.zeit = (14. * TAG + 0.25 * TAG) as f64;
+    let winter = kalender::im_jahre(0, kalender::WINTER);
+    w.zeit = (winter as f32 + 2.25) as f64 * TAG as f64;
     while !w.haendler.iter().any(|h| w.leiht(h)) {
         // Hungry enough to ask.
         for b in &mut w.bauten {
@@ -240,7 +241,7 @@ fn korn_auf_pump() {
             }
         }
         w.schritt();
-        assert!(w.tag() < 16, "the corn dealer did not come");
+        assert!(w.tag() < winter + 4, "the corn dealer did not come");
     }
     let id = w.haendler.iter().find(|h| w.leiht(h)).unwrap().id;
     assert!(w.befehl(Befehl::Leihen(id)).is_ok());
@@ -253,8 +254,9 @@ fn korn_auf_pump() {
     w.bauten[0].lager[Ware::Brennholz] += 60;
     w.buch.rein[Ware::Kohl as usize] += 60;
     w.buch.rein[Ware::Brennholz as usize] += 60;
-    w.zeit = (27. * TAG + 0.28 * TAG) as f64;
-    while w.tag() < 28 && w.schuld > 0 {
+    let jahrmarkt = kalender::im_jahre(1, kalender::JAHRMARKT);
+    w.zeit = (jahrmarkt as f64 + 0.28) * TAG as f64;
+    while w.tag() == jahrmarkt && w.schuld > 0 {
         w.schritt();
     }
     assert_eq!(w.schuld, 0, "he did not get his cabbage back");
@@ -268,7 +270,8 @@ fn handel_geht_durch_haende() {
     (w.ohne_vorfaelle, w.steuer.von_hand) = (true, true);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     // The annual fair: the salt carter is there for certain.
-    w.zeit = (11. * TAG + 0.1 * TAG) as f64;
+    let jahrmarkt = kalender::im_jahre(0, kalender::JAHRMARKT);
+    w.zeit = (jahrmarkt as f64 + 0.1) * TAG as f64;
     w.bestellt[Ware::Eisen as usize] = 5;
     w.taler = 0;
     while !w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Salzfuhrmann) {
@@ -295,7 +298,7 @@ fn handel_geht_durch_haende() {
     // The village's part of a sale. What the dealers pay for their place goes elsewhere.
     let geld = |w: &Welt| w.steuer.kasten;
     let (mut getragen, mut alt, start) = (false, geld(&w), geld(&w));
-    while w.stunde() < 16.5 && w.tag() == 11 {
+    while w.stunde() < 16.5 && w.tag() == jahrmarkt {
         w.schritt();
         getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && w.haendler.iter().any(|h| abstand(m.ort, h.platz) < 3.));
         assert!(geld(&w) == alt || getragen, "paid before anybody came");
@@ -557,7 +560,8 @@ fn leerer_winter(k: usize) -> bool {
     // Only the baskets count here, not what the purses would buy.
     w.steuer.von_hand = true;
     (0..k).for_each(|_| w.schritt());
-    w.zeit = 12. * TAG as f64;
+    let winter = kalender::im_jahre(0, kalender::WINTER);
+    w.zeit = winter as f64 * TAG as f64;
     let mut betriebe = vec![];
     for (art, ort) in [(Art::Fischer, [29., 13.]), (Art::Fischer, [27., 22.]), (Art::Holzfaeller, [-22., 12.]), (Art::Holzfaeller, [-30., 8.])] {
         let id = w.stelle_hin(art, ort, 0.);
@@ -580,7 +584,7 @@ fn leerer_winter(k: usize) -> bool {
     let mut vor_dem_tod = 0;
     let anfangs = w.dorf().count();
     for dorf in [&mut w, &mut hilfe] {
-        while dorf.tag() < 17 {
+        while dorf.tag() < winter + 5 {
             schritte(dorf, 20., false);
             dorf.bilanz().unwrap();
             if dorf.geschichte.tote == 0 {
@@ -736,10 +740,10 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     use welt::Was;
     use wunsch::Rang;
     let von: u64 = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
-    // Two days before winter. The bread is due then, and in nine of ten valleys half an hour before.
+    // In the middle of September. The bread is due then, and in nine of ten valleys half an hour before.
     const ENDE: f64 = 205.;
     // A village whose bread is late or whose fields are thin is watched until the winter is over: nobody may starve or move away for it.
-    const FRUEHLING: f64 = 16. * TAG as f64 / 60.;
+    const FRUEHLING: f64 = kalender::im_jahre(1, 0) as f64 * TAG as f64 / 60.;
     let tal = |saat: u64| {
         let mut w = Welt::neu(saat);
         let start = w.zeit;
@@ -774,7 +778,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         assert!(w.feier.as_ref().is_some_and(|f| f.laeuft && w.fest > 0. || f.ab < w.zeit + 1.), "Saat {saat}: {:?}", w.feier);
                     }
                     Was::Rang(Rang::Dorf) => dorf = dorf.or(Some(minute)),
-                    Was::Ernte(Ware::Korn, _) if w.tag() == 8 => {
+                    Was::Ernte(Ware::Korn, _) if w.im_jahr() == kalender::ERNTE => {
                         ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
                     }
                     _ => {}

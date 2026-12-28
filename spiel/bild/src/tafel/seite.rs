@@ -73,6 +73,7 @@ impl Tafel {
             }),
             Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),
             Wahl::Gebiet(i) => stempel(|h| (4, i, landstempel(welt)).hash(h)),
+            Wahl::Nachbar(id) => stempel(|h| nachbartafel::nachbarstempel(welt, id, h)),
             _ => 1,
         };
         let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}", s.wahl));
@@ -84,7 +85,8 @@ impl Tafel {
                 Wahl::Bau(id) => (texte::bauname(welt.bau(id)?).into(), w.bautafel(welt, id, s)?.upcast()),
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
                 Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
-                Wahl::Gebiet(i) => (welt.land.gebiete[i].name.clone(), w.gebietstafel(welt, i).upcast()),
+                Wahl::Gebiet(i) => (landtafel::gebietsname(welt, i).into(), w.gebietstafel(welt, i).upcast()),
+                Wahl::Nachbar(id) => (welt.herrschaft(welt.fremder_bau(id)?.0)?.name.clone(), w.nachbartafel(welt, id)?.upcast()),
                 _ => return None,
             };
             let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));
@@ -176,6 +178,7 @@ impl Tafel {
                 (Modus::Zug, _) => (baubild(Art::Mauer), Art::Mauer.name().to_string()),
                 (Modus::Abriss, _) => (bild("knopf", "abriss"), "Abreißen".into()),
                 (Modus::Wache | Modus::Posten(_), _) => (bild("knopf", "wache"), "Wache".into()),
+                (Modus::Heer, _) => (crate::wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, 46.), "Rotten".into()),
                 (Modus::Versetzen(id), _) | (Modus::Schau, Wahl::Mensch(id)) => mensch(id)?,
                 (Modus::Revier(id), _) | (Modus::Schau, Wahl::Bau(id)) => bau(id)?,
                 _ => (bild("knopf", "karte"), String::new()),
@@ -354,6 +357,15 @@ impl Tafel {
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
             b.set_mouse_filter(MouseFilter::STOP);
             b.set_clip_contents(true);
+            // Whose castle stands where, as far as somebody has seen it.
+            for s in welt.land.orte.sitze.iter().filter(|s| welt.land.gebiete[s.gebiet].kenntnis > regeln::orte::Kenntnis::Unbekannt) {
+                let Some(a) = crate::wappen::des_besitzers(welt, welt.land.besitzer(s.gebiet)) else { continue };
+                let mut k = w.bild(crate::wappen::schild(a, 19.), 19., "");
+                k.set_mouse_filter(MouseFilter::IGNORE);
+                b.add_child(&k);
+                k.set_size(Vector2::splat(19.));
+                k.set_position((Vector2::from_array(gegend.auf_der_karte(s.burg.ort)) * KARTE - Vector2::splat(9.5)).round());
+            }
             let mut p = Panel::new_alloc();
             let mut k = StyleBoxFlat::new_gd();
             k.set_draw_center(false);

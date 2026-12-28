@@ -13,7 +13,7 @@ fn winter(saat: u64, hacker: Option<(usize, bool)>) -> (Option<f32>, usize, usiz
     let mut s = spieler::Suche::default();
     s.hacker = hacker;
     let (mut warnung, mut frost, mut stunden, mut tot, mut weg, mut h, mut gelesen) = (None, 0, 0, 0, 0, 99, 0);
-    while w.tag() < 17 {
+    while w.jahr() < 1 || w.im_jahr() < 1 {
         w.schritt();
         if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);

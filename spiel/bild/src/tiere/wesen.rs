@@ -31,28 +31,49 @@ impl Tiere {
             return;
         }
         t.schreck = (t.schreck - dt).max(0.);
-        if t.hoch != 0. && t.clip != "fliegen" {
-            t.hoch *= 1. - (dt / t.sinkt.max(dt)).min(1.);
+        (t.bang, t.taub) = ((t.bang - dt).max(0.), (t.taub - dt).max(0.));
+        if t.hoch != t.ast && t.clip != "fliegen" {
+            t.hoch += (t.ast - t.hoch) * (dt / t.sinkt.max(dt)).min(1.);
             t.sinkt -= dt;
+        }
+        if !t.anreise.is_empty() && t.ziel.is_none() {
+            t.ziel = t.anreise.pop();
         }
         let heim = welt.bau(t.heim);
         let mauern = &*self.mauern.clone();
-        // Shyness first: each kind keeps its distance.
+        // What burns, fights or makes a noise comes before everything else.
+        let gefahr = was_schreckt(&self.gefahren, t.sorte, t.ort, t.taub > 0.).filter(|_| !schur);
+        // Whoever is in hears nothing of it, unless it is the own roof.
+        let drin = nacht && schluepft(t.sorte) && t.ziel.is_none() && t.noch > 100.;
+        if drin && gefahr.is_some_and(|g| g.was == Schreck::Feuer && abstand(g.ort, t.ort) < 9.) {
+            t.noch = 0.;
+        }
+        let gefahr = gefahr.filter(|_| t.noch <= 100.);
+        if let Some(g) = gefahr
+            && self.antworte(t, welt, g, dt, schlaege)
+        {
+            return;
+        }
+        // Then shyness: each kind keeps its distance.
         let scheu = match t.sorte {
             Sorte::Huhn => 1.15,
             Sorte::Reh => 17.,
+            // Who walks below the tree is no matter.
+            Sorte::Kraehe if t.ast > 4. => 0.,
             Sorte::Kraehe => 6.,
             Sorte::Katze => 0.7,
             // Sheep let one come close, and trot off only before one steps on them.
             Sorte::Schaf if !schur => 1.35,
             _ => 0.,
         };
-        if scheu > 0. && t.schreck <= 0. {
-            if let Some(l) = leute.iter().filter(|l| l.1 > 0.2 || t.sorte == Sorte::Reh).find(|l| {
+        let flucht = gefahr.filter(|g| antwort(t.sorte, g.was) == Antwort::Flieht).map(|g| (g.ort, 2., Wer::Mann, 0, false));
+        if (scheu > 0. || flucht.is_some()) && t.schreck <= 0. {
+            let nah = |l: &&(Ort, f32, Wer, u32, bool)| {
                 let x = l.0[0] - t.ort[0];
                 let z = l.0[1] - t.ort[1];
                 x * x + z * z < scheu * scheu
-            }) {
+            };
+            if let Some(l) = flucht.as_ref().or_else(|| leute.iter().filter(|l| l.1 > 0.2 || t.sorte == Sorte::Reh).find(nah)) {
                 let w = (t.ort[0] - l.0[0]).atan2(t.ort[1] - l.0[1]) + (self.z() - 0.5) * 1.1;
                 if t.sorte == Sorte::Schaf {
                     // Within the fence, not into another, and rather to the side than ahead of the feet.
@@ -100,7 +121,7 @@ impl Tiere {
             t.ziel = None;
             t.eilig = false;
         }
-        if !nacht && !schur && t.schreck <= 0. && self.mahlzeit(t, welt, dt) {
+        if !nacht && !schur && t.anreise.is_empty() && t.schreck <= 0. && gefahr.is_none() && self.mahlzeit(t, welt, dt) {
             return;
         }
         if let Some(z) = t.ziel {
@@ -118,11 +139,15 @@ impl Tiere {
             } else {
                 geh
             };
+            let oben = t.wipfel.filter(|w| w.0 == z).map_or(0., |w| w.1);
             // Crows take to the air and come down again.
             if t.sorte == Sorte::Kraehe && !start {
-                let soll = (l * 0.47 - 0.716 * t.groesse).min(5.8);
+                t.ast = 0.;
+                let soll = (l * 0.47 - 0.716 * t.groesse).min(5.8).max(oben);
                 t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
             }
+            // As steep as the wings manage: it is up there when it is there.
+            let v = if oben > 0. && !start { v.min((3.4 * l / (oben - t.hoch).max(0.1)).max(0.6)) } else { v };
             let futter = t.hunger.platz.is_some();
             let w = d[0].atan2(d[1]);
             let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
@@ -133,6 +158,7 @@ impl Tiere {
             if l < v * dt + 0.08 || daneben {
                 t.flug = 0.;
                 (t.ziel, t.eilig) = (None, false);
+                (t.ast, t.wipfel) = (oben, None);
                 t.noch = 0.;
             } else {
                 // The light ones turn on the spot, the heavy ones take their time. The last bit goes slower.
@@ -237,15 +263,9 @@ impl Tiere {
             (!eng && welt.karte_frei(p) && !im_mauerwerk(welt, p) && !welt.land.am_bach(p, 0.2)).then_some(p)
         };
         match t.sorte {
-            Sorte::Huhn | Sorte::Schwein if nacht => {
-                let lager = heim.map_or(t.ort, |b| nachtlager(welt, b, t.sorte, t.nr));
-                let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
-                if weg.is_some() {
-                    t.ziel = weg;
-                } else {
-                    t.noch = 200.;
-                }
-            }
+            Sorte::Huhn | Sorte::Schwein | Sorte::Katze if nacht => self.geht_heim(t, welt),
+            Sorte::Reh if nacht => self.unter_baeume(t, welt),
+            Sorte::Kraehe if nacht => self.auf_den_baum(t, welt),
             // Where grain falls the hens are not far.
             Sorte::Huhn
                 if z < 0.5
@@ -331,7 +351,8 @@ impl Tiere {
                         t.noch = 0.3;
                     }
                     None => {
-                        self.stelle(t, if z < 0.6 { "liegen" } else { "sitzen" });
+                        // In the snow only the straw in the kennel is warm enough to lie on.
+                        self.stelle(t, if z < 0.6 && (!self.wetter.winter || abstand(lager, t.ort) < 1.) { "liegen" } else { "sitzen" });
                         t.noch = rast(8., 14.);
                     }
                 }
@@ -352,6 +373,21 @@ impl Tiere {
                     t.noch = rast(1.5, 3.);
                 }
             }
+            // The mice are where the grain is, and they come out when everybody sleeps.
+            Sorte::Katze if self.wetter.nacht => {
+                let kammer = |b: &&regeln::Bau| b.fertig() && (b.art.lager() || matches!(b.art, Art::Bauernhof | Art::Muehle)) && abstand(b.ort, [cx, cz]) < 40.;
+                let b = welt.bauten.iter().filter(kammer).nth((t.nr + t.heim) as usize % 2).filter(|_| self.z() < 0.6);
+                let p = match b {
+                    _ if z >= 0.45 => None,
+                    None => um(self, 3.5, 11.),
+                    Some(b) => Some(b.welt([(self.z() - 0.5) * 8., b.art.plan().mass[1] * 0.5 + 1. + self.z()])),
+                };
+                t.anreise = p.map_or(vec![], |p| futterweg(t.ort, p, |p| tritt(welt, mauern, t, p)));
+                if t.anreise.is_empty() {
+                    self.stelle(t, "sitzen");
+                    t.noch = rast(3., 7.);
+                }
+            }
             Sorte::Katze => {
                 if z < 0.35 {
                     t.ziel = um(self, 3.5, 11.);
@@ -360,8 +396,19 @@ impl Tiere {
                     t.noch = rast(9., 18.);
                 }
             }
+            // Wool on wool, that is as good as a roof.
+            Sorte::Schaf
+                if (nacht || self.wetter.nass)
+                    && !schur
+                    && let Some(p) = heim.map(|b| pferch(b, t.nr, None)).filter(|p| abstand(*p, t.ort) > 0.9 && z < 0.8) =>
+            {
+                t.ziel = Some(p);
+                if let Some(w) = self.wolle.iter_mut().find(|w| w.0 == t.heim && w.1 == t.nr) {
+                    w.3 = p;
+                }
+            }
             Sorte::Schaf => {
-                if z < 0.35 && !nacht {
+                if z < 0.35 && !nacht && !self.wetter.nass {
                     if let Some(b) = heim {
                         let m = b.art.plan().mass;
                         let p = b.welt([(self.z() - 0.5) * (m[0] - 2.2), (self.z() - 0.5) * (m[1] - 2.2)]);
@@ -454,7 +501,7 @@ impl Tiere {
                 match um(self, 2.6, 7.5).filter(|p| z < 0.4 && !nacht && frei(*p)) {
                     Some(p) => (t.ziel, t.eilig) = (Some(p), true),
                     None => {
-                        self.stelle(t, if z < 0.8 && !nacht { "picken" } else { "sitzen" });
+                        self.stelle(t, if z < 0.8 && t.ast <= 0. { "picken" } else { "sitzen" });
                         t.noch = rast(3., 6.);
                     }
                 }

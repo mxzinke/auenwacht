@@ -175,7 +175,7 @@ mod probe {
             platzsuche::sofort(true);
             let mut w = Welt::neu(saat);
             let mut m = meilen::Meilen::neu(&w);
-            tage(&mut w, 3 * regeln::JAHRESZEIT, false, BLICK, &mut |_| (), &mut |w| m.schau(w));
+            tage(&mut w, regeln::kalender::im_jahre(0, regeln::kalender::WINTER), false, BLICK, &mut |_| (), &mut |w| m.schau(w));
             m
         });
         let mut mager = 0;
@@ -199,7 +199,8 @@ mod probe {
             let mut w = Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat));
             w.kenner = true;
             let (start, mut buch, mut wann) = (w.zeit, vec![], [None::<f64>; 4]);
-            tage(&mut w, 16, false, 15., &mut |z| buch.push(z), &mut |w| {
+            // The whole first year.
+            tage(&mut w, regeln::kalender::im_jahre(1, 0), false, 15., &mut |z| buch.push(z), &mut |w| {
                 let min = w.her(start) / 60.;
                 let da = [w.haushalte.iter().any(|h| h.haus.is_some()), w.rang >= regeln::wunsch::Rang::Hofdorf, w.burgbaustelle().is_some(), !w.lagerplatz()];
                 wann.iter_mut().zip(da).filter(|x| x.1).for_each(|(t, _)| *t = t.or(Some(min)));

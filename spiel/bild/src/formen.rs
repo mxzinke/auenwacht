@@ -484,6 +484,10 @@ pub struct Rohflaeche {
     grob: [Vec<i32>; 3],
 }
 impl Rohflaeche {
+    #[cfg(test)]
+    pub fn dreiecke(&self) -> usize {
+        self.index.len() / 3
+    }
     fn neu(art: Stoffart) -> Self {
         Self { art, ort: vec![], normal: vec![], tangent: vec![], uv: vec![], folge: vec![], farbe: vec![], index: vec![], grob: Default::default() }
     }
