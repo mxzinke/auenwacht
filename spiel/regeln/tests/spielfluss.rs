@@ -26,6 +26,7 @@ fn drei_stunden_ohne_leere_minute() {
                 s.spawn(move || {
                     let (_, f) = fluss::spiele(Welt::neu(saat), STUNDEN * 3600., false);
                     let (alle, voll) = f.viertel.iter().fold((0, 0), |a, v| (a.0 + v.minuten, a.1 + v.eins_von_beiden));
+                    f.luecken.iter().filter(|l| l.dauer > 120.).for_each(|l| println!("{saat}: ab {:.0} s, {:.0} s, {}", l.ab, l.dauer, l.warum));
                     let boten = f.ereignisse.iter().filter(|e| e.klasse == wert::Klasse::Botengang).count();
                     (voll as f64 / alle as f64, f.luecken.iter().map(|l| l.dauer).fold(0., f64::max), boten)
                 })

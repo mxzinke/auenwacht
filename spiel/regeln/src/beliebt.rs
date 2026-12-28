@@ -275,7 +275,7 @@ impl Welt {
     }
     /// Would come without being told twice.
     pub fn kommt_gern(&self, m: &Mensch) -> bool {
-        self.haushalt(m.haushalt).is_none_or(|h| h.zieht_mit(m.id))
+        self.nachspiel_wille(m.haushalt).unwrap_or_else(|| self.haushalt(m.haushalt).is_none_or(|h| h.zieht_mit(m.id)))
     }
     /// The enemy is at the door: nobody asks then who is liked.
     pub fn alle_wehren_sich(&self) -> bool {
@@ -301,6 +301,7 @@ impl Welt {
             }
             self.launen();
         }
+        self.nachspiel_aufgebot(ids);
         Ok((wer, vec![]))
     }
     pub(crate) fn unwillig(teil: f32) -> f32 {

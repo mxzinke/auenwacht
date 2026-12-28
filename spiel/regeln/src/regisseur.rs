@@ -9,10 +9,10 @@ use crate::{SCHRITT, TAG, Welt};
 use serde::{Deserialize, Serialize};
 
 /// So long people wait for an answer that does not hurry, in real seconds. Then they see to it themselves.
-const GEDULDIG: f32 = 480.;
-/// Never more questions at once, and never more of them with a clock.
-pub const OFFEN: usize = 3;
-pub const MIT_FRIST: usize = 2;
+const GEDULDIG: f32 = 240.;
+/// Never two questions at once.
+pub const OFFEN: usize = 1;
+pub const MIT_FRIST: usize = 1;
 /// Real seconds between two new questions: with an empty table, and with one still on it. Faster than that everything would be told within the
 /// first hour, and slower one sits and waits.
 const ATEM: f32 = 115.;
@@ -28,6 +28,8 @@ const TAGS: std::ops::Range<f32> = 5.6..22.4;
 const LUFT: f32 = 15.;
 /// Nobody asks the lord anything before he has seen his valley. The steps are counted from midnight, and he comes in the morning.
 const ANKUNFT: f64 = 150.;
+/// And nobody quarrels before him in the first ten minutes, except the two families over the one house.
+const SCHONFRIST: f64 = 600.;
 /// Until the same may come up again among other people: longer than anybody plays in one go.
 const WIEDER: f64 = 4. * 3600.;
 /// Registered but never shown: longer nobody waits for his turn.
@@ -55,6 +57,11 @@ pub struct Regie {
     /// The night in which somebody could not sleep last.
     #[serde(default)]
     nacht: u32,
+    /// What verdicts have left behind, see nachspiel.rs.
+    #[serde(default)]
+    pub nachspiele: Vec<crate::nachspiel::Nachspiel>,
+    #[serde(default)]
+    pub(crate) regungen: Vec<crate::nachspiel::Regung>,
 }
 impl Welt {
     /// Real seconds played so far. All patience of the director is measured by it, never by the calendar: a night goes by in two minutes, and
@@ -193,7 +200,7 @@ impl Welt {
         }
     }
     /// In no story or scene: a gesture in between would wipe out what they are about to do there.
-    fn nichts_vor(&self, m: &Mensch) -> bool {
+    pub(crate) fn nichts_vor(&self, m: &Mensch) -> bool {
         let szene = self.szene.as_ref().is_some_and(|s| s.mensch == m.id || s.zweiter == Some(m.id));
         let vorfall = self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id));
         !szene && !vorfall && !Self::beauftragt(m)
@@ -215,8 +222,15 @@ impl Welt {
         let geht = |id: u32| self.wer(id).is_some_and(|m| m.rolle != crate::leute::Rolle::Dorf && m.tot.is_none() && !m.fort || self.ansprechbar(m));
         geht(g.mensch) && g.zweiter.is_none_or(geht)
     }
+    /// Too early for quarrels and offences.
+    pub(crate) fn schonfrist(&self) -> bool {
+        self.spielzeit() < crate::welt::BEGINN + SCHONFRIST
+    }
     /// Something the people have among themselves, never twice the same and never the same matter twice in a row.
     fn regie_sucht(&mut self) -> Option<Gelegenheit> {
+        if self.schonfrist() {
+            return None;
+        }
         let (eng, tags) = (!self.frage_passt(true), TAGS.contains(&self.stunde()));
         let zuletzt: Vec<Thema> = self
             .regie
@@ -322,22 +336,12 @@ impl Welt {
         let ort = self.wer(g.mensch).map_or(g.ort, |m| m.ort);
         self.melde(Was::Beschluss(g.was, g.namen.clone(), weg), ort);
         // One sees at once who is content with it.
-        let froh = |s| {
-            weg.and_then(|k| g.wege.get(k as usize))
-                .map_or(0., |w| w.folgen.iter().map(|f| if let Folge::Dank(x, n) = f { if *x == s { *n } else { 0. } } else { 0. }).sum::<f32>())
-        };
-        for (id, x) in [(Some(g.mensch), froh(crate::gelegenheit::Seite::Er)), (g.zweiter, froh(crate::gelegenheit::Seite::Sie))] {
-            let h = if x > 0.05 {
-                Haltung::Jubeln
-            } else if x < -0.05 {
-                Haltung::Strecken
-            } else {
-                Haltung::Verbeugen
-            };
-            if let Some(id) = id.filter(|&id| self.wer(id).is_some_and(|m| self.nichts_vor(m))) {
-                self.rufe(id, vec![Tun::Tu(h, crate::schritte::dauer(h), Wirkung::Nichts)]);
-            }
-        }
+        let folgen = weg.and_then(|k| g.wege.get(k as usize)).map_or(&[][..], |w| &w.folgen);
+        let froh = |s| folgen.iter().map(|f| if let Folge::Dank(x, n) = f { if *x == s { *n } else { 0. } } else { 0. }).sum::<f32>();
+        let wege = [froh(crate::gelegenheit::Seite::Er), froh(crate::gelegenheit::Seite::Sie)];
+        let bund = folgen.iter().map(|f| if let Folge::Bund(n) = f { *n } else { 0. }).sum();
+        self.nach_dem_urteil(g, wege, bund);
+        self.nachspiel_beginnt(g, wege);
     }
     /// What comes of it later waits in the queue with everything else.
     pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, was: Fall, tage: f32) {

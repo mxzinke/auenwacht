@@ -194,6 +194,10 @@ impl Welt {
         self.vorfall_offen().filter(|v| !v.was.von_allein())
     }
     pub(crate) fn danke(&mut self, haushalt: u32, wie: f32) {
+        // Helped the next time: what was before is forgotten, and the thanks count from there.
+        if wie >= crate::wirkt::MERKT {
+            self.nachspiel_vergessen(haushalt, crate::nachspiel::Ausweg::Geholfen);
+        }
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
             h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.));
         }
@@ -568,7 +572,7 @@ impl Welt {
         // When the valley has had nothing for minutes, last night but one will do again.
         let eng = tag < 8 && self.her(self.letzter_anlass) > 150.;
         // With enough on the table only what asks for nothing. Nobody interrupts a lord who is building.
-        let voll = self.baut || !self.frage_passt(true);
+        let voll = self.baut || !self.frage_passt(true) || self.schonfrist();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
             if voll && !s.von_allein() {

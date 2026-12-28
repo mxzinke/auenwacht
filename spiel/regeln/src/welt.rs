@@ -294,6 +294,10 @@ pub enum Was {
     /// Something to decide, and whose it is; how it was decided, or None if they saw to it themselves.
     Frage(crate::gelegenheit::Fall, String),
     Beschluss(crate::gelegenheit::Fall, String, Option<u8>),
+    /// An old verdict comes up again: which, where, with whom, and whether they are glad of it.
+    Nachspiel(crate::gelegenheit::Fall, crate::nachspiel::Wo, String, bool),
+    /// The grudge is forgotten, and why.
+    Vergessen(crate::gelegenheit::Fall, String, crate::nachspiel::Ausweg),
     /// Something to look at in the night: which, and who.
     Szene(u8, String),
     /// What the plan of last evening has brought by noon.

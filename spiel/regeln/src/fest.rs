@@ -311,6 +311,7 @@ impl Welt {
         // The rank and the tower have messages of their own.
         if !matches!(anlass, Anlass::Rang | Anlass::Turm) && !steht {
             self.melde(Was::Fest, ort);
+            self.nachspiel_fest(matches!(anlass, Anlass::Wein | Anlass::Kirchweih));
         }
         // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first.
         let erzaehlt = |m: &Mensch| self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id));

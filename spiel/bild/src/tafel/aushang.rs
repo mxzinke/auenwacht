@@ -684,7 +684,7 @@ fn offene(welt: &Welt) -> impl Iterator<Item = &regeln::wunsch::Bitte> {
 }
 impl Werk {
     /// The name of a day between two fine lines.
-    fn tagesstrich(&self, wort: String) -> Gd<HBoxContainer> {
+    pub(super) fn tagesstrich(&self, wort: String) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
         let strich = || {
             let mut l = ColorRect::new_alloc();

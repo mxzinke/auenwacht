@@ -136,6 +136,9 @@ pub struct Gelegenheit {
     /// The occasion in anlass.rs behind it. Then the ways here are only signs, and the answer goes there.
     #[serde(default)]
     pub quelle: Option<u32>,
+    /// What in the village is behind it.
+    #[serde(default)]
+    pub woran: Option<crate::faelle::Woran>,
 }
 impl Gelegenheit {
     pub fn neu(was: Fall, mensch: u32) -> Self {
@@ -154,6 +157,7 @@ impl Gelegenheit {
             ab: 0.,
             verfaellt: f64::MAX,
             quelle: None,
+            woran: None,
         }
     }
     /// Real seconds left, and all there were.

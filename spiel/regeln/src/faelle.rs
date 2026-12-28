@@ -6,6 +6,7 @@ use crate::klein::Wo;
 use crate::leute::{Mensch, Wer as Person};
 use crate::wunsch::Rang;
 use crate::{Ware, Ware::*, Welt, abstand};
+use serde::{Deserialize, Serialize};
 
 /// Never the same matter twice in a row.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -76,6 +77,43 @@ pub enum Wenn {
     Feinde,
     Freunde,
 }
+/// What in the village is behind a quarrel: something one can see, and mostly something one can change.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Woran {
+    /// The two doors stand close together.
+    Nah,
+    /// One of them has no roof of their own.
+    KeinDach,
+    /// Too many heads under one roof.
+    Voll,
+    /// There is none of these yet.
+    Fehlt(Art),
+    /// There is one of these, and too many who want it.
+    NurEins(Art),
+    /// They live right beside one.
+    Bei(Art),
+    /// Less than so many loads in store.
+    Knapp(Ware, u16),
+    /// The food does not last long.
+    Hunger,
+    /// More work than hands.
+    Haende,
+    /// The two cannot stand each other, or one was given what the other was not.
+    Zwist,
+    Freunde,
+    Steuer,
+    /// The village is out of humour with the lord.
+    Unmut,
+    Krank,
+    /// We have enough, and others come for it.
+    Genug,
+    /// They owe the lord thanks.
+    Dank,
+    /// What people say of the lord.
+    Name,
+    /// The season or the weather, see `wenn`.
+    Zeit,
+}
 #[derive(Clone, Copy, Debug)]
 pub struct W {
     pub taler: i32,
@@ -89,6 +127,8 @@ pub struct Klage {
     pub mit: Mit,
     pub wo: Wo,
     pub wenn: &'static [Wenn],
+    /// What in the village it comes of, the first of these that holds. Without any it never comes up by itself.
+    pub woran: &'static [Woran],
     /// Only comes of another one, with the same people.
     pub danach: bool,
     /// Real seconds until it is too late; 0 if it does not hurry.
@@ -118,7 +158,17 @@ pub(crate) const fn gibt(x: Ware, n: u16, w: W) -> W {
 use Folge::{Bund, DankAllen as Alle, Ruf as R, Taler as T, Ware as G};
 use Ruf::*;
 use Wenn::*;
-const K: Klage = Klage { thema: Thema::Haus, wer: Wer::Alle, mit: Mit::Nachbar, wo: Wo::Hier, wenn: &[], danach: false, frist: 0., wege: &[], sonst: &[] };
+const K: Klage = Klage { thema: Thema::Haus, wer: Wer::Alle, mit: Mit::Nachbar, wo: Wo::Hier, wenn: &[], woran: &[], danach: false, frist: 0., wege: &[], sonst: &[] };
+
+/// Metres between two doors where every word is heard, and to a workshop whose noise comes in at the window.
+const NAH: f32 = 17.;
+const NEBENAN: f32 = 26.;
+/// So many heads are too many for one room, and with fewer suppers than this in store everybody counts the loaves.
+const VOLL: usize = 6;
+pub(crate) const KNAPP: f32 = 7.;
+/// From here on two houses pick a quarrel over nothing, and so much more thanks in one house than in the other is envied.
+const ZWIST: f32 = 0.12;
+const NEID: f32 = 0.25;
 
 /// Somebody cannot sleep because of it: these come by night and only then.
 pub(crate) const NACHTS: Wenn = Uhr(22., 4.5);
@@ -141,6 +191,7 @@ pub const FAELLE: &[Klage] = &[
     // 0 Both want their tent by the fire.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::KeinDach],
         wo: Wo::Burg,
         wenn: &[Zelt],
         wege: &[
@@ -154,6 +205,7 @@ pub const FAELLE: &[Klage] = &[
     // 1 Chops wood before sunrise.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Nah, Woran::Zwist],
         wo: Wo::Drueben,
         wege: &[
             w(&[er(0.25), sie(-0.2), G(Brennholz, -2), R(Mild)]),
@@ -166,6 +218,7 @@ pub const FAELLE: &[Klage] = &[
     // 2 The big pike.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Hunger, Woran::Zwist],
         wer: Wer::In(Fischer),
         wo: Wo::Arbeit,
         wenn: &[Hat(Fischer)],
@@ -176,6 +229,7 @@ pub const FAELLE: &[Klage] = &[
     // 3 The fence has moved.
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Haeuser],
         wege: &[
@@ -198,6 +252,7 @@ pub const FAELLE: &[Klage] = &[
     // 5 Who draws water first?
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::Fehlt(Brunnenhaus)],
         wo: Wo::Brunnen,
         wenn: &[ImDorf, Uhr(6., 12.)],
         wege: &[w(&[er(0.2), sie(-0.2), Bund(-0.15), R(Streng)]), w(&[er(-0.15), sie(0.15), R(Gerecht)]), gibt(Bretter, 2, w(&[er(0.15), sie(0.15), Alle(0.05), Bund(0.2)]))],
@@ -207,6 +262,7 @@ pub const FAELLE: &[Klage] = &[
     // 6 Lye in the brook, and no fish bites.
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::NurEins(Fischer)],
         wer: Wer::In(Fischer),
         wo: Wo::Ufer,
         wenn: &[Hat(Fischer), NichtWinter],
@@ -221,6 +277,7 @@ pub const FAELLE: &[Klage] = &[
     // 7 The old oak.
     Klage {
         thema: Thema::Wald,
+        woran: &[Woran::Knapp(Stamm, 8)],
         wer: Wer::In(Holzfaeller),
         wo: Wo::Wald,
         wenn: &[Hat(Holzfaeller)],
@@ -231,6 +288,7 @@ pub const FAELLE: &[Klage] = &[
     // 8 Two suitors for the last boards.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Knapp(Bretter, 12)],
         wo: Wo::Lager,
         wenn: &[Haeuser, Da(Bretter, 6)],
         wege: &[
@@ -244,6 +302,7 @@ pub const FAELLE: &[Klage] = &[
     // 9 The eldest wants to learn a trade, and is needed at home.
     Klage {
         thema: Thema::Lehre,
+        woran: &[Woran::Haende],
         wo: Wo::Tuer,
         wenn: &[Kind],
         wege: &[
@@ -266,6 +325,7 @@ pub const FAELLE: &[Klage] = &[
     // 11 They meet by the water, and nobody may know.
     Klage {
         thema: Thema::Liebe,
+        woran: &[Woran::Nah],
         wo: Wo::Ufer,
         wenn: &[Uhr(9., 21.)],
         wege: &[
@@ -292,6 +352,7 @@ pub const FAELLE: &[Klage] = &[
     // 13 Firewood is gone every night.
     Klage {
         thema: Thema::Diebstahl,
+        woran: &[Woran::Knapp(Brennholz, 10)],
         wo: Wo::Drueben,
         wege: &[
             w(&[er(0.3), sie(-0.4), T(2), Bund(-0.4), R(Streng), dann(SCHEITE2, 2.)]),
@@ -317,6 +378,7 @@ pub const FAELLE: &[Klage] = &[
     // 15 Lent and never seen again.
     Klage {
         thema: Thema::Schuld,
+        woran: &[Woran::Steuer, Woran::Zwist],
         wo: Wo::Drueben,
         wenn: &[Haeuser, Ab(1)],
         wege: &[
@@ -352,6 +414,7 @@ pub const FAELLE: &[Klage] = &[
     // 18 Aunt's chest.
     Klage {
         thema: Thema::Erbe,
+        woran: &[Woran::Zwist],
         wo: Wo::Drueben,
         wenn: &[Haeuser],
         wege: &[
@@ -374,6 +437,7 @@ pub const FAELLE: &[Klage] = &[
     // 20 Bad talk.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Brunnen,
         wege: &[
             w(&[er(0.35), sie(-0.35), Bund(-0.25), R(Streng), dann(SPOTT, 1.5)]),
@@ -386,6 +450,7 @@ pub const FAELLE: &[Klage] = &[
     // 21 Hens in the seedlings.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Haeuser, Jahr(0)],
         wege: &[
@@ -399,6 +464,7 @@ pub const FAELLE: &[Klage] = &[
     // 22 An hour less today?
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Unmut],
         mit: Mit::Keiner,
         wo: Wo::Arbeit,
         wenn: &[Uhr(13., 17.)],
@@ -408,6 +474,7 @@ pub const FAELLE: &[Klage] = &[
     // 23 A cross by the way, or a roof over the bench.
     Klage {
         thema: Thema::Glaube,
+        woran: &[Woran::Fehlt(Stadtkirche)],
         wo: Wo::Burg,
         wenn: &[ImDorf, Da(Bretter, 4)],
         wege: &[gibt(Bretter, 2, w(&[er(0.4), sie(-0.15), Alle(0.04)])), gibt(Bretter, 2, w(&[er(-0.2), sie(0.35), Alle(0.04)])), w(&[er(-0.15), sie(-0.1), R(Geizig)])],
@@ -417,6 +484,7 @@ pub const FAELLE: &[Klage] = &[
     // 24 A wet family sits by the road.
     Klage {
         thema: Thema::Fremde,
+        woran: &[Woran::Genug],
         wo: Wo::Burg,
         wenn: &[Da(Fisch, 3)],
         frist: 170.,
@@ -441,6 +509,7 @@ pub const FAELLE: &[Klage] = &[
     // 26 A trunk across the brook.
     Klage {
         thema: Thema::Land,
+        woran: &[Woran::Zeit],
         wo: Wo::Ufer,
         wenn: &[NichtWinter],
         wege: &[w(&[er(0.2), sie(-0.2), G(Stamm, 2), Bund(-0.1)]), w(&[er(-0.15), sie(0.25), Alle(0.05), Bund(-0.1)])],
@@ -450,6 +519,7 @@ pub const FAELLE: &[Klage] = &[
     // 27 Wild bees.
     Klage {
         thema: Thema::Land,
+        woran: &[Woran::Hunger],
         wo: Wo::Wald,
         wenn: &[NichtWinter],
         wege: &[w(&[er(0.25), sie(-0.2), T(4)]), w(&[er(-0.1), sie(0.3), R(Mild), dann(HONIG, 3.)])],
@@ -468,6 +538,7 @@ pub const FAELLE: &[Klage] = &[
     // 29 Berries this side of the border, or that side.
     Klage {
         thema: Thema::Land,
+        woran: &[Woran::Hunger],
         wo: Wo::Wald,
         wenn: &[Jahr(1), Kind],
         wege: &[w(&[er(0.25), sie(-0.15), G(Kohl, 2), R(Mild)]), w(&[er(-0.2), sie(0.2), R(Streng)]), kostet(2, w(&[er(0.2), sie(0.1), Bund(0.1), R(Gerecht)]))],
@@ -476,6 +547,7 @@ pub const FAELLE: &[Klage] = &[
     // 30 The fox was here.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Fehlt(Wachturm)],
         wo: Wo::Tuer,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.1), T(2)]), gibt(Bretter, 2, w(&[er(0.2), sie(0.25), Bund(0.15)])), w(&[er(-0.25), sie(0.1), R(Geizig)])],
@@ -485,6 +557,7 @@ pub const FAELLE: &[Klage] = &[
     // 31 A storm is coming: roofs or stores?
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Zeit],
         wo: Wo::Lager,
         wenn: &[Haeuser, Jahr(2)],
         frist: 150.,
@@ -495,6 +568,7 @@ pub const FAELLE: &[Klage] = &[
     // 32 Frost tonight, and everything is just coming up.
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Zeit],
         wo: Wo::Hier,
         wenn: &[Haeuser, Jahr(0), Uhr(14., 21.), Da(Brennholz, 6)],
         frist: 170.,
@@ -505,6 +579,7 @@ pub const FAELLE: &[Klage] = &[
     // 33 The brook runs low.
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::Zeit],
         wo: Wo::Brunnen,
         wenn: &[Jahr(1)],
         wege: &[w(&[er(0.25), sie(-0.25), G(Kohl, 3), Bund(-0.2)]), w(&[er(-0.25), sie(0.25), Alle(0.04), Bund(-0.2)]), w(&[er(-0.05), sie(-0.05), Bund(0.2), R(Gerecht)])],
@@ -514,6 +589,7 @@ pub const FAELLE: &[Klage] = &[
     // 34 The dog barks all night.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser, NACHTS],
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.15)]), w(&[er(-0.2), sie(0.25), Alle(0.03)]), kostet(2, w(&[er(0.1), sie(0.15), Bund(0.2), R(Gerecht)]))],
@@ -523,6 +599,7 @@ pub const FAELLE: &[Klage] = &[
     // 35 Practises the fiddle by night.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[NACHTS],
         wege: &[w(&[er(0.25), sie(-0.3), R(Streng)]), w(&[er(-0.25), sie(0.3), Alle(0.05), R(Mild)]), w(&[er(0.05), sie(-0.05), Bund(0.15), R(Gerecht)])],
@@ -532,6 +609,7 @@ pub const FAELLE: &[Klage] = &[
     // 36 Tavern against prayers.
     Klage {
         thema: Thema::Glaube,
+        woran: &[Woran::Fehlt(Stadtkirche)],
         wer: Wer::Alle,
         mit: Mit::In(Taverne),
         wo: Wo::Taverne,
@@ -543,6 +621,7 @@ pub const FAELLE: &[Klage] = &[
     // 37 Will the lord be godfather?
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Dank],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[Kind, Taler(5)],
@@ -552,6 +631,7 @@ pub const FAELLE: &[Klage] = &[
     // 38 Shall the children help, or play?
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Haende],
         wo: Wo::Hier,
         wenn: &[Kind, Kind2],
         wege: &[w(&[er(0.2), sie(-0.25), G(Brennholz, 3), R(Streng)]), w(&[er(-0.2), sie(0.25), Alle(0.04), R(Mild)]), w(&[er(0.05), sie(0.05), G(Brennholz, 1), Bund(0.1)])],
@@ -561,6 +641,7 @@ pub const FAELLE: &[Klage] = &[
     // 39 A broken pot.
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Kind2],
         wege: &[
@@ -574,6 +655,7 @@ pub const FAELLE: &[Klage] = &[
     // 40 The miller grinds his own first.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::NurEins(Muehle)],
         mit: Mit::In(Muehle),
         wo: Wo::Drueben,
         wenn: &[Hat(Muehle)],
@@ -584,6 +666,7 @@ pub const FAELLE: &[Klage] = &[
     // 41 The loaves get smaller.
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::Knapp(Korn, 10)],
         mit: Mit::In(Backstube),
         wo: Wo::Drueben,
         wenn: &[Hat(Backstube)],
@@ -598,6 +681,7 @@ pub const FAELLE: &[Klage] = &[
     // 42 Sparks beside the thatch.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Bei(Schmiede), Woran::Zwist],
         mit: Mit::In(Schmiede),
         wo: Wo::Drueben,
         wenn: &[Hat(Schmiede)],
@@ -608,6 +692,7 @@ pub const FAELLE: &[Klage] = &[
     // 43 The saw sings until dark.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Bei(Saege), Woran::Zwist],
         mit: Mit::In(Saege),
         wo: Wo::Drueben,
         wenn: &[Hat(Saege)],
@@ -618,6 +703,7 @@ pub const FAELLE: &[Klage] = &[
     // 44 Dust on the washing.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Bei(Steinbruch), Woran::Zwist],
         mit: Mit::In(Steinbruch),
         wo: Wo::Drueben,
         wenn: &[Hat(Steinbruch)],
@@ -628,6 +714,7 @@ pub const FAELLE: &[Klage] = &[
     // 45 A short cut through the corn.
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::Zwist, Woran::Hunger],
         wer: Wer::In(Acker),
         wo: Wo::Arbeit,
         wenn: &[Hat(Acker), Jahr(1)],
@@ -638,6 +725,7 @@ pub const FAELLE: &[Klage] = &[
     // 46 Fishes by night for his own pot.
     Klage {
         thema: Thema::Diebstahl,
+        woran: &[Woran::Hunger, Woran::Zwist],
         wer: Wer::In(Fischer),
         wo: Wo::Ufer,
         wenn: &[Hat(Fischer), Ab(1), NACHTS],
@@ -652,6 +740,7 @@ pub const FAELLE: &[Klage] = &[
     // 47 Young trees are no firewood.
     Klage {
         thema: Thema::Wald,
+        woran: &[Woran::Knapp(Stamm, 8)],
         wer: Wer::In(Foerster),
         mit: Mit::Nachbar,
         wo: Wo::Wald,
@@ -663,6 +752,7 @@ pub const FAELLE: &[Klage] = &[
     // 48 Asleep on the tower.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Haende],
         mit: Mit::In(Wachturm),
         wo: Wo::Drueben,
         wenn: &[Hat(Wachturm), NACHTS],
@@ -673,6 +763,7 @@ pub const FAELLE: &[Klage] = &[
     // 49 The best place on the square.
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::NurEins(Marktplatz)],
         wo: Wo::Burg,
         wenn: &[Hat(Marktplatz)],
         wege: &[
@@ -687,6 +778,7 @@ pub const FAELLE: &[Klage] = &[
     // 50 Too old for the axe.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Haende],
         mit: Mit::Keiner,
         wo: Wo::Tuer,
         wenn: &[Ab(2)],
@@ -696,6 +788,7 @@ pub const FAELLE: &[Klage] = &[
     // 51 Dance tonight, or sleep?
     Klage {
         thema: Thema::Fest,
+        woran: &[Woran::Unmut, Woran::Fehlt(Taverne)],
         wo: Wo::Burg,
         wenn: &[Uhr(15., 20.), Da(Brennholz, 5), NichtWinter],
         frist: 200.,
@@ -714,6 +807,7 @@ pub const FAELLE: &[Klage] = &[
     // 53 One bench, two old quarrels: where shall it stand?
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Haeuser, Da(Bretter, 4), Jahr(1)],
         wege: &[
@@ -727,6 +821,7 @@ pub const FAELLE: &[Klage] = &[
     // 54 A pedlar's miracle oil.
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::Zwist],
         wo: Wo::Brunnen,
         wenn: &[Haeuser, Ab(2)],
         wege: &[w(&[er(0.3), sie(-0.3), Bund(-0.2), R(Streng)]), w(&[er(-0.3), sie(0.2), Bund(-0.25)]), kostet(2, w(&[er(0.2), sie(0.15), Bund(0.15), R(Freigebig)]))],
@@ -736,6 +831,7 @@ pub const FAELLE: &[Klage] = &[
     // 55 Apples over the fence.
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Haeuser, Jahr(2)],
         wege: &[
@@ -749,6 +845,7 @@ pub const FAELLE: &[Klage] = &[
     // 56 Everybody into the harvest?
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Haende],
         wer: Wer::In(Acker),
         wo: Wo::Arbeit,
         wenn: &[Hat(Acker), Jahr(2)],
@@ -764,6 +861,7 @@ pub const FAELLE: &[Klage] = &[
     // 57 Two families, one warm parlour.
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Knapp(Brennholz, 12)],
         wo: Wo::Drueben,
         wenn: &[Haeuser, Jahr(3)],
         wege: &[w(&[er(0.3), sie(-0.2), G(Brennholz, 3), Bund(0.15)]), w(&[er(-0.25), sie(0.2), Bund(-0.15)]), gibt(Brennholz, 5, w(&[er(0.35), sie(0.15), R(Freigebig)]))],
@@ -773,6 +871,7 @@ pub const FAELLE: &[Klage] = &[
     // 58 Who shovels the snow?
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Zeit],
         wo: Wo::Hier,
         wenn: &[Jahr(3), Haeuser],
         wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.05), sie(-0.05), Alle(0.05), Bund(0.1), R(Gerecht)]), kostet(3, w(&[er(0.2), sie(0.2), Alle(0.04), R(Freigebig)]))],
@@ -782,6 +881,7 @@ pub const FAELLE: &[Klage] = &[
     // 59 Old walls behind the hill.
     Klage {
         thema: Thema::Land,
+        woran: &[Woran::Knapp(Stein, 8)],
         wo: Wo::Burg,
         wenn: &[Ab(1), NichtWinter, Da(Fisch, 2)],
         wege: &[gibt(Fisch, 2, w(&[er(0.3), sie(-0.15), dann(BECHER, 1.2)])), w(&[er(-0.05), sie(-0.2), G(Stein, 5)]), w(&[er(-0.25), sie(0.3), R(Mild)])],
@@ -800,6 +900,7 @@ pub const FAELLE: &[Klage] = &[
     // 61 They are afraid of the lord.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Name],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[Ruf(Streng), Ab(1)],
@@ -809,6 +910,7 @@ pub const FAELLE: &[Klage] = &[
     // 62 They dance on his nose.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Name],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[Ruf(Mild), Ab(1)],
@@ -819,6 +921,7 @@ pub const FAELLE: &[Klage] = &[
     // 63 They say he counts every turnip.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Name],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[Ruf(Geizig), Ab(1), Taler(8)],
@@ -828,6 +931,7 @@ pub const FAELLE: &[Klage] = &[
     // 64 Now everybody stretches out a hand.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Name],
         mit: Mit::Nachbar,
         wo: Wo::Burg,
         wenn: &[Haeuser, Ruf(Freigebig), Ab(1), Taler(6)],
@@ -837,6 +941,7 @@ pub const FAELLE: &[Klage] = &[
     // 65 The next village wants his verdict.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Name],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[Ruf(Gerecht), Ab(2)],
@@ -846,6 +951,7 @@ pub const FAELLE: &[Klage] = &[
     // 66 Not a word between them.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Brunnen,
         wenn: &[Feinde],
         wege: &[kostet(3, w(&[er(0.1), sie(0.1), Bund(0.7), R(Freigebig)])), w(&[er(-0.2), sie(-0.2), Bund(0.45), R(Streng)]), w(&[er(0.15), sie(0.15), Alle(-0.05), R(Mild)])],
@@ -855,6 +961,7 @@ pub const FAELLE: &[Klage] = &[
     // 67 Two friends want to put their stores together.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Freunde],
         wo: Wo::Lager,
         wenn: &[Freunde],
         wege: &[gibt(Bretter, 3, w(&[er(0.3), sie(0.3), G(Kohl, 4), Alle(-0.03)])), w(&[er(-0.15), sie(-0.15), Alle(0.05), R(Gerecht)])],
@@ -864,6 +971,7 @@ pub const FAELLE: &[Klage] = &[
     // 68 Half portions?
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Hunger],
         wo: Wo::Lager,
         wenn: &[Jahr(3)],
         wege: &[w(&[er(0.2), sie(-0.2), Alle(-0.05), G(Kohl, 4), R(Streng)]), w(&[er(-0.2), sie(0.2), Alle(0.06), G(Kohl, -2), R(Freigebig)])],
@@ -873,6 +981,7 @@ pub const FAELLE: &[Klage] = &[
     // 69 An old soldier wants to stay until spring.
     Klage {
         thema: Thema::Fremde,
+        woran: &[Woran::Genug],
         wo: Wo::Burg,
         wenn: &[Jahr(2)],
         frist: 200.,
@@ -887,6 +996,7 @@ pub const FAELLE: &[Klage] = &[
     // 70 The baker's child wants to go to sea.
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Voll],
         mit: Mit::Nachbar,
         wo: Wo::Ufer,
         wenn: &[Kind, Ab(2)],
@@ -915,6 +1025,7 @@ pub const FAELLE: &[Klage] = &[
     // 73 The watering place is all mud.
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::Fehlt(Brunnenhaus)],
         wo: Wo::Brunnen,
         wenn: &[ImDorf, Nass],
         wege: &[gibt(Stein, 3, w(&[er(0.3), sie(0.05), Alle(0.05)])), gibt(Brennholz, 2, w(&[er(0.1), sie(0.15)])), w(&[er(-0.2), sie(0.05), R(Geizig)])],
@@ -924,6 +1035,7 @@ pub const FAELLE: &[Klage] = &[
     // 74 Snores through the canvas.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::KeinDach],
         wo: Wo::Burg,
         wenn: &[Zelt, NACHTS],
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.2), R(Streng)]), w(&[er(-0.15), sie(0.15), R(Mild)]), w(&[er(0.05), sie(-0.1), Bund(0.2), R(Gerecht)])],
@@ -933,6 +1045,7 @@ pub const FAELLE: &[Klage] = &[
     // 75 The first catch of the first days: smoke it, or eat it?
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::Genug],
         wer: Wer::In(Fischer),
         wo: Wo::Arbeit,
         wenn: &[Hat(Fischer), Da(Fisch, 6)],
@@ -943,6 +1056,7 @@ pub const FAELLE: &[Klage] = &[
     // 76 Fell on this side, or on that side of the slope?
     Klage {
         thema: Thema::Wald,
+        woran: &[Woran::Knapp(Stamm, 8)],
         wer: Wer::In(Holzfaeller),
         wo: Wo::Arbeit,
         wenn: &[Hat(Holzfaeller)],
@@ -953,6 +1067,7 @@ pub const FAELLE: &[Klage] = &[
     // 77 Who gets the next house?
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::KeinDach],
         wo: Wo::Burg,
         wenn: &[Zelt, Kind2],
         wege: &[w(&[er(0.35), sie(-0.3), Bund(-0.3), R(Gerecht)]), w(&[er(-0.3), sie(0.35), Bund(-0.3), R(Mild)]), kostet(2, w(&[er(-0.05), sie(-0.05), Bund(0.15), R(Gerecht)]))],
@@ -962,6 +1077,7 @@ pub const FAELLE: &[Klage] = &[
     // 78 The dung heap under the window.
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.1), R(Streng)]), w(&[er(-0.25), sie(0.15), R(Mild)]), gibt(Bretter, 3, w(&[er(0.15), sie(0.1), Bund(0.15)]))],
@@ -971,6 +1087,7 @@ pub const FAELLE: &[Klage] = &[
     // 79 Whose soup is it?
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Hier,
         wenn: &[Da(Kohl, 4)],
         wege: &[
@@ -984,6 +1101,7 @@ pub const FAELLE: &[Klage] = &[
     // 80 Linen on the meadow, or children?
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Nah],
         wo: Wo::Hier,
         wenn: &[Kind2, NichtWinter],
         wege: &[w(&[er(0.25), sie(-0.2), Bund(-0.1), R(Streng)]), w(&[er(-0.2), sie(0.25), R(Mild)]), w(&[er(0.05), sie(0.05), Alle(-0.05), Bund(0.15), R(Gerecht)])],
@@ -993,6 +1111,7 @@ pub const FAELLE: &[Klage] = &[
     // 81 The teeth of the smallest one.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Kind2, NACHTS],
         wege: &[w(&[er(0.25), sie(-0.3), Bund(-0.2), R(Streng)]), w(&[er(-0.2), sie(0.25), R(Mild)]), w(&[er(-0.05), sie(0.2), Alle(-0.05), Bund(0.25)])],
@@ -1002,6 +1121,7 @@ pub const FAELLE: &[Klage] = &[
     // 82 The borrowed saw.
     Klage {
         thema: Thema::Schuld,
+        woran: &[Woran::Fehlt(Schmiede)],
         wo: Wo::Hier,
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.15), R(Gerecht)]), w(&[er(-0.25), sie(0.2), R(Mild)]), kostet(2, w(&[er(0.2), sie(0.1), Bund(0.1), R(Freigebig)]))],
         sonst: &[Bund(-0.2)],
@@ -1018,6 +1138,7 @@ pub const FAELLE: &[Klage] = &[
     // 84 Crows on the field.
     Klage {
         thema: Thema::Land,
+        woran: &[Woran::Zeit],
         wer: Wer::In(Acker),
         wo: Wo::Beet,
         wenn: &[Hat(Acker), Kind2, Jahr(0)],
@@ -1028,6 +1149,7 @@ pub const FAELLE: &[Klage] = &[
     // 85 Ghost stories.
     Klage {
         thema: Thema::Fest,
+        woran: &[Woran::Fehlt(Taverne)],
         wo: Wo::Hier,
         wenn: &[Kind, Uhr(14., 22.4)],
         wege: &[w(&[er(0.2), sie(-0.15), Alle(-0.05), R(Streng)]), w(&[er(-0.2), sie(0.2), Alle(0.05)]), w(&[er(0.1), sie(-0.05), Bund(0.1), R(Gerecht)])],
@@ -1037,6 +1159,7 @@ pub const FAELLE: &[Klage] = &[
     // 86 Whose eggs are these?
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.25), sie(-0.2), Bund(-0.05)]), w(&[er(-0.2), sie(0.25), Bund(-0.05)]), w(&[er(0.05), sie(0.05), Bund(0.15), R(Gerecht)])],
@@ -1046,6 +1169,7 @@ pub const FAELLE: &[Klage] = &[
     // 87 Water from the other roof.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.25), sie(-0.2), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), gibt(Bretter, 2, w(&[er(0.2), sie(0.1), Bund(0.15)]))],
@@ -1055,6 +1179,7 @@ pub const FAELLE: &[Klage] = &[
     // 88 Rest in the heat of noon.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Zeit],
         wo: Wo::Brunnen,
         wenn: &[Jahr(1), Uhr(8., 15.)],
         wege: &[w(&[er(0.25), sie(-0.1), Alle(0.05), G(Stamm, -2), R(Mild)]), w(&[er(-0.25), sie(0.15), R(Streng)]), w(&[er(0.05), sie(-0.15), Alle(0.02), R(Gerecht)])],
@@ -1064,6 +1189,7 @@ pub const FAELLE: &[Klage] = &[
     // 89 Herbs instead of logs.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Krank],
         wo: Wo::Wald,
         wenn: &[NichtWinter],
         wege: &[w(&[er(0.3), sie(-0.15), Alle(0.04), R(Mild)]), w(&[er(-0.2), sie(0.2), G(Brennholz, 3), R(Streng)]), w(&[er(0.1), sie(0.05), Bund(0.05)])],
@@ -1073,6 +1199,7 @@ pub const FAELLE: &[Klage] = &[
     // 90 They say there is a curse on it.
     Klage {
         thema: Thema::Glaube,
+        woran: &[Woran::Zwist],
         wo: Wo::Tuer,
         wenn: &[Haeuser],
         wege: &[
@@ -1086,6 +1213,7 @@ pub const FAELLE: &[Klage] = &[
     // 91 Took the boat without a word.
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::NurEins(Fischer)],
         wer: Wer::In(Fischer),
         wo: Wo::Ufer,
         wenn: &[Hat(Fischer), NichtWinter],
@@ -1096,6 +1224,7 @@ pub const FAELLE: &[Klage] = &[
     // 92 The tinker.
     Klage {
         thema: Thema::Fremde,
+        woran: &[Woran::Fehlt(Schmiede)],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[Taler(3), Da(Kohl, 3)],
@@ -1106,6 +1235,7 @@ pub const FAELLE: &[Klage] = &[
     // 93 Stone for boards.
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::Knapp(Stein, 8)],
         mit: Mit::Keiner,
         wo: Wo::Ufer,
         wenn: &[Da(Bretter, 6), NichtWinter],
@@ -1116,6 +1246,7 @@ pub const FAELLE: &[Klage] = &[
     // 94 Mushrooms instead of work.
     Klage {
         thema: Thema::Wald,
+        woran: &[Woran::Hunger],
         wo: Wo::Hier,
         wenn: &[Jahr(2), Uhr(5.6, 13.)],
         wege: &[w(&[er(0.2), sie(-0.2), Alle(0.05), G(Kohl, 3), G(Stamm, -2), R(Mild)]), w(&[er(-0.2), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.05), G(Kohl, 1), Bund(0.05)])],
@@ -1125,6 +1256,7 @@ pub const FAELLE: &[Klage] = &[
     // 95 Wolves at night.
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Fehlt(Wachturm)],
         wo: Wo::Wald,
         wenn: &[Da(Brennholz, 5), NACHTS],
         wege: &[gibt(Brennholz, 3, w(&[er(0.25), sie(-0.1), Alle(0.03), R(Freigebig)])), w(&[er(-0.2), sie(0.2), R(Geizig)]), w(&[er(0.1), sie(-0.1), Bund(0.15)])],
@@ -1134,6 +1266,7 @@ pub const FAELLE: &[Klage] = &[
     // 96 The seat beside the lord.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Burg,
         wenn: &[Uhr(11., 22.4)],
         wege: &[w(&[er(0.25), sie(-0.2), Bund(-0.05), R(Parteiisch)]), w(&[er(-0.2), sie(0.25), Bund(-0.05), R(Parteiisch)]), w(&[er(-0.05), sie(-0.1), Alle(0.06), R(Gerecht)])],
@@ -1143,6 +1276,7 @@ pub const FAELLE: &[Klage] = &[
     // 97 The cat in the store.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Genug],
         wo: Wo::Lager,
         wenn: &[Hat(Lager)],
         wege: &[w(&[er(0.2), sie(-0.2), G(Kohl, 2), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), gibt(Bretter, 1, w(&[er(0.15), sie(0.1), Bund(0.1)]))],
@@ -1152,6 +1286,7 @@ pub const FAELLE: &[Klage] = &[
     // 98 The ladder that never came back.
     Klage {
         thema: Thema::Schuld,
+        woran: &[Woran::Zwist],
         wo: Wo::Drueben,
         wenn: &[Haeuser],
         wege: &[
@@ -1165,6 +1300,7 @@ pub const FAELLE: &[Klage] = &[
     // 99 His goat has eaten my shirt.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.3), sie(-0.25), Bund(-0.1), R(Streng)]), w(&[er(-0.25), sie(0.2), R(Mild)]), kostet(2, w(&[er(0.2), sie(0.1), Bund(0.1), R(Freigebig)]))],
@@ -1174,6 +1310,7 @@ pub const FAELLE: &[Klage] = &[
     // 100 Storks on the roof.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.3), sie(-0.25), Alle(0.04), R(Mild)]), w(&[er(-0.3), sie(0.2), Alle(-0.04)]), gibt(Bretter, 2, w(&[er(0.2), sie(0.15), Alle(0.05), Bund(0.1)]))],
@@ -1183,6 +1320,7 @@ pub const FAELLE: &[Klage] = &[
     // 101 A stray dog.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Fehlt(Wachturm)],
         wo: Wo::Hier,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.05), R(Mild)]), w(&[er(-0.3), sie(0.2), R(Streng)]), gibt(Bretter, 1, w(&[er(0.2), sie(0.05), Bund(0.05), R(Gerecht)]))],
@@ -1192,6 +1330,7 @@ pub const FAELLE: &[Klage] = &[
     // 102 They want to swap their gardens.
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::Voll, Woran::Zwist],
         wo: Wo::Beet2,
         wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.15), R(Parteiisch)]), w(&[er(-0.2), sie(0.2), R(Gerecht)]), w(&[er(0.05), sie(-0.05), Bund(0.2)])],
@@ -1201,6 +1340,7 @@ pub const FAELLE: &[Klage] = &[
     // 103 One whetstone and two blunt axes.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Fehlt(Schmiede)],
         wo: Wo::Lager,
         wege: &[
             w(&[er(0.2), sie(-0.2), G(Stamm, 1), Bund(-0.05)]),
@@ -1213,6 +1353,7 @@ pub const FAELLE: &[Klage] = &[
     // 104 Soap or candles?
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Hunger],
         wo: Wo::Burg,
         wege: &[w(&[er(0.25), sie(-0.15), Alle(0.03), Bund(-0.05)]), w(&[er(-0.15), sie(0.25), G(Brennholz, 2), Bund(-0.05)]), w(&[er(-0.05), sie(-0.05), Bund(0.1), R(Gerecht)])],
         sonst: &[Bund(-0.05)],
@@ -1221,6 +1362,7 @@ pub const FAELLE: &[Klage] = &[
     // 105 A pair of boots that fits both.
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::Knapp(Tuch, 3)],
         wo: Wo::Burg,
         wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.1)]), w(&[er(-0.2), sie(0.3), Bund(-0.1)]), w(&[er(-0.1), sie(-0.1), T(3), Alle(0.02), R(Geizig)])],
         sonst: &[Bund(-0.15)],
@@ -1229,6 +1371,7 @@ pub const FAELLE: &[Klage] = &[
     // 106 A red house.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.3), sie(-0.2), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), kostet(1, w(&[er(0.1), sie(0.1), Bund(0.1)]))],
@@ -1238,6 +1381,7 @@ pub const FAELLE: &[Klage] = &[
     // 107 A quiet day every week.
     Klage {
         thema: Thema::Glaube,
+        woran: &[Woran::Unmut, Woran::Fehlt(Stadtkirche)],
         wo: Wo::Burg,
         wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05), G(Stamm, -2), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
         sonst: &[Bund(-0.05)],
@@ -1246,6 +1390,7 @@ pub const FAELLE: &[Klage] = &[
     // 108 The lost bet.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Brunnen,
         wege: &[w(&[er(0.2), sie(-0.25), Bund(-0.1), R(Gerecht)]), w(&[er(-0.2), sie(0.3), R(Mild)]), w(&[er(0.05), sie(0.05), Alle(-0.03), Bund(0.2)])],
         sonst: &[Bund(-0.1)],
@@ -1254,6 +1399,7 @@ pub const FAELLE: &[Klage] = &[
     // 109 An evening choir.
     Klage {
         thema: Thema::Fest,
+        woran: &[Woran::Fehlt(Taverne)],
         wo: Wo::Brunnen,
         wenn: &[ImDorf, Uhr(12., 22.4)],
         wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05)]), w(&[er(-0.25), sie(0.2), Alle(-0.03), R(Streng)]), w(&[er(0.1), sie(0.05), Alle(-0.02), Bund(0.15)])],
@@ -1263,6 +1409,7 @@ pub const FAELLE: &[Klage] = &[
     // 110 May the children sleep in the wood?
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::KeinDach, Woran::Voll],
         wo: Wo::Hier,
         wenn: &[Kind, NichtWinter],
         wege: &[w(&[er(-0.05), sie(-0.2), Alle(0.05), R(Mild)]), w(&[er(0.1), sie(0.15), Alle(-0.05), R(Streng)]), w(&[er(-0.1), sie(0.1), Alle(0.04), Bund(0.15)])],
@@ -1272,6 +1419,7 @@ pub const FAELLE: &[Klage] = &[
     // 111 A swing for the children.
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Unmut, Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser, Kind],
         wege: &[gibt(Bretter, 1, w(&[er(0.25), sie(-0.2), Alle(0.05)])), w(&[er(-0.2), sie(0.2), R(Streng)]), gibt(Bretter, 2, w(&[er(0.15), sie(0.1), Alle(0.03), Bund(0.05)]))],
@@ -1281,6 +1429,7 @@ pub const FAELLE: &[Klage] = &[
     // 112 The brother is coming to stay.
     Klage {
         thema: Thema::Fremde,
+        woran: &[Woran::Haende],
         wo: Wo::Tuer,
         wege: &[w(&[er(0.3), sie(-0.15), G(Kohl, -2), R(Freigebig)]), w(&[er(-0.3), sie(0.15), R(Streng)]), w(&[er(0.05), sie(0.05), G(Brennholz, 3), R(Gerecht)])],
         sonst: &[Bund(-0.05)],
@@ -1289,6 +1438,7 @@ pub const FAELLE: &[Klage] = &[
     // 113 Off to see the mother.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Unmut],
         wo: Wo::Hier,
         wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.05), R(Mild)]), w(&[er(-0.3), sie(0.15), R(Streng)]), kostet(2, w(&[er(0.2), sie(0.2), Bund(0.05), R(Freigebig)]))],
         sonst: &[Bund(-0.05)],
@@ -1297,6 +1447,7 @@ pub const FAELLE: &[Klage] = &[
     // 114 The horn at dawn.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Haende],
         wo: Wo::Burg,
         wenn: &[Haeuser],
         wege: &[w(&[er(0.2), sie(-0.25), G(Stamm, 2), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), w(&[er(0.05), sie(-0.05), Alle(0.03), Bund(0.05)])],
@@ -1306,6 +1457,7 @@ pub const FAELLE: &[Klage] = &[
     // 115 A plank over the stream.
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::Fehlt(Fischer)],
         wo: Wo::Ufer,
         wenn: &[NichtWinter],
         wege: &[gibt(Bretter, 2, w(&[er(0.3), sie(-0.15), Alle(0.03)])), w(&[er(-0.2), sie(0.15), R(Geizig)]), gibt(Bretter, 3, w(&[er(0.2), sie(0.15), Alle(0.03), Bund(0.1)]))],
@@ -1315,6 +1467,7 @@ pub const FAELLE: &[Klage] = &[
     // 116 One big pot, or salve for all?
     Klage {
         thema: Thema::Handel,
+        woran: &[Woran::Krank],
         wo: Wo::Burg,
         wenn: &[Taler(3)],
         wege: &[kostet(3, w(&[er(0.3), sie(-0.2), Alle(0.05), Bund(-0.05)])), kostet(3, w(&[er(-0.2), sie(0.3), Alle(0.05), Bund(-0.05)])), w(&[er(-0.15), sie(-0.15), R(Geizig)])],
@@ -1324,6 +1477,7 @@ pub const FAELLE: &[Klage] = &[
     // 117 Somebody is carving in secret.
     Klage {
         thema: Thema::Diebstahl,
+        woran: &[Woran::Knapp(Bretter, 10)],
         wo: Wo::Lager,
         wenn: &[Haeuser],
         wege: &[
@@ -1337,6 +1491,7 @@ pub const FAELLE: &[Klage] = &[
     // 118 Works sitting down.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Haende, Woran::Zwist],
         wo: Wo::Ihm,
         wege: &[w(&[er(0.2), sie(-0.3), G(Stamm, 1), R(Streng)]), w(&[er(-0.15), sie(0.3), R(Mild)]), w(&[er(-0.05), sie(0.1), Bund(0.15), R(Gerecht)])],
         sonst: &[Bund(-0.1)],
@@ -1345,6 +1500,7 @@ pub const FAELLE: &[Klage] = &[
     // 119 A light all night long.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[NACHTS],
         wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.2), sie(0.25), Bund(-0.05), R(Mild)]), gibt(Bretter, 1, w(&[er(0.15), sie(0.15), Bund(0.1)]))],
@@ -1354,6 +1510,7 @@ pub const FAELLE: &[Klage] = &[
     // 120 Stories instead of work.
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Haende],
         wo: Wo::Brunnen,
         wenn: &[ImDorf, Uhr(7., 18.)],
         wege: &[w(&[er(0.2), sie(-0.25), G(Stamm, 1), R(Streng)]), w(&[er(-0.2), sie(0.25), Alle(0.05), G(Stamm, -1), R(Mild)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
@@ -1363,6 +1520,7 @@ pub const FAELLE: &[Klage] = &[
     // 121 What goes on the shield at the entrance?
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Burg,
         wenn: &[Da(Bretter, 2)],
         wege: &[
@@ -1377,6 +1535,7 @@ pub const FAELLE: &[Klage] = &[
     // 122 Water for the beds, or for the wash?
     Klage {
         thema: Thema::Wasser,
+        woran: &[Woran::Fehlt(Brunnenhaus)],
         wo: Wo::Brunnen,
         wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.2), sie(-0.2), G(Kohl, 2), Bund(-0.05)]), w(&[er(-0.2), sie(0.25), Alle(0.03), Bund(-0.05)]), w(&[er(-0.1), sie(-0.05), Bund(0.2), R(Gerecht)])],
@@ -1386,6 +1545,7 @@ pub const FAELLE: &[Klage] = &[
     // 123 Walks and talks like the other one.
     Klage {
         thema: Thema::Ehre,
+        woran: &[Woran::Zwist],
         wo: Wo::Hier,
         wege: &[w(&[er(0.2), sie(-0.25), Bund(-0.1), R(Streng)]), w(&[er(-0.25), sie(0.15), Alle(0.04), R(Mild)]), w(&[er(0.05), sie(-0.1), Bund(0.2), R(Gerecht)])],
         sonst: &[Bund(-0.15)],
@@ -1394,6 +1554,7 @@ pub const FAELLE: &[Klage] = &[
     // 124 The nut tree nobody was to know of.
     Klage {
         thema: Thema::Wald,
+        woran: &[Woran::Hunger],
         wo: Wo::Wald,
         wenn: &[Jahr(2)],
         wege: &[w(&[er(0.3), sie(-0.2), Alle(-0.03), Bund(-0.05)]), w(&[er(-0.25), sie(0.1), Alle(0.06), G(Kohl, 3), R(Gerecht)]), w(&[er(0.1), sie(0.15), Bund(0.15)])],
@@ -1403,6 +1564,7 @@ pub const FAELLE: &[Klage] = &[
     // 125 An ice slide by the well.
     Klage {
         thema: Thema::Kinder,
+        woran: &[Woran::Zeit],
         wo: Wo::Brunnen,
         wenn: &[Jahr(3), Kind],
         wege: &[w(&[er(0.2), sie(-0.25), Alle(0.05), R(Mild)]), w(&[er(-0.2), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.1), Alle(0.02), Bund(0.05)])],
@@ -1412,6 +1574,7 @@ pub const FAELLE: &[Klage] = &[
     // 126 An evening in the warm.
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::Zeit],
         wo: Wo::Tuer,
         wenn: &[Haeuser, Jahr(3), Da(Brennholz, 6)],
         wege: &[gibt(Brennholz, 3, w(&[er(0.25), sie(-0.1), Alle(0.08), R(Freigebig)])), w(&[er(-0.2), sie(0.15), R(Geizig)]), w(&[er(0.05), sie(-0.1), Alle(0.04), Bund(0.1)])],
@@ -1421,6 +1584,7 @@ pub const FAELLE: &[Klage] = &[
     // 127 Where shall the maypole stand?
     Klage {
         thema: Thema::Fest,
+        woran: &[Woran::Zeit],
         wo: Wo::Burg,
         wenn: &[Jahr(0)],
         wege: &[w(&[er(0.25), sie(-0.2), Alle(0.05), G(Stamm, -1)]), w(&[er(-0.2), sie(0.2), G(Bretter, 2), R(Geizig)]), w(&[er(0.05), sie(0.1), Alle(0.02), Bund(0.1)])],
@@ -1430,6 +1594,7 @@ pub const FAELLE: &[Klage] = &[
     // 128 Nobody has seen to the sick one.
     Klage {
         thema: Thema::Schuld,
+        woran: &[Woran::Krank],
         wo: Wo::Brunnen,
         wege: &[w(&[er(0.2), sie(-0.2), Alle(0.04), R(Gerecht)]), w(&[er(-0.2), sie(0.15), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.2), sie(0.1), Alle(0.02), R(Freigebig)]))],
         sonst: &[Bund(-0.05)],
@@ -1438,6 +1603,7 @@ pub const FAELLE: &[Klage] = &[
     // 129 Fish smoked under the window.
     Klage {
         thema: Thema::Laerm,
+        woran: &[Woran::Nah],
         wer: Wer::In(Fischer),
         wo: Wo::Drueben,
         wenn: &[Haeuser, Hat(Fischer)],
@@ -1448,6 +1614,7 @@ pub const FAELLE: &[Klage] = &[
     // 130 Flowers in the field.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::NurEins(Acker)],
         wer: Wer::In(Bauernhof),
         wo: Wo::Arbeit,
         wenn: &[Hat(Bauernhof)],
@@ -1458,6 +1625,7 @@ pub const FAELLE: &[Klage] = &[
     // 131 A hurt deer.
     Klage {
         thema: Thema::Wald,
+        woran: &[Woran::Hunger],
         wo: Wo::Wald,
         wenn: &[NichtWinter],
         wege: &[w(&[er(0.25), sie(-0.2), Alle(0.03), R(Mild)]), w(&[er(-0.2), sie(0.2), G(Brennholz, 4), R(Streng)]), w(&[er(0.05), sie(0.05), G(Brennholz, 1), Bund(0.05)])],
@@ -1467,6 +1635,7 @@ pub const FAELLE: &[Klage] = &[
     // 132 The one who counts everything.
     Klage {
         thema: Thema::Schuld,
+        woran: &[Woran::Zwist, Woran::Hunger],
         wo: Wo::Lager,
         wenn: &[Hat(Lager)],
         wege: &[w(&[er(0.2), sie(-0.2), G(Kohl, 2), Bund(-0.05), R(Streng)]), w(&[er(-0.2), sie(0.2), Alle(0.04), R(Mild)]), w(&[er(-0.05), sie(0.05), Bund(0.1), R(Gerecht)])],
@@ -1476,6 +1645,7 @@ pub const FAELLE: &[Klage] = &[
     // 133 Smoke in the middle of the night.
     Klage {
         thema: Thema::Haus,
+        woran: &[Woran::Nah],
         wo: Wo::Drueben,
         wenn: &[Haeuser, NACHTS],
         wege: &[
@@ -1489,6 +1659,7 @@ pub const FAELLE: &[Klage] = &[
     // 134 Somebody knocks at midnight.
     Klage {
         thema: Thema::Fremde,
+        woran: &[Woran::Genug],
         mit: Mit::Keiner,
         wo: Wo::Burg,
         wenn: &[ImDorf, NACHTS],
@@ -1499,6 +1670,7 @@ pub const FAELLE: &[Klage] = &[
     // 135 Let the fire burn all night?
     Klage {
         thema: Thema::Fest,
+        woran: &[Woran::KeinDach, Woran::Fehlt(Taverne)],
         wo: Wo::Burg,
         wenn: &[NACHTS, Da(Brennholz, 4)],
         wege: &[gibt(Brennholz, 2, w(&[er(0.25), sie(-0.15), Alle(0.04)])), w(&[er(-0.2), sie(0.2), R(Streng)]), w(&[er(0.05), sie(-0.05), Bund(0.15), R(Gerecht)])],
@@ -1508,6 +1680,7 @@ pub const FAELLE: &[Klage] = &[
     // 136 A cow in the middle of the village.
     Klage {
         thema: Thema::Vieh,
+        woran: &[Woran::Nah],
         wo: Wo::Brunnen,
         wenn: &[ImDorf, NACHTS, NichtWinter],
         wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.25), sie(0.2), G(Kohl, 1), R(Mild)]), w(&[er(-0.05), sie(-0.05), Bund(0.25)])],
@@ -1517,6 +1690,7 @@ pub const FAELLE: &[Klage] = &[
     // 137 It drips into the tent.
     Klage {
         thema: Thema::Wetter,
+        woran: &[Woran::KeinDach],
         wo: Wo::Burg,
         wenn: &[ImLager, Zelt, Nass, Da(Kohl, 3)],
         wege: &[w(&[er(0.3), sie(-0.15), G(Kohl, -1), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), gibt(Brennholz, 2, w(&[er(0.25), sie(0.05), R(Freigebig)]))],
@@ -1525,6 +1699,7 @@ pub const FAELLE: &[Klage] = &[
     // 138 The cart is of no use any more, or is it?
     Klage {
         thema: Thema::Arbeit,
+        woran: &[Woran::Knapp(Bretter, 8)],
         wo: Wo::Burg,
         wenn: &[ImLager],
         wege: &[w(&[er(0.2), sie(-0.25), G(Bretter, 2)]), w(&[er(-0.15), sie(0.25)]), w(&[er(-0.05), sie(-0.05), Alle(0.04), Bund(0.15)])],
@@ -1533,6 +1708,7 @@ pub const FAELLE: &[Klage] = &[
     // 139 Who watches the fire tonight?
     Klage {
         thema: Thema::Schuld,
+        woran: &[Woran::Fehlt(Wachturm)],
         wo: Wo::Burg,
         wenn: &[ImLager, Ab(1), Uhr(15., 22.4)],
         wege: &[w(&[er(0.2), sie(-0.25)]), w(&[er(-0.25), sie(0.2)]), w(&[er(0.05), sie(0.05), G(Brennholz, 2), Alle(-0.06), R(Geizig)])],
@@ -1542,6 +1718,7 @@ pub const FAELLE: &[Klage] = &[
     // 140 The first house stands: a feast, or the next house?
     Klage {
         thema: Thema::Fest,
+        woran: &[Woran::KeinDach],
         wo: Wo::Burg,
         wenn: &[ImLager, Hat(Wohnhaus), Zelt2, Da(Kohl, 3), Uhr(8., 20.)],
         wege: &[gibt(Kohl, 2, w(&[er(0.25), sie(-0.2), Alle(0.06), R(Freigebig)])), w(&[er(-0.2), sie(0.25), R(Gerecht)]), gibt(Kohl, 1, w(&[er(0.05), sie(0.1), Bund(0.2)]))],
@@ -1559,6 +1736,7 @@ pub const FAELLE: &[Klage] = &[
     // 142 Where does the privy go?
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::KeinDach],
         wo: Wo::Hier,
         wenn: &[ImLager, Zelt],
         wege: &[w(&[er(0.25), sie(-0.2)]), w(&[er(-0.25), sie(0.2), Alle(0.02)]), kostet(2, w(&[er(0.05), sie(0.1), Bund(0.15)]))],
@@ -1601,6 +1779,39 @@ impl Welt {
             _ => true,
         })
     }
+    /// What is behind it with these two, as the village stands now.
+    pub(crate) fn fall_grund(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>) -> Option<Woran> {
+        f.woran.iter().copied().find(|w| self.woran_gilt(*w, a.haushalt, b.map(|b| b.haushalt)))
+    }
+    /// Still true? As soon as it is not, the grudge that came of it has no ground any more, see nachspiel.rs.
+    pub(crate) fn woran_gilt(&self, w: Woran, a: u32, b: Option<u32>) -> bool {
+        let tuer = |h: u32| self.bau(self.heim(h)).map(|b| b.tuer());
+        let zahl = |a: Art| self.bauten.iter().filter(|b| b.art == a && b.fertig()).count();
+        let ohne = |h: u32| self.haushalt(h).is_some_and(|h| h.haus.is_none());
+        match w {
+            Woran::Nah => b.is_some_and(|b| matches!((tuer(a), tuer(b)), (Some(x), Some(y)) if abstand(x, y) < NAH)),
+            Woran::KeinDach => ohne(a) || b.is_some_and(ohne),
+            Woran::Voll => self.dorf().filter(|m| m.haushalt == a && m.tot.is_none()).count() >= VOLL || self.wohnen_hier(self.heim(a)) > 1,
+            Woran::Fehlt(a) => zahl(a) == 0,
+            Woran::NurEins(a) => zahl(a) == 1,
+            Woran::Bei(art) => tuer(a).is_some_and(|t| self.bauten.iter().any(|x| x.art == art && x.fertig() && abstand(x.ort, t) < NEBENAN)),
+            Woran::Knapp(w, n) => self.bestand(w) < n as u32,
+            Woran::Hunger => self.essen_reicht() < KNAPP,
+            Woran::Haende => self.bauten.iter().any(|b| b.fertig() && b.art.plan().haende as usize > self.haende(b.id)),
+            Woran::Zwist => b.is_some_and(|b| {
+                let dank = |h: u32| self.haushalt(h).map_or(0., |h| h.dank);
+                let zank = |h: u32| self.haushalt(h).is_some_and(|h| h.zank > 0.);
+                self.bund(a, b) <= -ZWIST || zank(a) && zank(b) || (dank(a) - dank(b)).abs() > NEID
+            }),
+            Woran::Freunde => b.is_some_and(|b| self.bund(a, b) >= crate::gelegenheit::FREUNDE),
+            Woran::Steuer => self.steuer.satz > crate::steuer::ZEHNT,
+            Woran::Unmut => self.beliebtheit() < 50.,
+            Woran::Krank => self.dorf().any(|m| m.krank && m.tot.is_none()),
+            Woran::Genug => self.essen_reicht() >= KNAPP,
+            Woran::Dank => self.haushalt(a).is_some_and(|h| h.dank > crate::wirkt::MERKT),
+            Woran::Name | Woran::Zeit => true,
+        }
+    }
     fn arbeitet_in(&self, m: &Mensch, a: Art) -> bool {
         m.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == a && b.fertig())
     }
@@ -1620,7 +1831,7 @@ impl Welt {
         v.sort_by_key(|m| (eben(m), (m.id as usize ^ los).wrapping_mul(2654435761) >> 7 & 1023));
         let (a, b) = v.into_iter().take(8).find_map(|m| {
             if f.mit == Mit::Keiner {
-                return self.paar_passt(f, m, None).then_some((m.id, None));
+                return (self.paar_passt(f, m, None) && self.fall_grund(f, m, None).is_some()).then_some((m.id, None));
             }
             let andere = self.dorf().filter(|x| {
                 x.haushalt != m.haushalt
@@ -1630,6 +1841,7 @@ impl Welt {
                         _ => !self.ist_wache(x),
                     }
                     && self.paar_passt(f, m, Some(x))
+                    && self.fall_grund(f, m, Some(x)).is_some()
             });
             let z = andere.min_by(|x, y| (eben(x), abstand(m.ort, x.ort)).partial_cmp(&(eben(y), abstand(m.ort, y.ort))).unwrap())?;
             Some((m.id, Some(z.id)))
@@ -1652,6 +1864,7 @@ impl Welt {
         let ort = self.wohin(a, b, da, f.wo).map_or(da, |x| x.0);
         let mut g = Gelegenheit::neu(Fall::Dorf(k), a).bei(ort).sonst(f.sonst);
         g.zweiter = b;
+        g.woran = self.wer(a).and_then(|m| self.fall_grund(f, m, b.and_then(|b| self.wer(b))));
         g.frist = (f.frist > 0.).then_some(f.frist);
         g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
         Some(g)

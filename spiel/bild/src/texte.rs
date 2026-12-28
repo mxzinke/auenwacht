@@ -21,10 +21,11 @@ mod handgriff;
 mod haus;
 mod kirche;
 mod meldung;
+mod nachspiel;
 mod tut;
 mod vorfall;
 mod winter;
-pub use self::{denkt::*, gelegenheit::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, tut::*, vorfall::*, winter::*};
+pub use self::{denkt::*, gelegenheit::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, nachspiel::*, tut::*, vorfall::*, winter::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 

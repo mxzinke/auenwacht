@@ -822,6 +822,13 @@ impl Spiel {
         let gezeigt = self.welt.gezeigt();
         // One thing at a time: while a step of the first hour is open, no other sign asks for a click.
         let griffe = if self.welt.lehre().is_some() { vec![] } else { rat::griffe(&self.welt) };
+        // Glad or cross about what the lord has just said: the whole house shows it, and it goes with them.
+        for r in self.welt.regungen() {
+            let Some(mut p) = t.leute.ort(r.mensch).filter(|_| self.welt.wer(r.mensch).is_some_and(|m| m.drin.is_none())) else { continue };
+            let rest = (r.bis - self.welt.spielzeit()) as f32;
+            p.y += 2.1 + 0.12 * (self.uhr * 2.4 + r.mensch as f32).sin() as f32;
+            setze(p, "grund", if r.froh { "dank" } else { "groll" }, 38. * (rest / 1.5).clamp(0.2, 1.));
+        }
         for m in &self.welt.leute {
             let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));

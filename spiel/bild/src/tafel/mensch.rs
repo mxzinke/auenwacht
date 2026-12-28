@@ -297,6 +297,9 @@ impl Werk {
             z.add_child(&k);
             t.add_child(&z);
             t.add_child(&self.gruende(h));
+            if let Some(z) = self.von_neulich(welt, h.id) {
+                t.add_child(&z);
+            }
         }
         if m.tauglich() && m.rolle == Rolle::Dorf {
             let mut z = self.zeile(6);
@@ -412,7 +415,7 @@ impl Werk {
     /// Something to decide: what both of them say, and every way with its price and with what it leaves behind.
     fn frage(&self, welt: &Welt, g: &regeln::gelegenheit::Gelegenheit, id: u32) -> Gd<PanelContainer> {
         let mut r = self.rahmen("sprechblase", 11.);
-        let mut t = self.stapel(8);
+        let mut t = self.stapel(6);
         // Whoever was clicked speaks first, the other one gets a word in as well.
         let ich = g.zweiter == Some(id);
         t.add_child(&self.satz(&texte::frage_sagt(g, ich), 17, 282.));
@@ -423,10 +426,32 @@ impl Werk {
             z.add_child(&self.satz(&texte::frage_sagt(g, !ich), 16, 232.));
             t.add_child(&z);
         }
+        if let Some(w) = g.woran {
+            t.add_child(&self.woran(w));
+        }
+        // Many ways stand two and two, or else they would not all be seen at once.
+        let eng = g.wege.len() > 5;
+        let mut paar: Option<Gd<HBoxContainer>> = None;
         for k in 0..g.wege.len() {
-            let mut b = self.wortknopf(&texte::wegwort(g, k), 282., Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
+            let mut b = self.wortknopf(&texte::wegwort(g, k), if eng { 164. } else { 282. }, Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
             b.set_disabled(!welt.weg_moeglich(g, k as u8));
-            t.add_child(&b);
+            b.set_custom_minimum_size(Vector2::new(if eng { 164. } else { 282. }, 40. * SCHRIFT.get().sqrt()));
+            // A way and what it does belong together.
+            let mut s = self.stapel(2);
+            if eng {
+                b.add_theme_font_size_override("font_size", (16. * SCHRIFT.get()) as i32);
+                if k % 2 == 0 {
+                    let z = self.zeile(8);
+                    t.add_child(&z);
+                    paar = Some(z);
+                }
+                if let Some(p) = &mut paar {
+                    p.add_child(&s);
+                }
+            } else {
+                t.add_child(&s);
+            }
+            s.add_child(&b);
             let mut z = self.zeile(8);
             for zug in g.wege[k].zuege() {
                 self.zugzeichen(&mut z, zug, true);
@@ -435,7 +460,11 @@ impl Werk {
             self.nachhallzeichen(welt, &welt.weg_nachhall(g, k), k as u8, &mut z);
             self.bandzeichen(&g.wege[k], &mut z);
             self.handelszeichen(welt, g, k, &mut z);
-            t.add_child(&z);
+            if z.get_child_count() > 1 {
+                s.add_child(&z);
+            } else {
+                z.free();
+            }
         }
         if let Some((rest, ganz)) = g.rest() {
             let mut z = self.zeile(8);

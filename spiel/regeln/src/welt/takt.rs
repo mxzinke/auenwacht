@@ -360,6 +360,7 @@ impl Welt {
         self.gasthaus_stunde(h);
         self.meister_stunde(h);
         self.vieh_stunde(h);
+        self.nachspiel_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

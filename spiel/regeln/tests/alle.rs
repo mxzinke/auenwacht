@@ -59,6 +59,7 @@ mod stand;
 mod steuern;
 mod stille;
 mod strasse;
+mod streit;
 mod stunde;
 mod taeler;
 mod taufe;
