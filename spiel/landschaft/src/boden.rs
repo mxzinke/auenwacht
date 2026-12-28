@@ -238,7 +238,7 @@ impl Boden {
             wehenbau: None,
             erze,
             gestalt: land.gestalt,
-            hoehe: land.hoehe.clone(),
+            hoehe: land.hoehe.to_vec(),
             gelaende,
             erde: erde.clone(),
             schnitte,

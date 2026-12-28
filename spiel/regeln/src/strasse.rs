@@ -211,20 +211,21 @@ fn ohne(z: &[Ort], da: impl Fn(Ort) -> bool) -> Vec<Vec<Ort>> {
     aus
 }
 /// Saves from before the gravel know only paved or not.
-pub(crate) fn belag_lesen<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+pub(crate) fn belag_lesen<'de, D: Deserializer<'de>>(d: D) -> Result<crate::bestand::Geteilt<u8>, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Feld {
         Alt(bool),
         Neu(u8),
     }
-    Ok(Vec::<Feld>::deserialize(d)?
+    let felder: Vec<u8> = Vec::<Feld>::deserialize(d)?
         .into_iter()
         .map(|f| match f {
             Feld::Alt(b) => b as u8 * 2,
             Feld::Neu(n) => n,
         })
-        .collect())
+        .collect();
+    Ok(felder.into())
 }
 fn weich(a: &[f32], n: usize) -> Vec<f32> {
     let k = [0.06, 0.24, 0.4, 0.24, 0.06];
@@ -495,8 +496,8 @@ impl Land {
     }
     /// The fields under the roads.
     pub(crate) fn belag_neu(&mut self) {
-        self.belag.clear();
-        self.belag.resize(self.felder(), 0);
+        let vorher = (self.pfad.clone(), std::mem::take(&mut self.belag));
+        self.belag = vec![0; self.felder()].into();
         for s in &self.strassen {
             let r = s.decke.breite() / 2.;
             for p in gleichmaessig(&s.punkte, 0.5) {
@@ -511,6 +512,7 @@ impl Land {
                 }
             }
         }
+        self.pfade_verglichen(&vorher.0, &vorher.1);
         self.stand += 1;
         self.belegt += 1;
     }

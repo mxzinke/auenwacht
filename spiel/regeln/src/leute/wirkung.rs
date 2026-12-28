@@ -501,8 +501,8 @@ impl Welt {
                     return false;
                 }
                 let jung = crate::Baum::setzling_fuer(ort);
-                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
-                    Some(b) => b.beerben(jung),
+                match self.land.baeume.iter().position(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(i) => self.land.baeume[i].beerben(jung),
                     None => self.land.baeume.push(jung),
                 }
             }

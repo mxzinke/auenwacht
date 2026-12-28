@@ -189,13 +189,15 @@ impl Welt {
             })
             .collect();
         let mut ufer = false;
+        let mut bewegt = vec![];
         for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
+            bewegt.push(k);
             let y = &mut self.land.hoehe[k];
             // A corner on dry land has a say in the wet field beside it.
             ufer |= *y < 0.6;
             *y += (soll - *y) * g * teil;
         }
-        self.land.gestalt += 1;
+        self.land.erde_neu(bewegt.into_iter());
         if ufer {
             self.land.eis_neu();
         }
