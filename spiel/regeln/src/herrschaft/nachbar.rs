@@ -27,6 +27,9 @@ impl Welt {
     pub(crate) fn herr_wer(&self, h: Herr) -> Wer {
         self.herrschaft(h as u8).map_or(h.wer(), |x| x.haus.herr.wer)
     }
+    pub(crate) fn herr_gesicht(&self, h: Herr) -> u8 {
+        self.herrschaft(h as u8).map_or(200, |x| x.haus.herr.gesicht)
+    }
     /// What he thinks of us, -3 to 5.
     pub fn herrengunst(&self, h: Herr) -> i32 {
         match self.herrschaft(h as u8) {

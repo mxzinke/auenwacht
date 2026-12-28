@@ -153,7 +153,7 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 **Turnier:** Ein Fest, zu dem auch die Nachbarn kommen. Es kostet viel, bringt Ansehen, und hinterher redet man über Sieger und Verlierer.
 
-*Heute im Spiel:* Handel, Landkauf, Kampf, Tribut und Eroberung gibt es, dazu Heiraten mit Kindern der Nachbarn. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
+*Heute im Spiel:* Handel, Landkauf, Kampf, Tribut und Eroberung gibt es, dazu Heiraten mit Kindern der Nachbarn. Im eigenen Dorf und bei den Nachbarn tragen Mädchen auf dem Bild und in der Welt zwei Zöpfe. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
 
 ### Truppen führen
 

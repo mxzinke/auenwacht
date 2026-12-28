@@ -273,17 +273,14 @@ impl Welt {
         for k in 0..zivil + heer {
             let (haus, ort) = if k < heer { burg } else { haeuser.get(k % haeuser.len().max(1)).copied().unwrap_or(burg) };
             let z = self.herrschaften.wuerfel();
-            let wer = if k < heer {
-                Wer::Mann
-            } else {
-                match z.unter(10) {
-                    0..4 => Wer::Mann,
-                    4..8 => Wer::Frau,
-                    _ => Wer::Kind,
-                }
+            let (wer, liste) = match if k < heer { 0 } else { z.unter(10) } {
+                0..4 => (Wer::Mann, &crate::welt::NAMEN_M),
+                4..8 => (Wer::Frau, &crate::welt::NAMEN_F),
+                8 => (Wer::Kind, &crate::welt::NAMEN_M),
+                _ => (Wer::Kind, &crate::welt::NAMEN_F),
             };
-            let liste = if wer == Wer::Frau { &crate::welt::NAMEN_F } else { &crate::welt::NAMEN_M };
-            let (name, gesicht) = (liste[z.unter(liste.len())], z.unter(crate::leute::koepfe(wer) as usize) as u8);
+            let name = liste[z.unter(liste.len())];
+            let gesicht = crate::leben::bildnis(z, wer, name);
             let id = self.mensch(name, wer, 0, rolle, ort, gesicht);
             let m = self.leute.last_mut().unwrap();
             m.posten = None;
