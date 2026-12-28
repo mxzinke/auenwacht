@@ -142,7 +142,8 @@ impl Tuempel {
 }
 /// The roads from before our time as wide as they are. The rules only tread their middle: field, how bare it is, and whether that also
 /// holds where the rules have trodden more, because the road is only a path there.
-/// Towards our village and at the last farm a road is no more than a path: there it runs out in the grass.
+/// Towards our village a road is no more than a path, but it goes on until it meets the others on the square. Only in older saves one still
+/// runs out at a farm.
 pub(crate) fn strassen(land: &Land) -> Vec<(usize, f32, bool)> {
     let g = Gegend::von(land);
     let mut da = std::collections::BTreeMap::<usize, (f32, bool)>::new();
@@ -150,7 +151,7 @@ pub(crate) fn strassen(land: &Land) -> Vec<(usize, f32, bool)> {
     // A few steps beside another road are none.
     for s in land.orte.strassen.iter().filter(|s| s.punkte.len() > 3) {
         let ziel = s.punkte[s.punkte.len() - 1];
-        let zum_dorf = land.orte.sitze.iter().any(|x| regeln::abstand(x.dorf.ort, ziel) < 30.);
+        let zum_hof = land.orte.weiler.iter().any(|x| regeln::abstand(x.platz.ort, ziel) < 12.);
         // Metres still to go from each point.
         let mut rest = vec![0.; s.punkte.len()];
         (0..rest.len() - 1).rev().for_each(|i| rest[i] = rest[i + 1] + regeln::abstand(s.punkte[i], s.punkte[i + 1]));
@@ -166,12 +167,12 @@ pub(crate) fn strassen(land: &Land) -> Vec<(usize, f32, bool)> {
                     let o = g.ort(f);
                     let t = (((o[0] - w[0][0]) * d[0] + (o[1] - w[0][1]) * d[1]) / ganz).clamp(0., 1.);
                     let weit = regeln::abstand(o, [w[0][0] + d[0] * t, w[0][1] + d[1] * t]);
-                    let bis_hof = if zum_dorf { 999. } else { r[0] + (r[1] - r[0]) * t };
+                    let bis_hof = if zum_hof { r[0] + (r[1] - r[0]) * t } else { 999. };
                     let heim = regeln::abstand(o, platz) - 12.;
                     // 1 a road, 0 a path, and at the very end nothing.
                     let breit = ((heim - 14.) / 50.).min((bis_hof - 15.) / 60.).clamp(0., 1.);
-                    let ende = (heim / 10. + 0.5).min(bis_hof / 10.).clamp(0., 1.);
-                    let getreten = 0.31 + 0.30 * rauschen(o[0] / 5., o[1] / 5., 6153);
+                    let ende = (bis_hof / 10.).clamp(0., 1.);
+                    let getreten = 0.50 + 0.22 * rauschen(o[0] / 5., o[1] / 5., 6153);
                     let k = ((0.85 + (voll - 0.85) * breit - weit) / 0.8).clamp(0., getreten + (0.85 - getreten) * breit) * ende;
                     let pfad = breit < 1. && weit < 1.5 && heim > 48.;
                     if k > 0. || pfad {

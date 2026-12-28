@@ -857,7 +857,7 @@ impl Welt {
         if self.land.orte.weiler.len() < 3 {
             return Some("zu wenig Weiler");
         }
-        if let Some(m) = self.strassen_ziehen() {
+        if let Some(m) = self.strassen_ziehen(weit) {
             return Some(m);
         }
         self.fundorte_verteilen(riss, z);
@@ -953,10 +953,11 @@ impl Welt {
             }
         }
     }
-    /// From lord to lord through the narrows, then to each hamlet from the nearest road.
-    fn strassen_ziehen(&mut self) -> Option<&'static str> {
+    /// From lord to lord through the narrows, then over every bridge that is left out, then through the hamlets. No road ends in the grass:
+    /// it leads to a seat or into another road.
+    fn strassen_ziehen(&mut self, weit: &Weit) -> Option<&'static str> {
         let sitze: Vec<Ort> = self.land.orte.sitze.iter().map(|s| s.dorf.ort).collect();
-        let mut wege: Vec<(Ort, Ort, bool)> = vec![];
+        let mut wege: Vec<(Ort, Ort)> = vec![];
         let mut dran = vec![0];
         while let Some((_, a, b)) = dran
             .iter()
@@ -965,40 +966,145 @@ impl Welt {
             .min_by(|a, b| a.0.total_cmp(&b.0))
         {
             dran.push(b);
-            wege.push((sitze[a], sitze[b], true));
-        }
-        for w in &self.land.orte.weiler {
-            let von = sitze.iter().copied().min_by(|a, b| abstand(*a, w.platz.ort).total_cmp(&abstand(*b, w.platz.ort))).unwrap();
-            wege.push((von, w.platz.ort, false));
+            wege.push((sitze[a], sitze[b]));
         }
         // The searches ask nothing of each other.
-        let gesucht = verteilt_ab(wege.len(), 2, |k| self.karte.suche(wege[k].0, wege[k].1));
-        for ((_, _, heerweg), weg) in wege.into_iter().zip(gesucht) {
-            let Some(mut weg) = weg else { return Some("Straße zu") };
-            // A lesser road ends where it meets another one.
-            if !heerweg {
-                let schon = |p: &Ort| self.land.orte.strassen.iter().flat_map(|s| &s.punkte).any(|q| abstand(*q, *p) < 5.);
-                if let Some(k) = weg.iter().rposition(schon) {
-                    weg.drain(..k);
+        for weg in self.wege_suchen(&wege) {
+            let Some(weg) = weg else { return Some("Straße zu") };
+            self.strasse_dazu(&weg, true);
+        }
+        // The roads of the lordship around a place: over the river there is no turning round.
+        let ringsum = |w: &Self, p: Ort| -> Vec<Ort> {
+            let k = weit.kammer[weit.zelle(p)];
+            let daheim = |q: &Ort| weit.kammer[weit.zelle(*q)] == k;
+            w.land.orte.strassen.iter().flat_map(|s| s.punkte.iter().copied()).filter(daheim).chain([sitze[k as usize]]).collect()
+        };
+        let naechster = |orte: &[Ort], p: Ort| orte.iter().copied().min_by(|a, b| abstand(*a, p).total_cmp(&abstand(*b, p))).unwrap();
+        let bruecken: Vec<[Ort; 2]> = self.land.orte.engen.iter().filter(|e| e.art == Engenart::Bruecke && !self.an_der_strasse(e.ort, 4.)).map(|e| e.enden()).collect();
+        let arme: Vec<(Ort, Ort)> = bruecken.iter().flatten().map(|&p| (naechster(&ringsum(self, p), p), p)).collect();
+        let arme = self.wege_suchen(&arme);
+        for (enden, arme) in bruecken.iter().zip(arme.chunks(2)) {
+            let [Some(a), Some(b)] = arme else { return Some("Straße zu") };
+            let hinueber = (1..4).map(|k| [0, 1].map(|i| enden[0][i] + (enden[1][i] - enden[0][i]) * k as f32 / 4.));
+            let weg: Vec<Ort> = self.ab_der_strasse(a).iter().copied().chain(hinueber).chain(self.ab_der_strasse(b).iter().rev().copied()).collect();
+            self.strasse_dazu(&weg, false);
+        }
+        // Nobody has built in the hamlets yet, so a road goes through and comes out again elsewhere.
+        for p in self.land.orte.weiler.iter().map(|w| w.platz.ort).collect::<Vec<_>>() {
+            let mut orte = ringsum(self, p);
+            let von = naechster(&orte, p);
+            let mut ziele = vec![(von, p)];
+            let quer = |q: &Ort| {
+                let (u, v) = ([von[0] - p[0], von[1] - p[1]], [q[0] - p[0], q[1] - p[1]]);
+                abstand(*q, p) + 70. * (u[0] * v[0] + u[1] * v[1]) / (u[0].hypot(u[1]) * v[0].hypot(v[1])).max(1.)
+            };
+            orte.sort_by(|a, b| quer(a).total_cmp(&quer(b)));
+            for q in orte {
+                if ziele.len() < 7 && ziele.iter().all(|z| abstand(z.0, q) > 50.) {
+                    ziele.push((q, p));
                 }
             }
+            let mut wege = self.wege_suchen(&ziele).into_iter().flatten();
+            let Some(hin) = wege.next() else { continue };
+            let hin = self.ab_der_strasse(&hin).to_vec();
+            // Not back the way it came.
+            let anders = |w: &[Ort]| w.iter().filter(|q| abstand(**q, p) > 20.).all(|q| hin.iter().all(|h| abstand(*h, *q) > 9.));
+            if let Some(her) = wege.map(|w| self.ab_der_strasse(&w).to_vec()).find(|w| anders(w)) {
+                let weg: Vec<Ort> = hin.iter().chain(her.iter().rev()).copied().collect();
+                self.strasse_dazu(&weg, false);
+            }
+        }
+        self.land.strassen_eintreten();
+        None
+    }
+    fn wege_suchen(&self, wege: &[(Ort, Ort)]) -> Vec<Option<Vec<Ort>>> {
+        let genau = |(a, b): (Ort, Ort)| {
+            // A point for every three metres, so that it can be told where two meet.
+            let weg = self.ueber_die_decks(self.karte.suche(a, b)?);
             let mut punkte: Vec<Ort> = vec![];
             for w in weg.windows(2) {
                 let n = (abstand(w[0], w[1]) / 3.).ceil().max(1.);
                 punkte.extend((0..n as usize).map(|k| [0, 1].map(|a| w[0][a] + (w[1][a] - w[0][a]) * k as f32 / n)));
             }
             punkte.extend(weg.last());
-            let breite = if heerweg { 3. } else { 2. };
-            // Nobody leaves a trunk standing in the road.
-            let weg: std::collections::HashSet<usize> = punkte.iter().map(|p| self.land.zelle(*p)).flat_map(|c| [c].into_iter().chain(nachbarzellen(c))).collect();
-            let land = &mut self.land;
-            let mut baeume = std::mem::take(&mut land.baeume);
-            baeume.retain(|b| !weg.contains(&land.zelle(b.ort)) || punkte.iter().all(|p| abstand(*p, b.ort) > breite * 0.5 + 1.));
-            land.baeume = baeume;
-            land.orte.strassen.push(Landstrasse { punkte, breite, heerweg });
+            Some(punkte)
+        };
+        verteilt_ab(wege.len(), 2, |k| genau(wege[k]))
+    }
+    /// The shortest way cuts across the corner of a bridge. A road takes the deck from end to end and leaves it straight.
+    fn ueber_die_decks(&self, mut weg: Vec<Ort>) -> Vec<Ort> {
+        for e in self.land.orte.engen.iter().filter(|e| e.art == Engenart::Bruecke) {
+            let dicht = crate::strasse::gleichmaessig(&weg, 1.);
+            if dicht.iter().all(|p| abstand(*p, e.ort) > 4.) {
+                continue;
+            }
+            let nah = |p: &Ort| abstand(*p, e.ort) < e.lang * 0.5 + 12.;
+            let (Some(i), Some(j)) = (dicht.iter().position(nah), dicht.iter().rposition(nah)) else { continue };
+            let (a, b) = (dicht[i], dicht[j]);
+            let mut enden = e.enden();
+            if abstand(enden[0], a) > abstand(enden[1], a) {
+                enden.reverse();
+            }
+            let davor = enden.map(|p| [0, 1].map(|a| p[a] + (p[a] - e.ort[a]) * 8. / e.lang));
+            let davor = [0, 1].map(|k| if self.karte.frei(davor[k]) { davor[k] } else { enden[k] });
+            if let (Some(hin), Some(fort)) = (self.karte.suche(a, davor[0]), self.karte.suche(davor[1], b)) {
+                // The corners outside stay the ones the search has found.
+                let schritt = crate::strasse::laenge(&weg) / (dicht.len() - 1) as f32;
+                let mut l = 0.;
+                let bis: Vec<f32> = (0..weg.len())
+                    .map(|k| {
+                        if k > 0 {
+                            l += abstand(weg[k - 1], weg[k]);
+                        }
+                        l
+                    })
+                    .collect();
+                let vorher = weg.iter().zip(&bis).filter(|p| *p.1 < i as f32 * schritt).map(|p| p.0);
+                let nachher = weg.iter().zip(&bis).filter(|p| *p.1 > j as f32 * schritt).map(|p| p.0);
+                weg = vorher.chain(&hin).chain(&enden).chain(&fort).chain(nachher).copied().collect();
+            }
         }
-        self.land.strassen_eintreten();
-        None
+        weg
+    }
+    fn an_der_strasse(&self, p: Ort, r: f32) -> bool {
+        self.land.orte.strassen.iter().flat_map(|s| &s.punkte).any(|q| abstand(*q, p) < r)
+    }
+    /// What is left of a way after it has last touched a road.
+    fn ab_der_strasse<'a>(&self, weg: &'a [Ort]) -> &'a [Ort] {
+        &weg[weg.iter().rposition(|p| self.an_der_strasse(*p, 5.)).unwrap_or(0)..]
+    }
+    fn strasse_dazu(&mut self, weg: &[Ort], heerweg: bool) {
+        let mut punkte = weg.to_vec();
+        punkte.dedup_by(|a, b| abstand(*a, *b) < 0.5);
+        // It starts and ends on the road it leaves, not beside it.
+        for ende in [false, true] {
+            let p = if ende { punkte[punkte.len() - 1] } else { punkte[0] };
+            let naechster = self.land.orte.strassen.iter().flat_map(|s| s.punkte.iter().copied()).min_by(|a, b| abstand(*a, p).total_cmp(&abstand(*b, p)));
+            if let Some(q) = naechster.filter(|q| (0.01..5.5).contains(&abstand(*q, p))) {
+                punkte.insert(if ende { punkte.len() } else { 0 }, q);
+            }
+        }
+        // A few steps are none.
+        if crate::strasse::laenge(&punkte) < 14. {
+            return;
+        }
+        // Wheels take no corners.
+        for _ in 0..3 {
+            for k in 1..punkte.len() - 1 {
+                let [a, b, c] = [punkte[k - 1], punkte[k], punkte[k + 1]];
+                let m = [0, 1].map(|i| 0.5 * b[i] + 0.25 * (a[i] + c[i]));
+                if self.karte.frei(m) && !self.land.nass(m) && !self.land.nass(b) && self.karte.sieht(a, m) && self.karte.sieht(m, c) {
+                    punkte[k] = m;
+                }
+            }
+        }
+        let breite = if heerweg { 3. } else { 2. };
+        // Nobody leaves a trunk standing in the road.
+        let zellen: std::collections::HashSet<usize> = punkte.iter().map(|p| self.land.zelle(*p)).flat_map(|c| [c].into_iter().chain(nachbarzellen(c))).collect();
+        let mut baeume = std::mem::take(&mut self.land.baeume);
+        baeume.retain(|b| !zellen.contains(&self.land.zelle(b.ort)) || punkte.iter().all(|p| abstand(*p, b.ort) > breite * 0.5 + 1.));
+        self.land.baeume = baeume;
+        self.land.orte.strassen.push(Landstrasse { punkte, breite, heerweg });
     }
     fn fundorte_verteilen(&mut self, riss: &Riss, z: &mut Zufall) {
         let weit = riss.weit.as_ref().unwrap();
@@ -1039,6 +1145,38 @@ impl Welt {
 #[cfg(test)]
 mod proben {
     use super::*;
+    /// Every bridge has a road on both sides, every road ends at a seat or on another road, and the camp hangs together with them.
+    #[test]
+    fn keine_strasse_hoert_im_gras_auf() {
+        for saat in [5001, 5003, 5004] {
+            let w = Welt::gross_gegruendet(saat, &crate::gruendung::Aufbruch::vorschlag(saat));
+            let o = &w.land.orte;
+            let nah = |p: Ort, ausser: usize| o.strassen.iter().enumerate().filter(|s| s.0 != ausser).flat_map(|s| &s.1.punkte).map(|q| abstand(*q, p)).fold(999., f32::min);
+            for e in o.engen.iter().filter(|e| e.art == Engenart::Bruecke) {
+                let weit = e.lang / 2. + 4.;
+                for v in [-weit, weit] {
+                    let p = [e.ort[0] + v * e.dreh.sin(), e.ort[1] + v * e.dreh.cos()];
+                    assert!(nah(p, usize::MAX) < 7., "{saat}: {} ohne Straße bei {p:.0?}", e.name);
+                }
+            }
+            for (i, s) in o.strassen.iter().enumerate() {
+                assert!(s.punkte.windows(2).all(|p| abstand(p[0], p[1]) < 7.), "{saat}: Straße {i} hat eine Lücke");
+                for p in [s.punkte[0], *s.punkte.last().unwrap()] {
+                    let sitz = o.sitze.iter().map(|s| abstand(s.dorf.ort, p)).fold(999., f32::min);
+                    assert!(nah(p, i) < 0.1 || sitz < 3., "{saat}: Straße {i} endet bei {p:.0?}");
+                }
+            }
+            // From the fire one walks on bare ground to the square, where the roads meet.
+            let l = &w.land;
+            let feuer = w.gruendung.as_ref().unwrap().feuer;
+            let mut da: Vec<usize> = (0..l.felder()).filter(|&f| abstand(l.ort(f), feuer) < 3.).collect();
+            let mut gesehen: std::collections::HashSet<usize> = da.iter().copied().collect();
+            while let Some(f) = da.pop() {
+                da.extend(l.raster.nachbarn(f).into_iter().filter(|&g| l.pfad[g] > 0.45 && gesehen.insert(g)));
+            }
+            assert!(gesehen.iter().any(|&f| abstand(l.ort(f), crate::hof::PLATZ) < 2.), "{saat}: vom Feuer führt kein Weg zur Straße");
+        }
+    }
     /// Without the narrows nobody comes from one lord to the next.
     #[test]
     fn nur_durch_die_engen() {

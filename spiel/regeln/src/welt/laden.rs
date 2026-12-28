@@ -12,7 +12,10 @@ impl Welt {
         if let Some(b) = self.bauten.get(1) {
             wege.push((self.bauten[0].tuer(), b.tuer(), 1.));
         }
-        wege.push((mitte, self.eingang(), 1.));
+        // In a whole land the roads lead away, and nothing lies at the mouth of the old valley.
+        if self.land.raster.klein() {
+            wege.push((mitte, self.eingang(), 1.));
+        }
         for (a, b, breit) in wege {
             let Some(p) = self.karte.suche(a, b) else {
                 continue;
