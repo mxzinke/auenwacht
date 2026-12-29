@@ -268,7 +268,8 @@ impl Welt {
         if wache && (h < 11. || m.marsch || m.ziel.is_some() || self.bedroht(m.ort, 14.).is_some()) && self.wach_plan(m, &mut p) {
             return p;
         }
-        if self.fruehschicht(m, &mut p) {
+        let ruhetag = !wache && m.wer != Wer::Kind && self.hat_frei(m.id);
+        if !ruhetag && self.fruehschicht(m, &mut p) {
             return p;
         }
         if self.zur_kapelle(m, h, &mut p) {
@@ -281,7 +282,8 @@ impl Welt {
         let baeckt = werk == Some(Backstube);
         let morgens = if baeckt { crate::nachtleben::BACKZEIT } else { auf.max(5.6) - if werk == Some(Fischer) { 1. } else { 0. } } + aufbruch + self.weckzeit(m);
         // Whoever sits at the tavern stays a little longer.
-        let zecht = m.wer != Wer::Kind
+        let zecht = !self.schankpause()
+            && m.wer != Wer::Kind
             && (21. ..crate::not::SPERRSTUNDE).contains(&h)
             && self.bauten.iter().any(|b| b.art == Taverne && b.lager[Bier] > 0 && (m.drin == Some(b.id) || abstand(b.tuer(), m.ort) < 7.));
         let nacht = h < morgens || h > if baeckt { 20.6 } else { 21.6 } + laune && !zecht;
@@ -334,7 +336,7 @@ impl Welt {
             }
             if h >= 18.9 && !m.tagwerk.abend {
                 // The night is too short for supper first and the hammer afterwards.
-                if self.spaetschicht(m, &mut p) {
+                if !ruhetag && self.spaetschicht(m, &mut p) {
                     return p;
                 }
                 self.heimwaerts(m, &mut p);
@@ -344,6 +346,12 @@ impl Welt {
             if wache && self.wach_plan(m, &mut p) {
                 return p;
             }
+        }
+        if ruhetag && !nacht && m.fuhre == Fuhre::Hand {
+            if !self.besorgung(m, &mut p) {
+                self.musse(m, &mut p);
+            }
+            return p;
         }
         if !nacht
             && m.fest

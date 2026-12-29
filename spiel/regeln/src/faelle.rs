@@ -634,7 +634,7 @@ pub const FAELLE: &[Klage] = &[
         wer: Wer::Alle,
         mit: Mit::In(Taverne),
         wo: Wo::Taverne,
-        wenn: &[Hat(Taverne)],
+        wenn: &[Hat(Taverne), Hat(Kapelle)],
         wege: &[w(&[er(0.35), sie(-0.35), T(-3), Bund(-0.2), R(Streng)]), w(&[er(-0.35), sie(0.3), T(3), Bund(-0.2)]), w(&[er(0.1), sie(-0.05), Bund(0.2), R(Gerecht)])],
         sonst: &[Bund(-0.25)],
         ..K
@@ -1038,6 +1038,7 @@ pub const FAELLE: &[Klage] = &[
     // 72 Married, and where shall they live?
     Klage {
         thema: Thema::Liebe,
+        woran: &[Woran::Voll],
         wo: Wo::Drueben,
         wege: &[w(&[er(0.3), sie(-0.2), Bund(0.05)]), w(&[er(-0.2), sie(0.3), Bund(0.05)]), gibt(Bretter, 4, w(&[er(0.3), sie(0.3), Bund(0.3), R(Freigebig)]))],
         sonst: &[Bund(-0.1)],
@@ -1404,7 +1405,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Glaube,
         woran: &[Woran::Unmut, Woran::Fehlt(Stadtkirche)],
         wo: Wo::Burg,
-        wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05), G(Stamm, -2), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
+        wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
         sonst: &[Bund(-0.05)],
         ..K
     },

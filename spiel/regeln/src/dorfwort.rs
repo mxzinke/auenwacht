@@ -21,6 +21,8 @@ impl Welt {
                     self.in_die_arme(b, g.mensch);
                 }
             }
+            36 => self.regie.andacht = k != 1,
+            107 => self.regie.ruhetag = (k != 1).then_some((self.tag() + 1, (k == 2).then_some(g.mensch))),
             50 if k != 2 => {
                 if let Some((bau, nachfolger)) = self.abloesung(g.mensch) {
                     let _ = self.befehl(crate::Befehl::Umsetzen { mensch: g.mensch, bau: None });
@@ -56,7 +58,7 @@ impl Welt {
             let Fall::Dorf(nr) = g.was else { return true };
             match nr {
                 9 | 10 | 29 | 30 | 32 | 69 | WIEGE | 117 => return false,
-                7 | MITGIFT | 50 | 68 => {
+                7 | MITGIFT | 50 | 68 | 107 => {
                     let f = &FAELLE[nr as usize];
                     g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
                 }
@@ -184,5 +186,17 @@ impl Welt {
             return None;
         }
         self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer)).map(|m| (b.id, m.id))
+    }
+}
+
+impl Welt {
+    pub(crate) fn hat_frei(&self, id: u32) -> bool {
+        self.regie.ruhetag.is_some_and(|(ab, wer)| wer.is_none_or(|x| x == id) && self.tag().checked_sub(ab).is_some_and(|n| n % 7 == 0))
+    }
+    pub(crate) fn andacht(&self) -> bool {
+        self.regie.andacht && (17. ..18.).contains(&self.stunde()) && self.hat(crate::Art::Kapelle)
+    }
+    pub fn schankpause(&self) -> bool {
+        self.sperrstunde() || self.andacht() || self.hat_frei(0)
     }
 }

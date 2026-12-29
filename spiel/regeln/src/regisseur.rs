@@ -46,6 +46,11 @@ pub struct Regie {
     pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
     #[serde(default)]
     pub(crate) geschont: Vec<crate::Ort>,
+    /// First day off and, if the rest is voluntary, the one who asked for it.
+    #[serde(default)]
+    pub(crate) ruhetag: Option<(u32, Option<u32>)>,
+    #[serde(default)]
+    pub(crate) andacht: bool,
     /// Retired axe hands and those who still help at home.
     #[serde(default)]
     pub(crate) ruhestand: Vec<(u32, bool)>,

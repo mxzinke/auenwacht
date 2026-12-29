@@ -25,17 +25,15 @@ impl Welt {
 
     pub(crate) fn zur_kapelle(&self, m: &mut Mensch, stunde: f32, p: &mut Plan) -> bool {
         // Stagger the visit so a family does not all stand on the same step.
-        if !(9. + (m.id % 7) as f32 * 0.6..17.).contains(&stunde)
-            || m.kapellentag == self.tag() + 1
-            || m.fuhre != Fuhre::Hand
-            || !self.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.)
-            || self.alarm()
-        {
+        let andacht = self.andacht() && m.wer != crate::Wer::Kind && !self.ist_wache(m);
+        let trauer = (9. + (m.id % 7) as f32 * 0.6..17.).contains(&stunde) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.);
+        if !(andacht || trauer) || m.kapellentag == self.tag() + 1 || m.fuhre != Fuhre::Hand || self.alarm() {
             return false;
         }
         let Some(b) = self.bauten.iter().find(|b| b.art == Kapelle && b.fertig() && b.brand <= 0.) else { return false };
         m.kapellentag = self.tag() + 1;
-        p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Trauern, 24., Wirkung::Kapellenbesuch(b.id))]);
+        let ort = if andacht { self.im_freien(b.tuer(), 1.) } else { b.tuer() };
+        p.extend([Tun::Geh(ort), Tun::Schau(b.ort), Tun::Tu(if andacht { Haltung::Stehen } else { Haltung::Trauern }, 24., Wirkung::Kapellenbesuch(b.id))]);
         true
     }
 }

@@ -568,6 +568,9 @@ impl Welt {
                 m.uebung = self.tag() + 1;
             }
             Wirkung::Zapfen(id) => {
+                if self.schankpause() {
+                    return false;
+                }
                 if let Some(b) = self.bau_mut(id).filter(|b| b.lager[Bier] > 0) {
                     b.lager[Bier] -= 1;
                     self.verbrauche(Bier, 1);
