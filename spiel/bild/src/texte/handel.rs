@@ -156,7 +156,7 @@ pub fn woher(w: Ware) -> &'static str {
         Ware::Waffen => "Die Schmiede stellt Waffen für die Wache her.",
         Ware::Salz => "Beim Salzfuhrmann bekommst du Salz für die Salzerei.",
         Ware::Tuch => "Die Tuchhändlerin verkauft Tuch für neue Kleider. Sie heben die Stimmung.",
-        Ware::Wein => "Wein bringt die Tuchhändlerin. Für ein Fest brauchst du ein Fass.",
+        Ware::Wein => "Wein kommt aus der Kelter oder von der Tuchhändlerin. Ein Fass reicht fürs Fest.",
         Ware::Kohle => "Im Stollen gewinnst du Kohle. Der Salzfuhrmann kauft sie.",
         Ware::Glas => "Beim Händler bekommst du Glas für die Kirchenfenster.",
     }

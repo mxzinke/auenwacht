@@ -25,6 +25,7 @@ impl Welt {
             reif: 0,
             garben: 0,
             ranken_gepflegt: false,
+            wein: Default::default(),
             sude: 0,
             sude_am_tag: None,
             braupause: 0,
@@ -139,6 +140,7 @@ impl Welt {
         let id = self.naechste;
         let saat = (self.zufall.zahl() * 1e6) as u64;
         let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
+        let dreh = self.hangrichtung(art, ort, dreh);
         let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
         if art == Stadtkirche {
             b.kirche = Some(crate::kirche::Kirchenbau::neu(self.tag() + 1, fertig));

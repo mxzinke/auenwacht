@@ -24,7 +24,7 @@ const FLECK: f32 = 0.45;
 
 pub struct Schau {
     bild: Gd<ImageTexture>,
-    stempel: Option<u64>,
+    stempel: Option<(bool, u64)>,
     stark: f32,
     /// The best places, so that a colour has a name.
     pub zeichen: Vec<(Ort, Ware)>,
@@ -36,15 +36,17 @@ impl Schau {
         RenderingServer::singleton().global_shader_parameter_set("schaubild", &bild.to_variant());
         Self { bild, stempel: None, stark: 0., zeichen: vec![] }
     }
-    pub fn zeige(&mut self, welt: &Welt, an: bool, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, an: bool, wein: bool, dt: f32) {
+        let an = an || wein;
         if an {
             let mut st = welt.land.baeume.len() as u64 / 6 + welt.saat.wrapping_mul(1009);
             for a in &welt.adern {
                 st = st.wrapping_mul(31).wrapping_add(a.wissen as u64 + 4 * (a.menge > 0) as u64 + 8 * a.was as u64);
             }
+            let st = (wein, if wein { welt.saat.wrapping_mul(1009).wrapping_add(welt.land.gestalt as u64) } else { st });
             if self.stempel != Some(st) {
                 self.stempel = Some(st);
-                self.male(welt);
+                if wein { self.haenge(welt) } else { self.male(welt) }
             }
         }
         let soll = an as u8 as f32;
@@ -55,6 +57,26 @@ impl Schau {
             }
             RenderingServer::singleton().global_shader_parameter_set("bodenschau", &self.stark.to_variant());
         }
+    }
+    fn haenge(&mut self, welt: &Welt) {
+        self.zeichen.clear();
+        let land = &welt.land;
+        let g = Gegend::von(land);
+        let s = g.n.min(768);
+        let je = g.n as f32 / s as f32;
+        let mut d = Vec::with_capacity(s * s * 4);
+        for k in 0..s * s {
+            let o = [0, 1].map(|a| g.ecke[a] + ([k % s, k / s][a] as f32 + 0.5) * je);
+            let farbe = match land.weinlage(o).ertrag() {
+                Ok(_) if land.nass(o) || land.ist_fels(o) => [0; 4],
+                Ok(9) => [255, 202, 36, 255],
+                Ok(7) => [170, 206, 35, 230],
+                Ok(_) => [42, 178, 90, 195],
+                Err(_) => [93, 86, 80, 85],
+            };
+            d.extend(farbe);
+        }
+        self.bild.set_image(&Image::create_from_data(s as i32, s as i32, false, Format::RGBA8, &PackedByteArray::from(d)).unwrap());
     }
     fn male(&mut self, welt: &Welt) {
         let land = &welt.land;

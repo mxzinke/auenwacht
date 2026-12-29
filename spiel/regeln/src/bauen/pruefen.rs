@@ -73,7 +73,11 @@ impl Welt {
     /// The same, as if one more house already stood there.
     fn grund_passt_mit(&self, art: Art, ort: Ort, dreh: f32, dazu: Option<&Bau>) -> Result<Option<u32>, Stoss> {
         let plan = art.plan();
+        let dreh = self.hangrichtung(art, ort, dreh);
         let probe = Bau { ort, dreh, ..self.leer(art) };
+        if art == Weinberg {
+            self.land.weinlage(ort).ertrag().map_err(|n| (n, ort))?;
+        }
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
         let weite = |m: [f32; 2]| crate::laenge(m[0], m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
@@ -246,6 +250,7 @@ impl Welt {
         }
         let zuviel = match art {
             Acker | Weide => 4.2,
+            Weinberg => 6.,
             Steinbruch | Stollen | Fischer => 9.,
             // Dug level, or given a terrace.
             Burg | Marktplatz | Lager => HANG,
@@ -260,6 +265,11 @@ impl Welt {
         if hoch - tief > zuviel {
             return Err((Nein::Hang, ort));
         }
+        if matches!(art, Weinberg | Kelter) {
+            if let Some(o) = probe.weinplaetze().find(|&o| !self.karte.frei(o)) {
+                return Err((Nein::KeinWeg, o));
+            }
+        }
         if !self.erreichbar(&probe) {
             return Err((Nein::KeinWeg, probe.tuer()));
         }
@@ -272,7 +282,7 @@ impl Welt {
         let frei = eltern.iter().find(|(_, id)| self.anbau_frei(*id, art));
         match frei {
             // The brewer or farmer has to reach every pole between two other jobs.
-            Some(&(d, _)) if art == Hopfengarten && d > plan.weit => Err((Nein::ZuWeit, ort)),
+            Some(&(d, _)) if matches!(art, Hopfengarten | Kelter) && d > plan.weit => Err((Nein::ZuWeit, ort)),
             Some(&(_, id)) => Ok(Some(id)),
             None => Err((if eltern.is_empty() { Nein::OhneHaus } else { Nein::Voll }, ort)),
         }
@@ -464,7 +474,7 @@ impl Welt {
                 aus.extend(gut);
                 continue;
             }
-            if matches!(art, Steinbruch | Stollen | Acker | Weide) {
+            if matches!(art, Steinbruch | Stollen | Acker | Weide | Kelter) {
                 let n = aus.len() + 3;
                 self.ringsum(art, b, n, &mut aus);
                 continue;

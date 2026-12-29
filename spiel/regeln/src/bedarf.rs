@@ -76,6 +76,15 @@ impl Welt {
         let brot = 2 * self.backvorrat(|w| self.bestand(w));
         self.essen_reicht() + brot as f32 / am_tag.max(1) as f32
     }
+    /// One barrel per feast until the next vintage is ready, going by last year.
+    /// Leave room for a spontaneous feast even in the first year.
+    pub fn weinbedarf(&self) -> u16 {
+        let jahr = self.jahr();
+        let wie_im_vorjahr = self.geschichte.weinfeste.iter().filter(|&&t| crate::kalender::jahr(t) + 1 == jahr && crate::kalender::im_jahr(t) >= self.im_jahr()).count();
+        let versprochen = self.bitten.iter().filter(|b| b.was == crate::wunsch::Anliegen::Fest && b.stand == crate::wunsch::Stand::Versprochen).count()
+            + self.herren.auftrag.as_ref().is_some_and(|a| a.ziel == Ziel::Fest) as usize;
+        wie_im_vorjahr.max(versprochen).max((!self.fest_steht_an() && self.fest <= 0.) as usize) as u16
+    }
     /// Sets the notches, the prices and the orders anew.
     pub fn haushalten(&mut self) {
         let kalt = (self.jahreszeit() >= 2) as usize;
@@ -107,6 +116,7 @@ impl Welt {
             Brennholz => h * if kalt { 2 } else { 1 },
             Werkzeug => 5 + h / 8,
             Bier => 6 + h / 4,
+            Wein => self.weinbedarf(),
             Hopfen => (self.hopfen_am_tag() * self.bis_hopfenernte() as f32).ceil() as u16,
             Kohle => 8,
             Salzfisch | Brot => 2 * h,
@@ -118,6 +128,7 @@ impl Welt {
         };
         // Somebody at war pays well for it: all we can do without goes, or nothing at all, as the player has said.
         let n = match self.teuer_wie(w) {
+            0 if w == Wein => n,
             0 => n / 2,
             1 => n,
             _ => return None,

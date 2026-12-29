@@ -33,6 +33,9 @@ impl Umstand {
 }
 /// How many of the plants in the flower boxes are out, 0 to 1. Below zero: nobody looks after them, not even in winter.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
+    if b.art == Art::Weinberg {
+        return b.wuchs * 0.6 + 0.4 * b.reif as f32 / b.garben.max(1) as f32;
+    }
     if b.art == Art::Hopfengarten {
         // Up to 0.6 the leaves climb the poles, above that the cones hang in rows.
         if b.garben > 0 {

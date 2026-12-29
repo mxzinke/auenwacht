@@ -32,7 +32,8 @@ pub(super) fn macher(w: Ware) -> Option<Art> {
         Wolle => Art::Weide,
         Eisen | Kohle => Art::Stollen,
         Werkzeug | Waffen => Art::Schmiede,
-        Kohl | Salz | Tuch | Wein | Glas => return None,
+        Wein => Art::Kelter,
+        Kohl | Salz | Tuch | Glas => return None,
     })
 }
 /// A whole wagon from the neighbours, when the chest can bear it.

@@ -413,6 +413,9 @@ impl Welt {
                     b.lager[Ware::Wein] -= 1;
                 }
                 self.verbrauche(Ware::Wein, 1);
+                let tag = self.tag();
+                self.geschichte.weinfeste.retain(|&t| tag.saturating_sub(t) < crate::kalender::JAHR);
+                self.geschichte.weinfeste.push(tag);
                 self.feste_feiern(crate::fest::Anlass::Wein);
             }
             Befehl::Zuhoeren => {

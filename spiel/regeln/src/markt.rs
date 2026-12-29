@@ -46,9 +46,9 @@ impl Gast {
     pub fn will(self) -> &'static [Ware] {
         match self {
             Kraemer => &[Bretter, Brennholz, Fisch, Stamm],
-            Salzfuhrmann => &[Bretter, Bier, Brot, Kohle, Hopfen],
+            Salzfuhrmann => &[Bretter, Bier, Brot, Kohle, Hopfen, Wein],
             Tuchhaendlerin => &[Wolle, Salzfisch, Bretter],
-            Kornhaendler => &[Korn, Werkzeug, Bier, Fisch, Hopfen],
+            Kornhaendler => &[Korn, Werkzeug, Bier, Fisch, Hopfen, Wein],
         }
     }
 }

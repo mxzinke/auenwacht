@@ -102,6 +102,7 @@ pub mod vollzug;
 pub mod vorfall;
 pub mod vorhaben;
 pub mod weg;
+pub mod wein;
 pub mod welt;
 pub mod werk;
 pub mod wetter;

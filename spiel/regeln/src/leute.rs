@@ -252,6 +252,9 @@ pub enum Wirkung {
     Brocken(u32),
     Setzling(Ort),
     Feld(u32),
+    Reben(u32, u8),
+    Trauben(u32),
+    Keltern(u32),
     /// One more thing of this yard stands, or is cleared away.
     Hof(u32, bool),
     Bauen(u32),
@@ -400,7 +403,7 @@ impl Wirkung {
             | Zurueck(_)
             | Stube(..)
             | Schmuck(_) => None,
-            Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
+            Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Reben(id, _) | Trauben(id) | Keltern(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
             _ => Some(None),
         }

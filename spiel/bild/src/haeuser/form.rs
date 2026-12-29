@@ -121,6 +121,13 @@ fn plan(mut bau: zimmerei::Bau) -> zimmerei::Bau {
     }
     bau
 }
+// Shorten the borrowed poles and line them up with Bau::rebstock, leaving room downhill for the pickers.
+fn reben(bau: &mut zimmerei::Bau) {
+    for p in bau.nah.iter_mut().chain(&mut bau.fern).flat_map(|n| &mut n.ort) {
+        p[1] *= 0.44;
+        p[2] = p[2] * (2. / 1.8) - 0.58;
+    }
+}
 impl Rohform {
     /// Everything that takes time, for a thread beside the game.
     fn packe(mut self) -> Self {
@@ -142,6 +149,11 @@ impl Rohform {
             return Self { hoehen, ..Self::gebaut(bau, None, true) };
         }
         let bau = match art {
+            Art::Weinberg => {
+                let mut bau = zimmerei::baue(zart(art).unwrap(), saat % 8 * 7919 + art as u64);
+                reben(&mut bau);
+                bau
+            }
             // While the masons are at work only what the next stage keeps.
             Art::Burg if saat >= UMBAU => {
                 let (mut alt, neu) = (zimmerei::burg_stufe((saat - UMBAU) as u8, 0), zimmerei::burg_stufe((saat - UMBAU) as u8 + 1, 0));
@@ -180,6 +192,9 @@ impl Rohform {
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
     pub(super) fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
         let mut bau = zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne);
+        if b.art == Art::Weinberg {
+            reben(&mut bau);
+        }
         let null = boden(welt, b.art, b.ort, b.dreh);
         let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
         let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
@@ -191,7 +206,7 @@ impl Rohform {
                 ),
                 ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583])),
             ]
-        } else if b.art == Art::Hopfengarten {
+        } else if matches!(b.art, Art::Weinberg | Art::Hopfengarten) {
             vec![]
         } else {
             vec![([3.347, 2.473], [1.2, 1.2], y([3.347, 2.473]))]
@@ -297,7 +312,7 @@ impl Plan {
         }
         let gelaende = (welt.land.gestalt, welt.bauten.len() + dort().count() * 1000);
         if self.haenge.0 != gelaende {
-            let zaeune = welt.bauten.iter().chain(dort().map(|b| b.1)).filter(|b| matches!(b.art, Art::Acker | Art::Weide | Art::Hopfengarten));
+            let zaeune = welt.bauten.iter().chain(dort().map(|b| b.1)).filter(|b| matches!(b.art, Art::Acker | Art::Weide | Art::Weinberg | Art::Hopfengarten));
             self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
         }
     }
@@ -411,7 +426,8 @@ pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Schmiede => Z::Schmiede,
         Art::Keller => Z::Keller,
         Art::Braukeller => Z::Braukeller,
-        Art::Hopfengarten => Z::Hopfengarten,
+        Art::Weinberg | Art::Hopfengarten => Z::Hopfengarten,
+        Art::Kelter => Z::Braukeller,
         Art::Gaestekammer => Z::Gaestekammer,
         Art::Karrenschuppen => Z::Karrenschuppen,
         Art::Mauer => Z::Mauer,

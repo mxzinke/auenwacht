@@ -129,3 +129,21 @@ fn friedensschluss_beendet_die_feindschaft() {
     assert!(bis(&mut w, 900., |w| w.herrschaften.bindung(WIR, SIE) == 1.));
     assert!(!w.feindlich(0));
 }
+
+#[test]
+fn ein_fass_wein_freut_sie_mehr_als_zehn_taler() {
+    let mut w = land(1);
+    assert!(w.botenrat(0, Angebot::Weingabe).is_err());
+    let mut taler = w.clone();
+    w.bauten[0].lager[Ware::Wein] += 1;
+    w.buch.rein[Ware::Wein as usize] += 1;
+    for (welt, gabe) in [(&mut taler, Angebot::Geschenk(10)), (&mut w, Angebot::Weingabe)] {
+        welt.befehl(Befehl::Bote(0, gabe)).unwrap();
+        *welt = Welt::laden(&welt.speichern()).unwrap();
+        assert!(bis(welt, 900., |w| w.herrschaften.boten.is_empty()));
+        assert!(kunde(welt, |k| *k == Kunde::Antwort(gabe, true)));
+        welt.bilanz().unwrap();
+    }
+    assert!(w.gunst_von(0, WIR) > taler.gunst_von(0, WIR));
+    assert_eq!(w.bestand(Ware::Wein), 0);
+}

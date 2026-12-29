@@ -23,7 +23,7 @@ impl Werk {
     pub(super) fn anbaureihe(&self, welt: &Welt, b: &regeln::Bau, s: Stand2) -> Option<Gd<VBoxContainer>> {
         let wichtig = daneben(b.art);
         let an: Vec<Art> =
-            REIHE.into_iter().chain([Art::Hopfengarten]).filter(|a| a.anbau() && (welt.erlaubt(*a) || wichtig.contains(a)) && a.plan().an.contains(&b.art)).collect();
+            REIHE.into_iter().chain([Art::Hopfengarten, Art::Kelter]).filter(|a| a.anbau() && (welt.erlaubt(*a) || wichtig.contains(a)) && a.plan().an.contains(&b.art)).collect();
         if an.is_empty() {
             return None;
         }

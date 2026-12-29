@@ -227,7 +227,7 @@ impl Haeuser {
     }
     /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
     pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
-        let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Hopfengarten | Art::Marktplatz);
+        let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Weinberg | Art::Hopfengarten | Art::Marktplatz);
         welt.bauten.iter().filter(move |b| !offen(b.art) && b.fortschritt > 0.5).filter_map(|b| {
             // Below the ridge a roof is half air, and the castle is half yard.
             let voll = if b.art == Art::Burg { 0.4 } else { 0.8 };
@@ -238,7 +238,7 @@ impl Haeuser {
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         nachbarn::alle(welt)
             .filter(|b| {
-                !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Hopfengarten | Art::Marktplatz | Art::Stadtkirche)
+                !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Weinberg | Art::Hopfengarten | Art::Marktplatz | Art::Stadtkirche)
                     && !b.art.burgteil()
                     && b.fortschritt > 0.5
                     && b.drin(p, 0.4)
@@ -866,7 +866,7 @@ impl Haeuser {
                 }
             }
             let bluete = crate::spuren::bluete(welt, b);
-            let schwelle = if b.art == Art::Hopfengarten { 0. } else { 0.05 };
+            let schwelle = if matches!(b.art, Art::Weinberg | Art::Hopfengarten) { 0. } else { 0.05 };
             if (bluete - h.bluete).abs() > schwelle || bluete == 0. && h.bluete != 0. {
                 h.bluete = bluete;
                 // Near shape, far shape and shadow.

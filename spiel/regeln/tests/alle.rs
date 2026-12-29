@@ -100,4 +100,5 @@ fn keine_datei_fehlt() {
         }
     }
 }
+mod wein;
 mod zufahrt;

@@ -10,6 +10,7 @@ pub fn daneben(haus: Art) -> &'static [Art] {
         Handwerkerhaus => &[Backstube, Schmiede],
         Taverne => &[Braukeller],
         Braukeller => &[Hopfengarten],
+        Weinberg => &[Kelter],
         _ => &[],
     }
 }

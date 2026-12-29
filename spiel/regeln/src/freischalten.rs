@@ -16,7 +16,7 @@ impl Art {
             Muehle | Backstube | Marktplatz | Handwerkerhaus | Kapelle => 20,
             // The well before forty, for from then on people fall ill without it.
             Schmiede | Taverne | Braukeller | Hopfengarten | Brunnenhaus | Vorposten | Bergfried => 30,
-            Salzerei | Keller | Karrenschuppen | Weide | Ochsenstall | Stollen | Palas => 40,
+            Salzerei | Keller | Karrenschuppen | Weide | Ochsenstall | Stollen | Palas | Weinberg | Kelter => 40,
             Gaestekammer | Gaestehaus | Glockenturm | Rundtuerme => 55,
             Marktkreuz | Stadtkirche | Stadtburg => 80,
         }

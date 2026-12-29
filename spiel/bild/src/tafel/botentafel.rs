@@ -52,6 +52,7 @@ fn warum_nicht(welt: &Welt, nr: u8, a: Angebot) -> Option<String> {
         Angebot::Tribut(_) => return None,
         Angebot::Bund if welt.herrschaften.verbuendet(Seite::Wir, Seite::Herr(nr)) => "Mit ihnen bist du schon verbündet.".into(),
         _ if !welt.bote_frei() => "Gerade hat bei uns niemand Zeit für den weiten Weg.".into(),
+        Angebot::Weingabe => "Für ein Geschenk fehlt uns ein freies Fass Wein.".into(),
         Angebot::Geschenk(t) if welt.taler < t => format!("Ein Geschenk kostet {t} Taler, dir fehlen noch {}.", t - welt.taler),
         _ => return None,
     };
@@ -72,6 +73,10 @@ fn preis_und_bedingung(welt: &Welt, nr: u8, a: Angebot, r: f32) -> Vec<Zusatz> {
     let gunst = welt.gunst_von(nr, Seite::Wir);
     let mut v = vec![];
     match a {
+        Angebot::Weingabe => {
+            v.push(Zusatz::neu("ware", "wein", "Ein Fass Wein freut sie mehr als zehn Taler."));
+            return v;
+        }
         Angebot::Geschenk(t) => {
             v.push(Zusatz::neu("ware", "taler", format!("Kostet {t} Taler, wir haben {}.", welt.taler)));
             v.push(Zusatz::neu("grund", "dank", "Danach mögen sie uns ein bisschen lieber."));
@@ -144,7 +149,7 @@ impl Werk {
                 }
                 return;
             };
-            let fragt = !matches!(a, Angebot::Geschenk(_));
+            let fragt = !matches!(a, Angebot::Geschenk(_) | Angebot::Weingabe);
             let mut s = self.stapel(3);
             s.add_child(&self.knopf_mit(bild(ordner, name), 52., false, wort, self.wahlzettel(wort, preis_und_bedingung(welt, nr, a, r)), Wunsch::Tu(Befehl::Bote(nr, a))));
             // How likely it is, seen without reading.
@@ -154,6 +159,7 @@ impl Werk {
             z.add_child(&s);
         };
         dazu("grund", "dank", "Einen Boten mit einem Geschenk schicken.", Angebot::Geschenk(10), reicht(welt, nr, &[10], Angebot::Geschenk));
+        dazu("ware", "wein", "Ein Fass Wein schenken.", Angebot::Weingabe, reicht(welt, nr, &[0], |_| Angebot::Weingabe));
         // Peace is for those who have a quarrel.
         if welt.gunst_von(nr, Seite::Wir) < -0.5 || welt.feindlich(nr) {
             dazu("grund", "sicher", "Frieden anbieten.", Angebot::Frieden(0), reicht(welt, nr, &[0, 10, 20, 40], Angebot::Frieden));

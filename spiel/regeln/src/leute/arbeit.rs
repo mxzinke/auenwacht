@@ -25,6 +25,9 @@ impl Welt {
         if self.hopfengang(m, b, p) {
             return true;
         }
+        if matches!(b.art, Braukeller | Acker | Weide) && b.reif == 0 && self.weingang(m, p) {
+            return true;
+        }
         // A new tool when the old one is done. The smith makes his own as he goes: sent for one, he would do nothing else.
         let stumpf = self.stumpf(b);
         if stumpf {
@@ -499,7 +502,7 @@ impl Welt {
         }
         // Garden work in its season.
         let heim = self.haushalt(m.haushalt).and_then(|h| h.haus);
-        if self.garten_plan(m, p) {
+        if self.garten_plan(m, p) || self.weingang(m, p) {
             return true;
         }
         // Workshops that wait for something.

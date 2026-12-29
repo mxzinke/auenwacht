@@ -31,7 +31,7 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
-            Art::Acker | Art::Hopfengarten if b.fortschritt >= 1. => Belag::Acker,
+            Art::Acker | Art::Weinberg | Art::Hopfengarten if b.fortschritt >= 1. => Belag::Acker,
             Art::Weide if b.fortschritt >= 1. => Belag::Weide,
             Art::Marktplatz => Belag::Markt,
             Art::Steinbruch | Art::Stollen => Belag::Bruch,
@@ -374,6 +374,7 @@ impl Spiel {
                 let nein = nein.or_else(|| texte::erstes_essen(&self.welt, a).map(|t| (("grund", "satt".into()), t)));
                 let ernte = hand.filter(|h| h.2).and_then(|h| match a {
                     Art::Acker => Some((Ware::Korn, self.welt.garben(h.0).round() as u16)),
+                    Art::Weinberg => self.welt.land.weinlage(h.0).ertrag().ok().map(|n| (Ware::Wein, n)),
                     Art::Hopfengarten => Some((Ware::Hopfen, self.welt.dolden(h.0, true))),
                     _ => None,
                 });
@@ -462,7 +463,7 @@ impl Spiel {
         if self.plaetze_fuer.0 != art {
             (self.plaetze_fuer, self.plaetze) = ((art, 0), vec![]);
         }
-        if let Some((neu, stand)) = art.filter(|&a| a != Art::Burg).and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
+        if let Some((neu, stand)) = art.filter(|&a| !matches!(a, Art::Burg | Art::Weinberg)).and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
             let erst = std::mem::replace(&mut self.plaetze_fuer.1, stand) == 0;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.

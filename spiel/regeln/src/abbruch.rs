@@ -52,7 +52,7 @@ impl Welt {
             let frei = |h: &&Bau| {
                 h.fertig()
                     && b.art.plan().an.contains(&h.art)
-                    && (b.art != Hopfengarten || abstand(h.ort, b.ort) <= b.art.plan().weit)
+                    && (!matches!(b.art, Hopfengarten | Kelter) || abstand(h.ort, b.ort) <= b.art.plan().weit)
                     && self.bauten.iter().filter(|x| x.an == Some(h.id)).count() < bauen::ANBAUTEN
             };
             let neu = self.bauten.iter().filter(frei).min_by(|x, y| abstand(x.ort, b.ort).total_cmp(&abstand(y.ort, b.ort))).map(|h| h.id);

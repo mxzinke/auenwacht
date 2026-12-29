@@ -150,6 +150,8 @@ pub fn kurz(n: Nein) -> &'static str {
         Nein::Leute => "zu wenig Leute",
         Nein::Voll => "Haupthaus voll",
         Nein::ZuWeit => "zu weit",
+        Nein::ZuFlach => "zu flach für Reben",
+        Nein::Schatten => "zu wenig Sonne",
         Nein::Gesperrt => "noch nicht",
         Nein::Taler => "zu teuer",
         Nein::Luecke => "mit Lücke",
@@ -173,7 +175,7 @@ pub fn grundzeichen(n: Nein, a: Art, schuld: Option<Art>) -> crate::rat::Zeichen
     match n {
         Nein::Fremd => ("knopf", "karte".into()),
         Nein::Wasser => ("grund", "matsch".into()),
-        Nein::Hang => ("platz", "hang".into()),
+        Nein::Schatten | Nein::ZuFlach | Nein::Hang => ("platz", "hang".into()),
         Nein::Dach => ("grund", "dach".into()),
         Nein::Garten => ("ware", "kohl".into()),
         Nein::Fluegel => hausbild(Art::Muehle),

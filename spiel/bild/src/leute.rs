@@ -628,7 +628,9 @@ impl Leute {
                 Hoch::Da(da) => Some(da),
             });
             let m = ersatz.as_ref().unwrap_or(m);
-            let beladen = handlast(m).map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
+            // The same woven basket stands in for grapes on the slope and at the press.
+            let last = handlast(m).or_else(|| m.traubenkorb().map(|_| regeln::Ware::Hopfen));
+            let beladen = last.map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
             let m = beladen.as_ref().unwrap_or(m);
             uhr.bis("L Schwelle");
             let tracht = self.tracht(welt, m, &huete, &im_hemd);

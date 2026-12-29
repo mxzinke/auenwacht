@@ -205,7 +205,7 @@ impl Spiel {
         }
         heil::teil("Landschaft Flächen", || {
             self.flaechen(t);
-            t.schau.zeige(&self.welt, self.bodenschau, dt);
+            t.schau.zeige(&self.welt, self.bodenschau, self.modus == Modus::Bau(Art::Weinberg), dt);
         });
         heil::teil("Landschaft", || {
             t.natur.blickweite = t.kamera.ist.weit;

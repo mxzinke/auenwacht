@@ -15,6 +15,7 @@ pub fn spruch(h: &Herrschaft, was: &Angebot) -> String {
 }
 fn worte(h: &Herrschaft, was: &Angebot) -> String {
     match *was {
+        Angebot::Weingabe => "Mein Herr schickt Euch ein Fass Wein.".into(),
         Angebot::Geschenk(n) => format!("Diese {n} Taler schickt Euch mein Herr als Gabe. Er möcht gern in guter Nachbarschaft mit Euch leben."),
         Angebot::Handel(w, n, t) => format!("Wir haben heuer mehr {} als wir brauchen. Wollt Ihr {n} Lasten für {t} Taler? Ich hab sie gleich mitgebracht.", w.name()),
         Angebot::Frieden(0) => "Mein Herr ist des Streitens müde. Wollen wir uns nicht wieder vertragen?".into(),
@@ -73,7 +74,7 @@ fn eine_frist_ist_heute_oder_morgen() {
 /// The two answers, as one would call them down from the gate.
 pub fn ja(was: &Angebot) -> &'static str {
     match was {
-        Angebot::Geschenk(_) => "Richte schönen Dank aus!",
+        Angebot::Geschenk(_) | Angebot::Weingabe => "Richte schönen Dank aus!",
         Angebot::Handel(..) => "Ja, lad gleich hier ab",
         Angebot::Frieden(_) => "Gut, vertragen wir uns",
         Angebot::Bund => "Ja, wir halten zusammen",
@@ -84,7 +85,7 @@ pub fn ja(was: &Angebot) -> &'static str {
 }
 pub fn nein(was: &Angebot) -> &'static str {
     match was {
-        Angebot::Geschenk(_) => "Nimm es wieder mit, wir brauchen nichts",
+        Angebot::Geschenk(_) | Angebot::Weingabe => "Nimm es wieder mit, wir brauchen nichts",
         Angebot::Handel(..) => "Nein danke, wir haben genug",
         Angebot::Frieden(_) => "Nein, dafür ist zu viel passiert",
         Angebot::Bund => "Lieber nicht, wir bleiben für uns",

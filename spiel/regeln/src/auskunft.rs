@@ -48,7 +48,9 @@ impl Art {
         if self == Stadtkirche {
             return Rang::Stadt;
         }
-        let art = if self == Hopfengarten {
+        let art = if matches!(self, Weinberg | Kelter) {
+            Weide
+        } else if self == Hopfengarten {
             Braukeller
         } else if self.wehr() {
             Mauer
@@ -65,6 +67,7 @@ impl Art {
         match self.plan().weise {
             Weise::Werk(d, e, a) if self == Schmiede => vec![(d, e, a), WAFFENREZEPT],
             Weise::Werk(d, e, a) if self == Braukeller => vec![(d, e, a), crate::bauen::HOPFENSUD],
+            Weise::Keine if self == Kelter => vec![(0., &[], &[(Wein, 0)])],
             Weise::Keine if self == Hopfengarten => vec![(0., &[], &[(Hopfen, 0)])],
             Weise::Werk(d, e, a) => vec![(d, e, a)],
             Weise::Wald => vec![(0., &[], &[(Stamm, 1)]), (SPALTEN.0, &[(Stamm, 1)], &[(Brennholz, SPALTEN.1)])],

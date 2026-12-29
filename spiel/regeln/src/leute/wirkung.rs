@@ -547,6 +547,9 @@ impl Welt {
                     None => self.land.baeume.push(jung),
                 }
             }
+            Wirkung::Reben(id, nr) => self.reben(m, id, nr),
+            Wirkung::Trauben(id) => self.trauben(id),
+            Wirkung::Keltern(id) => self.keltern(id),
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Marke(g, k) => self.marke_steht(g, k),

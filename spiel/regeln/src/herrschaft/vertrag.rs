@@ -32,6 +32,7 @@ pub struct Vertrag {
 pub enum Angebot {
     /// So many thalers, for nothing.
     Geschenk(i32),
+    Weingabe,
     /// So much of this for so many thalers. He has it with him.
     Handel(Ware, u16, i32),
     /// Peace for two seasons, and so many thalers with it.
@@ -129,7 +130,7 @@ impl Welt {
         let gunst = self.gunst_von(nr, von);
         let ruhe = (h.wesen.ziel == Trachten::Ruhe) as u8 as f32;
         match was {
-            Angebot::Geschenk(_) | Angebot::Abgabe(..) => 1.,
+            Angebot::Geschenk(_) | Angebot::Weingabe | Angebot::Abgabe(..) => 1.,
             Angebot::Handel(w, n, t) => {
                 let braucht = if w == h.wesen.mangel { 1.6 } else { 0.9 };
                 if h.buch.taler < t as f32 { -1. } else { w.wert() as f32 * n as f32 * braucht - t as f32 + gunst }
@@ -192,6 +193,9 @@ impl Welt {
             w.kasse_von(wem, t);
         };
         match was {
+            Angebot::Weingabe => {
+                merkt(self, an, von, Tat::Geschenk, 1.);
+            }
             Angebot::Geschenk(t) => {
                 zahlt(self, von, an, t);
                 merkt(self, an, von, Tat::Geschenk, (t as f32 / 25.).min(2.));

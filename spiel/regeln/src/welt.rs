@@ -714,6 +714,8 @@ pub struct Geschichte {
     pub tote: u32,
     pub letzter_ueberfall: u32,
     pub letztes_fest: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weinfeste: Vec<u32>,
     pub gewerk_seit: f64,
     #[serde(default)]
     pub letzter_dieb: u32,

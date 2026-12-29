@@ -43,6 +43,8 @@ pub fn wozu(a: Art) -> &'static str {
         Backstube => "Die Backstube macht aus Mehl Brot.",
         Schmiede => "Die Schmiede stellt Werkzeug oder Waffen her.",
         Braukeller => "Aus Korn und Brennholz werden zwei Fass Bier. Mit Hopfen werden es drei.",
+        Weinberg => "Am Südhang tragen die Reben am besten. Die erste kleine Lese ist im zweiten Herbst.",
+        Kelter => "Hier treten wir die Trauben. Im März ist der Wein fertig.",
         Hopfengarten => "Brauer oder Bauern pflücken im September den Hopfen fürs Bier.",
         Karrenschuppen => "Mit einem Karren tragen die Leute mehr auf einmal.",
         Keller => "Im kühlen Keller hält sich Essen länger.",
@@ -101,6 +103,8 @@ pub fn vogt(a: Art) -> &'static str {
         Marktplatz => "Legt Ihr einen Marktplatz an, dann kommen mehr Händler. Da seh ich gleich, wer am wenigsten für seine Ware verlangt.",
         Karrenschuppen => "Baut einen Karrenschuppen bei der Burg oder beim Lager, damit die Leute weniger schleppen müssen.",
         Taverne => "Wann bekommen wir denn endlich eine Taverne? Nach getaner Arbeit tränk ich gar zu gern ein Bier mit den andern.",
+        Weinberg => "Am sonnigen Hang da oben könnten wir Reben pflanzen.",
+        Kelter => "Mit einer Kelter am Weinberg machen wir unseren Wein selbst.",
         Hopfengarten => "Mit Hopfen brauen wir aus demselben Korn ein Fass mehr.",
         Braukeller => "Baut Ihr das Brauhaus an die Taverne oder ans Handwerkerhaus, dann helf ich gern beim Kosten.",
         Vorposten => "Setzt einen Vorposten ins Nachbargebiet, dann gehört das Land uns.",
@@ -184,7 +188,7 @@ fn geschlecht(a: Art) -> char {
     use Art::*;
     match a {
         Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Karrenschuppen | Keller | Vorposten | Eckturm | Weg
-        | Bergfried | Palas | Glockenturm | Garten | Hopfengarten | Pranger | Festplatz => 'm',
+        | Bergfried | Palas | Glockenturm | Garten | Weinberg | Hopfengarten | Pranger | Festplatz => 'm',
         Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Braukeller | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
         Rundtuerme => 'p',
         _ => 'f',

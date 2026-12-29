@@ -380,6 +380,10 @@ impl Spiel {
         a
     }
     fn hand_neu(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
+        if art == Art::Weinberg {
+            let d = self.welt.land.weinlage(o).dreh;
+            return (o, d, self.welt.platz_in_der_hand(art, o, d));
+        }
         if let Some(d) = self.dreh {
             return (o, d, self.welt.platz_in_der_hand(art, o, d));
         }

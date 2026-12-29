@@ -146,6 +146,9 @@ impl Waren {
         welt.land.strassen.len().hash(&mut h);
         for b in &welt.bauten {
             (b.id, b.fertig(), b.lager.0).hash(&mut h);
+            if b.art == Art::Kelter {
+                (b.wein.trauben, b.wein.most).hash(&mut h);
+            }
             if b.ruhe < 60. && b.fertig() {
                 [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl, Ware::Stein].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
             }
@@ -194,6 +197,15 @@ impl Waren {
             }
             hoelzer.extend(b.hoelzer.iter().take(lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
+            if b.art == Art::Kelter && b.fertig() {
+                // Temporary basket and barrel shapes, separate from the stock by the door.
+                for (ware, n, x) in [(Ware::Hopfen, b.wein.trauben, -1.55), (Ware::Wein, b.wein.most, 1.55)] {
+                    for i in 0..n.min(3) {
+                        let stelle = Transform3D::new(Basis::IDENTITY, Vector3::new(x, 0., 0.75 + i as f32 * 0.85));
+                        orte[ware as usize].push((boden * stelle * in_reihe(ware, 0), false));
+                    }
+                }
+            }
             if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
                 let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();
                 for (w, t) in eingeraeumt(self.faecher.entry(b.id).or_default(), &regale, lager.paare()) {
@@ -202,7 +214,7 @@ impl Waren {
                 continue;
             }
             let mut stelle = 0;
-            let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Hopfengarten | Art::Marktplatz) || !b.fertig();
+            let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Weinberg | Art::Hopfengarten | Art::Marktplatz) || !b.fertig();
             for (w, n) in lager.paare() {
                 if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
                     continue;

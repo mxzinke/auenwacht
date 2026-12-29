@@ -211,6 +211,9 @@ impl Welt {
         if self.baustufe().is_some() {
             return art != Burg && !art.burgteil() && self.bau_frei(art) && (!art.vorhaben() || !self.bauten.iter().any(|b| b.art == art));
         }
+        if matches!(art, Weinberg | Kelter) {
+            return self.einwohner() >= art.ab_einwohnern();
+        }
         // In the old succession of trades the garden comes with the brewery.
         if art == Hopfengarten {
             return self.eingefuehrt(Braukeller);

@@ -452,6 +452,47 @@ impl Werk {
             }
             t.add_child(&z);
         }
+        if b.art == Art::Weinberg {
+            let lage = welt.land.weinlage(b.ort);
+            let n = lage.ertrag().unwrap_or(0);
+            let text = if b.reif > 0 {
+                format!("Noch {} {} zu lesen.", b.reif, if b.reif == 1 { "Korb" } else { "Körbe" })
+            } else if welt.im_jahr() >= regeln::wein::LESE && b.garben > 0 {
+                "Die Lese ist vorbei.".into()
+            } else {
+                match b.wein.herbste {
+                    0 => "Im ersten Herbst tragen die Reben noch nicht.".into(),
+                    1 => "Im zweiten Herbst gibt es die erste kleine Lese.".into(),
+                    _ => format!("In einem guten Jahr etwa {n} Fässer."),
+                }
+            };
+            let mut z = self.zeile(8);
+            z.add_child(&self.bild(ware(Ware::Wein), 32., ""));
+            z.add_child(&self.messer(b.wuchs, 140., 15., Color::from_rgb(1.2, 1., 0.5), "So weit sind die Reben gewachsen."));
+            let schnitt = b.wein.schnitt.count_ones();
+            z.add_child(&self.zahl(&format!("{schnitt}/3"), 18, false, "So viele Reihen wurden im Frühjahr geschnitten."));
+            t.add_child(&z);
+            t.add_child(&self.satz(&text, 17, 290.));
+            if !welt.kelter_nah(b) {
+                t.add_child(&self.satz("Zur Lese im Oktober fehlt uns eine Kelter in der Nähe.", 17, 290.));
+            } else if b.reif > 0 && welt.kelter_am(b).is_none() {
+                t.add_child(&self.satz("In der Kelter ist kein Platz mehr.", 17, 290.));
+            }
+        }
+        if b.art == Art::Kelter {
+            let n = b.wein.trauben;
+            if n > 0 {
+                let text = if n == 1 { "Ein Korb Trauben wartet.".into() } else { format!("{n} Körbe Trauben warten.") };
+                t.add_child(&self.satz(&text, 17, 290.));
+            }
+            let n = b.wein.most;
+            if n > 0 {
+                let text = if n == 1 { "Ein Fass reift bis März.".into() } else { format!("{n} Fässer reifen bis März.") };
+                t.add_child(&self.satz(&text, 17, 290.));
+            } else if b.wein.trauben == 0 {
+                t.add_child(&self.satz("Im Oktober bringen die Leute die Trauben vom Hang.", 17, 290.));
+            }
+        }
         if matches!(b.art, Art::Acker | Art::Weide | Art::Hopfengarten) {
             let (w, wachstum, ernte) = match b.art {
                 Art::Hopfengarten => (Ware::Hopfen, "Im September werden die Dolden gepflückt.", "So viel Hopfen hängt noch an den Stangen."),

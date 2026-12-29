@@ -58,6 +58,8 @@ pub enum Art {
     Festplatz,
     Kapelle,
     Hopfengarten,
+    Weinberg,
+    Kelter,
 }
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
@@ -101,7 +103,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 47] = [
+    pub const ALLE: [Art; 49] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -149,6 +151,8 @@ impl Art {
         Festplatz,
         Kapelle,
         Hopfengarten,
+        Weinberg,
+        Kelter,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -183,6 +187,8 @@ impl Art {
             Schmiede => {
                 p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 110., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.)
             }
+            Weinberg => p("Weinberg", [6., 6.], &[(Stamm, 4), (Stein, 3)], 110., 0, W::Keine, &[], 0.),
+            Kelter => p("Kelter", [5., 6.], &[(Stein, 4), (Bretter, 5)], 120., 0, W::Keine, &[Weinberg], 18.),
             Hopfengarten => p("Hopfengarten", [6., 6.], &[(Stamm, 4)], 90., 0, W::Keine, &[Braukeller, Bauernhof], 14.),
             Braukeller => p("Brauhaus", [5., 6.], &[(Stein, 6), (Bretter, 4)], 110., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.),
             Karrenschuppen => p("Karrenschuppen", [6., 6.], &[(Stamm, 3), (Bretter, 6)], 90., 2, W::Fuhre, &[Lager, Burg], 26.),
@@ -234,7 +240,7 @@ impl Art {
             Stollen => [0.38, 0.43, 0.78, 0.],
             Backstube => [0.22, 0.22, 0., 1.8],
             Schmiede => [0.6, 0.6, 0.68, 1.32],
-            Braukeller => [0.56, 0.56, 0.64, 1.27],
+            Braukeller | Kelter => [0.56, 0.56, 0.64, 1.27],
             Karrenschuppen => [0.59, 0.59, 0.65, 0.65],
             Gaestekammer => [0.8, 0.8, 0.83, 1.74],
             Keller => [0.; 4],
@@ -264,8 +270,10 @@ impl Art {
     }
     /// Shelters one can walk under; the others are walls.
     pub fn offen(self) -> bool {
-        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Hopfengarten | Steinbruch | Marktplatz | Tor | Weg | Pranger | Garten | Festplatz)
-            || self.burgteil()
+        matches!(
+            self,
+            Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Weinberg | Kelter | Hopfengarten | Steinbruch | Marktplatz | Tor | Weg | Pranger | Garten | Festplatz
+        ) || self.burgteil()
     }
     pub fn burgteil(self) -> bool {
         Self::BURG.contains(&self)
@@ -289,7 +297,7 @@ impl Art {
     /// Steeper than this under a house and its lowest corner would hang in the air (the plinth reaches 0.8 m down): then the ground is dug level.
     /// Where the floor lies open until the walls are up, the hill would come up through it even earlier.
     pub(crate) fn krumm(self) -> f32 {
-        if matches!(self, Muehle | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall) { 0.8 } else { 1.2 }
+        if matches!(self, Muehle | Schmiede | Wachturm | Vorposten | Braukeller | Kelter | Salzerei | Karrenschuppen | Backstube | Ochsenstall) { 0.8 } else { 1.2 }
     }
     pub fn lager(self) -> bool {
         matches!(self, Lager | Burg | Keller)
@@ -303,7 +311,7 @@ impl Art {
             Marktplatz => 80,
             Hopfengarten => crate::not::DOLDEN[1],
             Wohnhaus => 24,
-            Taverne => 24,
+            Taverne | Kelter => 24,
             _ => 14,
         }
     }

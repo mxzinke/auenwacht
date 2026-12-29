@@ -51,6 +51,7 @@ impl Welt {
         };
         let sinnvoll = match was {
             Angebot::Handel(..) | Angebot::Abgabe(..) => false,
+            Angebot::Weingabe => self.weinfass().is_some(),
             Angebot::Geschenk(t) | Angebot::Tribut(t) => t > 0,
             Angebot::Frieden(t) => {
                 t >= 0
@@ -91,10 +92,18 @@ impl Welt {
         };
         self.dorf().filter(frei).min_by_key(|m| (m.arbeit.is_some(), m.drin.is_some(), m.id)).map(|m| m.id)
     }
+    fn weinfass(&self) -> Option<usize> {
+        self.bauten.iter().position(|b| b.fertig() && b.art != crate::Art::Marktplatz && self.abgabe(b, crate::Ware::Wein) && self.uebrig(b, crate::Ware::Wein) > 0)
+    }
     pub(crate) fn bote_senden(&mut self, nr: u8, was: Angebot) -> Result<(), Nein> {
         self.botenrat(nr, was)?;
         let wer = self.bote_waehlen().ok_or(Nein::Gesperrt)?;
         let strecke = self.weg_zu(nr).filter(|w| w.len() > 1).ok_or(Nein::KeinWeg)?;
+        if was == Angebot::Weingabe {
+            let i = self.weinfass().ok_or(Nein::Gesperrt)?;
+            self.bauten[i].lager[crate::Ware::Wein] -= 1;
+            self.verbrauche(crate::Ware::Wein, 1);
+        }
         let id = self.bote_neu(Seite::Wir, Seite::Herr(nr), was, strecke);
         self.herrschaften.boten.last_mut().unwrap().mensch = Some(wer);
         let i = self.leute.iter().position(|m| m.id == wer).unwrap();

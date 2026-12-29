@@ -23,6 +23,10 @@ pub(super) fn bau(a: Art) -> Eintrag {
         if a == Weide {
             arbeit.push(Bild(z("zeit", "fruehling"), String::new(), "Einmal im Jahr, im Mai"));
         }
+        if a == Kelter {
+            arbeit.extend([b(Weinberg), Pfeil, Bild(z("zeit", "fruehling"), String::new(), "Im März"), Pfeil, w(Ware::Wein, "")]);
+            continue;
+        }
         if a == Hopfengarten {
             let [arm, gut] = regeln::not::DOLDEN;
             arbeit.extend([Bild(z("zeit", "herbst"), String::new(), "Einmal im Jahr, im September"), Pfeil, w(Ware::Hopfen, format!("{arm} bis {gut}"))]);
@@ -170,6 +174,8 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Muehle => "Ein Müller mahlt Korn, eines nach dem anderen. Eine Backstube darf direkt an die Mühle gebaut werden. Das spart den Weg.".into(),
         Backstube => format!("Der Bäcker fängt schon um {BACKZEIT:.0} Uhr an und hört früher auf, wenn genug Brot da ist. Mit einem Brunnenhaus im Dorf ist er {} schneller.", viertel(AM_BRUNNEN)),
         Schmiede => "Werkzeug oder Waffen stellst du am Haus ein. Fehlt der Wache etwas und liegen mindestens zwei Werkzeuge bereit, macht der Schmied von selbst Waffen.".into(),
+        Weinberg => "Gold zeigt die besten Südhänge. Südost und Südwest tragen gut, Ost und West weniger. Im Frühjahr schneiden die Leute die Reben. Der erste Herbst bringt noch nichts, der zweite wenig. Sonne hilft, Frost und viel Regen schaden.".into(),
+        Kelter => format!("Bau die Kelter höchstens {:.0} m vom Weinberg entfernt. Im Oktober helfen alle, die Zeit haben, bei der Lese. Sie tragen die Trauben zur Kelter und treten sie dort. Im März ist der Wein fertig.", Kelter.plan().weit),
         Hopfengarten => "Auf gutem Boden wächst mehr Hopfen. Der Brauer oder die Leute von Acker und Weide pflegen die Ranken im Frühjahr und pflücken im September. Ohne Pflege fällt die Ernte kleiner aus. Was im Oktober noch hängt, ist verloren.".into(),
         Braukeller => format!("Der Brauer nimmt Hopfen, sobald welcher da ist. Dann füllt er drei Fässer statt zwei. Mit einem Brunnenhaus geht es {} schneller.", viertel(AM_BRUNNEN)),
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
@@ -225,6 +231,8 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Handwerkerhaus => "Drei Werkstätten an einem Haus. Dem in der Mitte ist immer warm.",
         Backstube => "Wenn der Bäcker morgens den schiefen Laib wegwirft, steh ich zufällig gerade da und fang ihn auf.",
         Schmiede => "Fass das nicht an, hat er gesagt. Danach hat er „siehst du“ gesagt.",
+        Weinberg => "Gestern hab ich die erste Traube probiert. Heut zieht’s mir noch den Mund zusammen.",
+        Kelter => "Bei der Lese erkennt man am Abend an den Füßen, wer in der Kelter war.",
         Hopfengarten => "Als ich die Stangen aufgestellt hab, war ich noch einen Kopf größer als der Hopfen.",
         Braukeller => "Weiß ich bei einem Fass nicht mehr, ob ich’s schon gekostet hab, kost ich’s lieber zweimal.",
         Marktplatz => "Ich wollt bloß einen Eimer kaufen und kam mit zweien heim, dafür barfuß.",

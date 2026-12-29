@@ -44,6 +44,8 @@ pub struct Bau {
     pub garben: u16,
     #[serde(default)]
     pub ranken_gepflegt: bool,
+    #[serde(default, skip_serializing_if = "crate::wein::Weinbau::leer")]
+    pub wein: crate::wein::Weinbau,
     /// Finished brews today, daily mean and days since the last brew.
     #[serde(default)]
     pub sude: u16,
@@ -165,6 +167,7 @@ impl Bau {
             Weise::Wald => matches!(w, Stamm | Brennholz),
             Weise::Angeln => w == Fisch,
             Weise::Acker => w == Korn,
+            Weise::Keine if self.art == Kelter => w == Wein,
             Weise::Keine if self.art == Hopfengarten => w == Hopfen,
             Weise::Weide => w == Wolle,
             Weise::Bruch => w == Stein,
@@ -434,8 +437,12 @@ impl Bau {
     }
     /// How far the walls could rise with what lies here. A hole in the ground needs nothing but spades, so they dig before the first trunk is there.
     pub fn deckel(&self) -> f32 {
-        let grube =
-            self.stufe == 0 && self.kirche.is_none() && self.wehr.is_none() && !self.art.burgteil() && !matches!(self.art, Weg | Acker | Weide | Hopfengarten) && !self.abriss;
+        let grube = self.stufe == 0
+            && self.kirche.is_none()
+            && self.wehr.is_none()
+            && !self.art.burgteil()
+            && !matches!(self.art, Weg | Acker | Weide | Hopfengarten | Weinberg)
+            && !self.abriss;
         self.gedeckt().max(if grube { GRABEN } else { 0. })
     }
     fn gedeckt(&self) -> f32 {
@@ -557,6 +564,8 @@ pub enum Nein {
     Fremd,
     Wasser,
     Hang,
+    ZuFlach,
+    Schatten,
     Belegt,
     /// A house stands there already.
     Haus,

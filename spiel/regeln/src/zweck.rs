@@ -108,6 +108,7 @@ fn schritt(t: &Tun, m: &Mensch) -> Option<(Tat, Option<u32>, Option<u32>)> {
         W::Hof(id, auf) => haus(if auf { Tat::Baut } else { Tat::Reisst }, id),
         W::Rezept(id) | W::Werkt(id) | W::Spalten(id) | W::Fang(id) | W::Brocken(id) | W::Treten(id) | W::Eisloch(id, _) | W::Korb(id, _) => haus(Tat::Arbeitet(h), id),
         W::Baum(_) | W::Entasten(..) | W::Setzling(_) | W::Schuerfen(_) => Some((Tat::Arbeitet(h), m.arbeit, None)),
+        W::Reben(id, _) | W::Trauben(id) | W::Keltern(id) => haus(Tat::Haus(h), id),
         W::Feld(id) => haus(if m.arbeit == Some(id) { Tat::Arbeitet(h) } else { Tat::Haus(h) }, id),
         W::Hofwerk(id, _) | W::Stube(id, _) => haus(Tat::Haus(h), id),
         W::Waesche(id, _) => haus(Tat::Waesche, id),

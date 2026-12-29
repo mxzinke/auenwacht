@@ -238,7 +238,7 @@ impl Kapitel {
                 ("Wasser", bau(&[Uferhaus, Fischer, Salzerei])),
                 ("Hof", bau(&[Bauernhof, Acker, Weide, Ochsenstall, Muehle])),
                 ("Berg", bau(&[Berghuette, Steinbruch, Stollen])),
-                ("Handwerk", bau(&[Handwerkerhaus, Backstube, Schmiede, Braukeller, Hopfengarten])),
+                ("Handwerk", bau(&[Handwerkerhaus, Backstube, Schmiede, Braukeller, Hopfengarten, Weinberg, Kelter])),
                 ("Markt", bau(&[Marktplatz, Taverne, Gaestekammer])),
                 ("Land und Wehr", bau(&[Vorposten, Wachturm, Mauer, Tor, Eckturm, Weg])),
                 ("Große Vorhaben", bau(&[Brunnenhaus, Glockenturm, Marktkreuz, Gaestehaus, Stadtkirche])),

@@ -266,6 +266,9 @@ impl Tafel {
                     if let Hand::Preis(.., Some((ware, n))) | Hand::Anbau(.., Some((ware, n))) = was {
                         z.add_child(&w.text("→", 19, true));
                         z.add_child(&w.posten_still(*ware, *n, 30., true));
+                        if *ware == Ware::Wein {
+                            z.add_child(&w.text("ab dem 3. Herbst", 16, true));
+                        }
                     }
                 }
                 Hand::Strasse(m, preis, schnell, nein) => {

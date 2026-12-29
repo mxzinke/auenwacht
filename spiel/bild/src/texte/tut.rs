@@ -50,6 +50,10 @@ pub fn tut(welt: &Welt, m: &Mensch) -> Option<(Zeichen, String)> {
         Tat::Arbeitet(h) | Tat::Haus(h) => {
             let art = welt.zweck(m).haus.and_then(|id| welt.bau(id)).map(|b| b.art);
             let (z, wort) = match h {
+                Haltung::Schirren if art == Some(Art::Weinberg) => (warenbild(Ware::Wein), "Liest Trauben"),
+                Haltung::Jaeten if art == Some(Art::Weinberg) => (warenbild(Ware::Wein), "Schneidet Reben"),
+                Haltung::Ablegen if art == Some(Art::Kelter) => (warenbild(Ware::Wein), "Bringt Trauben"),
+                Haltung::Gehen if art == Some(Art::Kelter) => (warenbild(Ware::Wein), "Tritt Trauben"),
                 Haltung::Schirren if art == Some(Art::Hopfengarten) => (warenbild(Ware::Hopfen), "Pflückt Hopfen"),
                 Haltung::Jaeten if art == Some(Art::Hopfengarten) => (warenbild(Ware::Hopfen), "Pflegt den Hopfen"),
                 Haltung::Graben | Haltung::Jaeten if art == Some(Art::Acker) => (warenbild(Ware::Korn), "Bestellt das Feld"),
