@@ -222,6 +222,7 @@ impl Spiel {
         if self.bildzahl == 5 {
             let _p = profil::lade("Speicher holen");
             formen::speicher_holen();
+            formen::platz_zurueck();
         }
         #[allow(unused_mut)]
         let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
