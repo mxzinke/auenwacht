@@ -222,6 +222,12 @@ impl Pflanze {
         let k = [(-1., 1.), (1., 1.), (1., -1.), (-1., -1.)].map(|(x, y)| self.n.ecke(m, Vector3::UP, c, Vector2::new(x - 4., y), Vector2::new(x, y) * r));
         self.n.viereck(k[0], k[1], k[2], k[3]);
     }
+    /// A card from a sheet of its own that faces the eye: for each corner its place there and in metres around `m`.
+    pub fn karte(&mut self, teil: usize, m: Vector3, normal: Vector3, ecken: [(Vector2, Vector2); 4], c: [f32; 3]) {
+        let (c, normal) = (self.ton(c, teil), normal.normalized());
+        let k = ecken.map(|(uv, e)| self.n.ecke(m, normal, c, uv, e));
+        self.n.viereck(k[0], k[1], k[2], k[3]);
+    }
     fn laub(&mut self, m: Vector3, normal: Vector3, gross: f32, c: [f32; 3]) {
         let (roll, c) = (self.z.zwischen(-0.9, 0.9), self.ton(c, 0));
         busch(&mut self.n, feld::BUSCH, m, normal.normalized(), gross, roll, c);

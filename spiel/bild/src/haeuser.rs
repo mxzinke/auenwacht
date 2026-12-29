@@ -206,6 +206,33 @@ fn leiter(k: &mut Gd<Node3D>, d: &zimmerei::Dachdecker, stoffe: &Stoffe) -> Gd<M
     k.add_child(&m);
     m
 }
+/// The common basket, heaped with cones, all of it painted like the other goods (ding.gdshader). Its base lies at zero.
+fn hopfenkorb() -> Option<Gd<ArrayMesh>> {
+    /// The plain layer of ding.png.
+    const GLATT: f32 = 20.;
+    let korb = geraet("korb")?;
+    let (um, k) = (korb.get_aabb(), Vector3::new(1.1, 1.06, 1.1));
+    let unten = Vector3::new(um.center().x, um.position.y, um.center().z);
+    let mut t = SurfaceTool::new_gd();
+    t.append_from(&korb, 0, Transform3D::new(Basis::from_scale(k), -unten * k));
+    t.set_material(korb.surface_get_material(0).as_ref());
+    let mut ab = korb.surface_get_arrays(0).get(mesh::ArrayType::VERTEX.ord() as usize)?.to::<PackedVector3Array>().len() as i32;
+    for n in zimmerei::hopfenhaufen(0.19, 0.195) {
+        for (i, p) in n.ort.iter().enumerate() {
+            let normal = Vector3::from_array(n.normale[i]);
+            let quer = crate::formen::richtung(Vector3::UP.cross(normal), Vector3::RIGHT);
+            t.set_normal(normal);
+            t.set_tangent(Plane::new(quer, 1.));
+            t.set_color(Color::from_rgba(n.farbe[i][0], n.farbe[i][1], n.farbe[i][2], 0.9));
+            t.set_uv(Vector2::new(p[0], p[2]) * 3.);
+            t.set_uv2(Vector2::new(GLATT, 0.));
+            t.add_vertex(Vector3::from_array(*p));
+        }
+        n.index.chunks_exact(3).flat_map(|d| [d[0], d[2], d[1]]).for_each(|i| t.add_index(ab + i as i32));
+        ab += n.ort.len() as i32;
+    }
+    t.commit()
+}
 impl Haeuser {
     /// Sails and wheels where they began, so that two pictures can be compared.
     #[cfg(werkzeug)]
@@ -224,6 +251,16 @@ impl Haeuser {
             let p = h.plan.bau.plaetze.iter().find(|p| p.name == name)?;
             Some((*id, h.lage * Transform3D::new(Basis::IDENTITY, Vector3::from_array(p.ort)), h.fortschritt))
         })
+    }
+    /// Where hops grow: on the poles of a garden and on the front of a brew house. The leaves belong to the land, see landschaft::hopfen.
+    pub fn hopfen(&self, welt: &Welt) -> Vec<landschaft::hopfen::Ort> {
+        let wo = |a: Art| match a {
+            Art::Hopfengarten => Some(landschaft::hopfen::Wo::Stangen(zimmerei::hopfenstangen())),
+            Art::Braukeller => Some(landschaft::hopfen::Wo::Wand(zimmerei::hopfenwand())),
+            _ => None,
+        };
+        let steht = nachbarn::alle(welt).filter(|b| b.fortschritt >= 1.).filter_map(|b| wo(b.art).map(|wo| (b.id, wo)));
+        steht.filter_map(|(id, wo)| self.alle.get(&id).map(|h| landschaft::hopfen::Ort { id, lage: h.lage, wo })).collect()
     }
     /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
     pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
@@ -336,7 +373,8 @@ impl Haeuser {
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
-        geraete_dazu(vec![("plane", planen::tuch()), ("hopfen", netz(&zimmerei::hopfenkorb(), &stoffe))]);
+        geraete_dazu(vec![("plane", planen::tuch())]);
+        geraete_dazu(hopfenkorb().map(|k| ("hopfen", k)).into_iter().collect());
         Self {
             rammstoss: None,
             wind: 0.6,
@@ -866,8 +904,7 @@ impl Haeuser {
                 }
             }
             let bluete = crate::spuren::bluete(welt, b);
-            let schwelle = if b.art == Art::Hopfengarten { 0. } else { 0.05 };
-            if (bluete - h.bluete).abs() > schwelle || bluete == 0. && h.bluete != 0. {
+            if (bluete - h.bluete).abs() > 0.05 || bluete == 0. && h.bluete != 0. {
                 h.bluete = bluete;
                 // Near shape, far shape and shadow.
                 for t in h.teile.iter_mut().take(3) {

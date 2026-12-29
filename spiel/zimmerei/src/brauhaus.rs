@@ -1,6 +1,9 @@
 //! The brew house: an open copper over its fire, the lagering cask on its back, a louvre for the steam, hops all over the front.
 use super::*;
-use std::f32::consts::{PI, TAU};
+use std::{
+    f32::consts::{PI, TAU},
+    sync::LazyLock,
+};
 
 /// Fresh copper, for `Werk::blank`. Outside it goes brown.
 const BLANK: V = V(1.12, 0.45, 0.19);
@@ -175,151 +178,161 @@ fn dunsthaube(w: &mut Werk, bau: &mut Bau) {
     });
     bau.dampf.push((m + Y * 0.75).ort());
 }
-/// Number `i` of those plants that come out once `bluete` in haus.gdshader has passed `von`, and before it reaches `bis`.
-fn reif(i: usize, von: f32, bis: f32) -> usize {
-    let mut nr = (0..100).filter(|n| (von..bis).contains(&(*n as f32 * 0.618 + 0.07).fract()));
-    let zahl = nr.clone().count();
-    nr.nth(i * 7 % zahl).unwrap_or(0)
-}
-/// Hops wind up the posts and along the beam. The bines stay through the winter, leaves come in spring, cones in summer.
+/// Hops wind up the posts and along the beam. Here are only the bines, which stay through the winter: leaves and cones come with the
+/// season, see `hopfenwand`.
 fn hopfen(w: &mut Werk) {
-    let (x, z) = (B / 2. - 0.139, T / 2. - 0.139);
-    for r in [-1., 1.] {
-        ranke(w, 27, &|t| {
-            let d = kreis(r * t * 21. + 0.6);
-            (V(r * x, 0.02 + (H - 0.2) * t, z) + d * 0.135, d)
-        });
-    }
-    ranke(w, 48, &|t| {
-        let a = t * 40.;
-        (V((2. * t - 1.) * x, H - 0.17 + 0.04 * a.sin() - 0.09 * (PI * t * 3.).sin().abs(), z + 0.12 + 0.03 * a.cos()), (Z + X * (0.5 * (a * 0.7).sin())).eins())
-    });
-}
-/// `weg` tells for each share of the way where the bine is and where away from what carries it.
-fn ranke(w: &mut Werk, n: usize, weg: &dyn Fn(f32) -> (V, V)) {
-    const GRUEN: V = V(0.2, 0.36, 0.05);
-    if w.nah {
-        for i in 0..n * 2 {
+    for (n, weg) in hopfenwege() {
+        for i in 0..if w.nah { n * 2 } else { 0 } {
             let p = |i: usize| weg(i as f32 / (n * 2) as f32).0;
             w.balken(0.97, Balken, V(0.34, 0.25, 0.1), p(i), p(i + 1), 0.024, 0.024);
         }
     }
-    let n = if w.nah { n } else { n / 3 };
-    for i in 0..n {
-        let (p, d) = weg((i as f32 + w.los.zw(0.1, 0.9)) / n as f32);
-        let ton = GRUEN * w.los.zw(0.65, 1.35);
-        let g = if w.nah { w.los.zw(0.14, 0.23) } else { 0.42 };
-        let (quer, hebt) = (w.los.zw(-0.7, 0.7), w.los.zw(0.1, 0.5));
-        w.pflanze(reif(i, 0., 0.79), |w| blatt(w, p, (d + d.kreuz(Y) * quer).eins(), hebt, g, ton));
-        if w.nah && i % 3 == 1 {
-            w.pflanze(reif(i, 0.55, 0.79), |w| {
-                for (k, tief) in [(-1., 0.07), (0.2, 0.15), (1., 0.1)] {
-                    dolde(w, p + d * 0.07 + d.kreuz(Y) * (0.045 * k) - Y * tief, 0.037 + 0.005 * k);
-                }
-            });
+}
+/// How many leaves long each bine is, and for each share of its way where it is and where away from what carries it.
+type Weg = Box<dyn Fn(f32) -> (V, V)>;
+fn hopfenwege() -> [(usize, Weg); 3] {
+    let (x, z) = (B / 2. - 0.139, T / 2. - 0.139);
+    let pfosten = move |r: f32| -> Weg {
+        Box::new(move |t| {
+            let d = kreis(r * t * 21. + 0.6);
+            (V(r * x, 0.02 + (H - 0.2) * t, z) + d * 0.135, d)
+        })
+    };
+    let balken = move |t: f32| {
+        let a = t * 40.;
+        (V((2. * t - 1.) * x, H - 0.17 + 0.04 * a.sin() - 0.09 * (PI * t * 3.).sin().abs(), z + 0.12 + 0.03 * a.cos()), (Z + X * (0.5 * (a * 0.7).sin())).eins())
+    };
+    [(27, pfosten(-1.)), (27, pfosten(1.)), (48, Box::new(balken))]
+}
+/// Tufts of hops on the front of the brew house: where, and which way is out.
+pub fn hopfenwand() -> &'static [([f32; 3], [f32; 3])] {
+    static ORTE: LazyLock<Vec<([f32; 3], [f32; 3])>> = LazyLock::new(|| {
+        let mut v = vec![];
+        for ((_, weg), n) in hopfenwege().iter().zip([8, 8, 15]) {
+            for i in 0..n {
+                let (p, d) = weg((i as f32 + 0.5) / n as f32);
+                // Round a post they grow towards the light.
+                v.push((p.ort(), (Z * 1.2 + V(d.0, 0., d.2)).eins().ort()));
+            }
         }
-    }
-}
-/// Five lobes hanging from `m`, facing `d`, seen from both sides.
-fn blatt(w: &mut Werk, m: V, d: V, hebt: f32, g: f32, c: V) {
-    let quer = Y.kreuz(d);
-    let q = |x: f32, y: f32| m + (quer * x + Y * y + d * (hebt * -y - 0.3 * x.abs() + 0.06)) * g;
-    let rand = [(0., 0.), (0.2, 0.22), (0.5, 0.16), (0.64, -0.12), (0.31, -0.24), (0.35, -0.55), (0., -1.)];
-    let (links, mut rechts) = (rand.map(|(x, y)| q(-x, y)), rand.map(|(x, y)| q(x, y)));
-    rechts[1..].reverse();
-    for (mut f, c) in [(links, c * 1.14), (rechts, c)] {
-        w.flaeche(0.995, Pflanze, c, &f);
-        f[1..].reverse();
-        w.flaeche(0.995, Pflanze, c * 0.8, &f);
-    }
-}
-/// A cone of hops: scales in two rows round a tip that hangs down.
-fn dolde(w: &mut Werk, p: V, r: f32) {
-    let q = |a: f32, b: f32| (r * a, r * b);
-    w.kranz(0.996, Pflanze, V(0.62, 0.78, 0.2), p, &[q(0., -1.5), q(0.5, -0.95), q(0.72, -0.35)], 6);
-    w.kranz(0.996, Pflanze, V(0.75, 0.9, 0.26), p, &[q(0.55, -0.4), q(0.8, 0.25), q(0.35, 0.75), q(0., 0.85)], 6);
+        v
+    });
+    &ORTE
 }
 
-/// The gardener goes down one row after another. The flower-box parameter first
-/// reveals the bines from the ground up, then one pole's worth of cones at a time.
+/// Fifteen poles in three rows. The rules pick at every other one of a row (Welt::hopfengang), those between go with the one before.
+/// Foot and top of each, and the number of the picking that bares it.
+pub fn hopfenstangen() -> &'static [([f32; 3], [f32; 3], usize)] {
+    static STANGEN: LazyLock<Vec<([f32; 3], [f32; 3], usize)>> = LazyLock::new(|| {
+        let mut los = Los(77);
+        let mut v = vec![];
+        for i in 0..15 {
+            let (reihe, k) = (i / 5, i % 5);
+            let zwischen = (k % 2) as f32;
+            let m = V(reihe as f32 * 2. - 2. + zwischen * los.zw(-0.14, 0.14), 0., 1.8 - k as f32 * 0.9 + zwischen * los.zw(-0.08, 0.08));
+            let oben = m + V(los.zw(-0.13, 0.13), los.zw(3.66, 3.98), los.zw(-0.13, 0.13));
+            v.push((m.ort(), oben.ort(), reihe * 3 + k / 2));
+        }
+        v
+    });
+    &STANGEN
+}
+/// The poles of a hop garden, each in its heap of earth, tied to each other with string. All that grows there comes from landschaft::hopfen.
 pub fn garten(w: &mut Werk, bau: &mut Bau) {
     bau.stufen = vec![(0.05, "Beete"), (0.25, "Stangen"), (0.8, "Schnüre")];
     bau.platz("hopfen", V(1., 0., 2.61), 0.);
-    for i in 0..9 {
-        let x = (i / 3) as f32 * 2. - 2.;
-        let z = 1.8 - (i % 3) as f32 * 1.8;
-        let m = V(x, 0., z);
-        let h = 3.75 + 0.1 * (i / 3) as f32;
-        let f = 0.2 + i as f32 * 0.067;
-        // Heaped with the spade: clods of all sizes, no round plate.
-        for j in 0..if w.nah { 11 } else { 4 } {
-            let (r, c) = (w.los.zw(0.2, 0.33), V(0.35, 0.19, 0.08) * w.los.zw(0.85, 1.12));
-            let p = m + kreis(2.4 * j as f32 + i as f32) * (0.055 * j as f32).min(0.34);
-            let hoch = 0.19 - 0.009 * j as f32;
-            w.kranz(0.06, Erde, c, p, &[(r, -0.12), (r * 0.8, hoch * 0.45), (r * 0.42, hoch * 0.9), (0., hoch)], 8);
+    let v = |p: [f32; 3]| V(p[0], p[1], p[2]);
+    let stangen = hopfenstangen();
+    for (i, &(unten, oben, _)) in stangen.iter().enumerate() {
+        let (m, oben) = (v(unten), v(oben));
+        let weg = |t: f32| m + (oben - m) * t;
+        // Heaped with the spade: low humps that run into each other, no two alike, and a few crumbs beside them.
+        for j in 0..if w.nah { 8 } else { 3 } {
+            let r = if j < 3 { w.los.zw(0.19, 0.31) } else { w.los.zw(0.035, 0.075) };
+            let hoch = if j < 3 { w.los.zw(0.07, 0.15) } else { r * 0.7 };
+            let p = m + kreis(2.4 * j as f32 + i as f32 * 1.7) * if j < 3 { w.los.zw(0.04, 0.17) } else { w.los.zw(0.24, 0.42) };
+            let c = V(0.255, 0.165, 0.092) * w.los.zw(0.85, 1.12);
+            w.kranz(0.06, Erde, c, p, &[(r, -0.08), (r * 0.86, hoch * 0.35), (r * 0.62, hoch * 0.75), (r * 0.3, hoch * 0.96), (0., hoch)], if j < 3 { 10 } else { 7 });
         }
-        w.rund(f, Balken, EICHE, m - Y * 0.5, m + Y * (h + 0.14), 0.075);
-        if i % 3 != 0 {
-            let oben = m + Y * h;
-            let mitte = oben + Z * 0.9 - Y * 0.09;
-            for ende in [oben, oben + Z * 1.8] {
-                w.rund(if i == 8 { 1. } else { 0.84 }, Balken, HOLZ, ende, mitte, 0.019);
-            }
-        }
+        let f = 0.2 + i as f32 * 0.04;
+        let c = V(0.36, 0.215, 0.125) * w.los.zw(0.85, 1.3);
+        // Young spruce: it tapers, and it is not quite straight.
+        let knick = weg(0.55) + V(w.los.zw(-0.03, 0.03), 0., w.los.zw(-0.03, 0.03));
+        w.rund(f, Balken, c, m - Y * 0.5, knick, 0.047);
+        w.rund(f, Balken, c, knick - Y * 0.02, oben, 0.038);
+        let y = (3.42 - m.1) / (oben.1 - m.1);
         if w.nah {
-            for j in 0..3 {
-                let y = h + j as f32 * 0.032;
-                w.kranz(0.87, Brett, STROH, m, &[(0.075, y - 0.02), (0.1, y), (0.075, y + 0.02)], 9);
+            for j in 0..2 {
+                w.kranz(0.87, Brett, STROH, weg(y), &[(0.040, j as f32 * 0.026 - 0.012), (0.054, j as f32 * 0.026), (0.040, j as f32 * 0.026 + 0.012)], 8);
             }
         }
-        let n = if w.nah { 36 } else { 9 };
-        let punkt = |t: f32| {
-            let d = kreis(2.4 * i as f32 + 28. * t);
-            (m + Y * (0.16 + (h - 0.16) * t) + d * 0.16, d)
-        };
-        for j in 0..n {
-            let t = (j as f32 + 0.5) / n as f32;
-            let (p, d) = punkt(t);
-            let u = t * 0.56;
-            let c = V(0.22, 0.43, 0.055) * w.los.zw(0.68, 1.32);
-            let g = if w.nah { w.los.zw(0.28, 0.43) } else { 0.56 };
-            w.pflanze(reif(i + j, u, u + 0.024), |w| {
-                if w.nah {
-                    let a = punkt(j as f32 / n as f32).0;
-                    let b = punkt((j + 1) as f32 / n as f32).0;
-                    w.balken(0.97, Pflanze, c * 0.65, a, b, 0.035, 0.035);
-                }
-                blatt(w, p, d, 0.43, g, c);
-                blatt(w, p, (d + d.kreuz(Y)).eins(), 0.65, g * 0.87, c * 0.86);
-            });
-            if j % 3 == 1 && t > 0.18 {
-                let u = 0.6 + (8 - i) as f32 * 0.044;
-                w.pflanze(reif(j, u, u + 0.038), |w| {
-                    let q = p + d * 0.19 - Y * 0.15;
-                    dolde(w, q, if w.nah { 0.076 } else { 0.13 });
-                    if w.nah {
-                        dolde(w, q + d.kreuz(Y) * 0.105 - Y * 0.085, 0.066);
-                    }
-                });
+        if i % 5 < 4 {
+            let (a, b) = (weg(y), v(stangen[i + 1].0));
+            let b = b + (v(stangen[i + 1].1) - b) * y;
+            let mitte = (a + b) * 0.5 - Y * w.los.zw(0.03, 0.08);
+            for (a, b) in [(a, mitte), (mitte, b)] {
+                w.rund(0.84, Balken, HOLZ, a, b, 0.009);
             }
         }
     }
 }
 
-/// A shallow wicker basket, carried and stacked with its base at zero.
-pub fn hopfenkorb() -> Vec<Netz> {
-    let mut w = Werk::neu(true, Los(21));
-    let m = Y * 0.;
-    let c = V(0.6, 0.33, 0.11);
-    w.kranz(1., Brett, c, m, &[(0., 0.), (0.16, 0.), (0.215, 0.22), (0., 0.215)], 12);
-    for j in 0..6 {
-        let y = j as f32 * 0.04 + 0.015;
-        let r = 0.169 + y * 0.25;
-        w.kranz(1., Brett, c * 1.25, m, &[(r - 0.01, y - 0.018), (r, y), (r - 0.01, y + 0.018)], 12);
+/// A leaf of hops, three lobes with a few teeth, a little cupped. `d`: where its tip points, `n`: up from it.
+fn hopfenblatt(w: &mut Werk, m: V, d: V, n: V, g: f32, c: V) {
+    let quer = n.kreuz(d).eins();
+    let q = |x: f32, y: f32| m + (quer * x + d * y - n * (0.55 * (x * x + (y - 0.35) * (y - 0.35)))) * g;
+    let rand = [(0., -0.02), (0.20, -0.16), (0.40, -0.04), (0.62, 0.10), (0.52, 0.24), (0.60, 0.44), (0.40, 0.40), (0.24, 0.42), (0.28, 0.64), (0.16, 0.74), (0., 1.)];
+    for r in [-1., 1.] {
+        for p in rand.windows(2).skip(1) {
+            let mut e = [q(0., 0.), q(p[0].0 * r, p[0].1), q(p[1].0 * r, p[1].1)];
+            if r > 0. {
+                e.swap(1, 2);
+            }
+            w.flaeche(1., Putz, c * if r > 0. { 1. } else { 0.82 }, &e);
+        }
     }
-    for j in 0..14 {
-        let d = kreis(2.4 * j as f32);
-        dolde(&mut w, d * (0.048 * (j as f32).sqrt()) + Y * (0.31 - 0.005 * j as f32), 0.065);
+}
+/// A cone of hops along `d`, from its stalk to its tip, slim like that of a spruce: pointed scales in rows, each over the gap of the two above.
+fn dolde(w: &mut Werk, p: V, d: V, l: f32, c: V) {
+    let x = d.kreuz(if d.1.abs() > 0.8 { X } else { Y }).eins();
+    let y = d.kreuz(x);
+    // From the tip to the stalk: where a row begins, how far out it is there, at its broadest and at its points, and where these end.
+    for (reihe, (t, r, m, q, s)) in
+        [(0.56, 0.17, 0.21, 0.02, 1.02), (0.36, 0.22, 0.30, 0.20, 0.80), (0.17, 0.20, 0.33, 0.29, 0.61), (0., 0.03, 0.27, 0.32, 0.42)].into_iter().enumerate()
+    {
+        for i in 0..4 {
+            let a = (i as f32 + 0.5 * reihe as f32) * TAU / 4.;
+            let n = x * a.cos() + y * a.sin();
+            let ab = |t: f32, r: f32, quer: f32| p + (d * t + n * r + d.kreuz(n) * quer) * l;
+            let mitte = t * 0.5 + s * 0.5;
+            let e = [ab(t, r, 0.), ab(mitte, m * 0.86, m * 0.86), ab(s, q, 0.), ab(mitte, m * 0.86, -m * 0.86)];
+            let e = if (e[1] - e[0]).kreuz(e[2] - e[0]).punkt(n) < 0. { [e[3], e[2], e[1], e[0]] } else { e };
+            // Each its own light: the scales stand off a little.
+            let hell = 0.78 + 0.13 * reihe as f32 + 0.10 * (i % 2) as f32;
+            let weich = e.map(|k| (n + (k - p) * (0.35 / l) - d * 0.2).eins());
+            w.gebogen(1., Putz, c * hell, &e, &weich, 0.);
+        }
+    }
+}
+/// A heap of cones as it fills a basket `r` wide up to its rim at `y`, here and there a leaf.
+pub fn hopfenhaufen(r: f32, y: f32) -> Vec<Netz> {
+    let mut w = Werk::neu(true, Los(21));
+    let gruen = V(0.42, 0.50, 0.155);
+    // Under the topmost ones it is green and dark.
+    w.kranz(1., Putz, gruen * 0.30, Y * y, &[(r * 0.98, -0.03), (r * 0.80, 0.03), (r * 0.45, 0.068), (0., 0.08)], 9);
+    let hoch = |a: f32| y + 0.085 * (1. - (a / r).powi(2));
+    for j in 0..40 {
+        let a = r * 0.93 * ((j as f32 + 0.4) / 40.).sqrt();
+        let p = kreis(2.4 * j as f32) * a + Y * (hoch(a) + w.los.zw(0.002, 0.016));
+        // They lie as they fell, but none stands on its head.
+        let d = (kreis(w.los.zw(0., TAU)) + Y * w.los.zw(-0.25, 0.25)).eins();
+        let l = w.los.zw(0.054, 0.072);
+        let c = V(gruen.0 * w.los.zw(0.88, 1.12), gruen.1, gruen.2) * w.los.zw(0.8, 1.15);
+        dolde(&mut w, p - d * (l * 0.5), d, l, c);
+    }
+    for (a, weit) in [(0.7, 0.45), (3.1, 0.62), (4.9, 0.35)] {
+        let d = kreis(a);
+        hopfenblatt(&mut w, d * (weit * r) + Y * (hoch(weit * r) + 0.032), (d - Y * 0.25).eins(), (Y + d * 0.5).eins(), 0.095, V(0.105, 0.20, 0.05));
     }
     w.netze
 }

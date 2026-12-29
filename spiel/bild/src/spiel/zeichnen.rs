@@ -278,6 +278,7 @@ impl Spiel {
     }
     pub(crate) fn flaechen(&mut self, t: &mut Teile) {
         t.natur.flaechen(&flaechen(&self.welt));
+        t.natur.hopfen(t.haeuser.hopfen(&self.welt));
     }
     /// What the one under the mouse is about, for which house or with whom.
     fn tut_gerade(&self) -> tafel::Hand {

@@ -297,6 +297,158 @@ if soll("blatt"):
         atlas.paste(f, (i % 4 * Z, i // 4 * Z))
     atlas.save(ordner / "blatt.png")
 
+# --- Hops ---------------------------------------------------------------------------------------
+# Four fields across and two down, see landschaft/src/hopfen.rs. Bright, the net gives the green.
+def hopfenblatt(z, x, y, a, l, c, fuenf=True):
+    """A leaf from its stalk at (x, y): three or five toothed lobes, each half in its own light, `a` where its tip points."""
+    lappen = [(0, 1.), (.88, .84), (-.88, .84)] + ([(1.75, .56), (-1.75, .56)] if fuenf else [])
+    stauch = z.r(.72, 1.)
+    def rand(seite):
+        p = []
+        for i in range(0, 25):
+            w = i / 24 * 2.45
+            r = max(h * max(0, 1 - abs(w - abs(m)) / .60) ** .62 for m, h in lappen if m * seite >= 0)
+            r = max(r, .40 if w < 2.1 else .24) * (1 if i % 2 else .885)
+            p.append((r * cos(w), r * sin(w) * seite * stauch))
+        return p
+    u, v = cos(a), sin(a)
+    def hin(q):
+        return x + (q[0] * u - q[1] * v) * l, y + (q[0] * v + q[1] * u) * l
+    hell = 1 if u > 0 else -1
+    for s, k in [(hell, .80), (-hell, 1.)]:
+        z.stift.polygon([(x, y), *map(hin, rand(s))], ton(c, k))
+    if l > 26:
+        for m, h in lappen[:3]:
+            z.stift.line([(x, y), hin((h * .78 * cos(m), h * .78 * sin(m) * stauch))], ton(c, 1.16), max(2, round(l * .026)))
+
+
+def dolde(z, x, y, l, a=pi / 2, k=1.):
+    """A cone that hangs from (x, y): papery scales over each other, seen from the side."""
+    u, v = cos(a), sin(a)
+    def hin(t, s):
+        return x + (u * t - v * s) * l, y + (v * t + u * s) * l
+    for i in reversed(range(6)):
+        t = i * .145
+        b = .33 * sin(pi * (.24 + .68 * t / .73)) ** .7
+        for s in ((-.95, .95, 0) if i % 2 == 0 else (-.52, .52)):
+            m, q = s * b, b * (.66 - .16 * abs(s))
+            f = ton((232, 246, 158), k * (1.10 - .34 * t) * (1 if s >= 0 else .84) * (1 - .10 * abs(s)))
+            z.stift.polygon([hin(t, m - q * .8), hin(t + .13, m - q), hin(t + .31, m * .92), hin(t + .13, m + q), hin(t, m + q * .8)], f, ton(f, .66), 2)
+
+
+BLATTGRUEN = (222, 240, 196)
+
+
+def hopfenlaub(saat, n, gross):
+    """A tuft: dark leaves behind, bright ones before them, most of their tips hanging down."""
+    z = Zelle(saat, ton(BLATTGRUEN, .6))
+    r = z.r
+    phase = r(0, tau)
+    for j in range(n):
+        f = j / n
+        a, d = r(0, tau), r(0, 1) ** .55 * (1.04 - .26 * f) * G * .37
+        d *= 1 + .16 * sin(3 * a + phase) + .10 * sin(5 * a)
+        x, y = G / 2 + d * cos(a), G / 2 + d * sin(a) - 20
+        k = (.34 + .56 * f + .17 * (G / 2 - y) / (G * .4)) * r(.88, 1.12)
+        w = pi / 2 - .75 * cos(a) + r(-.5, .5)
+        c = ton(BLATTGRUEN, k)
+        l = gross * r(.70, 1.2)
+        hopfenblatt(z, x - cos(w) * l * .4, y - sin(w) * l * .4, w, l, (round(c[0] * (.86 + .2 * f)), c[1], c[2]), r(0, 1) < .6)
+    return z
+
+
+def hopfentrieb(z, mitte, saat, dolden):
+    """A side shoot that hangs down, its leaves in pairs and smaller towards the tip, or the cones in bunches."""
+    r, lang = z.r, G * .88
+    def ort(t):
+        return mitte + G * .045 * sin(t * 4.2 + saat), G * .04 + t * lang
+    ende = 1. if not dolden else .80 if saat else .52
+    z.stift.line([ort(i / 30 * ende) for i in range(31)], (168, 158, 104), 6)
+    if not dolden:
+        for i in range(26):
+            t = (i // 2 + .3) / 13
+            x, y = ort(t)
+            s = i % 2 * 2 - 1
+            hopfenblatt(z, x + s * r(6, 30), y + r(-14, 14), pi / 2 - s * r(.2, 1.1), (112 - 54 * t) * r(.8, 1.15), ton(BLATTGRUEN, r(.50, 1.02)), i < 16)
+        return
+    # Two loose bunches, one long and one short, broad above and with single cones below.
+    weit, zahl = ende, 34 if saat else 21
+    for i in range(5 if saat else 3):
+        x, y = ort(i * .15)
+        for s in (-1, 1):
+            hopfenblatt(z, x + s * r(4, 30), y - 8, pi / 2 - s * r(.6, 1.4), (128 - 14 * i) * r(.8, 1.1), ton((134, 168, 84), r(.52, .92)))
+    for i in range(zahl):
+        t = weit * (1 - (i + .5) / zahl) ** 1.25
+        x, y = ort(t)
+        breit = 128 * (1 - t / weit) ** .75 + 16
+        q = r(-1, 1)
+        px, py = x + q * breit, y + 30 + r(-24, 24)
+        if abs(q) > .5:
+            z.stift.line([(x, y), (px, py)], (150, 160, 92), 4)
+        dolde(z, px, py, r(66, 92), pi / 2 - q * r(.0, .4), r(.62, 1.06))
+
+
+def zwei_triebe(saat, dolden):
+    z = Zelle(saat, ton(BLATTGRUEN, .6))
+    for s in (0, 1):
+        hopfentrieb(z, G * (.25 + .5 * s), s * 2.1, dolden)
+    return z
+
+
+def junger_hopfen(saat):
+    """April: shoots like asparagus, reddish, with the first small leaves at their tips."""
+    z = Zelle(saat, (150, 140, 96))
+    r = z.r
+    for i in range(13):
+        x0, dx, h = G / 2 + r(-190, 190), r(-150, 150), r(.34, .84) * G
+        p = [(x0 + dx * t ** 1.6 + 16 * sin(t * 7 + i), G - h * t) for t in [k / 14 for k in range(15)]]
+        z.stift.line(p, ton((196, 176, 118), r(.75, 1.05)), 11)
+        for k in range(3, 15, 2):
+            for s in (-1, 1):
+                hopfenblatt(z, *p[k], -pi / 2 + s * r(.5, 1.2), r(44, 74) * (1.1 - .045 * k), ton(BLATTGRUEN, r(.66, 1.06)), False)
+    return z
+
+
+def ackerkraut(saat):
+    """What comes up between the rows: grass, plantain, chickweed."""
+    z = Zelle(saat, (120, 150, 60))
+    r = z.r
+    for i in range(150):
+        x = G / 2 + r(-340, 340)
+        z.halm(x, G, (x - G / 2) * r(.1, .7) + r(-60, 60), -r(200, 720), r(6, 11), ton((168, 206, 84), r(.6, 1.1)))
+    for i in range(46):
+        x, y = G / 2 + r(-400, 400), G - r(0, 150) ** 1.
+        w = -pi / 2 + (x - G / 2) / 380 + r(-.5, .5)
+        l = r(110, 230)
+        z.blatt(x, y, w, l, l * .24, ton((160, 208, 96), r(.55, 1.02)))
+    return z
+
+
+def abgenommen(saat):
+    """The bine somebody pulled off its pole, in a heap: stalks in loops and limp leaves."""
+    z = Zelle(saat, ton(BLATTGRUEN, .5))
+    r = z.r
+    for i in range(170):
+        f = i / 170
+        x = G / 2 + r(-1, 1) * G * .43
+        y = G - r(0, 1) * (1 - ((x - G / 2) / (G * .5)) ** 2) * G * .42
+        w = r(0, pi)
+        l = r(50, 88)
+        hopfenblatt(z, x - cos(w) * l * .4, y - sin(w) * l * .4, w, l, ton((222, 220, 158), (.4 + .55 * f) * r(.85, 1.1)), False)
+        if i % 17 == 0:
+            b, h = r(120, 260), r(70, 170)
+            z.stift.arc([x - b, y - h, x + b, y + h], 180 + r(0, 60), 300 + r(0, 60), ton((190, 160, 104), r(.7, 1)), 8)
+    return z
+
+
+if soll("hopfen"):
+    felder = [hopfenlaub(41, 210, 104), hopfenlaub(42, 170, 116), zwei_triebe(43, False), zwei_triebe(44, True), junger_hopfen(45), ackerkraut(46), abgenommen(47), hopfenlaub(48, 90, 112)]
+    # Far away only the biggest shapes count: the last field is a loose tuft for the outline.
+    atlas = Image.new("RGBA", (4 * Z, 2 * Z))
+    for i, f in enumerate(felder):
+        atlas.paste(f.fertig(), (i % 4 * Z, i // 4 * Z))
+    atlas.save(ordner / "hopfen.png")
+
 # --- Fields of noise. All of them repeat ---------------------------------------------------------
 N = 1024
 y, x = np.indices((N, N), dtype=np.float32)
