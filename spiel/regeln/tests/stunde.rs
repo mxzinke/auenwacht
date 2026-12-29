@@ -394,6 +394,8 @@ fn der_haendler_am_feuer_gibt_was_er_verspricht() {
     for saat in 0..6 {
         for k in 0..2 {
             let mut w = Welt::gegruendet(saat, &Aufbruch::vorschlag(saat));
+            // The lesson keeps all questions back until the first house. Play without it, with the fire lit.
+            w.befehl(Befehl::Lehre { alle: true }).unwrap();
             for _ in 0..600 {
                 w.schritt();
             }
@@ -403,7 +405,7 @@ fn der_haendler_am_feuer_gibt_was_er_verspricht() {
             while w.vorfall.as_ref().is_some_and(|v| v.stand == vorfall::Stand::Kommt) {
                 w.schritt();
             }
-            let v = w.vorfall_offen().cloned().unwrap();
+            let v = w.vorfall_offen().cloned().unwrap_or_else(|| panic!("Saat {saat}: kein Angebot am Feuer, {}", w.regie_wartet()));
             let (gibt, m) = w.tauschware(&v, k).unwrap();
             let vorher = w.alles()[gibt as usize];
             assert!(w.feuerstelle().is_some_and(|f| abstand(f.ort, v.ort) < 9.), "Er hält am Feuer");
