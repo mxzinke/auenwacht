@@ -43,8 +43,34 @@ fn nie_lange_ohne_entscheidung_und_neues_einzeln() {
         assert!((3..=9).contains(&stunde), "Saat {saat}: {stunde} neue Bauten in der ersten Stunde");
         assert!(neu.windows(2).all(|x| x[1] - x[0] > 60.), "Saat {saat}: zwei neue Sachen auf einmal, {neu:.0?}");
     }
-    // Chance leaves a hole now and then; 45 of 48 villages have none.
+    // Five of 48 villages waited over three minutes, four while building
+    // a house on the first day. The longest wait was 255 seconds.
     assert!(warten <= 1, "{warten} von 8 Dörfern warten länger als drei Minuten");
+}
+/// The second saw needs a whole new hut when all three plots are taken.
+/// Count that choice only if both can be paid for and boards are short.
+#[test]
+fn eine_volle_forsthuette_und_zu_wenig_bretter() {
+    use Art::{Forsthuette, Holzfaeller, Saege};
+    let mut w = Welt::neu(1);
+    w.offen = wunsch::REIHE.iter().position(|&a| a == Saege).unwrap();
+    let haus = w.stelle_hin(Forsthuette, [24., 14.], 0.);
+    for (x, art) in [(16., Holzfaeller), (24., Saege), (32., Holzfaeller)] {
+        let id = w.stelle_hin(art, [x, 21.], 0.);
+        w.bau_mut(id).unwrap().an = Some(haus);
+    }
+    assert!(!w.nimmt_auf(Saege));
+    for b in &mut w.bauten {
+        b.lager[Ware::Stamm] = 0;
+        b.lager[Ware::Bretter] = 0;
+    }
+    let bau = |w: &Welt| wahl::Wahl::neu(w).baubar(w).contains(&Forsthuette);
+    w.bauten[0].lager[Ware::Stamm] = 6;
+    assert!(!bau(&w));
+    w.bauten[0].lager[Ware::Stamm] += 1;
+    assert!(bau(&w));
+    w.bauten[0].lager[Ware::Bretter] = w.ziel(Ware::Bretter) as u16;
+    assert!(!bau(&w));
 }
 /// It pours: whoever has time stands under a roof or goes home, nobody sits down on a wet bench, and work goes on.
 #[test]

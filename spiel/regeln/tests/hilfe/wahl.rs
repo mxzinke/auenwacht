@@ -58,6 +58,11 @@ impl Wahl {
         ja
     }
     fn offen(&mut self, w: &Welt) -> bool {
+        // The player awards houses and passes judgements too. Count a case
+        // only if at least two of the answers are still possible.
+        if w.hausfrage().is_some() || w.gelegenheiten().iter().any(|g| (0..g.wege.len() as u8).filter(|&k| w.weg_moeglich(g, k)).nth(1).is_some()) {
+            return true;
+        }
         if w.vorfall_fragt().is_some() || w.bitten.iter().any(|b| b.stand == Stand::Offen) || w.getuschel().is_some() || w.banden.iter().any(|b| b.dieb && !b.flieht) {
             return true;
         }
@@ -188,6 +193,18 @@ fn gebraucht(w: &Welt, a: Art) -> bool {
     let n = w.bauten.iter().filter(|b| b.art == a).count();
     match a {
         Wohnhaus => n < w.haushalte.len() + 2,
+        // Two woodcutters and the saw can fill all three plots. A second
+        // hut is useful only if we can afford the missing workshop as well.
+        Forsthuette => {
+            n == 0
+                || n == 1
+                    && w.bauten.iter().any(|b| b.art == Forsthuette && b.fertig() && !b.abriss)
+                    && [Saege, Foerster].into_iter().any(|anbau| {
+                        let huette = Vorrat::von(Forsthuette.plan().preis);
+                        w.erlaubt(anbau) && !w.nimmt_auf(anbau) && gebraucht(w, anbau) && anbau.plan().preis.iter().all(|&(x, menge)| frei(w, x) >= u32::from(menge + huette[x]))
+                    })
+        }
+        Saege => n == 0 || n < 2 && frei(w, Bretter) < w.ziel(Bretter),
         Holzfaeller => n == 0 || n < 2 && frei(w, Stamm) < w.ziel(Stamm),
         Acker => n == 0 || n < 3 && frei(w, Korn) < w.ziel(Korn),
         Fischer => n == 0 || n < 2 && frei(w, Fisch) < w.ziel(Fisch),
