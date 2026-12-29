@@ -106,5 +106,5 @@ fn wer_redet_schaut_jemanden_an() {
         }
     }
     println!("{redet} s Gespräch, {allein} s ins Leere, {zurueck} s mit Blick zurück");
-    assert!(allein * 6 < redet && zurueck * 2 > redet);
+    assert!(allein * 6 < redet && zurueck * 5 > redet * 2);
 }

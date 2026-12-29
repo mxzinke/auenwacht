@@ -280,7 +280,7 @@ pub const FAELLE: &[Wort] = &[
         "{n} und {a} haben sich aus Ästen selbst etwas zusammengebaut."),
     // 68
     ("Sollen alle weniger essen?", "Der Winter ist noch lang. Sollten wir nicht alle etwas weniger essen, damit es bis zum Frühling reicht?", "Mit leerem Bauch friert man doch doppelt! Lasst uns essen, solange etwas da ist.",
-        &[("Kleinere Portionen", "Die Teller sind nur halb voll, dafür reichen die Vorräte länger. {a} träumt nachts von Knödeln."), ("Jeder isst sich satt", "Alle essen sich satt und sind guter Dinge. {n} zählt jeden Abend die Kohlköpfe.")],
+        &[("Kleinere Portionen", "Bis zum Frühling gibt’s nur drei Kellen statt vier, dafür reichen die Vorräte länger. {a} träumt nachts von Knödeln."), ("Jeder isst sich satt", "Alle essen sich satt und sind guter Dinge. {n} zählt jeden Abend die Kohlköpfe.")],
         "Jeder macht es nun, wie er will, und schaut dem anderen auf den Teller."),
     // 69
     ("Ein alter Soldat möchte überwintern", "Am Tor steht ein alter Soldat mit nur einem Schuh. Darf er bis zum Frühling bei uns bleiben?", "Wer weiß, was der alles angestellt hat! Und das Brennholz wird uns ohnehin schon knapp.",
@@ -435,8 +435,8 @@ pub const FAELLE: &[Wort] = &[
         &[("Streich es rot", "Das Haus leuchtet bis zum Waldrand. {a} hat am Fenster einen Vorhang aufgehängt."), ("Lass es, wie es ist", "Das Haus bleibt, wie es ist. Mit der Farbe hat {n} den Eimer angestrichen."), ("Nur Tür und Fenster", "Kaum waren Tür und Fenster rot, hat {a} gefragt, ob noch Farbe übrig ist.")],
         "{n} hat hinten angefangen, wo es {a} nicht sieht."),
     // 107
-    ("Soll es einen Ruhetag geben?", "Dürfen wir uns jede Woche einen Tag ausruhen? Meine Großmutter hat immer gesagt, sonst werden die Hände müde und der Kopf gleich mit.", "Und wer füttert an dem Tag die Tiere? Sitz ich einen ganzen Tag still, so rost ich ein!",
-        &[("Ein Tag für alle", "Einmal die Woche ist es so still, dass man den Bach hört. Nur {a} läuft den ganzen Tag auf und ab."), ("Gearbeitet wird jeden Tag", "Alles bleibt, wie es war. {n} macht dafür beim Arbeiten sehr lange Pausen."), ("Wer mag, ruht sich aus", "{n} ruht sich aus, {a} arbeitet weiter, und beide meinen, sie hätten es besser getroffen.")],
+    ("Soll es einen freien Nachmittag geben?", "Dürfen wir uns jede Woche einen Nachmittag ausruhen? Meine Großmutter hat immer gesagt, sonst werden die Hände müde und der Kopf gleich mit.", "Und wer füttert dann die Tiere? Sitz ich einen halben Tag still, so rost ich ein!",
+        &[("Ein Nachmittag für alle", "Einmal die Woche ist es nach dem Mittag so still, dass man den Bach hört. Nur {a} läuft bis zum Abend auf und ab."), ("Gearbeitet wird jeden Tag", "Alles bleibt, wie es war. {n} macht dafür beim Arbeiten sehr lange Pausen."), ("Wer mag, ruht sich aus", "{n} ruht sich aus, {a} arbeitet weiter, und beide meinen, sie hätten es besser getroffen.")],
         "{n} hat sich einfach hingelegt, und {a} hat ringsherum gefegt."),
     // 108
     ("{a} hat eine Wette verloren", "{a} hat gewettet, ich schaff keine zwölf Eier. Ich hab sie alle gegessen! Muss mir {a} da nicht einen Monat lang Wasser tragen?", "Habt Ihr die Eier gesehen? Die waren so klein! Und dafür soll ich einen ganzen Monat Wasser schleppen?",

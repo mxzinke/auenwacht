@@ -1396,7 +1396,7 @@ pub const FAELLE: &[Klage] = &[
         sonst: &[Bund(-0.05)],
         ..K
     },
-    // 107 A quiet day every week.
+    // 107 A quiet afternoon every week.
     Klage {
         thema: Thema::Glaube,
         woran: &[Woran::Unmut, Woran::Fehlt(Stadtkirche)],
@@ -1898,7 +1898,7 @@ impl Welt {
             })
             .collect();
         v.sort_by_key(|m| (eben(m), (m.id as usize ^ los).wrapping_mul(2654435761) >> 7 & 1023));
-        let (a, b) = v.into_iter().take(8).find_map(|m| {
+        let (a, b) = v.into_iter().take(if self.lange_nichts() { 40 } else { 8 }).find_map(|m| {
             if f.mit == Mit::Keiner {
                 return (self.paar_passt(f, m, None, None) && self.fall_grund(f, m, None).is_some()).then_some((m.id, None));
             }

@@ -86,7 +86,7 @@ fn jede_geschichte_geht_zu_ende() {
                                 }
                             }
                         }
-                        assert!(fragt(&mut w, was, stunde), "{was:?} kommt nicht zustande");
+                        assert!(fragt(&mut w, was, stunde), "{was:?} kommt nicht zustande: {} h, {:?}", w.stunde(), w.vorfall);
                         let v = w.vorfall.clone().unwrap();
                         let (taler, koepfe) = (w.taler, w.dorf().count());
                         if k < n {

@@ -378,6 +378,8 @@ impl Welt {
             ..alt
         };
         self.haushalte.push(neu);
+        // Who marries here is no newcomer: no days free of tax.
+        self.steuerfreiheit_beenden(id);
         for m in self.leute.iter_mut().filter(|m| m.id == a || m.id == z) {
             m.haushalt = id;
         }

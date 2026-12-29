@@ -454,10 +454,11 @@ impl Welt {
             return;
         }
         if self.jahreszeit() != 3 {
-            // With the thaw everybody goes home, and what was agreed for the winter is over, except how much is in the bowl.
+            // With the thaw everybody goes home, and what was agreed for the winter is over. How much is in the bowl stays only
+            // if the lord has set it himself.
             if self.im_jahr() == 0 && h == 6 {
                 self.haushalte.iter_mut().for_each(|h| h.unter = None);
-                let ration = self.winter.ordnung.ration;
+                let ration = if std::mem::take(&mut self.regie.knappe_schuesseln) { Ration::Voll } else { self.winter.ordnung.ration };
                 self.winter.ordnung = Ordnung { ration, ..Default::default() };
                 self.winter.gestuetzt.clear();
             }

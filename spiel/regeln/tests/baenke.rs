@@ -106,6 +106,7 @@ fn am_fasstisch_isst_man_im_stehen() {
 #[test]
 fn niemand_steht_am_fest_in_einer_bank() {
     let (mut sitzt, mut tanzt, mut fehler, mut proben) = (0, 0, 0, 0);
+    let mut drueber = 0;
     let (mut am_tisch, mut im_tisch, mut ohne_sitz) = (0, 0, 0);
     for (saat, tag) in [(1, 1), (2, 5), (3, 9), (4, 3), (5, 16)] {
         let mut w = Welt::neu(saat);
@@ -153,6 +154,11 @@ fn niemand_steht_am_fest_in_einer_bank() {
                 tanzt += (m.haltung == Haltung::Tanzen) as usize;
                 proben += 1;
                 if let Some(b) = holz.iter().find(|b| b.abstand(m.ort) < 0.) {
+                    // Whoever cannot get round it steps over it.
+                    if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
+                        drueber += 1;
+                        continue;
+                    }
                     if fehler < 5 {
                         println!("Saat {saat}, {} {:?} {:?} in {b:?}", m.id, m.haltung, m.ort);
                     }
@@ -161,11 +167,12 @@ fn niemand_steht_am_fest_in_einer_bank() {
             }
         }
     }
-    println!("{proben} Positionen, {sitzt} sitzend, {tanzt} tanzend, {fehler} im Holz");
+    println!("{proben} Positionen, {sitzt} sitzend, {tanzt} tanzend, {fehler} im Holz, {drueber} darüber");
     println!("{am_tisch} am Fasstisch, {im_tisch} im Tisch, {ohne_sitz} ohne Sitzmöbel");
     assert!(sitzt > 0 && tanzt > 0 && am_tisch > 0);
     assert_eq!((im_tisch, ohne_sitz), (0, 0));
     assert_eq!(fehler, 0);
+    assert!(drueber * 5000 < proben, "{drueber} von {proben} steigen über eine Bank");
 }
 
 /// Probe the horizontal faces themselves, in both levels of detail. A

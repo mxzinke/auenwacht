@@ -163,22 +163,16 @@ fn tritt(saat: u64) -> Vec<String> {
             } else {
                 (m.ort, 0)
             };
-            if x.1 % 100 == 50 && x.1 > 200 {
-                println!(
-                    "DBG {} {} {:?} stau {} gesucht {:?} pfad {:?} haltung {:?} plan {:?} nah {:?}",
-                    w.takt,
+            if x.1 == 600 {
+                fest.push(format!(
+                    "{saat}: {} tritt bei {:.1?} auf der Stelle, Ziel {:?}, Weg {:?}, Stau {}, Halt {:?}",
                     m.name,
                     m.ort,
+                    m.plan.front(),
+                    m.pfad.last(),
                     m.stau,
-                    m.gesucht,
-                    m.pfad,
-                    m.haltung,
-                    m.plan.iter().take(3).collect::<Vec<_>>(),
-                    w.leute.iter().filter(|y| y.id != m.id && abstand(y.ort, m.ort) < 1.5).map(|y| (&y.name, y.ort, y.haltung)).collect::<Vec<_>>()
-                );
-            }
-            if x.1 == 600 {
-                fest.push(format!("{saat}: {} tritt bei {:.1?} auf der Stelle, Ziel {:?}", m.name, m.ort, m.plan.front()));
+                    m.haltung
+                ));
             }
         }
     }
@@ -327,7 +321,14 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
                 let Some(Tun::Tu(Haltung::Ablegen, _, Wirkung::Gib(regeln::welt::Stelle::Bau(x), ware, _))) = m.plan.front() else { continue };
                 if *x == markt && m.seit > 0.05 && m.seit < 0.2 {
                     let (dort, _) = w.stapel(b, *ware).unwrap();
-                    assert!(abstand(m.ort, dort) < 1.9, "Tag {tag}: {ware:?} liegt {:.1} m weit weg", abstand(m.ort, dort));
+                    assert!(
+                        abstand(m.ort, dort) < 1.9,
+                        "Tag {tag}: {ware:?} liegt {:.1} m weit weg: {:?} nach {dort:?}, Markt {:?}, {:?}",
+                        abstand(m.ort, dort),
+                        (&m.name, m.ort, &m.plan, &m.pfad, m.stau),
+                        b.ort,
+                        w.staende.iter().map(|s| (s.ware, s.platz, s.da)).collect::<Vec<_>>()
+                    );
                     n += 1;
                 }
             }

@@ -1157,14 +1157,19 @@ fn nach_urteil(w: &Welt, k: u8) -> Welt {
 }
 
 #[test]
-fn halbe_teller_sparen_beim_schoepfen_und_zaubern_keinen_kohl() {
+fn kleine_portionen_sparen_bis_zum_fruehling_und_zaubern_keinen_kohl() {
     let mut w = dorf();
     w.zeit = 18.5 * TAG as f64;
     zeige(&mut w, 68);
     for k in 0..2 {
         let mut neu = nach_urteil(&w, k);
         assert_eq!(neu.alles(), w.alles());
-        assert_eq!(neu.kelle(0, 8), if k == 0 { 4 } else { 8 });
+        assert_eq!(neu.kelle(0, 8), if k == 0 { 6 } else { 8 });
+        // With the first morning of spring the bowls are full again.
+        let erster = (neu.tag() + 1..).find(|&t| crate::kalender::im_jahr(t) == 0).unwrap();
+        neu.zeit = (erster as f64 + 6. / 24.) * TAG as f64;
+        neu.winterlage_stunde(6);
+        assert_eq!(neu.ration(), crate::winterlage::Ration::Voll);
     }
 }
 
@@ -1300,7 +1305,7 @@ fn foerster_und_holzfaeller_hinterlassen_spuren() {
 }
 
 #[test]
-fn zur_andacht_und_am_ruhetag_bleibt_der_hahn_zu() {
+fn zur_andacht_bleibt_der_hahn_zu_und_am_freien_nachmittag_offen() {
     for nr in [36, 107] {
         let mut w = dorf();
         if !w.hat(Kapelle) {
@@ -1315,11 +1320,11 @@ fn zur_andacht_und_am_ruhetag_bleibt_der_hahn_zu() {
         zeige(&mut w, nr);
         for k in 0..3 {
             let mut d = nach_urteil(&w, k);
-            for (tag, stunde) in [(2, 17.5), (3, 17.5), (3, 18.5), (4, 18.5), (10, 18.5)] {
+            for (tag, stunde) in [(2, 17.5), (3, 17.5), (3, 18.5), (4, 18.5), (10, 18.5), (10, 11.)] {
                 d.zeit = (tag as f64 + stunde / 24.) * TAG as f64;
                 let wirt = d.wer(b).unwrap().clone();
-                let ruhetag = nr == 107 && (tag == 3 || tag == 10);
-                let zu = if nr == 36 { k != 1 && stunde < 18. } else { k == 0 && ruhetag };
+                let ruhetag = nr == 107 && (tag == 3 || tag == 10) && stunde > 13.;
+                let zu = stunde < 17. || nr == 36 && k != 1 && stunde < 18.;
                 assert_eq!(d.bewirten(&wirt, &mut Default::default()), !zu, "{nr}/{k}, Tag {tag}, Stunde {stunde}");
                 if zu {
                     assert!(!d.schankplatz(&wirt, &mut Default::default()));

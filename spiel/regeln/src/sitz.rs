@@ -341,37 +341,57 @@ impl Welt {
                 }
             }
             let rand = freiraum(m.haltung, self.feier.as_ref(), m.ort);
+            let gehalten = m.am_holz;
+            let kaempft = m.rotte.is_some() || m.gegner.is_some() || matches!(m.rolle, crate::leute::Rolle::Nachbar(_)) && m.waffe_oder_gabel();
             for b in &holz {
                 let p = b.ausweichen(m.ort, rand);
                 if p == m.ort {
                     continue;
                 }
-                let vorher = std::mem::replace(&mut m.ort, p);
-                let weg = m.pfad.len();
-                let quer = m.pfad.last().is_some_and(|z| b.lokal(p)[1] * b.lokal(*z)[1] < 0.);
-                if let Some(z) = m.pfad.last_mut() {
-                    // A waypoint in the wood is reached at its edge. Otherwise
-                    // go past the nearer end instead of pushing against it.
-                    if b.abstand(*z) < 0.19 {
-                        *z = p;
-                    } else {
-                        let [x, y] = b.lokal(p);
-                        let [u, v] = b.lokal(*z);
-                        if y * v < 0. && x.abs() < b.halb[0] + 0.18 {
-                            let e = (b.halb[0] + 0.29).copysign(x + 0.15 * u);
-                            // Round both corners of that end: straight from the first to a seat leads back into the wood.
-                            let [hier, dort] = [y, v].map(|s| b.welt(e, (b.halb[1] + 0.25).copysign(s)));
-                            if self.karte.frei(hier) {
-                                m.pfad.extend(Some(dort).filter(|&o| self.karte.frei(o)));
-                                m.pfad.push(hier);
-                            }
-                            // Sent round for the fifth time: somebody sits beside the end. Then he steps over the log.
-                            if quer && m.irrt() {
-                                m.pfad.truncate(weg);
-                                m.ort = vorher;
-                            }
-                        }
-                    }
+                // Who is on his way into a fight steps over a log and does not look for the way round it.
+                if kaempft && !m.pfad.is_empty() {
+                    continue;
+                }
+                let vorher = m.ort;
+                // Out of the wood at once, away from it no faster than one steps aside. Who stands in a troop stands at once.
+                let (weit, hoechstens) = (abstand(vorher, p), if kaempft { 9. } else { 0.12 + (-b.abstand(vorher)).max(0.) });
+                m.ort = [0, 1].map(|i| vorher[i] + (p[i] - vorher[i]) * (hoechstens / weit).min(1.));
+                let Some(z) = m.pfad.last_mut() else { continue };
+                // A waypoint in the wood is reached at its edge. Otherwise
+                // go past the nearer end instead of pushing against it.
+                if b.abstand(*z) < 0.19 {
+                    *z = p;
+                    continue;
+                }
+                let ([x, y], [u, v]) = (b.lokal(p), b.lokal(*z));
+                let quer = y * v < 0. && x.abs() < b.halb[0] + 0.18;
+                // Straight at the end of it, with the whole length still to go.
+                let laengs = y.abs() < b.halb[1] && u * x < 0.;
+                if !quer && !laengs {
+                    continue;
+                }
+                // Two and a half seconds at the same log: somebody sits beside the end, or there is no room. Then one steps over it.
+                m.am_holz = m.am_holz.saturating_add(1);
+                if m.am_holz > 25 {
+                    m.ort = vorher;
+                    continue;
+                }
+                // At its end one slides past by oneself, or soon steps over it.
+                if !quer {
+                    continue;
+                }
+                let e = x + 0.15 * u;
+                let ecke = |e: f32, s: f32| b.welt((b.halb[0] + 0.29).copysign(e), (b.halb[1] + 0.25).copysign(s));
+                // Still on his way round this very log: nobody sends him a second time.
+                let ecken = [ecke(1., 1.), ecke(1., -1.), ecke(-1., 1.), ecke(-1., -1.)];
+                if m.pfad.iter().any(|&o| ecken.iter().any(|&k| abstand(o, k) < 0.05)) {
+                    continue;
+                }
+                // Round both corners of an end: straight from the first to a seat leads back into the wood.
+                let wege = [[ecke(e, y), ecke(e, v)], [ecke(-e, y), ecke(-e, v)]];
+                let offen = |o: Ort| self.karte.frei(o) && holz.iter().all(|x| x.abstand(o) > 0.19) && fasstische(self.feier.as_ref()).all(|t| abstand(t, o) > TISCHRAND);
+                if let Some([hier, dort]) = wege.into_iter().find(|w| w.iter().all(|&o| offen(o))) {
+                    m.pfad.extend([dort, hier]);
                 }
             }
             if let Some((frei, o)) = neben_dem_tisch(self.feier.as_ref(), &holz, m.ort) {
@@ -380,15 +400,21 @@ impl Welt {
                     if abstand(*z, o) < TISCHRAND {
                         *z = frei;
                     } else {
+                        let z = *z;
                         // Walk round the barrel even on a path straight through its centre.
                         let [x, y] = [frei[0] - o[0], frei[1] - o[1]];
-                        let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1]));
+                        // More than a second at the same rim: somebody stands on this side. Then round the other one, and all the way.
+                        m.am_holz = if m.am_holz == 12 { 60 } else { m.am_holz.saturating_add(1) };
+                        let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1])) * if m.am_holz > 12 { -1. } else { 1. };
                         let q = [frei[0] + y * seite, frei[1] - x * seite];
                         if self.karte.frei(q) && holz.iter().all(|b| b.abstand(q) > 0.19) {
                             m.pfad.push(q);
                         }
                     }
                 }
+            }
+            if m.am_holz == gehalten {
+                m.am_holz = gehalten.saturating_sub(1);
             }
         }
     }

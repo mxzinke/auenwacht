@@ -471,6 +471,9 @@ pub struct Mensch {
     /// Where the way was last looked for, and how often running from there: see `irrt`.
     #[serde(default)]
     pub gesucht: Option<(Ort, u8)>,
+    /// For so many steps held up by a bench or a barrel table.
+    #[serde(default)]
+    pub am_holz: u8,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]
@@ -647,6 +650,10 @@ impl Mensch {
         };
         self.gesucht = Some((von, n));
         n > 5
+    }
+    /// The same without counting on.
+    pub(crate) fn irrt_schon(&self) -> bool {
+        self.gesucht.is_some_and(|(von, n)| n > 5 && crate::abstand(von, self.ort) < 1.2)
     }
     /// Six seconds on the spot on the last stretch, and two more in which he was allowed to push through.
     pub(crate) fn steckt(&self) -> bool {

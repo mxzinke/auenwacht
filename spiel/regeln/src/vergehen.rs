@@ -411,6 +411,10 @@ impl Welt {
         }
         let nr = self.szenennummer();
         for (k, &d) in tat.dinge().iter().enumerate() {
+            // No puddle on frozen ground.
+            if d.natur().is_some_and(|n| !self.es_gibt(n)) {
+                continue;
+            }
             let w = k as f32 * 2.1 + nr as f32;
             let o = [ort[0] + (0.5 + 0.35 * k as f32) * w.sin(), ort[1] + (0.5 + 0.35 * k as f32) * w.cos()];
             let o = if self.karte.frei(o) { o } else { ort };

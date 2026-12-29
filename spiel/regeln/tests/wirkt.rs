@@ -162,14 +162,15 @@ fn ein_brautpaar_dankt_wie_versprochen() {
         let mut w = w.clone();
         let l = w.nachhall(&v, k);
         assert_eq!(l.iter().map(|n| n.wer.clone()).collect::<Vec<_>>(), [Wen::Mensch(v.mensch), Wen::Mensch(v.zweiter.unwrap())]);
-        w.befehl(Befehl::Entscheide(k)).unwrap();
         let alt = w.haushalte.iter().map(|h| h.id).max().unwrap();
+        w.befehl(Befehl::Entscheide(k)).unwrap();
         let paar = |w: &Welt| w.wer(v.mensch).unwrap().haushalt;
         let ab = w.zeit;
-        while k == 0 && paar(&w) <= haus[0].max(haus[1]) && w.zeit < ab + 0.6 * TAG as f64 {
+        // Asked late, they marry on the morrow.
+        while k == 0 && paar(&w) <= alt && w.zeit < ab + 1.6 * TAG as f64 {
             w.schritt();
         }
-        assert!(paar(&w) >= alt, "Antwort {k}: kein neuer Haushalt");
+        assert!(paar(&w) > alt, "Antwort {k}: kein neuer Haushalt");
         let d = w.haushalt(paar(&w)).unwrap().dank;
         assert!((d - l[0].wie[0]).abs() < 0.01, "Antwort {k}: {d:.2}, versprochen {:?}", l[0].wie);
     }

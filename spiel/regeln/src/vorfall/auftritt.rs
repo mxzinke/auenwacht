@@ -22,11 +22,11 @@ impl Welt {
             (Sache::Verlaufen, Stand::Heim) => {
                 let tuer = self.vor_der_tuer(m.haushalt);
                 let Some(x) = self.wer(if erster { v.zweiter.unwrap_or(0) } else { v.mensch }) else { return false };
-                let (d, wartet) = (abstand(m.ort, x.ort), x.drin.is_none() && x.pfad.is_empty() && abstand(x.ort, tuer) < 1.7);
+                let (d, wartet) = (abstand(m.ort, x.ort), x.drin.is_none() && x.pfad.is_empty() && (abstand(x.ort, tuer) < 1.7 || abstand(m.ort, x.ort) < 3.2));
                 let z = x.ort;
                 if erster {
-                    // Arms wide, eyes on the child, and no step more.
-                    if abstand(m.ort, tuer) > 1.4 {
+                    // Arms wide, eyes on the child, and no step more: where they see each other is where they meet.
+                    if abstand(m.ort, tuer) > 1.4 && d > 3. {
                         p.push_back(Tun::Geh(tuer));
                     }
                     p.extend([Tun::Schau(z), tu(Haltung::Winken, if d < 3. { 0.6 } else { 1.5 })]);

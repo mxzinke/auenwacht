@@ -395,7 +395,17 @@ impl Welt {
                 m.pfad.pop();
                 // Given up is not got there: patience runs on.
                 m.rest = if m.stau > 25 { abstand(m.ort, n) } else { f32::MAX };
-            } else if m.pfad.len() > 1 && m.stau > if karre { 60 } else { 100 } {
+            } else if m.pfad.len() > 1
+                && m.stau
+                    > if !karre {
+                        100
+                    } else if m.irrt_schon() {
+                        200
+                    } else {
+                        60
+                    }
+            {
+                // Where every new way led a wagon back to this spot it gets time to push through first.
                 // A wagon now stands on the way, or a stall: nobody circles round a corner that is gone.
                 m.pfad.clear();
                 return false;

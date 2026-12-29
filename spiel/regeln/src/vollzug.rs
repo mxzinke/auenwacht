@@ -178,7 +178,9 @@ impl Welt {
                 fertig.push((v, false));
                 continue;
             };
-            let am_werk = v.art != Art::Weile && self.wer(erster).is_some_and(|m| m.haltung == v.art.haltung() && abstand(m.ort, v.ort) < DA);
+            // With nobody there to talk to he only stands and waits. That counts as well, or he would wait all day and leave his work.
+            let wartet = |m: &Mensch| matches!(v.art, Art::Reden | Art::Feiern) && m.haltung == Haltung::Stehen && Self::beim_vollzug(m, &v);
+            let am_werk = v.art != Art::Weile && self.wer(erster).is_some_and(|m| (m.haltung == v.art.haltung() || wartet(m)) && abstand(m.ort, v.ort) < DA);
             self.regie.vollzug[i].getan += am_werk as u8 as f32;
             let um = if v.art == Art::Weile { self.zeit >= v.bis && self.vollzug_zeit(&v) } else { v.getan >= MUEHE || jetzt > v.seit + LAENGSTENS };
             if um {

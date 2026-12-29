@@ -121,7 +121,7 @@ impl Feier {
 /// Work ends early on such a day: everybody comes while there is still light.
 pub const BEGINN: f32 = 17.;
 /// Below this many people a feast is put up with less.
-const KLEIN: usize = 30;
+pub(crate) const KLEIN: usize = 30;
 pub const SCHLUSS: f32 = 22.4;
 /// How far apart two stand who dance together.
 const PAAR: f32 = 0.85;

@@ -57,6 +57,9 @@ pub struct Regie {
     /// The child is away with the rafters, with all belongings and its date of return.
     #[serde(default)]
     pub(crate) reise: Option<(Box<Mensch>, f64)>,
+    /// Smaller helpings until spring, because somebody asked for them.
+    #[serde(default)]
+    pub(crate) knappe_schuesseln: bool,
     /// The family promised the next vacant house.
     #[serde(default)]
     pub(crate) naechstes_haus: Option<u32>,
@@ -164,6 +167,14 @@ impl Welt {
     /// Time to bring something new. Whoever makes the days go by faster is not asked more often for it.
     pub(crate) fn herr_hat_ruhe(&self) -> bool {
         self.regie.ruhe >= self.regie.pause.max(ATEM.0)
+    }
+    /// Quiet for longer than a pause should be: then whoever has something is looked for further.
+    pub(crate) fn lange_nichts(&self) -> bool {
+        self.regie.ruhe > 1.3 * ATEM.1
+    }
+    /// So long the same matter rests. In a real lull half of that has to do.
+    fn wieder(&self) -> f64 {
+        if self.regie.ruhe > 2. * ATEM.1 { WIEDER / 2. } else { WIEDER }
     }
     fn regie_atmet(&mut self) {
         (self.regie.letzte, self.regie.ruhe) = (self.takt, 0.);
@@ -292,21 +303,22 @@ impl Welt {
             .iter()
             .rev()
             .filter_map(|u| faelle(u.was))
-            .take(2)
+            .take(2 - self.lange_nichts() as usize)
             .map(|k| k.thema)
             .chain(self.regie.offen.iter().filter_map(|g| faelle(g.was)).map(|k| k.thema))
             .collect();
+        let wieder = self.wieder();
         let mut v: Vec<(f32, u8)> = vec![];
         for (k, f) in FAELLE.iter().enumerate() {
             let was = Fall::Dorf(k as u8);
-            let neulich = |u: &Urteil| u.was == was && self.spielzeit() - u.zeit < WIEDER;
+            let neulich = |u: &Urteil| u.was == was && self.spielzeit() - u.zeit < wieder;
             if f.danach
                 || UNTER_SICH.contains(&(k as u8))
                 || tags == f.wenn.contains(&crate::faelle::NACHTS)
                 || eng && f.frist > 0.
                 || zuletzt.contains(&f.thema)
                 || self.regie.urteile.iter().any(neulich)
-                || self.regie.zurueckgezogen.iter().any(|&(nr, zeit)| nr as usize == k && self.spielzeit() - zeit < WIEDER)
+                || self.regie.zurueckgezogen.iter().any(|&(nr, zeit)| nr as usize == k && self.spielzeit() - zeit < wieder)
                 || self.regie.offen.iter().chain(&self.regie.wartet).any(|g| g.was == was)
                 || !self.fall_passt(f)
             {

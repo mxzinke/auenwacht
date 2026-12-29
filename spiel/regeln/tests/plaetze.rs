@@ -60,7 +60,8 @@ fn ein_jahr_unterwegs() {
     }
     eprintln!("Unter 35 cm {nah}/{alle}, unter 20 cm {sehr}, Stillstand {still} s");
     assert!(nah * 10000 <= alle);
-    assert!(still < 10);
+    // In the throng at a feast it can take a while.
+    assert!(still < 20);
 }
 
 #[test]

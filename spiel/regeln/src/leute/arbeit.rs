@@ -807,6 +807,22 @@ impl Welt {
             p.insert(k, Tun::Tu(Haltung::Suchen, dauer, Nichts));
         }
     }
+    /// Where food is made and everybody is ill in bed, somebody else steps in: without bread the ill never get well again.
+    fn krankenvertretung(&mut self) -> Vec<u32> {
+        let mut frei = self.dorf().filter(|m| m.frei()).count();
+        let mut v = vec![];
+        for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht && matches!(b.art, Backstube | Muehle | Fischer | Acker)) {
+            let mut leute = self.dorf().filter(|m| m.arbeit == Some(b.id)).peekable();
+            if frei > 0 && leute.peek().is_some() && leute.all(|m| m.krank) {
+                v.push(b.id);
+                frei -= 1;
+            }
+        }
+        for m in self.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| v.contains(&a))) {
+            (m.arbeit, m.fest) = (None, false);
+        }
+        v
+    }
     /// Empty posts are filled by whoever is free and lives nearest.
     pub(crate) fn verteile_arbeit(&mut self) {
         let ids: Vec<u32> = self.bauten.iter().map(|b| b.id).collect();
@@ -816,6 +832,7 @@ impl Welt {
                 m.fest = false;
             }
         }
+        let vertreten = self.krankenvertretung();
         let mut stellen: Vec<(u32, Ort, usize)> = vec![];
         let kirche = self.kirche().map(|b| b.id);
         for b in self.bauten.iter().filter(|b| (b.fertig() || b.kirche_baut()) && b.betrieb != Betrieb::Steht) {
@@ -834,7 +851,7 @@ impl Welt {
         }
         let tag = self.tag();
         // One hand for every place first, so that nothing stands still altogether. The church asks who is left.
-        stellen.sort_by_key(|s| (Some(s.0) == kirche, s.2));
+        stellen.sort_by_key(|s| (Some(s.0) == kirche, !vertreten.contains(&s.0), s.2));
         for (id, ort, _) in stellen {
             let frei = self.dorf().filter(|m| m.frei()).count();
             // A few hands must stay free to carry and to build.
@@ -844,7 +861,7 @@ impl Welt {
                 break;
             }
             // Bread comes before towers: who bakes or mines is taken from the lodge if there is nobody else.
-            let vom_bau = frei <= bleibt;
+            let vom_bau = frei <= if vertreten.contains(&id) { 0 } else { bleibt };
             if vom_bau && (kirche.is_none() || !self.dorf().any(|m| m.arbeit == kirche && !m.fest)) {
                 continue;
             }

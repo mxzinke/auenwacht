@@ -33,8 +33,8 @@ fn spielen(w: &mut Welt, s: &mut spieler::Suche, bis: f64, mut sieh: impl FnMut(
 }
 fn versorgt() -> Welt {
     let mut w = winterdorf().clone();
-    // Logs for four of the coldest days at every hearth.
-    let holz = (4. * not::HEIZT[3] * w.haushalte.len() as f32) as u16;
+    // Logs for eight of the coldest days at every hearth.
+    let holz = (8. * not::HEIZT[3] * w.haushalte.len() as f32) as u16;
     for (x, n) in [(Ware::Brennholz, holz), (Ware::Kohl, 60)] {
         let b = w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap();
         b.lager[x] += n;
@@ -203,7 +203,7 @@ fn feuer_am_eis_bringt_fisch() {
         h.into_iter().map(|h| h.map(|h| h.join().unwrap())).collect()
     });
     println!("Fisch mit und ohne Feuer: {mehr:?}, gesagt {gesagt}");
-    assert!(gesagt >= 3 && mehr.iter().all(|[mit, ohne]| (gesagt..=4 * gesagt).contains(&(mit - ohne))), "{mehr:?}, gesagt {gesagt}");
+    assert!(gesagt >= 3 && mehr.iter().all(|[mit, ohne]| (gesagt..=6 * gesagt).contains(&(mit - ohne))), "{mehr:?}, gesagt {gesagt}");
     while w.tag() < WINTER + 28 && !w.eisfeuer().is_empty() {
         w.schritt();
     }

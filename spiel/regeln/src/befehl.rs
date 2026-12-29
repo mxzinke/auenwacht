@@ -448,7 +448,10 @@ impl Welt {
                     return Err(Nein::Gesperrt);
                 }
             }
-            Befehl::Winterordnung(o) => self.winter_ordnen(o),
+            Befehl::Winterordnung(o) => {
+                self.regie.knappe_schuesseln = false;
+                self.winter_ordnen(o)
+            }
             Befehl::Hilf(h) => {
                 if !self.hilf(h) {
                     return Err(Nein::Gesperrt);

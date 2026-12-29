@@ -571,7 +571,9 @@ impl Welt {
                 self.packe_ein(m, i, p);
                 return true;
             }
+            let vorher = self.griffe();
             self.staende.remove(i);
+            self.umlenken(vorher);
             return false;
         }
         if liegt + kommt < if da { 2 } else { 4.min(2 * ware.last()) } {

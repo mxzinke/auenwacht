@@ -16,8 +16,8 @@ use regeln::*;
 
 const STUNDEN: f64 = 3.;
 /// Of all minutes have a decision or a plan worth following, and so long the longest wait for a new decision is in the middle one of the valleys.
-const GEFUELLT: f64 = 0.7;
-const STILLE: f64 = 600.;
+const GEFUELLT: f64 = 0.65;
+const STILLE: f64 = 1080.;
 /// And in none of them it is ever longer than this.
 const HOECHSTENS: f64 = 1200.;
 

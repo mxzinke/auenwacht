@@ -141,7 +141,7 @@ Der Ton bleibt lustig: Wer Käse klaut, wird mit Käse in der Hose erwischt.
 
 Am Garten siehst du, wie weit der Zaun verrückt ist. Nach dem Ausmessen steht er in der Mitte. Wer die Eiche schont, lässt sie im Revier stehen. Wer sie fällt, bekommt zwei Stämme. Beim Nachpflanzen wachsen sechs junge Bäume heran. Darf der alte Holzfäller aufhören, übernimmt eine freie Hand die Hütte. Er hat dann Ruhe oder hilft in Haus und Hof.
 
-Mit oder ohne Mitgift gründen die beiden bei der Trauung einen eigenen Haushalt. Wer mit den Flößern reist, kommt nach fünf Tagen zurück, von der nächsten Stadt schon nach drei. Halbe Portionen gelten beim nächsten Schöpfen und in der Winterordnung. Zur Abendandacht bleibt die Taverne auf deinen Spruch hin von 17 bis 18 Uhr zu. Der gemeinsame Ruhetag beginnt morgen und kehrt alle sieben Tage wieder. Die Taverne bleibt an diesem Tag geschlossen. Bei freiwilliger Ruhe nimmt sich nur der Fragende frei.
+Mit oder ohne Mitgift gründen die beiden bei der Trauung einen eigenen Haushalt. Wer mit den Flößern reist, kommt nach fünf Tagen zurück, von der nächsten Stadt schon nach drei. Halbe Portionen gelten beim nächsten Schöpfen und in der Winterordnung. Zur Abendandacht bleibt die Taverne auf deinen Spruch hin von 17 bis 18 Uhr zu. Der gemeinsame freie Nachmittag beginnt morgen und kehrt alle sieben Tage wieder, abends ist die Taverne offen. Bei freiwilliger Ruhe nimmt sich nur der Fragende frei.
 
 ### Später ein Sprecher je Dorf
 

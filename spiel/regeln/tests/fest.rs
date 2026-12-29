@@ -125,6 +125,7 @@ fn geheiratet_wird_vor_allen_leuten() {
                     arm |= x.haltung == Haltung::Umarmen && y.haltung == Haltung::Umarmen;
                     tanz += (x.haltung == Haltung::Tanzen && y.haltung == Haltung::Tanzen) as u32;
                 }
+                println!("Saat {saat}: Tanz {tanz}");
                 assert!(arm && tanz > 200, "Saat {saat}: Umarmung {arm}, Tanz {tanz}");
                 // The last ones are still on their way at midnight.
                 while !(0.5..12.).contains(&w.stunde()) {

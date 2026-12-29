@@ -33,8 +33,10 @@ impl Welt {
                 }
             }
             68 => {
-                let ration = if k == 0 { Ration::Not } else { Ration::Voll };
+                // "A little less" is no famine, and with the thaw it is over.
+                let ration = if k == 0 { Ration::Knapp } else { Ration::Voll };
                 self.winter_ordnen(Ordnung { ration, ..self.winterordnung() });
+                self.regie.knappe_schuesseln = k == 0;
             }
             70 if k != 1 => {
                 if let Some(id) = self.reisekind(g.mensch)
@@ -234,14 +236,15 @@ impl Welt {
         self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer)).map(|m| (b.id, m.id))
     }
 
+    /// Once a week from noon on. A whole day without a stroke of work was a quarter of an hour in which nothing grew.
     pub(crate) fn hat_frei(&self, id: u32) -> bool {
-        self.regie.ruhetag.is_some_and(|(ab, wer)| wer.is_none_or(|x| x == id) && self.tag().checked_sub(ab).is_some_and(|n| n % 7 == 0))
+        self.stunde() >= 13. && self.regie.ruhetag.is_some_and(|(ab, wer)| wer.is_none_or(|x| x == id) && self.tag().checked_sub(ab).is_some_and(|n| n % 7 == 0))
     }
     pub(crate) fn andacht(&self) -> bool {
         self.regie.andacht && (17. ..18.).contains(&self.stunde()) && self.hat(crate::Art::Kapelle)
     }
     pub fn schankpause(&self) -> bool {
-        self.sperrstunde() || self.andacht() || self.hat_frei(0)
+        self.sperrstunde() || self.andacht()
     }
 
     pub(crate) fn streitzaun(&self, a: u32) -> Option<crate::Ort> {

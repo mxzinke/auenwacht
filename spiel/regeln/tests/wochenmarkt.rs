@@ -21,7 +21,8 @@ fn auf_dem_markt_wird_gekauft_geschaut_und_geredet() {
     let summe = kaeufe.iter().sum::<u32>() as usize;
     println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {voll:?}");
     assert!(summe * 4 > haushalte, "one family in four takes something home");
-    assert!(redet * 10 > tage * 9);
+    // The market is on every day now, and on some a hamlet has other things to do.
+    assert!(redet * 3 > tage * 2);
     assert!(gepackt > 20, "nur {gepackt} Stände abgebaut");
     // The fisher's family sells the fish. A single valley has too few such stalls to tell.
     let n = eigen.iter().filter(|x| **x).count();

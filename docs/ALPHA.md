@@ -9,14 +9,14 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachts
 ## Spielspaß
 
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
-- [ ] **Immer etwas zu tun, aber wenige Fragen.** Fragen kommen alle drei bis fünf Minuten, dazwischen plant und baut man. Im frischen Lager gibt es noch Lücken.
+- [ ] **Immer etwas zu tun, aber wenige Fragen.** Fragen kommen alle drei bis fünf Minuten, dazwischen plant und baut man. Im frischen Lager gibt es noch Lücken. In der dritten Stunde kommt manchmal eine Viertelstunde lang keine neue Frage, dort fehlt noch Stoff.
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Es fehlen Streits und Vergehen mit Folgen, vom geklauten Käse bis zur Bande. *In Arbeit*
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.
-- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
+- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Dabei auch das Wachstum: In zwei Jahren wird derzeit kaum ein Dorf zur Stadt.
 
 ## Aussehen
 
