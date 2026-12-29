@@ -275,6 +275,8 @@ impl Welt {
             self.ausliefern();
             self.vorfall_sekunde();
             self.regie_sekunde();
+            self.vergehen_sekunde();
+            self.vollzug_sekunde();
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
@@ -367,6 +369,8 @@ impl Welt {
         self.gasthaus_stunde(h);
         self.meister_stunde(h);
         self.vieh_stunde(h);
+        self.nachspiel_stunde(h);
+        self.vergehen_stunde(h);
     }
     fn fertige_melden(&mut self) {
         let mut weg = vec![];

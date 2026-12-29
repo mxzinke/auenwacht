@@ -887,6 +887,13 @@ impl Spiel {
         let gezeigt = self.welt.gezeigt();
         // One thing at a time: while a step of the first hour is open, no other sign asks for a click.
         let griffe = if self.welt.lehre().is_some() { vec![] } else { rat::griffe(&self.welt) };
+        // Glad or cross about what the lord has just said: the whole house shows it, and it goes with them.
+        for r in self.welt.regungen() {
+            let Some(mut p) = t.leute.ort(r.mensch).filter(|_| self.welt.wer(r.mensch).is_some_and(|m| m.drin.is_none())) else { continue };
+            let rest = (r.bis - self.welt.spielzeit()) as f32;
+            p.y += 2.1 + 0.12 * (self.uhr * 2.4 + r.mensch as f32).sin() as f32;
+            setze(p, "grund", if r.froh { "dank" } else { "groll" }, 38. * (rest / 1.5).clamp(0.2, 1.));
+        }
         for m in &self.welt.leute {
             let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
@@ -1011,6 +1018,20 @@ impl Spiel {
         let mut aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         self.anbauten.zeichen(&self.welt, self.maus, &mut aus);
         t.tafel.schweben(&aus);
+        // What is said over a head stands above the sign there.
+        let mut worte = vec![];
+        for s in self.welt.sprueche() {
+            let Some(mut p) = t.leute.ort(s.mensch).filter(|_| self.welt.wer(s.mensch).is_some_and(|m| m.drin.is_none())) else { continue };
+            p.y += 2.1;
+            if k.is_position_behind(p) || p.distance_to(auge) > 90. {
+                continue;
+            }
+            let q = k.unproject_position(p);
+            if (0. ..gross.x).contains(&q.x) && (90. ..gross.y).contains(&q.y) {
+                worte.push((s.mensch, q - Vector2::new(0., 44.), texte::spruch(s)));
+            }
+        }
+        t.tafel.sprechen(&worte, gross);
         (self.blasen, self.gluehen) = (blasen, gluehen);
         t.tafel.warnen(&alarm.iter().map(|a| (a.1, a.3)).collect::<Vec<_>>());
         self.schild = alarm;

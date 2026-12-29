@@ -414,6 +414,10 @@ impl Welt {
         });
         self.requisiten.last_mut().unwrap()
     }
+    /// Something lies there and tells a tale, until that tale is over.
+    pub(crate) fn spur_legen(&mut self, was: Zutat, nr: u32, i: u8, ort: Ort) {
+        self.stelle_auf(was, nr, i, ort, 0);
+    }
     /// A number for the things of a scene.
     pub(crate) fn szenennummer(&mut self) -> u32 {
         self.requisitenzahl += 1;
@@ -946,7 +950,7 @@ impl Welt {
     }
     /// Once a second, when a story is over: everything goes back to where it came from.
     pub(crate) fn requisiten_sekunde(&mut self) {
-        let mut laufend: Vec<u32> = self.vorfall.iter().map(|v| v.id).chain(self.szene.iter().map(|s| s.requisiten)).collect();
+        let mut laufend: Vec<u32> = self.vorfall.iter().map(|v| v.id).chain(self.szene.iter().map(|s| s.requisiten)).chain(self.spurnummer()).collect();
         // Somebody is still at it.
         laufend.extend(self.leute.iter().flat_map(|m| &m.plan).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Requisit(nr, ..)) = t { Some(*nr) } else { None }));
         let nachts = crate::schritte::zwischen(self.stunde(), (2.8, 3.4));

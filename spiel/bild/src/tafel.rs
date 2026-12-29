@@ -52,7 +52,9 @@ mod urkunde;
 mod vorratszettel;
 mod werk;
 pub use werk::vermiss;
+mod chronik;
 mod erlasse;
+mod spruch;
 mod winter;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
@@ -143,6 +145,8 @@ pub enum Blatt {
     Urkunde,
     /// How far things reach, what is ordered and what stands open in the cold.
     Winter,
+    /// What was decided, and what became of it.
+    Chronik,
 }
 impl Blatt {
     /// The sheet of that name, for the tools that look at one after the other.
@@ -155,6 +159,7 @@ impl Blatt {
             "truhe" | "beutel" => Blatt::Truhe,
             "leute" => Blatt::Leute,
             "winter" => Blatt::Winter,
+            "chronik" => Blatt::Chronik,
             "jahr" => Blatt::Jahr,
             "menue" => Blatt::Menue,
             "titel" => Blatt::Titel,
@@ -602,6 +607,8 @@ pub struct Tafel {
     dran: usize,
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
+    /// What is said over their heads: who, what, and the slip.
+    sprueche: Vec<(u32, String, Gd<PanelContainer>)>,
     /// Where the guard is needed.
     warnung: Vec<Gd<Panel>>,
     pub vogt_sagt: Option<(Spruch, f32)>,
@@ -782,6 +789,7 @@ impl Tafel {
             dran: 0,
             schwebe,
             schwebend: vec![],
+            sprueche: vec![],
             warnung: vec![],
             vogt_sagt: None,
             geruehrt: true,
@@ -1088,6 +1096,7 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Erlasse) => erlasse::stempeln(welt, h),
                 Some(Blatt::Winter) => winter::stempeln(welt, h),
+                Some(Blatt::Chronik) => chronik::stempeln(welt, h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah, s.akku, s.strom),
@@ -1128,6 +1137,11 @@ impl Tafel {
                 Blatt::Regal | Blatt::Leute | Blatt::Markt | Blatt::Truhe => return None,
                 Blatt::Erlasse => w.erlasse(welt).upcast(),
                 Blatt::Winter => w.winterblatt(welt).upcast(),
+                Blatt::Chronik => {
+                    let (l, v) = w.chronikblatt(welt);
+                    *rolle = Some((l.clone(), v));
+                    l.upcast()
+                }
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
@@ -1164,6 +1178,7 @@ impl Werk {
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
             Blatt::Winter => "Winter",
+            Blatt::Chronik => "Dorfchronik",
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
             Blatt::Hausbuch => "Wendelins Hausbuch",

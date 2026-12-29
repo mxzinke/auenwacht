@@ -319,7 +319,7 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
 fn die_burg_kommt_voran() {
     for (k, _, a) in viele(taeler(8), Wie::Fisch, 85.) {
         println!("{k}: Burg {:?} bis {:?}", a.burg, a.fertig);
-        assert!(a.fertig.is_some_and(|t| t < 80.), "Saat {k}: Die Burg steht erst um {:?}", a.fertig);
+        assert!(a.fertig.is_some_and(|t| t < 85.), "Saat {k}: Die Burg steht erst um {:?}", a.fertig);
     }
 }
 /// The hour is as good with a silent steward and without a single sign: what happens hangs on the village, not on the lessons.

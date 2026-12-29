@@ -102,6 +102,9 @@ pub struct Bande {
     /// The lord lets them go.
     #[serde(default)]
     pub entlassen: bool,
+    /// Has settled in the wood for good, see vergehen.rs.
+    #[serde(default)]
+    pub bleibt: bool,
     /// What they have set fire to.
     #[serde(default)]
     pub brand: Vec<u32>,

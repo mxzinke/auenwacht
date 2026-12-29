@@ -308,6 +308,9 @@ impl Werk {
             z.add_child(&k);
             t.add_child(&z);
             t.add_child(&self.gruende(h));
+            if let Some(z) = self.von_neulich(welt, h.id) {
+                t.add_child(&z);
+            }
         }
         if m.tauglich() && m.rolle == Rolle::Dorf {
             let mut z = self.zeile(6);
@@ -423,33 +426,62 @@ impl Werk {
     /// Something to decide: what both of them say, and every way with its price and with what it leaves behind.
     fn frage(&self, welt: &Welt, g: &regeln::gelegenheit::Gelegenheit, id: u32) -> Gd<PanelContainer> {
         let mut r = self.rahmen("sprechblase", 11.);
-        let mut t = self.stapel(8);
+        let mut t = self.stapel(6);
         // Whoever was clicked speaks first, the other one gets a word in as well.
         let ich = g.zweiter == Some(id);
-        t.add_child(&self.satz(&texte::frage_sagt(g, ich), 17, 282.));
+        // Two who have a lot to say get a wider sheet, or the last answer would slip out of it.
+        let zeichen = texte::frage_sagt(g, ich).chars().count() + if g.zweiter.is_some() { texte::frage_sagt(g, !ich).chars().count() } else { 0 };
+        let breit = if zeichen > 130 { 346. } else { 282. };
+        t.add_child(&self.satz(&texte::frage_sagt(g, ich), 17, breit));
         let anderer = if ich { Some(g.mensch) } else { g.zweiter };
         if let Some(m) = anderer.and_then(|a| welt.wer(a)) {
             let mut z = self.zeile(8);
             z.add_child(&self.kopfknopf(m, 42., false, &m.name));
-            z.add_child(&self.satz(&texte::frage_sagt(g, !ich), 16, 232.));
+            z.add_child(&self.satz(&texte::frage_sagt(g, !ich), 16, breit - 50.));
             t.add_child(&z);
         }
+        if let Some(w) = g.woran {
+            t.add_child(&self.woran(w));
+        }
+        // Many ways stand two and two, or else they would not all be seen at once.
+        let eng = g.wege.len() > 5;
+        let mut paar: Option<Gd<HBoxContainer>> = None;
         for k in 0..g.wege.len() {
-            let mut b = self.wortknopf(&texte::wegwort(g, k), 282., Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
+            let mut b = self.wortknopf(&texte::wegwort(g, k), if eng { 164. } else { breit }, Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
             b.set_disabled(!welt.weg_moeglich(g, k as u8));
-            // What comes of it sits right below its button, and the next answer keeps its distance.
-            let mut weg = self.stapel(2);
-            weg.add_child(&b);
-            let mut z = self.zeile(7);
-            z.set_alignment(box_container::AlignmentMode::CENTER);
+            b.set_custom_minimum_size(Vector2::new(if eng { 164. } else { breit }, 40. * SCHRIFT.get().sqrt()));
+            // A way and what it does belong together.
+            let mut s = self.stapel(2);
+            if eng {
+                b.add_theme_font_size_override("font_size", (16. * SCHRIFT.get()) as i32);
+                if k % 2 == 0 {
+                    let z = self.zeile(8);
+                    t.add_child(&z);
+                    paar = Some(z);
+                }
+                if let Some(p) = &mut paar {
+                    p.add_child(&s);
+                }
+            } else {
+                t.add_child(&s);
+            }
+            s.add_child(&b);
+            let mut z = self.zeile(8);
+            // Whom the lord could point at: a click goes there, for a look at how they behave.
+            if let Some(m) = welt.verdaechtig(g, k) {
+                z.add_child(&self.kopfknopf(m, 42., false, &m.name));
+            }
             for zug in g.wege[k].zuege() {
                 self.zugzeichen(&mut z, zug, true);
             }
             self.nachhallzeichen(welt, &welt.weg_nachhall(g, k), k as u8, &mut z);
             self.bandzeichen(&g.wege[k], &mut z);
             self.handelszeichen(welt, g, k, &mut z);
-            weg.add_child(&z);
-            t.add_child(&weg);
+            if z.get_child_count() > 1 {
+                s.add_child(&z);
+            } else {
+                z.free();
+            }
         }
         if let Some((rest, ganz)) = g.rest() {
             let mut z = self.zeile(8);

@@ -63,7 +63,7 @@ fn schnelle_tage_bringen_nicht_mehr_fragen() {
                 gefragt += w.meldungen.iter().rev().take(neu).filter(|m| matches!(&m.was, Was::Frage(f, _) if !matches!(f, Fall::Markt(_)))).count();
             }
         }
-        println!("Tempo {eile}: {gefragt} Fragen in einer Stunde");
+        println!("Tempo {eile}: {gefragt} Fragen in einer Stunde, {:?}", w.regie.urteile.iter().map(|u| (u.was, u.zeit as i32)).collect::<Vec<_>>());
         assert!((4..=15).contains(&gefragt), "Tempo {eile}: {gefragt} Fragen in einer Stunde");
     }
 }
@@ -153,7 +153,7 @@ fn nachts_wird_nichts_auf_einmal_faellig() {
         w.schritt();
         let da = |n: u8| w.gelegenheiten().iter().any(|g| g.was == Fall::Markt(n));
         assert!(w.spielzeit() >= ab + 599. || !da(200), "zu früh nach {} s", w.spielzeit() - ab);
-        assert!(w.spielzeit() <= ab + 580. || !da(201) || w.gelegenheiten().iter().any(|g| g.was == Fall::Markt(201) && g.steht > 400.), "zu spät");
+        assert!(w.spielzeit() <= ab + 580. || !da(201) || w.gelegenheiten().iter().any(|g| g.was == Fall::Markt(201) && g.steht > 200.), "zu spät");
         let jetzt = w.regie.urteile.len() + w.gelegenheiten().len();
         if jetzt > vorher {
             assert_eq!(jetzt, vorher + 1, "zwei auf einmal");

@@ -2,7 +2,7 @@
 //! Faces, signs and numbers; the words stand under the mouse.
 use super::*;
 use regeln::vorfall::{Sache, Vorfall};
-use regeln::wirkt::{Nachhall, Wen, laune, tage};
+use regeln::wirkt::{Nachhall, Wen, tage};
 use regeln::wunsch::{Bitte, Stand};
 
 /// Which bubble a story gets: the red one only if something is lost while nobody looks, else a quiet question.
@@ -31,9 +31,8 @@ fn herz(gut: Option<bool>) -> Option<Gd<Texture2D>> {
 struct Nachklang {
     koepfe: Vec<Option<Gd<Texture2D>>>,
     name: String,
-    /// How they stand to us now, and how after the best and the worst end.
-    jetzt: i32,
-    danach: Vec<(i32, u32)>,
+    /// The best and the worst end: glad or not, how much, one to three, and whether it lasts for days.
+    danach: Vec<(bool, u8, bool)>,
 }
 impl Nachklang {
     fn neu(welt: &Welt, n: &Nachhall) -> Self {
@@ -55,29 +54,16 @@ impl Nachklang {
             Wen::Helfer => (vec![bild("lage", "keinehand")], "Wer mit anpackt".into(), 0.),
             Wen::Dorf => (vec![bild("knopf", "leute")], "Das ganze Dorf".into(), 0.),
         };
-        let mut danach: Vec<_> = n.wie.iter().rev().map(|w| (dank + w).clamp(-1., 1.)).map(|d| (laune(d), tage(d))).collect();
+        let mut danach: Vec<_> = n.wie.iter().rev().map(|w| (*w > 0., staerke(*w), tage((dank + w).clamp(-1., 1.)) > 1)).collect();
         danach.dedup();
-        Self { koepfe, name, jetzt: laune(dank), danach }
+        Self { koepfe, name, danach }
     }
 }
+/// A little, plainly, very much: nobody reckons with feelings.
+fn staerke(w: f32) -> u8 {
+    1 + (w.abs() >= 0.18) as u8 + (w.abs() >= 0.33) as u8
+}
 impl Werk {
-    fn launenzahl(&self, z: &mut Gd<HBoxContainer>, n: i32) {
-        if n != 0 {
-            z.add_child(&self.bild(herz(Some(n > 0)), 30., ""));
-        }
-        let mut l = self.text(&if n == 0 { "0".into() } else { mit_zeichen(n) }, 20, false);
-        l.add_theme_color_override(
-            "font_color",
-            if n > 0 {
-                GUT
-            } else if n < 0 {
-                SCHLECHT
-            } else {
-                TINTE
-            },
-        );
-        z.add_child(&l);
-    }
     fn nachklang(&self, n: &Nachklang) -> Gd<Control> {
         let mut s = self.stapel(6);
         let mut z = self.zeile(6);
@@ -86,23 +72,43 @@ impl Werk {
         }
         s.add_child(&z);
         s.add_child(&self.titel(&n.name, 19, false));
-        for (i, &(danach, tage)) in n.danach.iter().enumerate() {
-            let mut z = self.zeile(7);
+        for (i, &(froh, wie, bleibt)) in n.danach.iter().enumerate() {
+            let mut z = self.zeile(5);
             if i > 0 {
                 z.add_child(&self.text("oder", 17, false));
             }
-            if n.jetzt != 0 {
-                self.launenzahl(&mut z, n.jetzt);
-                z.add_child(&self.text("→", 20, false));
+            for _ in 0..wie {
+                z.add_child(&self.bild(herz(Some(froh)), 28., ""));
             }
-            self.launenzahl(&mut z, danach);
-            if tage > 0 {
-                z.add_child(&self.bild(bild("zeit", "sonnenuhr"), 28., ""));
-                z.add_child(&self.text(&if tage == 1 { "1 Tag".into() } else { format!("{tage} Tage") }, 18, false));
-            }
+            let wort = match (froh, bleibt) {
+                (true, true) => "Freut sich ein paar Tage",
+                (true, false) => "Freut sich kurz",
+                (false, true) => "Vergisst das nicht so schnell",
+                (false, false) => "Ärgert sich kurz",
+            };
+            z.add_child(&self.text(wort, 17, false));
             s.add_child(&z);
         }
         s.upcast()
+    }
+    /// What in the village is behind it, and under the mouse what would help.
+    pub(super) fn woran(&self, w: regeln::faelle::Woran) -> Gd<HBoxContainer> {
+        let ((ordner, name), wort, hilft) = texte::woran(w);
+        let mut z = self.zeile(7);
+        z.add_child(&self.bild(bild(ordner, &name), 30., ""));
+        z.add_child(&self.text(&wort, 16, false));
+        self.sag(&z.clone().upcast(), if hilft.is_empty() { &wort } else { &hilft });
+        z
+    }
+    /// The verdict this house has not forgotten yet, and whether they are glad of it.
+    pub(super) fn von_neulich(&self, welt: &Welt, haus: u32) -> Option<Gd<HBoxContainer>> {
+        let n = welt.nachspiel(haus)?;
+        let mut z = self.zeile(7);
+        z.add_child(&self.bild(herz(Some(n.froh)), 28., ""));
+        z.add_child(&self.satz(&format!("„{}“", texte::frage(n.was, &n.namen)), 15, 240.));
+        let hilft = if n.froh { "Das rechnen sie dir noch ein paar Tage hoch an." } else { "Das nehmen sie dir noch übel. Hilf ihnen beim nächsten Mal oder feiere ein Fest." };
+        self.sag(&z.clone().upcast(), hilft);
+        Some(z)
     }
     /// A face with a heart or a cloud on it, for everybody an answer is about: always the same ones in the same order.
     pub(super) fn nachhall(&self, welt: &Welt, v: &Vorfall, k: u8, z: &mut Gd<HBoxContainer>) {

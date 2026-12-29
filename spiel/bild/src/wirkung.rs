@@ -35,6 +35,7 @@ pub struct Wirkung {
     arten: Vec<Stoss>,
     pub flecken: crate::fleck::Flecken,
     pub abdruecke: crate::abdruck::Abdruecke,
+    faehrte: crate::faehrte::Faehrte,
     pfeile: crate::pfeile::Pfeile,
     pub blut: bool,
     /// How wet the ground is, and how white.
@@ -237,7 +238,8 @@ impl Wirkung {
         let guesse = crate::guss::Guesse::neu(&wurzel);
         let flecken = crate::fleck::Flecken::neu(&wurzel);
         let abdruecke = crate::abdruck::Abdruecke::neu(&mut wurzel, crate::abdruck::ZAHL);
-        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken, abdruecke, guesse, spaene, blut: true, boden: [0.; 2], los: 7 }
+        let faehrte = crate::faehrte::Faehrte::neu(&wurzel);
+        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken, abdruecke, faehrte, guesse, spaene, blut: true, boden: [0.; 2], los: 7 }
     }
     // Only the emitters live on the CPU. The GPU integrates and retires the particles.
     fn sende(&mut self, art: Staub, p: Vector3, v: Vector3, dauer: f32, breite: f32) {
@@ -716,6 +718,7 @@ impl Wirkung {
     ) {
         self.flecken.zeige(wetter, fallend, self.blut, dt);
         self.spaene.zeige(wetter, fallend, dt);
+        self.faehrte.zeige(welt);
         let weich = self.abdruecke.vergehe(wetter, fallend, dt);
         if dt > 0. {
             let a = &mut self.abdruecke;

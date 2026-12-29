@@ -27,9 +27,17 @@ fn auf_dem_holz_auch_am_hang() {
             let daten = &d["accessors"][spur["output"].as_u64().unwrap() as usize];
             let block = &d["bufferViews"][daten["bufferView"].as_u64().unwrap() as usize];
             let start = ende + 8 + block["byteOffset"].as_u64().unwrap_or(0) as usize + daten["byteOffset"].as_u64().unwrap_or(0) as usize;
-            for (art, brett) in
-                [(Holz::Hof, 0.518), (Holz::Markt, 0.485), (Holz::Tisch, 0.5135), (Holz::Weg, 0.518), (Holz::Gasthaus, 0.5135), (Holz::Klotz, 0.512), (Holz::Stamm, 0.51)]
-            {
+            for (art, brett) in [
+                (Holz::Hof, 0.518),
+                (Holz::Markt, 0.485),
+                (Holz::Tisch, 0.5135),
+                (Holz::Weg, 0.518),
+                (Holz::Gasthaus, 0.5135),
+                (Holz::Klotz, 0.512),
+                (Holz::Stamm, 0.51),
+                (Holz::Garten, 0.5135),
+                (Holz::Festplatz, 0.5735),
+            ] {
                 for (dreh, hang) in [(0., 0.), (1.37, 0.23), (-2.51, -0.28)] {
                     let bank = Bank::neu(art, [15., -7.], dreh, 3.);
                     for x in [-0.47, 0.47] {
@@ -168,6 +176,7 @@ fn sitzflaechen_im_modell() {
     let markt = baue(A::Marktplatz, 0);
     let tav = baue(A::Taverne, 0);
     let gast = baue(A::Gaestehaus, 0);
+    let [garten, fest] = [A::Garten, A::Festplatz].map(|a| baue(a, 0));
     let hof = ziere(Zier::Bank, 0);
     let stamm = ziere(Zier::Sitzstamm, 0);
     let klotz = ziere(Zier::Sitzklotz, 0);
@@ -184,6 +193,10 @@ fn sitzflaechen_im_modell() {
     }
     for (x, z, a) in regeln::sitz::MARKT {
         baenke.push((&markt, Bank::neu(Holz::Markt, [x, z], a, 0.03)));
+    }
+    for r in [-1., 1.] {
+        baenke.push((&garten, Bank::neu(Holz::Garten, [1.25 * r, -1.45], 0., 0.)));
+        baenke.push((&fest, Bank::neu(Holz::Festplatz, [1.85 * r, -2.61], 0., 0.)));
     }
     for (modell, b) in baenke {
         for netze in [&modell.nah, &modell.fern] {

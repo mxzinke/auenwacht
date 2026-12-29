@@ -467,6 +467,9 @@ pub struct Mensch {
     /// Where one comes out of closed ground. Once chosen it stays.
     #[serde(default)]
     pub ausgang: Option<Ort>,
+    /// Where the way was last looked for, where to, and how often running from there: see `irrt`.
+    #[serde(default)]
+    pub(crate) gesucht: Option<(Ort, Ort, u8)>,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]
@@ -634,6 +637,15 @@ fn griffweite(w: Ware) -> [f32; 2] {
 impl Mensch {
     fn frei(&self) -> bool {
         self.tauglich() && self.arbeit.is_none() && !self.fest && !self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
+    }
+    /// A way was looked for from here to there. Again and again from the same spot means that each one found leads straight back to it.
+    pub(crate) fn irrt(&mut self, hin: Ort) -> bool {
+        let n = match self.gesucht {
+            Some((von, ziel, n)) if crate::abstand(von, self.ort) < 1.2 && crate::abstand(ziel, hin) < 0.1 => n.saturating_add(1),
+            _ => 1,
+        };
+        self.gesucht = Some((self.ort, hin, n));
+        n > 5
     }
     /// Six seconds on the spot on the last stretch, and two more in which he was allowed to push through.
     pub(crate) fn steckt(&self) -> bool {

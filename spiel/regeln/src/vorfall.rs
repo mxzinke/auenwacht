@@ -196,6 +196,14 @@ impl Welt {
     pub fn vorfall_fragt(&self) -> Option<&Vorfall> {
         self.vorfall_offen().filter(|v| !v.was.von_allein())
     }
+    /// The lord himself has helped this time: what was before is forgotten, and the thanks count from there.
+    pub(crate) fn geholfen(&mut self, haushalt: u32, wie: f32) {
+        if wie >= crate::wirkt::MERKT {
+            self.nachspiel_vergessen(haushalt, crate::nachspiel::Ausweg::Geholfen);
+        }
+        self.danke(haushalt, wie);
+    }
+    /// Pleased or cross, also about things that happen in the village without him.
     pub(crate) fn danke(&mut self, haushalt: u32, wie: f32) {
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
             h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.));
@@ -262,6 +270,7 @@ impl Welt {
                     && Self::rufbar(m)
                     && !self.ist_wache(m)
                     && !self.am_tor(m)
+                    && !self.hat_urteil(m.id)
                     && !ausser.contains(&m.id)
             })
             .map(|m| (abstand(m.ort, ort) + if m.arbeit.is_some() { 40. } else { 0. }, m.id))
@@ -305,7 +314,7 @@ impl Welt {
             return;
         };
         let da = |id: u32| self.wer(id).is_some_and(|m| m.tot.is_none() && !m.fort && !m.krank);
-        let gefahr = self.banden.iter().any(|b| !b.dieb && b.lager.is_none());
+        let gefahr = self.banden.iter().any(|b| !b.dieb && b.lager.is_none() && !b.haust());
         if !da(v.mensch) || v.zweiter.is_some_and(|z| !da(z)) || gefahr {
             self.ende();
             return;
@@ -521,7 +530,7 @@ impl Welt {
         if self.her(self.letzter_anlass) <= ruhe {
             return Some("Ruhezeit");
         }
-        if self.banden.iter().any(|b| b.lager.is_none()) {
+        if self.banden.iter().any(|b| b.lager.is_none() && !b.haust()) {
             return Some("Gefahr");
         }
         let tag = self.tag();
@@ -571,7 +580,7 @@ impl Welt {
         // When the valley has had nothing for minutes, last night but one will do again.
         let eng = tag < 8 && self.her(self.letzter_anlass) > 150.;
         // With enough on the table only what asks for nothing. Nobody interrupts a lord who is building.
-        let voll = self.baut || !self.frage_passt(true) || !self.herr_hat_ruhe();
+        let voll = self.baut || !self.frage_passt(true) || !self.herr_hat_ruhe() || self.schonfrist();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
             if voll && !s.von_allein() {

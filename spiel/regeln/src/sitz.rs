@@ -18,6 +18,8 @@ pub enum Holz {
     Markt,
     Tisch,
     Gasthaus,
+    Garten,
+    Festplatz,
     Stamm,
     Klotz,
 }
@@ -40,6 +42,8 @@ impl Bank {
             Holz::Markt => ([0.9, 0.21], 0.485),
             Holz::Tisch => ([1.1225, 0.2335], 0.5135),
             Holz::Gasthaus => ([0.95, 0.2335], 0.5135),
+            Holz::Garten => ([1., 0.2335], 0.5135),
+            Holz::Festplatz => ([0.91, 0.2335], 0.5735),
             Holz::Stamm => ([0.95, 0.276], 0.51),
             Holz::Klotz => ([0.25, 0.25], 0.512),
         };
@@ -199,6 +203,12 @@ impl Welt {
                             let (s, c) = b.dreh.sin_cos();
                             v.push(Bank { zugang: false, ..Bank::neu(Holz::Tisch, [o[0] - 1.604 * s, o[1] - 1.604 * c], b.dreh, y) });
                         }
+                    }
+                    // The two benches of each, as in zimmerei/dorfplatz.rs.
+                    Art::Garten | Art::Festplatz => {
+                        let y = self.land.boden_unter(b.art, b.ort, b.dreh);
+                        let (art, x, z) = if b.art == Art::Garten { (Holz::Garten, 1.25, -1.45) } else { (Holz::Festplatz, 1.85, -2.61) };
+                        v.extend([-x, x].map(|x| Bank::neu(art, b.welt([x, z]), b.dreh, y)));
                     }
                     Art::Gaestehaus => {
                         v.push(Bank { zugang: false, ..Bank::neu(Holz::Gasthaus, b.welt([-4.425, 3.27]), b.dreh, self.land.boden_unter(b.art, b.ort, b.dreh) + 0.04) })

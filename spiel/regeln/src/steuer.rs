@@ -399,7 +399,9 @@ impl Welt {
                 continue;
             }
             // Fallen ill or gone: somebody else takes the purse up where it is.
-            let id = if m.is_some_and(Self::rufbar) {
+            // A story comes first, down to the hat that has to go back; the doors can wait that long.
+            let spielt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..))));
+            let id = if m.is_some_and(|m| Self::rufbar(m) && self.nichts_vor(m) && !spielt(m)) {
                 s.mensch
             } else if m.is_none() || self.takt.is_multiple_of(400) {
                 let schon: Vec<u32> = self.steuer.sammler.iter().map(|s| s.mensch).collect();
@@ -493,6 +495,7 @@ impl Welt {
         let (tag, satz) = (self.tag() + 1, self.steuer.satz);
         let koepfe = self.dorf().filter(|m| m.haushalt == haushalt && m.tot.is_none()).count() as i32;
         let Some(i) = self.haushalte.iter().position(|h| h.id == haushalt) else { return };
+        let ehrlich = if self.haushalte[i].besteuert == tag { 1. } else { self.nachspiel_an_der_tuer(haushalt, self.haushalte[i].zahlt()) };
         let Some(s) = self.steuer.sammler.iter_mut().find(|s| s.mensch == sammler) else { return };
         s.haeuser.retain(|h| *h != haushalt);
         let h = &mut self.haushalte[i];
@@ -500,7 +503,7 @@ impl Welt {
             return;
         }
         let brutto = h.verdient;
-        let gezeigt = mal(brutto, h.zahlt());
+        let gezeigt = mal(brutto, ehrlich);
         let wartet = tag < h.gestundet;
         let soll = anteil(gezeigt, satz) + if wartet { 0 } else { h.schuldet };
         let n = soll.min(h.beutel - NOTGROSCHEN * koepfe).max(0);

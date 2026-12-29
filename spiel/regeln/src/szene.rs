@@ -239,7 +239,7 @@ impl Welt {
             || !zwischen(h, (19.8, 5.9))
             || self.feiert().is_some()
             || self.zeit < 0.7 * crate::TAG as f64
-            || self.banden.iter().any(|b| b.lager.is_none())
+            || self.banden.iter().any(|b| b.lager.is_none() && !b.haust())
         {
             return;
         }

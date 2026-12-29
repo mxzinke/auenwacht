@@ -134,6 +134,42 @@ fn die_fuesse_gehen_wohin_der_koerper_schaut() {
     assert!(mitte(0) < 0.0035 / 0.7, "{:.2} cm je Schritt, je Dorf {je:.4?}", 70. * mitte(0));
     assert!(mitte(1) < 0.03, "{:.1} % des Wegs im Gedränge, je Dorf {je:.4?}", 100. * mitte(1));
 }
+/// Nobody treads the same spot for ever, neither one of us nor a robber on his way into the valley.
+#[test]
+fn niemand_tritt_auf_der_stelle() {
+    std::thread::scope(|s| {
+        let f = [3, 4].map(|saat| s.spawn(move || tritt(saat)));
+        let fest: Vec<String> = f.into_iter().flat_map(|f| f.join().unwrap()).collect();
+        assert!(fest.is_empty(), "{}", fest.join("\n"));
+    });
+}
+fn tritt(saat: u64) -> Vec<String> {
+    let mut w = dorf_in(saat, 9.);
+    while !(9. ..9.1).contains(&w.stunde()) {
+        w.schritt();
+    }
+    let mut seit: std::collections::HashMap<u32, (Ort, u32)> = Default::default();
+    let mut fest = vec![];
+    for _ in 0..3000 {
+        w.schritt();
+        for m in &w.leute {
+            let geht = m.drin.is_none() && m.tot.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
+            let x = seit.entry(m.id).or_insert((m.ort, 0));
+            // Those who stop for a breath in between are at it all the same.
+            *x = if geht && abstand(x.0, m.ort) < 1.5 {
+                (x.0, x.1 + 1)
+            } else if abstand(x.0, m.ort) < 1.5 {
+                *x
+            } else {
+                (m.ort, 0)
+            };
+            if x.1 == 600 {
+                fest.push(format!("{saat}: {} tritt bei {:.1?} auf der Stelle, Ziel {:?}", m.name, m.ort, m.plan.front()));
+            }
+        }
+    }
+    fest
+}
 /// What share of their way those who walk freely go sideways in this village, and what share of all ways leads through a throng.
 fn seitwaerts(saat: u64) -> [f32; 2] {
     /// So many steps without getting nearer, and one begins to squeeze through.

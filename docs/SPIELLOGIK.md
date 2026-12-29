@@ -135,7 +135,7 @@ Lässt man alles laufen, wird aus einzelnen Langfingern eine Bande mit Anführer
 
 Der Ton bleibt lustig: Wer Käse klaut, wird mit Käse in der Hose erwischt.
 
-*Heute im Spiel:* Diebe und Räuber kommen nur von außen. Dass eigene Leute etwas anstellen, gibt es bloß in einzelnen Geschichten.
+*Heute im Spiel:* Jeder Streit hat einen Grund, der in der Frage steht. Was ein Urteil bewirkt, kommt in drei Stufen. Sofort sieht man Herzen oder Wolken, hört einen Satz, und die Leute gehen los. Was gebaut, geholt, gesucht oder gefeiert wird, geht erst aus, wenn sie dort sichtbar fertig sind. Tage später folgt höchstens eine Sache, nicht jedes Mal und an keinem festen Tag: an der Tür, beim Aufgebot, bei der Arbeit oder zwischen den Familien, immer mit Bezug auf damals. Vergessen ist es, wenn du der Familie wieder hilfst, der Grund wegfällt oder du ein Fest gibst. Alle sechs Vergehen gibt es, jedes nur mit seiner Ursache, dazu Spur, Klären, sechs Urteile, die Bande im Wald und Verbannte unter den Räubern. Die Dorfchronik hält die letzten 48 Entscheidungen fest, zu finden bei „Was war los?“. Einen Marktaufseher als eigenen Beruf gibt es nicht, das übernimmt eine Wache in der Nähe.
 
 ### Später ein Sprecher je Dorf
 

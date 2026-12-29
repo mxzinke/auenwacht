@@ -373,6 +373,17 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),
         Was::Frage(f, n) => gut("knopf", "frage", frage(*f, n)),
         Was::Beschluss(f, n, weg) => gut("knopf", if weg.is_some() { "ja" } else { "plausch" }, beschluss(*f, n, *weg)),
+        Was::Nachspiel(f, wo, n, froh) => Some(("grund", if *froh { "dank" } else { "groll" }.into(), nachspiel(*f, *wo, n, *froh), !froh)),
+        Was::Vergessen(f, n, wie) => gut("grund", "wort", vergessen(*f, n, *wie)),
+        Was::Vergehen(k, n) => {
+            use regeln::vergehen::Kunde;
+            let (ordner, bild) = match k {
+                Kunde::Wahrheit => ("grund", "groll"),
+                Kunde::Bande | Kunde::Wiedersehen => ("gesicht", "raeuber"),
+                Kunde::Kundschafter => ("knopf", "ja"),
+            };
+            Some((ordner, bild.into(), kunde(*k, n), *k != Kunde::Kundschafter))
+        }
         Was::Szene(nr, n) => gut("knopf", "plausch", geschichten::szene(*nr, m.nr, n)),
         Was::Geschafft(s, n) => match s {
             Schwung::Holz => gut("ware", "stamm", format!("Bis Mittag haben die Leute {} geschlagen.", stueck(*n as u32, Ware::Stamm))),

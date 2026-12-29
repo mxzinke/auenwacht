@@ -210,7 +210,8 @@ fn dorfleben() {
         tanzten |= draussen().filter(|m| m.haltung == Tanzen && abstand(m.ort, [5.8, 1.]) < 3.).count() == 2;
     }
     assert!(rief && uebten && sassen && tanzten);
-    assert!(w.dorf().all(|m| m.drin.is_some()));
+    let draussen: Vec<_> = w.dorf().filter(|m| m.drin.is_none()).map(|m| (&m.name, m.haltung, m.ort, &m.plan)).collect();
+    assert!(draussen.is_empty(), "{:.1} Uhr: {draussen:?}", w.stunde());
 }
 
 #[test]

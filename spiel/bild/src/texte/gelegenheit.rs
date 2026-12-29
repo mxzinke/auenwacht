@@ -65,6 +65,7 @@ fn namen(text: &str, namen: &str) -> String {
 fn worte(was: Fall) -> Option<&'static Wort> {
     match was {
         Fall::Dorf(k) => FAELLE.get(k as usize),
+        Fall::Vergehen(k) => super::vergehen::VERGEHEN.iter().find(|x| x.0 == k).map(|x| &x.1),
         _ => ANDERE.iter().find(|x| x.0 == was).map(|x| &x.1),
     }
 }
@@ -77,10 +78,20 @@ pub fn frage_sagt(g: &Gelegenheit, zweiter: bool) -> String {
     namen(worte(g.was).map_or("", |w| if zweiter { w.2 } else { w.1 }), &g.namen)
 }
 pub fn wegwort(g: &Gelegenheit, k: usize) -> String {
+    if let Fall::Vergehen(was) = g.was
+        && let Some(name) = super::vergehen::verdacht(was, &g.namen, k)
+    {
+        return name;
+    }
     namen(worte(g.was).and_then(|w| w.3.get(k)).map_or("", |w| w.0), &g.namen)
 }
 /// How it went, also if nobody answered.
 pub fn beschluss(was: Fall, wer: &str, weg: Option<u8>) -> String {
+    if let (Fall::Vergehen(f), Some(k)) = (was, weg)
+        && let Some(t) = super::vergehen::verdacht_ende(f, wer, k as usize)
+    {
+        return namen(t, wer);
+    }
     namen(worte(was).map_or("", |w| weg.map_or(w.4, |k| w.3.get(k as usize).map_or("", |w| w.1))), wer)
 }
 /// What people say of the lord.
