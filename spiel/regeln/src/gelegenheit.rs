@@ -408,6 +408,7 @@ impl Welt {
             match *f {
                 Folge::Taler(_) if weg.and_then(|k| g.beutel(k)).is_some() => {}
                 Folge::Taler(n) => self.bucht(crate::kasse::Posten::Dank, n),
+                Folge::Ware(Ware::Stamm, _) if g.was == Fall::Dorf(7) => {} // entastet cuts the actual trunk
                 Folge::Ware(w, n) if n < 0 => self.nimm_irgendwo(w, n.unsigned_abs() as u16),
                 Folge::Ware(w, n) => {
                     // It lies where it is about, and somebody carries it to the store.

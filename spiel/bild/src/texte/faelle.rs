@@ -36,7 +36,7 @@ pub const FAELLE: &[Wort] = &[
         "{a} wäscht weiter an derselben Stelle, und {n} kommt mit halb leerem Korb heim."),
     // 7
     ("Darf {n} die alte Eiche fällen?", "Darf ich die alte Eiche fällen? Die allein gäb uns Balken für ein halbes Haus.", "Unter der Eiche haben wir am ersten Abend alle Schutz gefunden. Ich bitt Euch, lasst sie stehen!",
-        &[("Fäll sie", "Die Eiche ist gefallen. {n} hat vier Stämme daraus gemacht, und {a} hat sich ein Blatt aufgehoben."), ("Die Eiche bleibt", "Die Eiche darf stehen bleiben. {a} hat gleich den Kindern gezeigt, wo man am besten hinaufklettert.")],
+        &[("Fäll sie", "Die Eiche ist gefallen. {n} hat zwei Stämme daraus gemacht, und {a} hat sich ein Blatt aufgehoben."), ("Die Eiche bleibt", "Die Eiche darf stehen bleiben. {a} hat gleich den Kindern gezeigt, wo man am besten hinaufklettert.")],
         "{n} hat einen andern Baum gefällt und den ganzen Tag kein Wort mit {a} geredet."),
     // 8
     ("{n} und {a} brauchen dieselben Bretter", "Bei uns regnet es durchs Dach. Könnten wir die letzten guten Bretter dafür haben?", "Uns ist die Tür aus den Angeln gefallen! Heut Nacht stand auf einmal ein Fuchs in der Stube.",

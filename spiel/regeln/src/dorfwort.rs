@@ -7,6 +7,14 @@ impl Welt {
     pub(crate) fn dorfwort(&mut self, g: &Gelegenheit, k: u8) {
         let Fall::Dorf(nr) = g.was else { return };
         match nr {
+            7 if k == 0 => self.eiche_faellen(g.ort),
+            7 => self.regie.geschont.push(g.ort),
+            47 if k == 2 => {
+                if let Some(orte) = self.pflanzplaetze(g.ort) {
+                    self.land.baeume.extend(orte.into_iter().map(crate::Baum::setzling_fuer));
+                    self.gelaende_neu = true;
+                }
+            }
             crate::faelle::MITGIFT if k < 2 => {
                 if let Some(b) = g.zweiter {
                     self.trauung(g.mensch, b);
@@ -40,7 +48,7 @@ impl Welt {
             let Fall::Dorf(nr) = g.was else { return true };
             match nr {
                 9 | 10 | 29 | 30 | 32 | 69 | WIEGE | 117 => return false,
-                MITGIFT | 68 => {
+                7 | MITGIFT | 68 => {
                     let f = &FAELLE[nr as usize];
                     g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
                 }
@@ -94,5 +102,68 @@ impl Welt {
         m.buendel = true;
         let i = self.leute.iter().position(|x| x.id > m.id).unwrap_or(self.leute.len());
         self.leute.insert(i, *m);
+    }
+}
+
+impl Welt {
+    pub(crate) fn alte_eiche(&self, a: u32) -> Option<crate::Ort> {
+        let revier = self.bau(self.wer(a)?.arbeit?)?.revier;
+        self.land
+            .baeume
+            .iter()
+            .enumerate()
+            .filter(|(i, b)| {
+                b.form == 1
+                    && b.gefaellt.is_none()
+                    && b.stamm() == 2
+                    && crate::abstand(b.ort, revier) <= crate::bauen::REVIER
+                    && self.land.besitzer(self.land.gebiet(b.ort)) == crate::orte::SPIELER
+                    && !self.regie.geschont.contains(&b.ort)
+                    && !self.belegt(*i as u32)
+                    && self.faellbar(b.ort)
+            })
+            .map(|(_, b)| b.ort)
+            .min_by(|&o, &p| crate::abstand(o, revier).total_cmp(&crate::abstand(p, revier)))
+    }
+
+    pub(crate) fn eiche(&self, ort: crate::Ort) -> Option<usize> {
+        self.land.baeume.iter().position(|b| b.ort == ort && b.form == 1 && b.gefaellt.is_none() && b.stamm() == 2)
+    }
+
+    fn eiche_faellen(&mut self, ort: crate::Ort) {
+        let Some(i) = self.eiche(ort) else { return };
+        let Some(w) = (0..32).map(|k| k as f32 * std::f32::consts::TAU / 32.).find(|&w| self.fall_frei(ort, w)) else { return };
+        let b = &mut self.land.baeume[i];
+        (b.gefaellt, b.sturz, b.arbeit) = (Some(0.), w, 0.01);
+        self.stuempfe.push(i);
+        self.gelaende_neu = true;
+        self.entastet(i as u32);
+    }
+
+    /// The six sites must be free together, including the space between the saplings.
+    pub(crate) fn pflanzplaetze(&self, ort: crate::Ort) -> Option<Vec<crate::Ort>> {
+        let mut neu = Vec::with_capacity(6);
+        for ring in 1..=10 {
+            for j in 0..6 * ring {
+                let w = std::f32::consts::TAU * j as f32 / (6 * ring) as f32;
+                let r = ring as f32 * 3.2;
+                let o = [ort[0] + r * w.sin(), ort[1] + r * w.cos()];
+                if self.land.besitzer(self.land.gebiet(o)) == crate::orte::SPIELER
+                    && self.land.feld(o).is_some_and(|f| self.land.pfad[f] <= 0.15)
+                    && self.karte.frei(o)
+                    && !self.land.am_bach(o, 0.9)
+                    && !self.geweiht(o, 3.)
+                    && !self.bauten.iter().any(|b| b.drin(o, 4.) || b.im_garten(o, 0.5))
+                    && !self.land.baeume.iter().any(|b| crate::abstand(b.ort, o) < 3.)
+                    && !neu.iter().any(|&p| crate::abstand(o, p) < 3.)
+                {
+                    neu.push(o);
+                    if neu.len() == 6 {
+                        return Some(neu);
+                    }
+                }
+            }
+        }
+        None
     }
 }

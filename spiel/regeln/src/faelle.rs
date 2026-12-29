@@ -304,7 +304,7 @@ pub const FAELLE: &[Klage] = &[
         wer: Wer::In(Holzfaeller),
         wo: Wo::Wald,
         wenn: &[Hat(Holzfaeller)],
-        wege: &[w(&[er(0.2), sie(-0.3), G(Stamm, 4), Bund(-0.2)]), w(&[er(-0.2), sie(0.25), Alle(0.04), R(Mild)])],
+        wege: &[w(&[er(0.2), sie(-0.3), G(Stamm, 2), Bund(-0.2)]), w(&[er(-0.2), sie(0.25), Alle(0.04), R(Mild)])],
         sonst: &[Bund(-0.15)],
         ..K
     },
@@ -1863,6 +1863,9 @@ impl Welt {
         if UNTER_SICH.contains(&k) {
             return true;
         }
+        if k == 7 && (self.eiche(g.ort).is_none() || !self.faellbar(g.ort)) || k == 47 && self.pflanzplaetze(g.ort).is_none() {
+            return false;
+        }
         if !self.grund_bleibt(k, g.mensch, g.zweiter) {
             return false;
         }
@@ -1937,7 +1940,10 @@ impl Welt {
             return None;
         }
         let da = self.wer(a)?.ort;
-        let ort = self.wohin(a, b, da, f.wo).map_or(da, |x| x.0);
+        let ort = if k == 7 { self.alte_eiche(a)? } else { self.wohin(a, b, da, f.wo).map_or(da, |x| x.0) };
+        if k == 47 {
+            self.pflanzplaetze(ort)?;
+        }
         let mut g = Gelegenheit::neu(Fall::Dorf(k), a).bei(ort).sonst(f.sonst);
         if matches!(k, KRAEHEN | ERNTEHILFE) {
             g.acker = self.wer(a)?.arbeit;

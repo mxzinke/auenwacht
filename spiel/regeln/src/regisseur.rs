@@ -44,6 +44,8 @@ pub struct Regie {
     pub leumund: Leumund,
     #[serde(default)]
     pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
+    #[serde(default)]
+    pub(crate) geschont: Vec<crate::Ort>,
     /// The child is away with the rafters, with all belongings and its date of return.
     #[serde(default)]
     pub(crate) reise: Option<(Box<Mensch>, f64)>,
