@@ -176,6 +176,7 @@ impl Welt {
     }
     pub(super) fn vogtei_gruenden(&mut self, nr: u8) {
         self.waffenruhe(nr);
+        self.boten_zurueckrufen(nr);
         let tag = self.tag();
         let gebiete = self.herrschaften.liste[nr as usize].gebiete.clone();
         for &g in &gebiete {

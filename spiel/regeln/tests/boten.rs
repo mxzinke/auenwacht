@@ -102,3 +102,19 @@ fn ein_wort_haelt_bis_man_es_bricht() {
     w.wort_probe(WIR, SIE);
     assert!(w.herrschaften.vertraege.is_empty() && w.herrschaften.liste[0].gedaechtnis.0.iter().any(|e| e.was == Tat::Wortbruch));
 }
+
+#[test]
+fn nach_der_niederlage_keine_vertraege_mit_der_eigenen_vogtei() {
+    use regeln::herrschaft::eroberung::Siegwahl;
+    let mut w = land(3);
+    w.befehl(Befehl::Bote(0, Angebot::Frieden(20))).unwrap();
+    w.herrschaften.liste[0].besiegt = true;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    let taler = w.taler;
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    assert!(bis(&mut w, 900., |w| w.herrschaften.boten.is_empty()));
+    assert_eq!(w.herrschaften.bindung(WIR, SIE), 0.);
+    assert_eq!(w.taler, taler);
+    assert!(w.botenrat(0, Angebot::Geschenk(20)).is_err());
+    w.bilanz().unwrap();
+}
