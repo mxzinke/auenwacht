@@ -463,6 +463,11 @@ impl Welt {
         }
         da
     }
+    /// Second on the village clock when this family decides whether to stay.
+    fn hauszeit(id: u32) -> u32 {
+        let stunde = TAG as u32 / 24;
+        6 * stunde + (id.wrapping_mul(2654435761) >> 13) % (16 * stunde)
+    }
     /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each house has its own hour between morning and night.
     pub(crate) fn folgen(&mut self) {
         // Where no day passes nobody packs.
@@ -470,8 +475,7 @@ impl Welt {
             return;
         }
         let jetzt = (self.zeit.round() as u64 % TAG as u64) as u32;
-        let stunde = TAG as u32 / 24;
-        let faellig = |h: &crate::Haushalt| jetzt == 6 * stunde + (h.id.wrapping_mul(2654435761) >> 13) % (16 * stunde);
+        let faellig = |h: &crate::Haushalt| jetzt == Self::hauszeit(h.id);
         // Children alone are cared for until somebody fetches them.
         if !self.haushalte.iter().any(faellig) || self.nur_kinder_da() {
             return;
@@ -549,7 +553,9 @@ impl Welt {
             && self.im_jahr() % JAHRESZEIT == 1
             && self.einwohner() > BLEIBEN
             && self.haushalte.iter().all(|h| !h.koffer)
-            && self.haushalte.iter().filter(|h| !self.nur_kinder(h.id)).min_by(|a, b| a.laune.total_cmp(&b.laune)).is_some_and(|h| h.id == id)
+            // The worst mood can change during the day. A family that has already
+            // decided to stay cannot take the turn of one still to be asked.
+            && self.haushalte.iter().filter(|h| Self::hauszeit(h.id) >= Self::hauszeit(id) && !self.nur_kinder(h.id)).min_by(|a, b| a.laune.total_cmp(&b.laune)).is_some_and(|h| h.id == id)
     }
     /// So many hearths are cold this morning: said once a day, before anybody is ill.
     pub(crate) fn ofen_kalt(&mut self) {
@@ -1609,6 +1615,24 @@ mod unmut_proben {
         Befehl,
         herrschaft::rotte::{Rottenbefehl, Truppenart},
     };
+    #[test]
+    fn stimmungswechsel_nach_der_hauszeit() {
+        let mut w = Welt::neu(2);
+        while w.einwohner() <= BLEIBEN {
+            w.familie_kommt(4);
+        }
+        w.rang = crate::wunsch::Rang::Marktflecken;
+        w.zeit = kalender::im_jahre(1, 1) as f64 * TAG as f64;
+        w.geschichte.befohlen = w.tag() + 1 - VERLASSEN;
+        let frueh = w.haushalte.iter().min_by_key(|h| Welt::hauszeit(h.id)).unwrap().id;
+        let spaet = w.haushalte.iter().max_by_key(|h| Welt::hauszeit(h.id)).unwrap().id;
+        for h in &mut w.haushalte {
+            h.laune = if h.id == spaet { 0.1 } else { 0.2 };
+        }
+        assert!(!w.geht_aus_verdruss(frueh));
+        w.haushalte.iter_mut().find(|h| h.id == frueh).unwrap().laune = 0.;
+        assert!(w.geht_aus_verdruss(spaet));
+    }
     fn gepackt() -> (Welt, u32) {
         let mut w = Welt::neu(3);
         w.ohne_vorfaelle = true;
