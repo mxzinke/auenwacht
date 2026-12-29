@@ -318,7 +318,7 @@ impl Welt {
         let ziel =
             self.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| b.stufe).filter(|s| *s < 2).min().map(|s| s + 1).filter(|_| self.bauten.iter().any(|b| b.art == Mauer))?;
         let ziel = if self.bauten.iter().any(|b| b.wehr.is_some() && b.stufe < 1) { 1 } else { ziel.max(2) };
-        if ziel <= self.wehrziel || self.rang < [Rang::Weiler, Rang::Dorf, Rang::Marktflecken][ziel as usize] || ziel == 1 && !self.erlaubt(Steinbruch) {
+        if ziel <= self.wehrziel || !self.rang_reicht([Rang::Weiler, Rang::Dorf, Rang::Marktflecken][ziel as usize]) || ziel == 1 && !self.erlaubt(Steinbruch) {
             return None;
         }
         let mut v = Vorrat::default();

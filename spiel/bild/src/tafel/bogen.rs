@@ -558,7 +558,7 @@ impl Bogen {
                 sperren.richte(&[(0, st)], noch, |_| w.sperren(welt).upcast());
                 markt(w, welt, ort, staende, noch);
                 // The dealers come first, below them what the neighbours have.
-                let an = welt.rang >= regeln::wunsch::Rang::Dorf;
+                let an = welt.fuhrleute();
                 fuhre.ort.set_visible(an);
                 if an {
                     let da = welt.nachbarfuhre.da.as_ref().map(|f| (f.ware as u8, f.menge, f.kommt, f.mensch));

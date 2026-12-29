@@ -215,16 +215,18 @@ Alle Gebäude stehen von Anfang an in der Leiste. Was noch nicht geht, ist grau 
 
 | Einwohner | Neu |
 |---|---|
-| 8, am Anfang | Wohnhaus, Forsthütte, Uferhaus, Bauernhof |
-| 12 | Berghütte mit Steinbruch, Lager, Wege |
-| 16 | Burg, Wachturm, erster Trupp |
-| 22 | Mühle, Backstube, Förster, Marktplatz, Kapelle |
-| 30 | Schmiede, Taverne, Handwerkerhaus |
-| 40 | Mauer und Tor, Braukeller, Salzerei, Karrenschuppen |
-| 55 | Vorposten, Keller, Weide, Ochsenstall |
-| 80 und mehr | Stollen, Gästekammer, die großen Bauten |
+| 8, am Anfang | Wohnhaus, Forsthütte, Uferhaus, Bauernhof mit ihren Anbauten, Wege |
+| 12 | Berghütte mit Steinbruch, Lager, Förster, Garten, Festplatz, Pranger |
+| 16 | Burg, Wachturm, erster Trupp, Mauer mit Tor und Ecktürmen |
+| 20 | Mühle, Backstube, Marktplatz, Handwerkerhaus, Kapelle |
+| 30 | Schmiede, Taverne mit Braukeller, Brunnenhaus, Vorposten, Bergfried |
+| 40 | Salzerei, Keller, Karrenschuppen, Weide, Ochsenstall, Stollen, Palas |
+| 55 | Gästekammer, Gästehaus, Glockenturm, Rundtürme |
+| 80 | Marktkreuz, Stadtkirche, Stadtburg |
 
-Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch das Freischalten am Kreislauf. Der Trupp kommt früh, damit auch Kämpfer schnell loslegen können.
+**Nur die Zahl der Einwohner sperrt.** Kein Rang, kein überstandener Winter und kein anderes Bauwerk steht heimlich dahinter. Zwei Regeln gelten für die Zahlen: Was den Leuten fehlt, ist baubar, bevor sie darunter leiden. Und wer mit den Häusern trödelt und bei zwanzig Leuten am Feuer bleibt, hat trotzdem Mühle, Markt und Backstube zu bauen. Der Rang ist eine Ehre: Er bringt mehr Händler, aber auch Räuber und den Wunsch nach Bier.
+
+Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch das Freischalten am Kreislauf. Trupp und Mauer kommen früh, damit auch Kämpfer schnell loslegen können.
 
 **Die Bewohner steigen auf.** Eine Familie, die lange zufrieden ist und ein gutes Haus hat, wird vom Knecht zum Handwerker und dann zum Bürger. Ihr Haus wird sichtbar schöner. Sie zahlt mehr, will aber auch mehr: erst Bier und Tuch, später Wein und Glas. Geht es ihr lange schlecht, zieht sie eher weg, zurückgestuft wird niemand.
 
@@ -234,7 +236,7 @@ Auf einem frisch umgegrabenen Acker wächst erst Korn, wenn jemand gesät hat. D
 
 Bei einer Gründung zeigt die Bauleiste unter acht Themen alle Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Bei Bauten, die es nur einmal gibt, zeigt ein Gerüst den Bau an. Den Haken gibt es erst, wenn das Gebäude steht. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
 
-Ab 22 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selbst. Wer trauert, geht tagsüber einmal zur fertigen Kapelle und bleibt vor der Tür stehen. Die Trauer der Familie klingt schneller ab.
+Ab 20 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selbst. Wer trauert, geht tagsüber einmal zur fertigen Kapelle und bleibt vor der Tür stehen. Die Trauer der Familie klingt schneller ab.
 
 ## 9. Die Welt
 

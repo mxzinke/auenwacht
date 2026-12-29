@@ -46,7 +46,7 @@ impl Tafel {
         t.add_child(&w.titel(r.name(), 50, true));
         z.add_child(&t);
         s.add_child(&z);
-        let neu: Vec<Art> = REIHE.into_iter().chain(Art::BURG).filter(|a| a.ab() == r && (welt.baustufe().is_none() || a.burgteil())).collect();
+        let neu: Vec<Art> = REIHE.into_iter().chain(Art::BURG).filter(|a| a.ab() == r && welt.baustufe().is_none()).collect();
         if !neu.is_empty() {
             let mut z = w.zeile(12);
             z.set_alignment(box_container::AlignmentMode::CENTER);

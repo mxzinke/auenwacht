@@ -88,7 +88,7 @@ impl Welt {
     /// Who would come, and for which site. Only where he finds a bed, and not in winter.
     pub fn meister_angebot(&self) -> Option<(u8, u32)> {
         let b = self.baumeister.da.is_none().then(|| self.grossbaustelle())??;
-        let geht = self.rang >= Rang::Marktflecken
+        let geht = self.rang_reicht(Rang::Marktflecken)
             && self.gasthaus().is_some()
             && self.herberge.zimmer.len() < 4
             && self.jahreszeit() != 3

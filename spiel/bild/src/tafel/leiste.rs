@@ -309,13 +309,15 @@ impl Tafel {
             let mut n = w.titel(welt.ortsname(), if eng { 21 } else { 25 }, true);
             n.set_h_size_flags(SizeFlags::EXPAND_FILL);
             k.add_child(&n);
-            // Heads are counted once, with what the next rank asks for.
+            // Heads are counted once: with how many there is more to build, and after that with what the next rank asks for.
             let ziel = welt.naechster_rang().map_or("", |r| r.name());
-            let soll = bed.iter().find(|b| b.was == "leute").map(|b| b.soll);
-            let (zahl, wort) = match soll {
-                Some(s) => (format!("{koepfe}/{s:.0}"), format!("{ziel} erreichst du ab {s:.0} Einwohnern.")),
-                None => (koepfe.to_string(), "So viele wohnen hier".to_string()),
-            };
+            let soll = bed.iter().find(|b| b.was == "leute" && b.ist < b.soll).map(|b| b.soll);
+            let mehr = welt.naechste_baustufe();
+            let bauen = mehr.map(|n| format!("Ab {n} Einwohnern kannst du mehr bauen."));
+            let rang = soll.map(|s| format!("{ziel} erreichst du ab {s:.0} Einwohnern."));
+            let zahl = mehr.map(|n| n as f32).or(soll).map_or(koepfe.to_string(), |s| format!("{koepfe}/{s:.0}"));
+            let wort = [bauen, rang].into_iter().flatten().collect::<Vec<_>>().join("\n");
+            let wort = if wort.is_empty() { "So viele wohnen hier".to_string() } else { wort };
             k.add_child(&w.leutezahl(welt, &zahl, &wort));
             s.add_child(&k);
             let mut zweite = w.gunst(dorf, eng);

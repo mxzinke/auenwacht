@@ -1,6 +1,6 @@
 # Was für die Alpha noch sitzen muss
 
-Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachts. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
+Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, vormittags. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
@@ -14,10 +14,13 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachts
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Streits und Vergehen haben Folgen, vom geklauten Käse bis zur Bande. Offen ist die Abstimmung im Spiel.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Zugebauter Fels meldet sich.** Selten bauen Häuser den einzigen Platz für den Steinbruch neben der Berghütte zu. Dann kommt nie ein Steinbruch, und niemand sagt es.
+- [ ] **Neue Spiele beginnen im großen Land** mit vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
+- [ ] **Freigaben fühlen sich richtig an.** Gebäude hängen nur noch an der Zahl der Einwohner, nie mehr an einem Rang. Ob die Stufen passen, zeigt das Spielen.
+- [ ] **Musik wiederholt sich nicht ständig.** Bisher gibt es je Lage nur ein Stück. *In Arbeit*
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.
-- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Dabei auch das Wachstum: In zwei Jahren wird derzeit kaum ein Dorf zur Stadt.
+- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Wer fleißig Häuser baut, hat nach zwei Jahren über hundert Leute. Wer den Winter nicht vorbereitet, kann das halbe Dorf verlieren. Ob das so hart bleiben soll, zeigt das Spielen.
 
 ## Aussehen
 
@@ -30,12 +33,11 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachts
 ## Technik
 
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
-- [ ] **Wege bauen ohne Erklärung.** Ein Werkzeug für Ziehen, Ausbauen, Brücke und Entfernen, ohne Bestätigen. *In Arbeit*
 - [ ] **Berechnete Zwischenbilder auf dem Mac**: abgeschaltet, bis ihre Shader vorgebacken sind (Gruppe ADVANCED, eigenes Godot und Backen auf dem Mac). Vorher stand der Startbildschirm auf Akku eine Minute still. Danach „Strom sparen“ prüfen.
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Ab Build.9 liegen die fertigen Shader für den Mac bei, zu prüfen ist der erste Start.
 - [ ] **Alte Spielstände laden** auch nach den großen Änderungen am Anfang.
-- [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün. Was gesagt oder entschieden wird, geschieht auch so in der Welt. *Eine Nacht mit vier Spielern läuft*
+- [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün. Was gesagt oder entschieden wird, geschieht auch so in der Welt.
 - [ ] **Code und Dokumente aufgeräumt,** danach einmal von außen geprüft.
 
 ## Abnahme

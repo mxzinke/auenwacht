@@ -68,33 +68,37 @@ impl Welt {
     /// What is on offer, two at once, three with a full chest. The well house comes with the first summer, when everybody is fed and has a roof;
     /// everything else waits until the hamlet is a village.
     pub fn vorhaben(&self) -> Vec<Vorhaben> {
-        if self.rang < Rang::Hofdorf {
+        if !self.rang_reicht(Rang::Hofdorf) {
             return vec![];
         }
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
         // The cross needs cloth, and only dealers on a real square bring any.
         let frei = match self.rang {
+            _ if self.baustufe().is_some() && self.hat(Marktplatz) => Art::VORHABEN.len(),
             Rang::Hofdorf => IM_HOFDORF,
             Rang::Dorf => IM_DORF,
             _ if !self.hat(Marktplatz) => IM_DORF,
             _ => Art::VORHABEN.len(),
         };
         let voll = self.taler >= VOLLE_TRUHE;
-        let mut v: Vec<Vorhaben> =
-            Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1 + voll as usize).map(|a| Vorhaben::Bau(*a)).collect();
+        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei]
+            .iter()
+            .filter(|a| !da(**a) && self.bau_frei(**a) && !(self.plaene.eng && **a == Gaestehaus))
+            .take(1 + voll as usize)
+            .map(|a| Vorhaben::Bau(*a))
+            .collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
-        if self.rang >= Rang::Stadt && !da(Stadtkirche) {
+        if self.rang_reicht(Rang::Stadt) && self.bau_frei(Stadtkirche) && !da(Stadtkirche) {
             v.push(Vorhaben::Bau(Stadtkirche));
         }
         let platz = 2 + voll as usize;
         if v.len() < platz && self.bulle_geht() {
             v.push(Vorhaben::Zuchtbulle);
         }
-        if v.len() < platz && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
+        if v.len() < platz && (da(Art::VORHABEN[0]) || self.baustufe().is_some() && self.hat(Marktplatz)) && self.kirchweih_geht() {
             v.push(Vorhaben::Kirchweih);
         }
-        v.retain(|p| !matches!(p, Vorhaben::Bau(a) if !self.bau_frei(*a)));
         v
     }
     pub fn vorhaben_preis(&self, v: Vorhaben) -> i32 {

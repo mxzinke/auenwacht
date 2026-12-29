@@ -149,10 +149,10 @@ impl Welt {
     pub fn kuhhoefe(&self) -> usize {
         self.bauten.iter().filter(|b| b.art == Bauernhof && b.fertig()).count().min(3)
     }
-    /// Is there somebody who would bring one? Only once the other big things are on their way.
+    /// Is there somebody who would bring one? All it takes is a pasture with somebody on it.
     pub(crate) fn bulle_geht(&self) -> bool {
-        self.rang >= Rang::Marktflecken
-            && self.hat(Marktkreuz)
+        self.rang_reicht(Rang::Marktflecken)
+            && (self.hat(Marktkreuz) || self.baustufe().is_some())
             && self.vieh.bulle.is_none()
             && self.vieh.haendler.is_none()
             && self.jahreszeit() != 3

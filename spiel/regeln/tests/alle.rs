@@ -21,6 +21,7 @@ mod eroberung;
 mod fehde;
 mod fest;
 mod folgt;
+mod freischalten;
 mod frieden;
 mod gasthaus;
 mod gedaechtnis;

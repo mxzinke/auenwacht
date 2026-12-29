@@ -389,7 +389,16 @@ impl Werk {
                 t.add_child(&z);
                 t.add_child(&self.wirkt(&if b.zeltlager { burgfolgen() } else { burgwirkung(welt) }));
             } else if b.zeltlager {
-                t.add_child(&self.rangweg(welt, "Burg", regeln::wunsch::Rang::Hofdorf));
+                if welt.baustufe().is_none() {
+                    t.add_child(&self.rangweg(welt, "Burg", regeln::wunsch::Rang::Hofdorf));
+                } else if welt.bau_frei(Art::Burg) {
+                    let mut z = self.zeile(8);
+                    z.add_child(&self.bild(bild("bau", "wohnhaus"), 34., ""));
+                    z.add_child(&self.satz("Zuerst braucht eine Familie ein Dach.", 17, 250.));
+                    t.add_child(&z);
+                } else {
+                    t.add_child(&self.leuteweg(welt, Art::Burg));
+                }
             }
             if b.stufe < 4 && !b.zeltlager {
                 t.add_child(&self.burgweg(welt, b.stufe as usize));

@@ -179,7 +179,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Weg => "Klick auf einen Trampelpfad, dann leuchtet das Stück und zeigt, was es kostet. Oder zieh selbst eine Linie. Über einen Bach gehört die Brücke gleich dazu.".into(),
         Garten => "Mittags ruhen die Leute im Garten. Du wirst gütiger und beliebter, die Arbeit geht gemütlicher voran.".into(),
         Pranger => "Der Pranger macht dich strenger. Es wird mehr gearbeitet und weniger gestohlen, doch die Beliebtheit sinkt.".into(),
-        Kapelle => "Ab 22 Einwohnern kannst du eine Kapelle im Dorf bauen. Wer trauert, geht tagsüber einmal dorthin. Die Trauer der Familie klingt schneller ab.".into(),
+        Kapelle => "Den Platz für die Kapelle suchst du selbst aus. Wer trauert, geht tagsüber einmal dorthin. Die Trauer der Familie klingt schneller ab.".into(),
         Festplatz => "Nach der Arbeit wird hier getanzt. Du wirst gütiger und Freiwillige halten im Kampf länger durch.".into(),
         Brunnenhaus => format!("Backstube und Braukeller arbeiten {} schneller. Wer Not leidet, wird nur halb so oft krank. Außerdem sind alle ein wenig stolz.", viertel(AM_BRUNNEN)),
         Glockenturm => "Die Glocke läutet zum Markt, und man hört sie bis ins nächste Tal. So kommen mehr Käufer, und jeder Händler nimmt zwei Ladungen mehr ab, bevor der Preis fällt.".into(),
@@ -323,7 +323,9 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
         }
     }
     let neu: Vec<_> = Art::ALLE.into_iter().filter(|a| *a != Art::Burg && a.ab() == r).map(b).collect();
-    if !neu.is_empty() {
+    // Where people count, a rank opens nothing.
+    let koepfe = welt.baustufe().is_some();
+    if !koepfe && !neu.is_empty() {
         reihen.push(reihe("Bringt", neu));
     }
     let (text, wendelin) = match r {
@@ -351,6 +353,17 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
             "Das geht in zwei Schritten: Erst wird die Stadt frei, dann kommt die Kirche dazu. Mehr kann ein Ort hier nicht werden.",
             "Stellt Euch vor, der Kaiser hat sich nach uns erkundigt! Er wollt wissen, wo wir eigentlich liegen.",
         ),
+    };
+    let text = match r {
+        _ if !koepfe => text,
+        Rang::Weiler => "So fängt es an. Was du bauen kannst, hängt nur davon ab, wie viele Leute hier wohnen. Der Rang zeigt, was aus dem Ort geworden ist.",
+        Rang::Hofdorf => "Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",
+        Rang::Dorf => "Ab jetzt wollen die Leute auch einmal ein Bier. Leider hören auch Räuberbanden von uns.",
+        Rang::Marktflecken => {
+            "Ein Winter ohne Not heißt: Niemand erfriert oder verhungert, und keine Familie zieht deswegen fort. Zu jedem Markt kommt jetzt ein Händler mehr, dafür wollen die Wachen Sold."
+        }
+        Rang::Stadt => "Die Mauer muss ringsum geschlossen sein, ein Tor gehört dazu.",
+        Rang::Reichsstadt => text,
     };
     Eintrag { titel: r.name().into(), kurz: format!("Rang {} von {}.", r as usize + 1, Rang::ALLE.len()), ab: None, reihen, text: text.into(), wendelin: wendelin.into() }
 }

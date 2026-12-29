@@ -310,7 +310,7 @@ impl Seite {
     pub fn offen(self, welt: &Welt) -> bool {
         match self {
             Seite::Bau(Art::Burg) => true,
-            Seite::Bau(a) if a.burgteil() => welt.rang >= a.ab(),
+            Seite::Bau(a) if a.burgteil() => welt.bau_frei(a) && welt.rang_reicht(a.ab()),
             Seite::Bau(a) => welt.erlaubt(a) || welt.hat(a),
             Seite::Rang(r) => welt.rang >= r,
             _ => true,

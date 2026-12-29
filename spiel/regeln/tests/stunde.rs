@@ -700,7 +700,7 @@ fn baustufen_ohne_sackgassen() {
             let um = w.gemeint().into_iter().find(|g| g.art == Some(a)).map_or(tor, |g| g.ort);
             assert!(platz(&w, a, um).is_some(), "Saat {saat}, kein Platz für {a:?}");
         }
-        for stufe in [8, 12, 16, 22, 30, 40, 55, 80] {
+        for stufe in freischalten::STUFEN {
             while w.einwohner() < stufe {
                 let fehlt = stufe - w.einwohner();
                 w.familie_kommt(if fehlt == 6 { 3 } else { fehlt.min(5) });

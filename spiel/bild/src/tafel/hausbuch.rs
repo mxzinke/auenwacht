@@ -17,9 +17,34 @@ pub(super) fn hoehe(bild: Vector2, oben: f32) -> f32 {
 /// Name of a page, and from when on it can be had.
 fn hinweis(s: Seite, welt: &Welt) -> String {
     match s {
-        Seite::Bau(a) if !s.offen(welt) && welt.rang >= a.ab() => format!("{}\nKommt noch", s.name()),
+        Seite::Bau(a) if !s.offen(welt) && welt.baustufe().is_some() && !welt.bau_frei(a) => format!("{}\nAb {} Einwohnern", s.name(), a.ab_einwohnern()),
+        Seite::Bau(a) if !s.offen(welt) && welt.rang_reicht(a.ab()) => format!("{}\nKommt noch", s.name()),
         Seite::Bau(a) if !s.offen(welt) => format!("{}\nGibt es ab {}", s.name(), a.ab().name()),
         _ => s.name().into(),
+    }
+}
+/// From when on it can be had: a sign, a word, the page that tells more, and whether we are that far.
+struct Ab {
+    zeichen: Option<Gd<Texture2D>>,
+    wort: String,
+    seite: Seite,
+    offen: bool,
+    da: bool,
+}
+impl Ab {
+    fn von(welt: &Welt, s: Seite, rang: Option<regeln::wunsch::Rang>) -> Option<Self> {
+        let offen = s.offen(welt);
+        if let (Seite::Bau(a), true) = (s, welt.baustufe().is_some()) {
+            let n = a.ab_einwohnern();
+            return (n > regeln::freischalten::STUFEN[0]).then(|| Self {
+                zeichen: bild("knopf", "leute"),
+                wort: format!("ab {n} Leuten"),
+                seite: Seite::Thema(Thema::Zuzug),
+                offen,
+                da: welt.bau_frei(a),
+            });
+        }
+        rang.map(|r| Self { zeichen: bild("rang", &schluessel(r.name())), wort: format!("ab {}", r.name()), seite: Seite::Rang(r), offen, da: welt.rang >= r })
     }
 }
 /// The page about what is chosen.
@@ -100,7 +125,7 @@ impl Werk {
         b
     }
     /// The way back, the picture, and what it is.
-    fn buchkopf(&self, bildchen: Option<Gd<Texture2D>>, titel: &str, kurz: &str, ab: Option<(regeln::wunsch::Rang, bool, bool)>, zurueck: bool) -> Gd<HBoxContainer> {
+    fn buchkopf(&self, bildchen: Option<Gd<Texture2D>>, titel: &str, kurz: &str, ab: Option<Ab>, zurueck: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(12);
         let mut k = self.knopf(
             bild("knopf", "zurueck"),
@@ -114,7 +139,7 @@ impl Werk {
         }
         z.add_child(&k);
         let mut b = self.bild(bildchen, 76., "");
-        if ab.is_some_and(|a| !a.1) {
+        if ab.as_ref().is_some_and(|a| !a.offen) {
             b.set_modulate(SPAETER);
         }
         z.add_child(&b);
@@ -127,12 +152,12 @@ impl Werk {
             s.add_child(&self.satz(kurz, 18, breit / SCHRIFT.get()));
         }
         z.add_child(&s);
-        if let Some((r, _, da)) = ab {
+        if let Some(x) = ab {
             let mut a = self.zeile(6);
             a.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-            a.add_child(&self.knopf(bild("rang", &schluessel(r.name())), 46., false, &format!("Gibt es ab {}", r.name()), Wunsch::Buch(Seite::Rang(r))));
-            let mut l = self.passend(self.text(&format!("ab {}", r.name()), 17, false), 124. * SCHRIFT.get());
-            if !da {
+            a.add_child(&self.knopf(x.zeichen, 46., false, &format!("Gibt es {}", x.wort), Wunsch::Buch(x.seite)));
+            let mut l = self.passend(self.text(&x.wort, 17, false), 124. * SCHRIFT.get());
+            if !x.da {
                 l.add_theme_color_override("font_color", SCHLECHT);
             }
             a.add_child(&l);
@@ -182,7 +207,7 @@ impl Werk {
     fn eintrag(&self, welt: &Welt, s: Seite, e: &Eintrag, zurueck: bool) -> Gd<VBoxContainer> {
         let mut v = self.stapel(10);
         let (o, n) = s.zeichen();
-        v.add_child(&self.buchkopf(bild(o, &n), &e.titel, &e.kurz, e.ab.map(|r| (r, s.offen(welt), welt.rang >= r)), zurueck));
+        v.add_child(&self.buchkopf(bild(o, &n), &e.titel, &e.kurz, Ab::von(welt, s, e.ab), zurueck));
         for r in &e.reihen {
             v.add_child(&self.stueckreihe(welt, s, r));
         }

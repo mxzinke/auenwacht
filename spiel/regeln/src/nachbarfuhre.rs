@@ -40,8 +40,12 @@ pub struct Nachbarfuhre {
 }
 impl Welt {
     /// Whether the neighbours send one: only to a place whose name they know, and one after the other.
+    /// Whether the neighbours' carters know the way to us: with a square, or once we are a village.
+    pub fn fuhrleute(&self) -> bool {
+        self.rang >= Rang::Dorf || self.baustufe().is_some() && self.bau_frei(crate::Art::Marktplatz)
+    }
     pub fn fuhre_geht(&self) -> bool {
-        self.rang >= Rang::Dorf && self.nachbarfuhre.da.is_none() && !self.winter.lagen.iter().any(|o| o.lage == crate::winterlage::Lage::Nachbar && o.wahl == Some(0))
+        self.fuhrleute() && self.nachbarfuhre.da.is_none() && !self.winter.lagen.iter().any(|o| o.lage == crate::winterlage::Lage::Nachbar && o.wahl == Some(0))
     }
     /// Seasons since the founding, counted from one.
     fn fuhrsaison(&self) -> u32 {

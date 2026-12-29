@@ -65,7 +65,7 @@ impl Welt {
             vorgemerkt: vec![],
         }
     }
-    /// The next part of the castle, if the rank allows it and nobody builds one.
+    /// The next part of the castle, if there are people enough for it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
         // First of all the castle itself, in place of the camp, as soon as one family has a roof.
         if self.lagerplatz() {
@@ -74,7 +74,7 @@ impl Welt {
         }
         let stufe = self.bauten[0].stufe as usize;
         let art = *Art::BURG.get(stufe)?;
-        (self.rang as usize > stufe && !self.bauten.iter().any(|b| b.art.burgteil())).then_some(art)
+        (self.bau_frei(art) && self.rang_reicht(art.ab()) && !self.bauten.iter().any(|b| b.art.burgteil())).then_some(art)
     }
     /// Opens the masons' yard beside the gate.
     pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {

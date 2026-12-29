@@ -100,6 +100,7 @@ impl Werk {
         let mut s = self.stapel(6);
         s.add_child(&self.titel("Der Weg zur Steinburg", 20, false));
         let mut z = self.zeile(6);
+        let koepfe = welt.baustufe().is_some();
         for (i, art) in Art::BURG.into_iter().enumerate() {
             let rang = Rang::ALLE[i + 1];
             if i > 0 {
@@ -107,10 +108,11 @@ impl Werk {
             }
             let wort = match i {
                 i if i < stufe => format!("{}: steht", art.name()),
-                _ if welt.rang >= rang => format!("{}: Die Steinmetze sind bereit", art.name()),
+                _ if koepfe && !welt.bau_frei(art) => format!("{}: ab {} Einwohnern", art.name(), art.ab_einwohnern()),
+                _ if welt.rang_reicht(rang) => format!("{}: Die Steinmetze sind bereit", art.name()),
                 _ => format!("{}: Sobald {} {} ist, kommen die Steinmetze", art.name(), welt.ortsname(), texte::rangwort(rang)),
             };
-            let mut b = self.bild(bild("rang", &schluessel(rang.name())), if i == stufe { 58. } else { 44. }, &wort);
+            let mut b = self.bild(if koepfe { baubild(art) } else { bild("rang", &schluessel(rang.name())) }, if i == stufe { 58. } else { 44. }, &wort);
             b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             if i < stufe {
                 let mut ja = self.bild(bild("knopf", "ja"), 22., "");
@@ -122,9 +124,25 @@ impl Werk {
             z.add_child(&b);
         }
         s.add_child(&z);
-        if (welt.rang as usize) <= stufe {
+        if koepfe {
+            if !welt.bau_frei(Art::BURG[stufe]) {
+                s.add_child(&self.leuteweg(welt, Art::BURG[stufe]));
+            }
+        } else if (welt.rang as usize) <= stufe {
             s.add_child(&self.rangweg(welt, Art::BURG[stufe].name(), Rang::ALLE[stufe + 1]));
         }
+        s
+    }
+    /// How many people it takes until this can be built, and how many there are.
+    pub(super) fn leuteweg(&self, welt: &Welt, art: Art) -> Gd<VBoxContainer> {
+        let (da, soll) = (welt.einwohner(), art.ab_einwohnern());
+        let mut s = self.stapel(4);
+        let mut z = self.zeile(8);
+        let wort = format!("{} geht ab {soll} Einwohnern. Neue Familien kommen, wenn ein Haus frei ist und das Essen reicht.", art.name());
+        z.add_child(&self.bild(bild("knopf", "leute"), 32., &wort));
+        z.add_child(&self.balken(da as f32 / soll as f32, 150., 12., WEISS));
+        z.add_child(&self.zahl(&format!("{da}/{soll}"), 17, false, &wort));
+        s.add_child(&z);
         s
     }
     /// What is built from this rank on, and what the rank still asks for.
@@ -391,6 +409,7 @@ impl Werk {
                     let tu = if reich { Wunsch::Tu(Befehl::Kirchweih) } else { Wunsch::Sag(format!("Die Kirchweih kostet {preis} Taler. Du hast {}.", welt.taler)) };
                     let mut alle: &[(&str, &str, &str)] = &[("grund", "fest", "Drei Tage gute Laune"), ("grund", "wort", "Ein Nachbar ist dir danach besser gesinnt.")];
                     if welt.rang < regeln::wunsch::Rang::Marktflecken {
+                        // Only a market town has neighbours who come over for it.
                         alle = &alle[..1];
                     }
                     (self.knopf(bild("knopf", "fest"), 58., false, kurz, tu), alle)
