@@ -28,4 +28,4 @@ Dieses Godot nehmen `live`, `runde`, `gleich`, `passe` und `durchgaenge` über `
 
 **Lizenz.** Godot steht unter der MIT-Lizenz, unsere Änderung ebenso. Der Hinweis auf Godot im Spiel genügt.
 
-Ergebnisse: [docs/messungen/eigenes-godot.md](../../docs/messungen/eigenes-godot.md).
+Die [Messungen](../../docs/messungen/README.md) zeigen, wie viel Speicherverkehr die Änderungen sparen.

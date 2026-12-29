@@ -1,6 +1,6 @@
 #!/bin/bash
 # What the processor pays, as if the machine made 60 pictures a second:  messen.sh SPUR.txt [--stand FILE]
-# Orders: profil NAME [PICTURES], klein SCALE (fewer points, faster to measure). See bild/src/profil.rs.
+# Orders: profil NAME [PICTURES], klein SCALE (fewer points, faster to measure). See bild/src/spiel/messbefehle.rs.
 cd "$(dirname "$0")"
 export MESA_VK_WSI_DEBUG=sw
 [ -f ../.local/gpu/node.so ] && export LD_PRELOAD=$PWD/../.local/gpu/node.so

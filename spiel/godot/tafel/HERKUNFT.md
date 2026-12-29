@@ -4,7 +4,7 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 
 | Gruppe | Gestaltung und Herkunft |
 |---|---|
-| ware | 20 gemalte Waren nach dem Spielkonzept, mit eigenen Formen für Säcke, Fass und Barren. |
+| ware | Gemalte Waren aus der [Warenliste](../../regeln/src/lib.rs), mit eigenen Formen für Säcke, Fass und Barren. |
 | knopf | Gemalte Geräte und Gegenstände, dazu eigens gezeichnete Bedienzeichen mit Lichtkante. |
 | rahmen | Gemalte Eiche, Pergament und blauer Anstrich, ergänzt um gezeichnete Balken und Sprechfläche. Die Schnittkanten stehen in rahmen.json. |
 | bau | 32 gemalte Miniaturen von Grundhäusern, Anbauten, Befestigungen und Weg. |
