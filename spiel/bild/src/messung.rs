@@ -648,7 +648,9 @@ pub fn bedarf(name: &str, w: &Welt) {
     let [prozess, grafik, objekte, knoten, ressourcen] = bestand();
     let p = Performance::singleton();
     let [texturen, puffer, godot] = [M::RENDER_TEXTURE_MEM_USED, M::RENDER_BUFFER_MEM_USED, M::MEMORY_STATIC].map(|m| p.get_monitor(m) / 1048576.);
-    let [a, b, c, d] = SPITZE.take();
+    let spitze = SPITZE.take();
+    let jetzt = [prozess, grafik, texturen as f32, puffer as f32];
+    let [a, b, c, d] = std::array::from_fn(|i| spitze[i].max(jetzt[i]));
     godot_print!(
         "SPUR BEDARF {name} {prozess:.1} {grafik:.1} {texturen:.1} {puffer:.1} {a:.1} {b:.1} {c:.1} {d:.1} {godot:.1} {objekte} {knoten} {ressourcen} {} {} {} {} {:.1} {} {} {}",
         p.get_monitor(M::OBJECT_ORPHAN_NODE_COUNT),
