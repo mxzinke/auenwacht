@@ -21,11 +21,8 @@ const GEDULD: f32 = 20.;
 const SCHAUZEIT: [f32; 2] = [3.6, 2.6];
 /// Half of the wheel in the picture of the cart, as part of the picture.
 const RAD: f32 = 0.23;
-/// Whoever waits longer than this the first time is told why.
-const ERKLAERT: f32 = 5.;
-
 /// The town behind the title and the hours of its morning. Large as they are, each takes a core a tenth of a second and more.
-const GEMAELDE: [&str; 7] = ["titel", "titel_nacht", "titel_licht", "titel_karte", "rauschen", "titel_blau", "titel_gold"];
+const GEMAELDE: [&str; 8] = ["titel", "titel_waechter", "titel_nacht", "titel_licht", "titel_karte", "rauschen", "titel_blau", "titel_gold"];
 /// Has them read on the other cores. Whoever orders has to fetch, see `Vorhang::male`.
 pub fn bestelle() {
     GEMAELDE.iter().for_each(|n| crate::formen::bestelle_still(&format!("res://bilder/{n}.webp")));
@@ -46,8 +43,6 @@ pub struct Vorhang {
     klang: Option<[Gd<AudioStreamPlayer>; 2]>,
     /// How light it is in the valley below.
     pub tag: f32,
-    /// Why it takes so long the first time.
-    zettel: Option<Gd<Label>>,
     pub titel: bool,
     uhr: f32,
     /// How far the drawing has come. It never stands still and never jumps.
@@ -56,6 +51,7 @@ pub struct Vorhang {
     karte: bool,
     /// Seconds and pictures since the village behind it is finished, and since it lifts.
     wartet: (f32, u32),
+    zuletzt: u64,
     hebt: Option<f32>,
     /// Seconds it is shown at the least. A click says that somebody has seen enough, but not the one that has brought it here.
     schauzeit: f32,
@@ -85,7 +81,7 @@ impl Vorlage {
             let mut b = ColorRect::new_alloc();
             let mut s = ShaderMaterial::new_gd();
             s.set_shader(&stoff.get_shader().expect("the curtain has its shader"));
-            for n in ["mass", "seite", "mitte", "buch"] {
+            for n in ["mass", "seite", "mitte", "buch", "holz", "feder", "taler"] {
                 s.set_shader_parameter(n, &stoff.get_shader_parameter(n));
             }
             s.set_shader_parameter("vorlage", &nr.to_variant());
@@ -119,7 +115,6 @@ impl Vorhang {
             vorlage: None,
             alt: None,
             karre: None,
-            zettel: None,
             morgen: None,
             buch: None,
             klang: None,
@@ -130,6 +125,7 @@ impl Vorhang {
             da: 0.,
             karte: false,
             wartet: (0., 0),
+            zuletzt: 0,
             hebt: None,
             // Whoever measures how long loading takes does not want to wait for a picture.
             schauzeit: if titel || std::env::var_os("AUENWACHT_LADEZEIT").is_some() { 0. } else { SCHAUZEIT[0] },
@@ -148,6 +144,29 @@ impl Vorhang {
             s.male();
         }
         s
+    }
+    /// Reading a painting must never hold up a falling letter.
+    pub fn bereit(&mut self) -> bool {
+        if self.morgen.is_none() {
+            if GEMAELDE.iter().any(|n| ResourceLoader::singleton().call("load_threaded_get_status", &[format!("res://bilder/{n}.webp").to_variant()]).to::<i64>() == 1) {
+                return false;
+            }
+            self.male();
+        }
+        if self.schicht.get_layer() != 94 {
+            self.schicht.set_layer(94);
+            self.schau(true);
+        }
+        true
+    }
+    pub fn nacht(&mut self, seit: f32, anteil: f32) -> Vector2 {
+        self.morgen.as_mut().map_or(Vector2::ZERO, |m| m.nacht(seit, anteil))
+    }
+    pub fn morgen(&mut self) {
+        self.schicht.set_layer(0);
+        if let Some(m) = &mut self.morgen {
+            m.morgen();
+        }
     }
     pub fn male(&mut self) {
         if !self.titel || self.morgen.is_some() {
@@ -168,6 +187,9 @@ impl Vorhang {
         let mut f = ColorRect::new_alloc();
         f.set_mouse_filter(MouseFilter::STOP);
         let mut s = Self::neu(false, 60, f.upcast(), stoff("vorhang"));
+        for (name, pfad) in [("holz", "stoffe/brett.png"), ("taler", "tafel/ware/taler.png"), ("feder", "bilder/feder.webp")] {
+            s.stoff.set_shader_parameter(name, &lade::<Texture2D>(&format!("res://{pfad}")).to_variant());
+        }
         let mut k = TextureRect::new_alloc();
         if let Some(t) = crate::tafel::bild("knopf", "karre") {
             k.set_texture(&t);
@@ -197,13 +219,6 @@ impl Vorhang {
             s.buch = Some(Buch::neu(&mut s.flaeche));
         }
         s
-    }
-    /// The first time on this machine: whoever has to wait longer learns why.
-    pub fn erstes_mal(&mut self) {
-        let mut z = crate::tafel::zettel("Beim ersten Mal dauert’s. Danach kennt die Karre den Weg.");
-        z.set_modulate(Color::from_rgba(1., 1., 1., 0.));
-        self.flaeche.add_child(&z);
-        self.zettel = Some(z);
     }
     /// The valley on the sheet, as soon as it is known.
     pub fn zeichne(&mut self, karte: &Gd<Texture2D>) {
@@ -249,7 +264,7 @@ impl Vorhang {
                 if self.wartet.1 > 0 {
                     2.
                 } else if self.weit < 0.93 {
-                    if self.zettel.is_some() { 0.006 } else { 0.035 }
+                    0.035
                 } else {
                     0.
                 },
@@ -274,11 +289,6 @@ impl Vorhang {
         let g = self.flaeche.get_size().coord_max(self.flaeche.get_viewport_rect().size);
         let seite = g.y * 0.80;
         let mitte = g * 0.5;
-        if let Some(z) = &mut self.zettel {
-            z.set_size(Vector2::new(g.x, g.y * 0.08));
-            z.set_position(Vector2::new(0., mitte.y + seite * 0.5 + g.y * 0.01));
-            z.set_modulate(Color::from_rgba(1., 1., 1., ((self.uhr - ERKLAERT) * 0.8).clamp(0., 0.85)));
-        }
         let s = &mut self.stoff;
         s.set_shader_parameter("mass", &g.to_variant());
         s.set_shader_parameter("seite", &seite.to_variant());
@@ -329,7 +339,6 @@ impl Vorhang {
         let g = self.flaeche.get_size();
         let nah = 1. + 1.5 * u + 7. * u * u * u;
         let da = (1. - u * 2.6).clamp(0., 1.);
-        let zettel = self.zettel.as_ref().map_or(0., |z| z.get_modulate().a);
         for k in self.flaeche.get_children().iter_shared() {
             if let Ok(mut k) = k.clone().try_cast::<Node2D>() {
                 k.set_position(g * 0.5);
@@ -343,9 +352,6 @@ impl Vorhang {
                 k.set_modulate(Color::from_rgba(1., 1., 1., da));
             }
         }
-        if let Some(z) = &mut self.zettel {
-            z.set_modulate(Color::from_rgba(1., 1., 1., zettel * da));
-        }
         if let Some([k, _]) = &mut self.klang {
             k.set_volume_db(crate::ton::db(0.7 * (1. - u * 2.).max(0.)));
         }
@@ -357,7 +363,9 @@ impl Vorhang {
     /// The village behind it is finished: still a few pictures, then it lifts. True as long as there is something of it.
     pub fn hebe(&mut self, ruht: bool, dt: f32) -> bool {
         self.weiter(1., dt);
-        self.wartet = (self.wartet.0 + dt, self.wartet.1 + 1);
+        let stand = crate::formen::ausgerechnet();
+        self.wartet = (self.wartet.0 + dt, if self.zuletzt == stand && ruht { self.wartet.1 + 1 } else { 0 });
+        self.zuletzt = stand;
         if self.hebt.is_none() && self.wartet.1 >= VORLAUF && oeffnet(ruht, self.titel || self.uhr >= self.schauzeit && self.weit > 0.97, self.wartet.0) {
             self.hebt = Some(0.);
             if let (Some([_, k]), Some(t)) = (&mut self.klang, lade::<AudioStream>("res://klang/sturz.mp3")) {

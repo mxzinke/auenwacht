@@ -42,8 +42,8 @@ fn spiegel(deckel: &mut Gd<Node2D>) -> (Gd<Node2D>, Gd<Polygon2D>) {
         p.set_polygon(&punkte.iter().map(|[x, y]| Vector2::new(rand + x * lang, rand + y * lang - DECKEL * 0.5)).collect::<PackedVector2Array>());
         let licht = |[x, y]: [f32; 2]| {
             // Seen from the middle of the sheet it lies one lid further to the left.
-            let (x, y) = (-0.5 - (rand + x * lang) / DECKEL + 0.42, (rand + y * lang) / DECKEL - 0.5 + 0.40);
-            let l = 1. / (1. + 1.35 * (x * x + y * y));
+            let (x, y) = (-0.5 - (rand + x * lang) / DECKEL - 0.715, (rand + y * lang) / DECKEL - 0.5 + 0.315);
+            let l = 0.46 + 0.64 / (1. + 2.3 * (x * x + y * y));
             let [r, g, b] = [(0.16, 1.16), (0.10, 1.), (0.09, 0.80)].map(|(dunkel, hell)| dunkel + (hell - dunkel) * l);
             Color::from_rgb(farbe[0] * r, farbe[1] * g, farbe[2] * b)
         };

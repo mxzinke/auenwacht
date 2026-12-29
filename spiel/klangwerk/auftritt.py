@@ -1,6 +1,6 @@
 """What one hears while the title opens, and the piece of music under it.
 
-  auftritt.py [musik] [laden] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
+  auftritt.py [studio] [musik] [laden] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
 
 No village is heard here, no beasts and no people: a deep bell, the wind, the music, and the board. Those come with the game.
 
@@ -168,6 +168,25 @@ def write(wave, path, name):
     print(f'{name}: {len(wave) / RATE:.1f} s, peak {np.abs(wave).max():.2f}, {path.stat().st_size // 1024} kB')
 
 
+def studio():
+    """Carved letters strike, rebound and snap into place in pairs. A struck wooden bowl rings on into the night."""
+    s = Scene(6.6)
+    for i, t in enumerate([.90, 1.06, .83, 1.15, 1.29, .98, 1.21, 1.09, .88]):
+        pan = (i - 4) * .13
+        s.shot('knock', t, .23, pan, .07, .19, i, 1.06 + .11 * (i % 3))
+        s.shot('clunk', t + .195, .087, pan, .04, .27, i, 1.23)
+    s.shot('thud', 1.61, .38, 0, .08, .27, 1, 1.28)
+    for i in range(5):
+        t = 2.04 + .107 * i
+        s.shot('clunk', t, .41, -.095 * i, .10, .12, i, .88 + i * .093)
+        s.shot('knock', t + .012, .36, .095 * i, .08, .04, i, .90 + i * .078)
+    t = np.arange(3 * RATE) / RATE
+    ring = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-b * t) for f, a, b in
+               [(196, .7, 2.1), (392, .55, 1.25), (393.3, .21, 1.6), (784, .17, 1.95), (1175, .15, 3.1), (1991, .06, 5.)])
+    s.put(np.repeat((ring * (1 - np.exp(-38 * t)))[:, None], 2, axis=1), 3.35, .29, far=.48)
+    s.finish('studio', -22)
+
+
 def sign(s, at):
     """The board falls into its chains, jerks, and swings to rest."""
     for k in range(9):
@@ -276,13 +295,15 @@ BELL = 0.677
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    was = sys.argv[1:] or ['musik', 'laden', 'lang', 'kurz', 'uebergang']
+    was = sys.argv[1:] or ['studio', 'musik', 'laden', 'lang', 'kurz', 'uebergang']
     if 'glocke' in was:
         wave = clip('bell', 0).mean(axis=1)[4000 : 4000 + 2**17]
         spec = np.abs(np.fft.rfft(wave * np.hanning(len(wave))))
         for i in sorted(np.argsort(spec)[-300:], key=lambda i: -spec[i])[:14]:
             f = i * RATE / 2**17
             print(f'{f:.1f} Hz  {69 + 12 * np.log2(f / 440):.2f}  {spec[i] / spec.max():.2f}')
+    if 'studio' in was:
+        studio()
     if 'musik' in was:
         write(auftakt().render('auftakt', -17.5), GODOT / 'musik/auftakt.mp3', 'auftakt')
     if 'laden' in was:

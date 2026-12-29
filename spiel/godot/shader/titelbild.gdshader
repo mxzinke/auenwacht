@@ -31,7 +31,8 @@ uniform float strahlen = 0.0;
 global uniform vec2 wind;
 /// Where the night watchman stands, how far he has walked, and how bright his lantern is.
 uniform vec3 wer = vec3(0.0);
-uniform float schritte = 0.0;
+uniform float schrittbild = 0.0;
+uniform vec2 traegt = vec2(-.438, 1.133);
 uniform float laterne = 0.0;
 uniform sampler2D mann : filter_linear_mipmap, repeat_disable;
 
@@ -45,16 +46,14 @@ float nah(vec2 bei) {
 }
 /// The watchman as he goes, step for step, eight in a row (werkzeug/waechterbild): from where in metres beside him, and how large.
 const vec4 GESTALT = vec4(-0.70, -0.22, 1.40, 2.80);
-const vec2 TAFEL = vec2(8.0, 3.0);
-/// So many metres and he puts the same foot down again.
-const float DOPPELSCHRITT = 1.14;
+const vec2 TAFEL = vec2(8.0, 6.0);
 /// How much of him covers this point, and what is seen of him there.
 vec4 waechter(vec2 p, float px) {
 	vec2 u = (p - GESTALT.xy) / GESTALT.zw;
 	if (min(u.x, u.y) < 0.0 || max(u.x, u.y) > 1.0) {
 		return vec4(0.0);
 	}
-	float bild = floor(fract(schritte / DOPPELSCHRITT) * TAFEL.x * TAFEL.y);
+	float bild = schrittbild;
 	vec2 zelle = vec2(mod(bild, TAFEL.x), floor(bild / TAFEL.x));
 	float stufe = log2(max(px / GESTALT.w * float(textureSize(mann, 0).y) / TAFEL.y, 1.0));
 	vec4 m = textureLod(mann, (zelle + vec2(u.x, 1.0 - u.y)) / TAFEL, stufe);
@@ -120,8 +119,14 @@ void fragment() {
 		// Clouds go over the moon, their shadows over the roofs.
 		vec2 boden = von.xz + hin.xz * min((von.y - hoch) / max(-hin.y, 0.03), 260.0);
 		float mond = smoothstep(0.38, 0.60, texture(rausch, boden * 0.0052 + vec2(uhr * 0.021, uhr * -0.010)).r);
-		a *= mix(1.0, mix(0.72, 2.0, mond), dunkel);
-		a = mix(a, vec3(dot(a, vec3(0.25, 0.6, 0.15))) * vec3(0.62, 0.86, 1.5), 0.55 * dunkel) * (1.0 - 0.36 * dunkel);
+		a *= mix(1.0, mix(0.86, 1.91, mond), dunkel);
+		a = mix(a, vec3(dot(a, vec3(0.25, 0.6, 0.15))) * vec3(0.55, 0.81, 1.61), 0.55 * dunkel) * (1.0 - 0.26 * dunkel);
+		// Small points of starlight in the high haze above the distant roofs.
+		vec2 feld = bei * vec2(seiten, 1.0) * 23.0;
+		vec2 saat = fract(sin(floor(feld) * mat2(vec2(17.39, 43.1), vec2(94.81, 31.7))) * 8783.1);
+		vec2 spitze = abs(fract(feld) - (0.25 + 0.5 * saat));
+		float stern = exp(-length(spitze) * 69.) + 0.21 * exp(-min(dot(spitze,vec2(180.,22.)),dot(spitze,vec2(22.,180.))));
+		a += vec3(.34,.48,.74) * stern * smoothstep(0.74, 0.96, saat.x) * smoothstep(0.42, 0.04, UV.y) * (0.58 + 0.42 * sin(uhr * (1.0 + saat.y * 2.4) + saat.x * 80.));
 		c = stunde > 0.0 ? mix(a, hell(texture(blau, bei).rgb), stunde) : a;
 	} else if (stunde < 3.0) {
 		// The sun finds the towers first and comes down over the roofs into the lanes.
@@ -143,7 +148,7 @@ void fragment() {
 	if (lampen > 0.0 && lampen_aus < 1.2) {
 		vec3 l = texture(licht, bei).rgb;
 		float wann = k.b;
-		float seit = lampen - wann;
+		float seit = max(lampen - wann, 0.0);
 		// It catches, flares up, and burns quietly.
 		float an = smoothstep(0.0, 0.035, seit) * (1.0 + 0.45 * exp(-seit * 26.0) * sin(seit * 160.0));
 		an *= 1.0 - smoothstep(0.0, 0.10, lampen_aus - fract(wann * 7.31));
@@ -155,7 +160,6 @@ void fragment() {
 		// Metres beside him, as he is seen.
 		vec2 l = (n - v.xy / -v.z * brenn) * -v.z / brenn;
 		// In his left hand, a little before him.
-		vec2 traegt = vec2(-0.30, 1.06);
 		vec3 flamme = wer + achsen * vec3(traegt.x, 0.0, -0.32) + vec3(0.0, traegt.y, 0.0);
 		float f = laterne * (1.0 + 0.10 * sin(uhr * 9.7) * sin(uhr * 4.3 + 1.0));
 		vec3 hier = von + hin * min((von.y - hoch) / max(-hin.y, 0.03), 260.0);

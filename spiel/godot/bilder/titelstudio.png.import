@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d4hpgk4hhn6te"
-path="res://.godot/imported/gasse.png-fa352fd5abc7fc5395cbfabccdbb7d43.ctex"
+uid="uid://di7iv84pckpam"
+path="res://.godot/imported/titelstudio.png-a24b949f6b0d5ddef7c0b6232d7e3310.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://bilder/gasse.png"
-dest_files=["res://.godot/imported/gasse.png-fa352fd5abc7fc5395cbfabccdbb7d43.ctex"]
+source_file="res://bilder/titelstudio.png"
+dest_files=["res://.godot/imported/titelstudio.png-a24b949f6b0d5ddef7c0b6232d7e3310.ctex"]
 
 [params]
 

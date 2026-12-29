@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Boot image (keep height) and carved types for dunkel.rs. Run with Pillow, numpy, scipy.
+One unit here is a point in a window 900 high. The marks share their dimensions with titelstudio.gdshader."""
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy import ndimage as nd
+
+ROOT = Path(__file__).resolve().parents[1] / 'godot'
+OUT = ROOT / 'bilder'
+splash = Image.new("RGB", (2880, 1800), "#0b251f")
+draw = ImageDraw.Draw(splash)
+draw.ellipse((1336, 716, 1543, 923), "white")
+draw.rounded_rectangle((1280, 996, 1599, 1027), radius=16, fill="white")
+splash.save(OUT / 'titelstudio.png', optimize=True)
+
+# End grain, a bevel with a sharp upper lip and five points of darker wood below it.
+K = 5
+N = 100 * K
+atlas = Image.new('RGBA', (3 * N, 3 * N))
+rng = np.random.default_rng(42)
+face = ImageFont.truetype(str(ROOT / 'tafel/schrift/Alegreya.ttf'), 89 * K)
+face.set_variation_by_axes([860])
+for i, letter in enumerate('UNCLUTTER'):
+    mask = Image.new('L', (N, N))
+    ImageDraw.Draw(mask).text((N / 2, N / 2), letter, font=face, anchor='mm', fill=255)
+    left, top, right, bottom = mask.getbbox()
+    mask = mask.crop((left, top, right, bottom))
+    plaque = Image.new('L', (N, N))
+    plaque.paste(mask, ((N - mask.width) // 2, N // 2 + 29 * K - mask.height))
+    front = np.array(plaque) > 127
+    inset = nd.distance_transform_edt(front) / K
+    bevel = nd.gaussian_filter(np.minimum(inset, 1.65), K * .34)
+    dy, dx = np.gradient(bevel * K)
+    y, x = np.indices(front.shape) / K
+    u = y + .14 * x + 2.4 * np.sin(.066 * x + .08 * y + i)
+    rings = np.sin(u * 3.2 + .5 * np.sin(7 * u)) + .66 * np.cos(u * 5 + .32 * x)
+    fibre = rng.normal(0, .035, front.shape) + .042 * rings + .045 * np.cos(u * .5)
+    shadow = np.roll(nd.gaussian_filter(front.astype(float), 3 * K), 9 * K, axis=0)
+    side = np.roll(nd.maximum_filter1d(front, 5 * K, axis=0), 2 * K, axis=0)
+    col = np.zeros((N, N, 4))
+    col[:, :, 3] = shadow * 139
+    col[side] = [121, 67, 33, 255]
+    col[:, :, :3] *= (1 + fibre * 2 + .17 * np.cos(y * 3))[:, :, None]
+    light = 1.10 - y * .002 + fibre + .34 * (dy + .52 * dx)
+    col[front] = [254, 211, 140, 255]
+    col[front, :3] *= light[front, None]
+    atlas.paste(Image.fromarray(np.uint8(np.clip(col, 0, 255))), (i % 3 * N, i // 3 * N))
+atlas.resize((900, 900), Image.Resampling.LANCZOS).save(OUT / 'titelholz.webp', quality=96, method=6)

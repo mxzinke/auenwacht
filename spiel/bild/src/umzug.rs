@@ -11,12 +11,11 @@ use vorhang::Vorhang;
 /// What a picture may spend on the village behind the curtain, in milliseconds. While the opening runs it stays below a sixtieth.
 const HAPPEN: f64 = 26.;
 const HAPPEN_AUFTRITT: f64 = 11.;
-/// In the dark nothing moves that could stutter.
-const HAPPEN_DUNKEL: f64 = 200.;
+/// While the studio pieces tumble, leave the rest of the frame to them.
+const HAPPEN_DUNKEL: f64 = 7.;
 /// So many pictures of the finished town are drawn in the dark, and so many seconds it waits for stragglers.
 const WARM: u32 = 5;
-/// Nothing of the opening is seen before all of it is there. Only if something never comes to rest it begins all the same.
-const NACHZUEGLER: f32 = 40.;
+
 /// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
 const GROSSER_HAPPEN: f64 = 60.;
 /// Two pictures in a row slower than this: nothing moves smoothly here any more, and with small bites the village would take minutes. Then it gets half as much as a picture takes, up to that.
@@ -24,8 +23,8 @@ const ZAEH: (f64, f64) = (200., 250.);
 fn happen(bild: f64, davor: f64, mindestens: f64) -> f64 {
     (bild * 0.5).clamp(mindestens, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN.min(mindestens * 2.4).max(mindestens) })
 }
-/// How much of the way the cart has gone when everything stands, but this machine has yet to learn how to draw it.
-const BAUEN: f32 = 0.55;
+/// The last stretch is the first pictures of the finished village.
+const BAUEN: f32 = 0.94;
 type Fertig = (Welt, Teile, Option<Beiwagen>);
 type Danach = Box<dyn FnOnce(&mut Spiel)>;
 
@@ -73,6 +72,216 @@ impl Drop for Weg {
     }
 }
 
+/// A shader alone does not describe a pipeline. The same ground, for example, has a different vertex
+/// format on the large map. Let the little camera see one example of each format, including things
+/// which are currently hidden, and the same particles as smoke, rain and combat use.
+const PROBE: u32 = 1 << 19;
+
+// Keep the generated shaders alive between villages. The meshes and instances are only needed once.
+thread_local!(static STOFFE: crate::merk::Merk<Vec<Gd<Material>>> = const { crate::merk::Merk::neu(vec![]) });
+fn standardstoffe() -> Vec<(String, Gd<Material>)> {
+    let eintraege: std::collections::BTreeMap<String, std::collections::BTreeMap<String, serde_json::Value>> =
+        serde_json::from_str(include_str!("../../werkzeug/stoffe.json")).expect("werkzeug/stoffe.json");
+    eintraege
+        .into_iter()
+        .map(|(name, werte)| {
+            let mut m = StandardMaterial3D::new_gd();
+            for (k, v) in werte {
+                let wert = if let Some(b) = v.as_bool() { b.to_variant() } else { v.as_i64().expect("Materialschalter").to_variant() };
+                m.set(&k, &wert);
+            }
+            (name, m.upcast())
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct Muster {
+    gesehen: std::collections::BTreeSet<(u64, u64, u8)>,
+    stoffe: std::collections::BTreeSet<String>,
+    boden: std::collections::BTreeMap<u64, Gd<Mesh>>,
+}
+impl Muster {
+    fn stelle(&mut self, b: &mut Gd<Node3D>, netz: &Gd<Mesh>, nr: i32, stoff: Gd<Material>, art: u8) {
+        let shader = stoff.clone().try_cast::<ShaderMaterial>().ok().and_then(|s| s.get_shader());
+        let id = shader.as_ref().map_or_else(|| stoff.get_rid().to_u64(), |s| s.get_rid().to_u64());
+        let format = netz.clone().try_cast::<ArrayMesh>().map_or(0, |m| m.surface_get_format(nr).ord());
+        if !self.gesehen.insert((id, format, art)) {
+            return;
+        }
+        if let Some(s) = shader {
+            let name = s.get_path().to_string();
+            if name.starts_with("res://natur/boden") {
+                self.boden.entry(format).or_insert_with(|| netz.clone());
+            }
+            // Bare winter branches in landschaft::wald have no leaf shader at all. The
+            // renderer uses its default material on the same MultiMesh, for shadows only.
+            if art == 1 && name.ends_with("/pflanze.gdshader") {
+                self.stelle(b, netz, nr, ShaderMaterial::new_gd().upcast(), art | 16);
+            }
+            // People disappear through doors and weapons pass from hand to hand.
+            // Their intermediate frames use the transparent pass as well.
+            if art == 0 && (name.ends_with("/kleid.gdshader") || name.ends_with("/ding.gdshader")) {
+                self.stelle(b, netz, nr, stoff.clone(), 8);
+            }
+            self.stoffe.insert(name);
+        }
+        let mut stueck: Gd<GeometryInstance3D> = if art & 7 == 0 {
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_mesh(netz);
+            k.upcast()
+        } else {
+            let mut m = MultiMesh::new_gd();
+            m.set_transform_format(multi_mesh::TransformFormat::TRANSFORM_3D);
+            m.set_use_colors(art & 2 != 0);
+            m.set_use_custom_data(art & 4 != 0);
+            m.set_mesh(netz);
+            m.set_instance_count(1);
+            m.set_instance_transform(0, Transform3D::IDENTITY);
+            let mut k = MultiMeshInstance3D::new_alloc();
+            k.set_multimesh(&m);
+            k.upcast()
+        };
+        if art & 16 != 0 {
+            stueck.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::SHADOWS_ONLY);
+        }
+        if art & 8 != 0 {
+            stueck.set_transparency(0.5);
+        }
+        stueck.set_layer_mask(0);
+        stueck.set_material_override(&stoff);
+        stueck.set_custom_aabb(Aabb::new(Vector3::splat(-1.), Vector3::splat(2.)));
+        stueck.set_position(Vector3::new(0., 0., -4.));
+        b.add_child(&stueck);
+        atme();
+    }
+    fn sammle(&mut self, b: &mut Gd<Node3D>, k: Gd<Node>) {
+        if let Ok(e) = k.clone().try_cast::<MeshInstance3D>() {
+            if let Some(n) = e.get_mesh() {
+                for i in 0..n.get_surface_count() {
+                    if let Some(m) = e.get_active_material(i) {
+                        self.stelle(b, &n, i, m, 0);
+                    }
+                }
+            }
+        } else if let Ok(e) = k.clone().try_cast::<MultiMeshInstance3D>() {
+            if let Some(v) = e.get_multimesh()
+                && let Some(n) = v.get_mesh()
+            {
+                let art = 1 | (v.is_using_colors() as u8) * 2 | (v.is_using_custom_data() as u8) * 4;
+                for i in 0..n.get_surface_count() {
+                    if let Some(m) = e.get_material_override().or_else(|| n.surface_get_material(i)) {
+                        self.stelle(b, &n, i, m, art);
+                    }
+                }
+            }
+        } else if let Ok(e) = k.clone().try_cast::<GpuParticles3D>() {
+            // Particle instances come with both colour and custom data.
+            if let Some(n) = e.get_draw_pass_mesh(0)
+                && let Some(m) = e.get_material_override().or_else(|| n.surface_get_material(0))
+            {
+                self.stelle(b, &n, 0, m, 7);
+            }
+        }
+        for kind in k.get_children().iter_shared() {
+            self.sammle(b, kind);
+        }
+        atme();
+    }
+    /// What a particular valley lacks: a frozen lake, tents, previews, the harvest festival, the
+    /// outlines of a troop. Read the actual export's directories, like werkzeug/shadertraeger.
+    fn ergaenze(&mut self, b: &mut Gd<Node3D>) {
+        let wuerfel = BoxMesh::new_gd().upcast::<Mesh>();
+        use crate::merk::Merken;
+        let tuch = crate::raubzeug::halstuch().map(|t| t.upcast::<Mesh>()).unwrap_or_else(|| wuerfel.clone());
+        let mut fackel = Node3D::new_alloc();
+        let weg = Weg(fackel.clone().upcast());
+        crate::raubzeug::Fackeln::default().neu(&mut fackel);
+        self.sammle(b, weg.0.clone());
+        for was in ["keule", "axt", "spiess", "bogen", "schild", "koecher", "schippe", "laterne", "plane"] {
+            if let Some(n) = haeuser::geraet(was)
+                && let Some(m) = n.surface_get_material(0)
+            {
+                self.stelle(b, &n, 0, m, 0);
+            }
+        }
+        let stoffe = standardstoffe();
+        for (name, stoff) in &stoffe {
+            let art = if name.starts_with("stoss_") || name == "flammen" { 7 } else { 0 };
+            let netz = if matches!(name.as_str(), "eis" | "tuch" | "zeichen" | "blitz") { &tuch } else { &wuerfel };
+            self.stelle(b, netz, 0, stoff.clone(), art);
+            if name == "tuch" {
+                self.stelle(b, netz, 0, stoff.clone(), 8);
+            }
+        }
+        STOFFE.set(stoffe.into_iter().map(|(_, m)| m).collect());
+        for o in ["natur", "shader"] {
+            for n in ResourceLoader::singleton().list_directory(&format!("res://{o}")).as_slice() {
+                let pfad = format!("res://{o}/{n}");
+                if !pfad.ends_with(".gdshader") {
+                    continue;
+                }
+                let grund = pfad.starts_with("res://natur/boden");
+                if self.stoffe.contains(&pfad) && !grund {
+                    continue;
+                }
+                let Some(shader) = formen::lade::<Shader>(&pfad) else {
+                    continue;
+                };
+                if shader.get_mode() != shader::Mode::SPATIAL {
+                    continue;
+                }
+                let mut m = ShaderMaterial::new_gd();
+                m.set_shader(&shader);
+                if grund && !self.boden.is_empty() {
+                    for n in self.boden.clone().values() {
+                        self.stelle(b, n, 0, m.clone().upcast(), 0);
+                    }
+                } else {
+                    self.stelle(b, &wuerfel, 0, m.upcast(), 0);
+                }
+                atme();
+            }
+        }
+    }
+}
+
+/// With a limited worker pool the number of threads is not the number of CPUs. Queue a low-priority
+/// fence after all work submitted to date and check it on subsequent frames, without burning cores.
+#[derive(Default)]
+struct Abschluss {
+    offen: Option<(i64, Gd<StreamPeerBuffer>)>,
+    alle: formen::Mischer,
+}
+impl Abschluss {
+    fn fertig(&mut self) -> bool {
+        let n = ProjectSettings::singleton().get_setting_with_override("threading/worker_pool/max_threads").to::<i32>();
+        if n < 0 {
+            return self.alle.fertig();
+        }
+        let mut pool = WorkerThreadPool::singleton();
+        if let Some((id, _)) = &self.offen {
+            if !pool.is_task_completed(*id) {
+                return false;
+            }
+            pool.wait_for_task_completion(*id);
+            self.offen = None;
+            return true;
+        }
+        let m = StreamPeerBuffer::new_gd();
+        let id = pool.add_task(&m.callable("put_u8").bind(&[1.to_variant()]));
+        self.offen = Some((id, m));
+        false
+    }
+}
+impl Drop for Abschluss {
+    fn drop(&mut self) {
+        if let Some((id, _)) = &self.offen {
+            WorkerThreadPool::singleton().wait_for_task_completion(*id);
+        }
+    }
+}
+
 /// Godot works out ahead of time how to draw something new, but only once a picture of its world has been asked for, and only for what a picture has needed before:
 /// contact shade, shadows, smoothed edges. All that would come at once in the first picture of the village, for many seconds on a new machine.
 /// So a tiny picture runs along while it is being built. Its eye sees none of the things, and each of them is worked out beside the game as soon as it stands.
@@ -80,7 +289,7 @@ impl Drop for Weg {
 pub struct Beiwagen {
     fenster: Gd<SubViewport>,
     auge: Gd<Camera3D>,
-    mischer: formen::Mischer,
+    mischer: Abschluss,
     bilder: u32,
     fahrten: u8,
 }
@@ -121,6 +330,63 @@ impl Beiwagen {
         self.ruhe();
         self.einmal();
         bild_malen();
+    }
+    /// The canvas waits for its turn in the same queue as the village. Draw the cart and paper
+    /// on their own first, or one little rectangle can block an entire frame behind 250 surfaces.
+    fn papier(&mut self) {
+        let mut proben = vec![];
+        for hdr in [false, true] {
+            let mut f = SubViewport::new_alloc();
+            f.set_size(Vector2i::splat(8));
+            f.set_disable_3d(true);
+            f.set_use_hdr_2d(hdr);
+            f.set_update_mode(sub_viewport::UpdateMode::ONCE);
+            for name in if hdr { &["vorhang"][..] } else { &["vorhang", "karre"][..] } {
+                let mut t = ColorRect::new_alloc();
+                t.set_size(Vector2::splat(4.));
+                t.set_material(&auftritt::stoff(name));
+                f.add_child(&t);
+            }
+            self.fenster.add_child(&f);
+            proben.push(Weg(f.upcast()));
+        }
+        self.einmal();
+        bild_malen();
+        drop(proben);
+    }
+    /// The main eye is still off. Keep all samples on their own layer and let them go with this viewport.
+    fn proben(&mut self, b: &Gd<Node3D>, alles: bool) {
+        let mut stuecke = Node3D::new_alloc();
+        let _wache = Weg(stuecke.clone().upcast());
+        let mut muster = Muster::default();
+        for kind in b.get_children().iter_shared().filter(|n| !n.is_class("SubViewport")) {
+            muster.sammle(&mut stuecke, kind);
+        }
+        weit(0.94);
+        // Even a warm driver has to see the combinations of this process once.
+        if alles || crate::merk::Merken::with_borrow(&STOFFE, Vec::is_empty) {
+            muster.ergaenze(&mut stuecke);
+        }
+        // The first pass queues the surface pipelines without drawing any of them. Drawing
+        // immediately would force the renderer to wait for every single one in the same frame.
+        self.fahre();
+        self.auge.set_cull_mask(PROBE);
+        let einzel = stuecke.get_children().iter_shared().filter_map(|n| n.try_cast::<GeometryInstance3D>().ok()).collect::<Vec<_>>();
+        let gruppen = einzel.chunks(if alles { 8 } else { einzel.len().max(1) });
+        let zahl = gruppen.len();
+        for (i, teil) in gruppen.enumerate() {
+            for mut k in teil.iter().cloned() {
+                stuecke.remove_child(&k);
+                self.fenster.add_child(&k);
+                k.set_layer_mask(PROBE);
+            }
+            weit(0.95 + 0.04 * i as f32 / zahl as f32);
+            self.fahre();
+            for mut k in teil.iter().cloned() {
+                k.set_layer_mask(0);
+            }
+        }
+        self.ruhe();
     }
     /// The same when the village lives already, but behind the curtain: a picture or two for everybody to come out, then one more trip. True once all of it can be drawn.
     fn nachzug(&mut self) -> bool {
@@ -184,10 +450,10 @@ impl Spiel {
             let kurz = std::env::args().any(|a| a == "--auftritt-kurz");
             let mut a = auftritt::Auftritt::neu(kurz, war_da as usize);
             self.base_mut().add_child(&a.schicht());
-            if Os::singleton().has_feature("movie") {
+            if Os::singleton().has_feature("movie") && !std::env::args().any(|a| a == "--studio") {
                 a.los();
             } else {
-                let d = dunkel::Dunkel::neu(self.kalt);
+                let d = dunkel::Dunkel::neu(self.kalt, war_da as usize);
                 self.base_mut().add_child(&d.schicht());
                 self.dunkel = Some(d);
                 self.vorhang.iter_mut().for_each(|v| v.schau(false));
@@ -202,40 +468,45 @@ impl Spiel {
             self.dunkel = d.vergeht(dt).then_some(d);
             return;
         }
-        let farben = if self.kalt { 1. - (1. - BAUEN) * (-self.farbzeit / 25.).exp() } else { 0.95 };
+        let Some(v) = &mut self.vorhang else { return };
+        let bereit = d.stadt() && v.bereit();
         let anteil = match &self.umzug {
-            Some(u) => u.arbeit.anteil() * if self.kalt { BAUEN } else { 0.9 },
-            None if self.beiwagen.is_some() => farben,
-            None => 1.,
+            // The first pass through the shaders can outlast the building of the entire town.
+            // Count actual compilations alongside the milestones. Their number varies by driver.
+            Some(u) if self.kalt => 0.56 * u.arbeit.anteil() + 0.26 * (formen::ausgerechnet() as f32 / 480.).min(1.),
+            Some(u) => u.arbeit.anteil() * 0.82,
+            None if self.beiwagen.is_some() => 0.85,
+            None => 0.90 + d.bilder.min(WARM + 7) as f32 * 0.007,
         };
-        d.weiter(g, anteil, dt);
-        if self.umzug.is_none() && self.beiwagen.is_none() {
-            d.gewartet += dt;
-            if let Some(v) = &mut self.vorhang {
-                lade("Titelbild", || v.male());
-            }
-            // What only a village needs later is fetched here as well, not while somebody watches the morning.
+        d.weiter(g, anteil, dt, bereit, v);
+        if bereit && self.umzug.is_none() && self.beiwagen.is_none() {
             let offen = formen::farbe_nachholen();
-            if d.ruhig(formen::ausgerechnet()) && !offen && self.laderuhe() || d.gewartet > NACHZUEGLER {
+            if d.ruhig(formen::ausgerechnet()) && !offen && self.laderuhe() {
                 d.bilder += 1;
-            }
-            if d.bilder == WARM {
-                self.vorhang.iter_mut().for_each(|v| v.schau(true));
-                // The rehearsal needs no town: until the morning has come the painting covers it anyway.
-                if let Some(mut v) = self.base().get_viewport() {
-                    v.set_disable_3d(true);
+                if d.bilder == WARM {
+                    if let Some(mut v) = self.base().get_viewport() {
+                        v.set_disable_3d(true);
+                    }
                 }
-            }
-            if d.bilder > WARM
-                && let Some(a) = &mut self.auftritt
-                && a.probe(g, (d.bilder - WARM - 1) as usize)
-            {
-                profil::lademarke("AUFTRITT");
-                a.los();
-                if d.eilig {
-                    a.ueberspringe();
+                if d.bilder > WARM
+                    && let Some(a) = &mut self.auftritt
+                    && a.probe(g, (d.bilder - WARM - 1) as usize)
+                    && !d.intro()
+                {
+                    if let Some(v) = &mut self.vorhang {
+                        d.weiter(g, 1., 0., true, v);
+                        v.morgen();
+                    }
+                    if std::mem::take(&mut self.kalt) {
+                        formen::farben_gemischt();
+                    }
+                    profil::lademarke("AUFTRITT");
+                    a.los();
+                    if d.eilig {
+                        a.ueberspringe();
+                    }
+                    d.hebe();
                 }
-                d.hebe();
             }
         }
         self.dunkel = Some(d);
@@ -265,11 +536,7 @@ impl Spiel {
     }
     pub(crate) fn vorhang_zu(&mut self, buch: bool) {
         if self.vorhang.as_ref().is_none_or(|v| v.titel || !v.zu()) {
-            let mut v = Vorhang::karte(buch);
-            if self.kalt {
-                v.erstes_mal();
-            }
-            self.haenge(v);
+            self.haenge(Vorhang::karte(buch));
         }
     }
     /// Whether the player sees nothing of the village yet, and it nothing of him.
@@ -279,6 +546,11 @@ impl Spiel {
     fn baustelle(&mut self, welt: Welt, kommt: Option<std::thread::JoinHandle<Result<Welt, String>>>, sanft: bool) -> Umzug {
         // Half a village goes the same way as a whole one.
         (self.umzug, self.beiwagen) = (None, None);
+        // Even setting the same shadow quality again clears every specialized pipeline in Forward+.
+        // Changes in the options already call malweise themselves.
+        if self.teile.is_none() {
+            self.malweise();
+        }
         let alt = self.fundbuero.abschied(&mut self.teile);
         self.bildzahl = 0;
         #[cfg(werkzeug)]
@@ -290,7 +562,6 @@ impl Spiel {
         }
         let mut b: Gd<Node3D> = Node3D::new_alloc();
         self.base_mut().add_child(&b);
-        self.malweise();
         if sanft && let Some(mut v) = self.base().get_viewport() {
             v.set_disable_3d(true);
         }
@@ -343,10 +614,15 @@ impl Spiel {
                         return lade("Farben bestellen", || formen::farben_bestellen(schaustadt));
                     }
                     // Every new thing waits for its own shader, and that one for all that stand before it: so first the sky, then all shaders, and only then the village.
+                    weit(0.08);
                     w.fahre();
-                    lade("Farben bestellen", || formen::farben_bestellen(schaustadt));
+                    weit(0.15);
+                    lade("Farben bestellen", || formen::farben_bestellen(false));
+                    weit(0.24);
                     warte(formen::figuren_gelesen);
                     w.ruhe();
+                    w.papier();
+                    weit(0.29);
                 })
             });
             weit(0.34);
@@ -397,20 +673,26 @@ impl Spiel {
                 let abend = abend(&welt);
                 haeuser.bringe(z);
                 lade("Erste Häuser", || haeuser.zeige(&welt, abend, 0., 0.001));
-                weit(0.80);
+                weit(0.73);
                 let feld = blickfeld::Blickfeld::neu(&kamera.knoten, natur.sonne(), 0, 0.001);
                 lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, will("blut"), &feld));
-                weit(0.88);
+                weit(0.78);
                 atme();
                 lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
-                weit(0.92);
+                weit(0.81);
                 atme();
                 lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, natur.obst(), abend, 0., 0.001));
-                weit(0.97);
+                weit(0.86);
                 atme();
                 lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, &Default::default(), 0., 0.001));
                 atme();
                 lade("Speicher holen", formen::speicher_holen);
+                weit(0.89);
+                if let Some(w) = &mut beiwagen
+                    && (kalt || !schaustadt)
+                {
+                    lade("Malweisen", || w.proben(&b, schaustadt));
+                }
                 weit(1.);
                 atme();
             }
@@ -458,11 +740,31 @@ impl Spiel {
         self.sicherung = self.welt.tag();
         self.vorbei = false;
         (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
-        self.malweise();
     }
 
     /// Once a picture. True: this one belongs to the move, the village has no part in it.
     pub(crate) fn unterwegs(&mut self, dt: f32) -> bool {
+        if profil::misst_laden() {
+            use performance::Monitor as M;
+            let p = Performance::singleton();
+            let werte = [
+                M::PIPELINE_COMPILATIONS_CANVAS,
+                M::PIPELINE_COMPILATIONS_MESH,
+                M::PIPELINE_COMPILATIONS_SURFACE,
+                M::PIPELINE_COMPILATIONS_DRAW,
+                M::PIPELINE_COMPILATIONS_SPECIALIZATION,
+            ]
+            .map(|m| p.get_monitor(m) as u64);
+            godot_print!("PIPE {} {:?} {} {}", Engine::singleton().get_process_frames(), werte, Time::singleton().get_ticks_usec(), self.hinter_vorhang());
+            #[cfg(werkzeug)]
+            if std::env::var_os("AUENWACHT_MALWEISEN").is_some() && self.vorhang.is_none() {
+                thread_local!(static LETZTE: std::cell::Cell<u64>=const {std::cell::Cell::new(0)});
+                let summe = werte.iter().sum();
+                if LETZTE.replace(summe) != summe {
+                    formen::farben_uebrig(&self.base().clone().upcast());
+                }
+            }
+        }
         if self.umzug.is_none() {
             // Whoever waits for a village on its way out of a file sees the curtain already.
             if self.vorgelesen.is_none() && self.gleich.is_none() {
@@ -472,8 +774,11 @@ impl Spiel {
             }
             return false;
         }
+        if self.dunkel.as_ref().is_some_and(|d| d.purzelt()) {
+            return true;
+        }
         self.uhr += dt;
-        let mindestens = if self.dunkel.is_some() {
+        let mindestens = if self.dunkel.as_ref().is_some_and(|d| d.intro()) {
             HAPPEN_DUNKEL
         } else if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) {
             HAPPEN_AUFTRITT
@@ -483,7 +788,8 @@ impl Spiel {
         let fertig = heil::teil("Umzug", || {
             self.umzug.as_mut().and_then(|u| {
                 let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
-                let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild), mindestens));
+                let rahmen = happen(bild, std::mem::replace(&mut u.davor, bild), mindestens);
+                let fertig = u.arbeit.weiter(if mindestens == HAPPEN_DUNKEL { mindestens } else { rahmen });
                 u.zuletzt = std::time::Instant::now();
                 fertig
             })
@@ -498,7 +804,7 @@ impl Spiel {
             return true;
         };
         if let (Some(v), Some(u)) = (&mut self.vorhang, &self.umzug) {
-            v.weiter(u.arbeit.anteil() * if self.kalt { BAUEN } else { 1. }, dt);
+            v.weiter(u.arbeit.anteil() * BAUEN, dt);
         }
         if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
@@ -588,16 +894,16 @@ impl Spiel {
                 self.dreidimensional();
                 profil::lademarke("FARBEN DA");
                 formen::farben_uebrig(&self.base().clone().upcast());
-                if std::mem::take(&mut self.kalt) {
-                    formen::farben_gemischt();
+
+                if profil::misst_laden() {
+                    godot_print!("NACHZUG {:.3} s", self.farbzeit);
                 }
                 self.farbzeit = 0.;
             } else {
                 self.farbzeit += dt;
             }
             if let Some(v) = &mut self.vorhang {
-                // Nobody knows how much there is still to do. The cart goes on, ever more slowly, but it does not arrive too early.
-                v.weiter(if self.kalt { 1. - (1. - BAUEN) * (-self.farbzeit / 25.).exp() } else { 1. }, dt);
+                v.weiter(if self.beiwagen.is_some() { BAUEN } else { 1. }, dt);
             }
             return;
         }
@@ -749,8 +1055,5 @@ mod tests {
         assert_eq!(happen(600., 16., HAPPEN), GROSSER_HAPPEN);
         assert_eq!(happen(400., 600., HAPPEN), 200.);
         assert_eq!(happen(3000., 3000., HAPPEN), ZAEH.1);
-        // In the dark a bite is larger than any other, only a crawling machine gets more.
-        assert_eq!(happen(16., 16., HAPPEN_DUNKEL), HAPPEN_DUNKEL);
-        assert_eq!(happen(900., 900., HAPPEN_DUNKEL), ZAEH.1);
     }
 }

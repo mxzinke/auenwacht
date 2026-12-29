@@ -1,0 +1,22 @@
+{
+    "einfach": {},
+    "flammen": {"transparency": 1, "blend_mode": 1, "shading_mode": 0, "billboard_mode": 3, "vertex_color_use_as_albedo": true},
+    "stoss_weich": {"transparency": 1, "billboard_mode": 3, "cull_mode": 2, "vertex_color_use_as_albedo": true, "vertex_color_is_srgb": true},
+    "stoss_hart": {"transparency": 2, "billboard_mode": 3, "cull_mode": 2, "vertex_color_use_as_albedo": true, "vertex_color_is_srgb": true},
+    "stoss_glut": {"transparency": 2, "billboard_mode": 3, "cull_mode": 2, "vertex_color_use_as_albedo": true, "shading_mode": 0},
+    "stoss_nass": {"transparency": 1, "cull_mode": 2, "vertex_color_use_as_albedo": true},
+    "stoss_funke": {"transparency": 1, "cull_mode": 2, "vertex_color_use_as_albedo": true, "shading_mode": 0},
+    "zeichen": {"transparency": 1, "shading_mode": 0, "vertex_color_use_as_albedo": true, "disable_fog": true, "cull_mode": 2},
+    "blitz": {"transparency": 1, "shading_mode": 0, "vertex_color_use_as_albedo": true, "disable_fog": true, "cull_mode": 2, "blend_mode": 1},
+    "tuch": {"vertex_color_use_as_albedo": true, "vertex_color_is_srgb": true, "cull_mode": 2},
+    "eis": {"vertex_color_use_as_albedo": true},
+    "glut": {"emission_enabled": true},
+    "blase": {"transparency": 1, "rim_enabled": true},
+    "scheibe": {"transparency": 1},
+    "mond": {"transparency": 1, "shading_mode": 0},
+    "wimpel": {"cull_mode": 2},
+    "tuer": {"shading_mode": 0},
+    "tracht": {"cull_mode": 2, "vertex_color_use_as_albedo": true, "normal_enabled": true},
+    "ding": {"cull_mode": 2, "vertex_color_use_as_albedo": true},
+    "esse": {"vertex_color_use_as_albedo": true, "emission_enabled": true}
+}

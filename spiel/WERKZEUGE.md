@@ -65,7 +65,7 @@ Der erste Aufruf sucht Auffälligkeiten im Tagesablauf. Der zweite vergleicht Ba
 
 ## Startbild und Pakete
 
-[titelbild](werkzeug/titelbild) nimmt die Titelstadt bei unterschiedlichem Licht auf. [anfangsbild](werkzeug/anfangsbild) zeichnet die Gasse beim Start. [auftrittfilm](werkzeug/auftrittfilm) nimmt mit `werkzeug/auftrittfilm AUS.mp4 kurz` den kurzen Auftritt auf. Die Python-Skripte [schild](werkzeug/schild.py), [vogtfenster](werkzeug/vogtfenster.py), [buchsiegel](werkzeug/buchsiegel.py), [bildnisse](werkzeug/bildnisse.py), [wappen](werkzeug/wappen.py) und [waechterbild](werkzeug/waechterbild.py) beschreiben ihre Eingaben im Dateikopf.
+[titelbild](werkzeug/titelbild) nimmt die Titelstadt bei unterschiedlichem Licht auf. [studio](werkzeug/studio) zeichnet das Startzeichen und schnitzt die Buchstaben. Mit `klangwerk/auftritt.py studio` entsteht der Klang dazu. [auftrittfilm](werkzeug/auftrittfilm) nimmt mit `werkzeug/auftrittfilm AUS.mp4 kurz` den kurzen Auftritt auf. Mit `werkzeug/auftrittfilm AUS.mp4 lang 31 --studio` beginnt der Film beim Studiozeichen. Ein zusätzliches `--ladebogen` hält für eine Bildprobe die Fenster bei 0, 25, 60 und 100 Prozent je eine Sekunde lang fest. Die Python-Skripte [schild](werkzeug/schild.py), [vogtfenster](werkzeug/vogtfenster.py), [buchsiegel](werkzeug/buchsiegel.py), [bildnisse](werkzeug/bildnisse.py), [wappen](werkzeug/wappen.py) und [waechterbild](werkzeug/waechterbild.py) beschreiben ihre Eingaben im Dateikopf.
 
 [freigabe](werkzeug/freigabe) baut die Bibliothek für die Ladezeitmessung. [ladezeit](werkzeug/ladezeit) vergleicht Starts mit leerem und vollem Shadercache. Wähle `neu`, `klein`, `gross` oder `titel`.
 

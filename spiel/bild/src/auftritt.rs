@@ -40,8 +40,22 @@ pub fn musiziert() -> bool {
 
 /// The round of the night watchman: up the lane between the houses to the green, past the garden fence.
 const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [8.9, 0.5, 13.0], [6.3, 0.22, 9.5], [3.6, -0.12, 5.4], [0.2, -0.45, 0.2]];
-/// Metres a second.
-const GANG: f32 = 1.35;
+/// One second per complete stride. The length and the position of the flame come from the
+/// very same 48 poses as the sprite sheet (werkzeug/waechterbild.py).
+#[derive(serde::Deserialize)]
+struct Wachgang {
+    doppelschritt: f32,
+    flamme: Vec<[f32; 2]>,
+}
+impl Wachgang {
+    fn schritt(&self, sekunden: f32) -> (Vector3, usize, Vector2) {
+        let n = self.flamme.len();
+        let bild = (sekunden * n as f32).round() as usize;
+        let ort = runde(bild as f32 * self.doppelschritt / n as f32);
+        (ort, bild % n, Vector2::from_array(self.flamme[bild % n]))
+    }
+}
+const FAHRT: Vector3 = Vector3::new(0.8, -0.5, -5.5);
 /// Where he is after so many metres.
 fn runde(weit: f32) -> Vector3 {
     let mut rest = weit;
@@ -87,6 +101,12 @@ pub struct Morgen {
     rauch: Gd<ShaderMaterial>,
     voegel: Gd<ShaderMaterial>,
     schwarm: Gd<MultiMeshInstance2D>,
+    auge: Vector3,
+    sicht: Basis,
+    brenn: f32,
+    gang: Wachgang,
+    nacht: Option<f32>,
+    davor: f32,
 }
 const PUFFE: usize = 34;
 const TAUBEN: i32 = 30;
@@ -169,6 +189,10 @@ fn taube() -> (Vec<[f32; 2]>, Vec<[f32; 2]>) {
 impl Morgen {
     pub fn neu(flaeche: &mut Gd<Control>) -> Option<(Self, Gd<ShaderMaterial>)> {
         let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
+        let gang: Wachgang = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/titel_waechter.json").to_string()).ok()?;
+        if gang.flamme.len() != 48 {
+            return None;
+        }
         let mut boden = stoff("titelbild");
         // The night is all that is seen at first, the others come from another core.
         for (feld, name) in [
@@ -212,14 +236,42 @@ impl Morgen {
         let tauben: Vec<[f32; 4]> = (0..TAUBEN).map(|_| [los(), los(), los(), los()]).collect();
         let schwarm = viele(&netz(&ecken, &uv), &voegel, &tauben);
         flaeche.add_child(&schwarm);
-        Some((Self { stoff: boden.clone(), rauch, voegel, schwarm }, boden))
+        Some((
+            Self {
+                stoff: boden.clone(),
+                rauch,
+                voegel,
+                schwarm,
+                auge: Vector3::from_array(b.auge),
+                sicht: achsen.transposed(),
+                brenn: 1. / (b.fov * 0.5).to_radians().tan(),
+                gang,
+                nacht: None,
+                davor: 0.,
+            },
+            boden,
+        ))
+    }
+    /// Keep a single clock for mist, footsteps and the fires through the handover.
+    pub fn nacht(&mut self, seit: f32, anteil: f32) -> Vector2 {
+        self.nacht = Some(anteil);
+        self.davor = seit;
+        // The centre of the flame, relative to the centre of the window (titelbild.gdshader).
+        let v = self.sicht * (runde(0.) - self.auge) - FAHRT;
+        let [x, y] = self.gang.flamme[0];
+        Vector2::new(v.x + x, -v.y - y) * (450. * self.brenn / -v.z)
+    }
+    pub fn morgen(&mut self) {
+        self.nacht = None;
     }
     /// As it looks at this moment of the opening.
     pub fn stelle(&mut self, g: Vector2) {
-        let (t, uhr, feuer) = STAND.get();
+        let (t, uhr, feuer) = if self.nacht.is_some() { (0., 0., 0.) } else { STAND.get() };
+        let uhr = uhr + self.davor;
+        let feuer = if self.davor > 0. { -8. } else { feuer };
         // From close over the roofs back to where the eye stays.
         let weg = 1. - lauf(t, &[(0., 0.), (3., 0.13), (12.8, 1.)]);
-        let fahrt = Vector3::new(0.8, -0.5, -5.5) * weg;
+        let fahrt = FAHRT * weg;
         let stunde = lauf(t, &[(3.2, 0.), (6.6, 1.)]) + lauf(t, &[(6.65, 0.), (6.7, 1.)]) + lauf(t, &[(9.4, 0.), (13.8, 1.)]);
         let s = &mut self.stoff;
         let mut setze = |n: &str, v: Variant| s.set_shader_parameter(n, &v);
@@ -228,15 +280,18 @@ impl Morgen {
         setze("fahrt", fahrt.to_variant());
         setze("stunde", stunde.to_variant());
         setze("sonne", lauf(t, &[(6.7, 23.), (8., 12.5), (10.9, -9.)]).to_variant());
-        setze("lampen", (lauf(t, &[(1., 0.), (1.15, 0.04), (1.8, 0.07)]) + lauf(t, &[(1.8, 0.), (4.9, 1.05)])).to_variant());
+        setze("lampen", (1.05 * self.nacht.unwrap_or(1.)).to_variant());
         setze("lampen_aus", lauf(t, &[(7.2, 0.), (10.6, 1.25)]).to_variant());
         setze("dunkel", lauf(t, &[(0., 1.), (3., 0.82), (5.6, 0.)]).to_variant());
         setze("nebel", lauf(t, &[(0., 0.30), (3., 0.42), (6., 0.95), (8.2, 0.66), (TAG_DA - 0.2, 0.)]).to_variant());
         let nebel = farblauf(t, &[(2.4, [0.012, 0.022, 0.048]), (6.2, [0.13, 0.17, 0.26]), (8.6, [0.60, 0.38, 0.20]), (12., [0.66, 0.52, 0.34])]);
         setze("nebelfarbe", nebel.to_variant());
-        let weg = t * GANG;
-        setze("wer", runde(weg).to_variant());
-        setze("schritte", weg.to_variant());
+        // The feet and the position in the lane must advance on exactly the same tick.
+        // On a slow machine pause after three full strides, with both feet on the ground.
+        let (ort, bild, flamme) = self.gang.schritt(self.davor.min(3.) + t);
+        setze("wer", ort.to_variant());
+        setze("schrittbild", (bild as f32).to_variant());
+        setze("traegt", flamme.to_variant());
         setze("laterne", lauf(t, &[(5.6, 1.), (7.4, 0.)]).to_variant());
         setze("strahlen", lauf(t, &[(6.9, 0.), (8.8, 1.), (TAG_DA - 0.2, 0.)]).to_variant());
         let rauch = farblauf(t, &[(2.4, [0.15, 0.17, 0.23]), (6.4, [0.42, 0.46, 0.56]), (8.8, [1.0, 0.80, 0.58]), (13., [0.93, 0.87, 0.78])]);
@@ -751,4 +806,18 @@ impl Drop for Auftritt {
             self.schicht.queue_free();
         }
     }
+}
+
+#[test]
+fn der_waechter_geht_ueber_alle_achtundvierzig_bilder() {
+    let gang: Wachgang = serde_json::from_str(include_str!("../../godot/bilder/titel_waechter.json")).expect("die gemessenen Schritte");
+    assert_eq!(gang.flamme.len(), 48);
+    let (anfang, _, licht) = gang.schritt(0.);
+    for i in 1..=48 {
+        let (ort, nr, _) = gang.schritt(i as f32 / 48.);
+        assert_eq!(nr, i % 48);
+        assert!((anfang.distance_to(ort) - gang.doppelschritt * i as f32 / 48.).abs() < 0.00001);
+    }
+    assert_eq!(licht, gang.schritt(1.).2);
+    assert!(licht.distance_to(gang.schritt(0.5).2) > 0.02);
 }
