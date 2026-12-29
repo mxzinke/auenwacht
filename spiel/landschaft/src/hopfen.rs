@@ -96,7 +96,7 @@ fn saeule(p: &mut Pflanze, nah: bool, stueck: usize) {
         for i in 0..5 {
             let t = (i as f32 + 0.5) / 5.;
             if stueck == 1 || (stueck == 0) == (i > 1) {
-                karte(p, 0, i % 2, y * (STUECK * t) + rund(i as f32 * 2.4) * 0.05, y, 0.62, mal(GRUEN, 0.66));
+                karte(p, 0, i % 2, y * (STUECK * t) + rund(i as f32 * 2.4) * 0.05, y, 0.62, mal(GRUEN, 0.82));
             }
         }
     }
@@ -114,8 +114,9 @@ fn saeule(p: &mut Pflanze, nah: bool, stueck: usize) {
         let weit = (unten + (oben - unten) * t) * p.z.zwischen(0.75, 1.3) * if nah { 1. } else { 0.7 };
         let gross = if nah { p.z.zwischen(0.42, 0.58) } else { 0.76 } * [0.82, 1., 1.12][stueck];
         let feld = [0, 1, 7][i % 3];
-        let hell = p.z.zwischen(0.72, 1.22) * if nah { 1. } else { 0.86 };
-        karte(p, 0, feld, y * (0.03 + STUECK * t * 0.98) + d * weit, y * 0.55 + d, gross, mal(GRUEN, hell));
+        // Down there little light arrives; without this the side away from the sun turns black.
+        let hell = p.z.zwischen(0.8, 1.22) * [1.3, 1.1, 1.][stueck] * if nah { 1. } else { 0.86 };
+        karte(p, 0, feld, y * (0.03 + STUECK * t * 0.98) + d * weit, y * 1.1 + d, gross, mal(GRUEN, hell));
     }
     // Shoots that found nothing to climb.
     let haengt = if nah { [1, 6, 11][stueck] } else { [0, 1, 3][stueck] };
