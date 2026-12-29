@@ -702,6 +702,13 @@ impl Spiel {
                 }
             }
             // The same picture in a window of another shape, or in larger letters.
+            // `fenster voll` is the full screen, and tells whether the mouse is held in it.
+            "fenster" if z.get(1).is_some_and(|w| *w == "voll") => {
+                self.stelle_fenster(0);
+                self.halte_maus();
+                let vorn = self.base().get_window().is_some_and(|f| f.has_focus());
+                godot_print!("SPUR Fenster {}, vorn {vorn}, Maus {:?} bei {}", self.fenster(), Input::singleton().get_mouse_mode(), self.maus);
+            }
             "fenster" => {
                 if let Some(mut f) = self.base().get_window() {
                     f.set_size(Vector2i::new(zahl(1) as i32, zahl(2) as i32));

@@ -1,6 +1,7 @@
 //! What the player has set, on the disk and on the running picture.
 use crate::merkblatt::Merkblatt;
 use crate::*;
+use godot::classes::input::MouseMode;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -142,6 +143,8 @@ impl Spiel {
         // A Mac tells at once, from inside the call, that the mouse has left the window. Meanwhile this game has to be free to hear it.
         let _frei = self.base_mut();
         // In a plain full screen a Mac pushes its own bar over ours as soon as the mouse touches the upper edge, and there the map is moved.
+        // A held mouse holds the window as well, so it is let go before the window changes.
+        Input::singleton().set_mouse_mode(MouseMode::VISIBLE);
         let ganz = if cfg!(target_os = "macos") { Mode::EXCLUSIVE_FULLSCREEN } else { Mode::FULLSCREEN };
         f.set_mode([ganz, Mode::MAXIMIZED][i.min(1)]);
         if i < 2 {
@@ -167,10 +170,12 @@ impl Spiel {
             self.stelle_fenster(0);
         }
     }
-    /// In the full screen the upper edge moves the map. A Mac has a strip of its own above the window there, beside the camera, and
-    /// a bar that would come down: that one is sent away, and who pushes into the strip still pushes the map.
-    pub(crate) fn oberer_rand(&mut self) {
+    /// In the full screen the edges move the map, so the mouse stays inside the picture, but only as long as no other
+    /// program is in front. A Mac has a strip of its own above the window, beside the camera, and a bar that would come down: that one is
+    /// sent away, and who pushes into the strip still pushes the map.
+    pub(crate) fn halte_maus(&mut self) {
         let vorn = self.base().get_window().filter(|f| self.fenster() == 0 && f.has_focus());
+        self.maus_fest(vorn.is_some());
         #[cfg(target_os = "macos")]
         if vorn.is_some() && self.bildzahl.is_multiple_of(20) && crate::mac::leiste_fort() {
             godot_print!("Menüleiste ausgeblendet");
@@ -178,14 +183,21 @@ impl Spiel {
         if !self.maus_fort {
             return;
         }
-        let oben = vorn.and_then(|f| {
+        let am_rand = vorn.and_then(|f| {
             let ds = DisplayServer::singleton();
-            let (m, f0, g) = (ds.mouse_get_position(), f.get_position(), f.get_size());
             let schirm = ds.screen_get_position_ex().screen(f.get_current_screen()).done();
-            let x = (m.x - f0.x) as f32 / g.x.max(1) as f32;
-            (m.y <= f0.y + 4 && m.y >= schirm.y - 2 && (0. ..1.).contains(&x)).then(|| Vector2::new(x * f.get_visible_rect().size.x, 0.))
+            am_rand(ds.mouse_get_position() - f.get_position(), f.get_size(), f.get_position().y - schirm.y).map(|teil| teil * (f.get_visible_rect().size - Vector2::ONE))
         });
-        self.maus = oben.unwrap_or(Vector2::new(-1., -1.));
+        self.maus = am_rand.unwrap_or(Vector2::new(-1., -1.));
+    }
+    /// Held inside the window, or free.
+    fn maus_fest(&mut self, fest: bool) {
+        let mut eingabe = Input::singleton();
+        let will = if fest { MouseMode::CONFINED } else { MouseMode::VISIBLE };
+        if eingabe.get_mouse_mode() != will {
+            let _frei = self.base_mut();
+            eingabe.set_mouse_mode(will);
+        }
     }
     pub(crate) fn fenster(&self) -> usize {
         let Some(f) = self.base().get_window() else { return 0 };
@@ -198,6 +210,21 @@ impl Spiel {
             }
         }
     }
+}
+/// Where on the edge of the picture a mouse stands that is just outside of it, both ways from 0 to 1. `streifen` is the height of the strip above.
+fn am_rand(m: Vector2i, g: Vector2i, streifen: i32) -> Option<Vector2> {
+    let nah = (-4..=g.x + 4).contains(&m.x) && (-streifen.max(0) - 4..=g.y + 4).contains(&m.y);
+    let teil = |m: i32, g: i32| (m as f32 / (g - 1).max(1) as f32).clamp(0., 1.);
+    nah.then(|| Vector2::new(teil(m.x, g.x), teil(m.y, g.y)))
+}
+#[test]
+fn an_jedem_rand_schiebt_die_maus_weiter_aber_nicht_vom_zweiten_bildschirm_aus() {
+    let g = Vector2i::new(1001, 501);
+    let rand = |x, y| am_rand(Vector2i::new(x, y), g, 30).map(|v| (v.x, v.y));
+    assert_eq!(rand(500, -30), Some((0.5, 0.)));
+    assert_eq!(rand(1001, 250), Some((1., 0.5)));
+    assert_eq!(rand(-1, 502), Some((0., 1.)));
+    assert_eq!((rand(1400, 250), rand(500, -80)), (None, None));
 }
 #[test]
 fn ein_verlorenes_vollbild_kommt_wieder_wenn_das_spiel_vorn_ist() {
