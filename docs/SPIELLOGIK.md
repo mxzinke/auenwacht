@@ -22,14 +22,14 @@ Die Karte zeigt, wo Eisen oder Kohle liegen könnten. Eine Vermutung kann täusc
 
 ## Waren und Wege
 
-Zu jeder Ware gehört ein Ort. Ein Stamm auf der Schulter eines Trägers zählt zum Vorrat, liegt aber noch nicht an der Säge. Was für einen Auftrag reserviert ist, steht für einen anderen nicht mehr frei. Nach einem Abriss zählen auch die Waren, die noch vor der Ruine auf Abholung warten.
+Zu jeder Ware gehört ein Ort. Ein Stamm auf der Schulter eines Trägers zählt zum Vorrat, liegt aber noch nicht an der Säge. Was für einen Auftrag reserviert ist, steht für einen anderen nicht mehr frei. Nach einem Abriss zählen auch die Waren, die noch am Bauplatz auf Abholung warten.
 
 | Wo die Arbeit beginnt | Was daraus wird | Wofür es gebraucht wird |
 |---|---|---|
 | Wald | Die Säge macht Bretter aus Stämmen. Holz lässt sich auch zu Brennholz schlagen. | Baustellen brauchen Stämme und Bretter. Öfen brauchen Brennstoff. |
 | Acker | Die Mühle mahlt Korn zu Mehl. Die Backstube backt daraus Brot. | Das Dorf braucht Brot. Der Braukeller verbraucht für Bier ebenfalls Korn und dazu Brennholz. |
 | Ufer | Die Fischer bringen frischen Fisch. Die Salzerei legt ihn mit Salz ein. | Frischer Fisch verdirbt rasch. Salzfisch hält sich für den Winter. |
-| Berg | Der Stollen liefert Eisen oder Kohle. Die Schmiede verarbeitet Eisen zu Werkzeug oder Waffen. | Kohle heizt die Häuser. Werkzeug hilft bei der Arbeit. Waffen braucht das Aufgebot. |
+| Berg | Der Stollen liefert Eisen oder Kohle. Die Schmiede verarbeitet Eisen mit Brennholz zu Werkzeug oder Waffen. | Kohle heizt die Häuser. Werkzeug hilft bei der Arbeit. Waffen braucht das Aufgebot. |
 | Weide | Die Schafe geben bei der Schur Wolle. | Die Wolle lässt sich verkaufen. |
 
 Wo viele Leute gehen, entstehen Pfade. Ausgebaute Wege und Brücken verkürzen die Zeit zwischen Lager, Werkstatt und Baustelle. Karren übernehmen größere Fuhren. Ein langer Weg bindet die Leute auch dann, wenn am Ziel alles bereitsteht.
@@ -42,13 +42,21 @@ Du setzt die Steuer und bestimmst, wie viel Geld beim Einkauf in der Truhe bleib
 
 Hohe Steuern bringen nur so lange mehr ein, wie die Familien mitziehen. Wer dir etwas nachträgt, versteckt einen Teil seines Geldes. Ein Steuererlass kann die Stimmung bessern, kostet aber gerade dann Einnahmen, wenn du sie vielleicht für den Winter brauchst.
 
+Am eigenen Markt fließen dein Anteil am Handel und das Standgeld in die Truhe. Die Preise der fahrenden Händler hängen unter anderem von der Jahreszeit, dem Weg und Kriegen zwischen den Nachbarn ab. Wer immer dieselbe Ware verkauft, sättigt den Markt. Nach einer Verkaufspause kann sich der Preis erholen. Eine befestigte Hauptstraße verbilligt manche Einfuhr.
+
+### Große Vorhaben
+
+Für Brunnenhaus, Glockenturm, Gästehaus und Marktkreuz bezahlst du einen Meister. Das Baumaterial bringen deine Leute. Die Stadtkirche entsteht in Abschnitten. Du bezahlst jeden Teil einzeln und entscheidest zum Beispiel, ob der Turm höher werden soll oder zuerst das Dach an die Reihe kommt. Die Wahl bleibt am fertigen Bau sichtbar.
+
 ## Jahreslauf und Not
 
 Von jedem Monat spielst du zwei Tage. Das Wirtschaftsjahr beginnt im März, damit der Winter zusammenbleibt. Feste haben ihren Platz im Kalender. Bei der Schur im Mai und Juni fällt Wolle an. Vor dem Frost müssen Vorräte in die Häuser und genug Holz an die Öfen.
 
 Die Winterrechnung zählt Mehl als künftiges Brot, wenn die Backstube besetzt ist. Für Korn muss auch jemand in der Mühle arbeiten. Ein Keller bremst den Verderb. Friert der Brunnen zu oder bricht ein Dach unter dem Schnee ein, müssen die Leute auch im Winter hinaus.
 
-Hunger und Kälte können töten. Auch im Kampf und im Alter sterben Menschen. Ihre Arbeit fehlt und ihre Familie trauert. Der Besuch einer Kapelle hilft den Hinterbliebenen. Ein Dorf kann aussterben.
+Ab dem Marktflecken wachsen Kinder heran und alte Leute können eines natürlichen Todes sterben. Vor der Geburt eines Kindes stellen die Eltern eine Wiege auf. Am ersten Morgen des neuen Jahres bekommen die Herangewachsenen neue Kleider.
+
+Hunger und Kälte können töten. Auch im Kampf sterben Menschen. Ihre Arbeit fehlt und ihre Familie trauert. Der Besuch einer Kapelle hilft den Hinterbliebenen. Ein Dorf kann aussterben.
 
 ## Beliebtheit, Gesundheit und Ansehen
 
@@ -79,7 +87,7 @@ Harte Urteile und ein Pranger machen die Führung strenger. Milde, ein Garten mi
 
 Die Leute sollen dich nur fragen, wenn ein Preis, ein Unrecht oder eine Gefahr dahintersteht. Der Abstand zwischen Fragen richtet sich nach der Zeit vor dem Bildschirm. Das Dorf läuft weiter. Wer zu lange auf eine Antwort wartet, entscheidet schließlich selbst.
 
-Ein Urteil hat eine sichtbare Folge. Die Streitenden freuen oder ärgern sich und gehen an die Arbeit. Beim Streit um den Gartenzaun steht der Zaun nach dem Ausmessen in der Mitte. Wer die Eiche schont, sieht sie im Wald stehen. Eine Geldstrafe kommt aus dem Beutel der betroffenen Familie. Später kann sich die Familie beim Steuerbesuch oder beim Aufgebot noch an den Spruch erinnern. Die Chronik hält Entscheidungen und Folgen fest.
+Ein Urteil hat eine sichtbare Folge. Die Streitenden freuen oder ärgern sich und gehen an die Arbeit. Beim Streit um den Gartenzaun steht der Zaun nach dem Ausmessen in der Mitte. Wer die Eiche schont, sieht sie im Wald stehen. Eine Geldstrafe kommt aus dem Beutel der betroffenen Familie. Später kann sich die Familie beim Steuerbesuch oder beim Aufgebot noch an den Spruch erinnern. Die Chronik hält wichtige Entscheidungen und Folgen fest.
 
 Bei Hunger verschwindet Essen aus dem Lager. Am Markt kann jemand das Bier strecken. Auch ein Griff in die Kasse, heimlicher Handel, Schlägereien und Sabotage haben Ursachen im Dorf. Eine Wache in der Nähe kann helfen.
 
@@ -101,9 +109,11 @@ Ziele, Wagemut und Gedächtnis beeinflussen, ob ein Herr handelt, droht oder ang
 
 ### Rotten und Krieg
 
-Wer mit Spieß oder Bogen auszieht, fehlt daheim. Reichen die Freiwilligen nicht, kannst du Handgeld zahlen oder Leute zwingen. Zwang verärgert die Familien und schwächt den Mut der Rotte. Bei Alarm helfen die Leute für die Dauer der Gefahr.
+Für eine neue Rotte rufst du vier bis zehn Leute zusammen. Wer mit Spieß oder Bogen auszieht, fehlt daheim. Reichen die Freiwilligen nicht, kannst du Handgeld zahlen oder Leute zwingen. Zwang verärgert die Familien und schwächt den Mut der Rotte. Bei Alarm helfen die Leute für die Dauer der Gefahr.
 
 Die Haltung entscheidet, wie weit eine Rotte ihrem Gegner folgt. Die Aufstellung bestimmt, wie sie einem Sturm oder Pfeilbeschuss standhält. Auf Mauern, Toren und Türmen ist nur begrenzt Platz. Wer den Mut verliert, flieht. Verwundete bleiben zu Hause, bis sie wieder mitgehen können.
+
+Ein geschlossener Ring schützt die Häuser. Zuerst steht eine Palisade. Beim Ausbau zu Stein bleibt der alte Schutz stehen, während die Leute daran arbeiten. Ein Tor lässt die eigenen Leute durch und kann Angreifer aufhalten. Leitern und Rammen machen auch eine geschlossene Mauer angreifbar.
 
 Ein Überfall bringt Beute. Du legst Ziel, Rotten, Zeit und gewünschte Beute fest. Die Leute marschieren selbst. In Sichtweite des Ziels und bei der Verfolgung können sie deinen Rat brauchen. Sie müssen die Beute heimtragen und können unterwegs etwas verlieren.
 

@@ -11,7 +11,7 @@ Klicke zum Start auf das Feuer am Karren. Wähle unten „Wohnen“, dann das Wo
 | Die Karte verschieben | Ziehe mit der linken Taste oder fahre an den Bildrand. Mit der mittleren Taste geht es auch beim Bauen. |
 | Drehen und neigen | Ziehe mit der rechten Taste. Am Trackpad kannst du auch mit gedrückter Wahltaste (⌥) wischen. |
 | Näher heran oder weiter weg | Drehe das Rad oder spreize zwei Finger und führe sie wieder zusammen. Der Zeiger bestimmt das Ziel. |
-| Mit zwei Fingern wischen | Verschiebe die Karte oder blättere in der offenen Liste. Für die Magic Mouse wählst du unter „Spiel“ bei „Wischen“ die Einstellung „Holt heran“. Die Befehlstaste (⌘) kehrt die Wahl beim Wischen um. |
+| Mit zwei Fingern wischen | Du verschiebst die Karte oder blätterst in der offenen Liste. Für die Magic Mouse wählst du unter „Spiel“ bei „Wischen“ die Einstellung „Holt heran“. Die Befehlstaste (⌘) kehrt die Wahl beim Wischen um. |
 
 Am Trackpad entspricht ein Sekundärklick dem Rechtsklick. Mit der Sonnenuhr hältst du das Spiel an oder änderst das Tempo. Neben der Karte bringt dich „Zum Lagerplatz“ oder „Zur Burg“ zurück ins Dorf.
 
@@ -23,7 +23,7 @@ Eine Meldung führt dich an ihren Ort. Die Schriftrolle neben der Karte öffnet 
 
 Das rote Buch neben der Karte öffnet das Hausbuch. Das kleine Buch auf einer Tafel führt zum passenden Eintrag. Gerahmte Bilder führen weiter, der Pfeil oben links führt zurück. Unter „Suchen“ wählst du ein Bild. Solange du liest, steht die Zeit.
 
-Klicke auf das Bild des Vogts, wenn du Rat brauchst. Wenn du nur auf Nachfrage einen Hinweis möchtest, schalte in den Spieleinstellungen „Wendelin redet“ aus.
+Klicke auf das Bild des Vogts, wenn du Rat brauchst. Wenn du nur auf Nachfrage einen Hinweis möchtest, schalte unter „Spiel“ die selbstständigen Ratschläge des Vogts aus.
 
 ## Bauen und abreißen
 
@@ -60,7 +60,7 @@ Klicke oben auf die Taler. Ziehe den Steuerregler und prüfe die Vorschau für E
 
 **Schicken.** Wähle den Pfeil „Hingehen / Angreifen“. Klicke links auf Boden, Gegner oder Haus. Ein Rechtsklick aufs Ziel geht auch. Gegen einen friedlichen Nachbarn musst du den Angriff bestätigen. Auf Mauer, Tor und Turm zeigen Ringe die freien Plätze.
 
-**Aufstellen und halten.** Wähle „Linie“ und ziehe mit links. Die Pfeile zeigen die Blickrichtung. Ziehe andersherum, um sie zu wenden. Wähle „Stehen bleiben“, „Verteidigen“ oder „Angreifen“ und dazu „Reihe“, „Dichter Block“ oder „Locker“. Rechts ziehen dreht weiterhin die Kamera.
+**Linie und Haltung.** Wähle „Linie“ und ziehe mit links. Die Pfeile zeigen die Blickrichtung. Ziehe andersherum, um sie zu wenden. Wähle „Stehen bleiben“, „Verteidigen“ oder „Angreifen“ und dazu „Reihe“, „Dichter Block“ oder „Locker“. Rechts ziehen dreht weiterhin die Kamera.
 
 **Patrouillieren.** Klicke auf die Kreispfeile, dann auf mindestens zwei Stellen. Schließe die Runde mit einem Klick auf den ersten Punkt oder erneut auf die Kreispfeile.
 
