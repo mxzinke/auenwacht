@@ -18,11 +18,13 @@
 
 ![Markt am Brunnen](docs/bilder/markt.jpg)
 
-**Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Korn gern wächst und wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer. Wege entstehen, wo man geht, und werden zur Straße, wenn es sich lohnt. Jedes Tal entsteht neu: mit See, Fluss oder Moor.
+**Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Korn gern wächst und wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer. Wege entstehen, wo man geht, und werden zur Straße, wenn es sich lohnt. Jedes Land entsteht neu, einen Kilometer breit, mit See, Fluss oder Moor.
 
 ![Der erste Tag im Flusstal](docs/bilder/tal.jpg)
 
-**Ein Jahr hat Gewicht.** Der Winter braucht Holz und Vorrat, und der See friert zu. Wer im Herbst nur baut, zählt im Winter Scheite.
+**Du bist nicht allein.** Zwei bis vier Nachbarherren wirtschaften, streiten und heiraten nach denselben Regeln wie du. Du kannst mit ihnen handeln, dich verschwägern oder um ihr Land kämpfen. Wer lieber in Ruhe baut, gründet friedlich.
+
+**Ein Jahr hat Gewicht.** Es beginnt am 1. April 1404 und dauert 24 Spieltage. Der Winter braucht Holz und Vorrat, und der See friert zu. Wer im Herbst nur baut, zählt im Winter Scheite.
 
 | | |
 |---|---|
@@ -66,7 +68,9 @@ Die Regeln sind reines Rust, gezeichnet wird mit Godot 4.8. Häuser, Tal und Bew
 
 * [Mitwirken](CONTRIBUTING.md) (englisch)
 * [Aufbau](docs/ARCHITEKTUR.md): welche Teile es gibt und warum Godot
-* [Spielkonzept](docs/SPIELKONZEPT.md): Waren, Häuser, Ränge, Zahlen
+* [Heute im Spiel](docs/HEUTE-IM-SPIEL.md): Waren, Markt, Nachbarn und Krieg
+* [Spiellogik](docs/SPIELLOGIK.md): wo es hingeht und warum
+* [Wegweiser](docs/README.md) durch alle übrigen Unterlagen
 * [Werkzeuge](spiel/WERKZEUGE.md) für schnelle Proben und Bilder
 * [Herkunft](docs/ASSETS.md) aller Bilder und Klänge
 

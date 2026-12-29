@@ -14,9 +14,9 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, vormit
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Streits und Vergehen haben Folgen, vom geklauten Käse bis zur Bande. Offen ist die Abstimmung im Spiel.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Zugebauter Fels meldet sich.** Selten bauen Häuser den einzigen Platz für den Steinbruch neben der Berghütte zu. Dann kommt nie ein Steinbruch, und niemand sagt es.
-- [ ] **Neue Spiele beginnen im großen Land** mit vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
+- [ ] **Neue Spiele beginnen im großen Land** mit zwei bis vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
 - [ ] **Freigaben fühlen sich richtig an.** Gebäude hängen nur noch an der Zahl der Einwohner, nie mehr an einem Rang. Ob die Stufen passen, zeigt das Spielen.
-- [ ] **Musik wiederholt sich nicht ständig.** Bisher gibt es je Lage nur ein Stück. *In Arbeit*
+- [ ] **Neue Musik angehört.** 15 Stücke sind dazugekommen, kein Stück kommt vor den anderen derselben Lage wieder. Ob sie gefallen, sagt der Auftraggeber.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.

@@ -1,6 +1,6 @@
 # Wie in Auenwacht alles zusammenhängt
 
-**Entwurf vom 28.12.2026, fünfte Fassung.** Hier steht, wo wir hinwollen. Umgebaut wird Schritt für Schritt nach Abschnitt 11. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
+**Entwurf vom 28.12.2026, fünfte Fassung.** Hier steht, wo wir hinwollen. Umgebaut wird Schritt für Schritt nach Abschnitt 11. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Was davon schon läuft, steht unter [Heute im Spiel](HEUTE-IM-SPIEL.md), was der Alpha fehlt, in der [Liste](ALPHA.md).
 
 ## 1. Der Kern
 
@@ -15,6 +15,10 @@
 - Versteht man sofort, warum es passiert?
 - Kann man etwas dagegen oder damit tun?
 - Macht es das Spiel spannender, lustiger oder schöner?
+
+**Immer etwas zu tun, aber nichts drängt sich auf.** Kein Fenster springt auf, nichts hält das Spiel an, nichts muss nur abgeklickt werden. Eine Gelegenheit steht in der Welt: Jemand winkt, ein Karren hält, Rauch steigt auf. Wer sie liegen lässt, verliert höchstens die Gelegenheit. Übel nimmt man nur ein gebrochenes Wort.
+
+**Nichts wird gezaubert.** Heere laufen, Beute wird getragen, Nachrichten bringt ein Bote. Vor jeder feindlichen Tat gibt es mindestens einen Tag lang Vorzeichen.
 
 ## 2. Fehler haben Folgen
 
@@ -62,8 +66,6 @@ Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine 
 - **Auch der harte Herr kann herrschen.** Er zwingt, zahlt mehr Sold und lebt von Beute. Das ist schneller, aber teurer und wackliger.
 - **Es gibt immer einen Weg zurück.** Ein Fest, ein Steuererlass oder ein Sieg drehen die Stimmung.
 
-*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Steuern, Freiwillige, Arbeit, Geburten, Zuzug und Wegzug. Auf Vergehen wirkt sie noch nicht, und der Ruf bewirkt fast nichts. Beim Fest und am Feierabend setzen sich die Leute auf die Bänke und Stämme. Wer vorbeigeht oder tanzt, lässt ihnen Platz.
-
 ### Erlasse
 
 Du verkündest eine Regel fürs ganze Dorf. Jede hat einen Vorteil und einen Nachteil, und beides steht vorher dabei. Anfangs gelten höchstens zwei zugleich, mit jeder Ausbaustufe der Burg eine mehr. Aufheben geht jederzeit, aber wer ständig umwirft, wird nicht ernst genommen.
@@ -77,13 +79,9 @@ Du verkündest eine Regel fürs ganze Dorf. Jede hat einen Vorteil und einen Nac
 | Offenes Tor | mehr Zuzug und Händler | auch Diebe kommen leichter herein |
 | Steuerfreie Neubürger | Familien kommen schneller | die Alteingesessenen ärgern sich, und es kommt weniger Geld herein |
 
-*Heute im Spiel:* Am Lagerfeuer oder in der Burg öffnet „Erlasse“ sechs Karten. Ein Klick verkündet oder widerruft. Zuerst sind zwei Plätze frei, mit jedem Burgausbau einer mehr. Ab dem dritten Wechsel innerhalb eines Spieltags hören die Leute erst mit Verzögerung auf neue Erlasse. Die Sperrstunde beginnt um 19 Uhr. Kleine Rationen greifen nach acht Stunden. Zum Fest gibt es ein Fass Bier je vier Familien, wenn der Vorrat reicht. Die Waffenübung hält sieben Tage vor. Neubürger zahlen auf ihren Verdienst vier Tage lang keine Steuer. Eine Familie bekommt das nur beim ersten Zuzug.
-
 ### Streng oder gütig
 
 Was du baust und wie du urteilst, prägt das Dorf. **Streng** wirken Pranger und harte Strafen: mehr Arbeit und weniger Vergehen, aber weniger Beliebtheit. **Gütig** wirken Garten, Festplatz und milde Urteile: mehr Beliebtheit und tapfere Freiwillige, aber es wird gemütlicher gearbeitet. Beides kann man spielen, dazwischen gibt es keinen Bonus und keine Strafe.
-
-*Heute im Spiel:* Im Familienblatt bei „Beliebtheit“ zeigt ein Zeichen, wie du das Dorf führst. Am Morgen zählen der Pranger, der Garten mit Bänken und der Festplatz je einmal, auch wenn du mehrere gebaut hast. In der Mitte ändert sich nichts. An den Rändern ändern sich Arbeit, Beliebtheit, Diebesgefahr und der Mut freiwilliger Truppen.
 
 ## 5. Streit, Vergehen und Urteile
 
@@ -95,8 +93,6 @@ Eine Entscheidung zählt nur, wenn es wenige sind.
 - **Es zählt die Zeit vor dem Bildschirm.** Bei vierfachem Tempo fragt niemand öfter.
 - **Gefragt wird nur, wenn etwas dranhängt:** Taler oder Waren in spürbarer Menge, ein Unrecht, eine Gefahr oder das Leben einer Familie. Wo die Bank steht und wer zuerst an den Schleifstein darf, machen die Leute unter sich aus.
 - **Kein Nicken.** Wer Geld zurückbringt oder ein Geschenk schickt, tut es einfach.
-
-*Heute im Spiel:* Wer das nächste Haus zugesagt bekommt, zieht in das nächste freie Haus ein. Die Vogelscheuche gehört auf den Acker, um den es ging, auch wenn der Bauer inzwischen woanders arbeitet. Die Burg nimmt für ein Urteil nur Waren, die im Lager noch frei sind. Geldstrafen zahlen die betroffenen Familien aus ihrem Beutel.
 
 ### Kleine Streits
 
@@ -137,12 +133,6 @@ Lässt man alles laufen, wird aus einzelnen Langfingern eine Bande mit Anführer
 
 Der Ton bleibt lustig: Wer Käse klaut, wird mit Käse in der Hose erwischt.
 
-*Heute im Spiel:* Jeder Streit hat einen Grund, der in der Frage steht. Was ein Urteil bewirkt, kommt in drei Stufen. Sofort sieht man Herzen oder Wolken, hört einen Satz, und die Leute gehen los. Was gebaut, geholt, gesucht oder gefeiert wird, geht erst aus, wenn sie dort sichtbar fertig sind. Tage später folgt höchstens eine Sache, nicht jedes Mal und an keinem festen Tag: an der Tür, beim Aufgebot, bei der Arbeit oder zwischen den Familien, immer mit Bezug auf damals. Vergessen ist es, wenn du der Familie wieder hilfst, der Grund wegfällt oder du ein Fest gibst. Alle sechs Vergehen gibt es, jedes nur mit seiner Ursache, dazu Spur, Klären, sechs Urteile, die Bande im Wald und Verbannte unter den Räubern. Die Dorfchronik hält die letzten 48 Entscheidungen fest, zu finden bei „Was war los?“. Einen Marktaufseher als eigenen Beruf gibt es nicht, das übernimmt eine Wache in der Nähe.
-
-Am Garten siehst du, wie weit der Zaun verrückt ist. Nach dem Ausmessen steht er in der Mitte. Wer die Eiche schont, lässt sie im Revier stehen. Wer sie fällt, bekommt zwei Stämme. Beim Nachpflanzen wachsen sechs junge Bäume heran. Darf der alte Holzfäller aufhören, übernimmt eine freie Hand die Hütte. Er hat dann Ruhe oder hilft in Haus und Hof.
-
-Mit oder ohne Mitgift gründen die beiden bei der Trauung einen eigenen Haushalt. Wer mit den Flößern reist, kommt nach fünf Tagen zurück, von der nächsten Stadt schon nach drei. Halbe Portionen gelten beim nächsten Schöpfen und in der Winterordnung. Zur Abendandacht bleibt die Taverne auf deinen Spruch hin von 17 bis 18 Uhr zu. Der gemeinsame freie Nachmittag beginnt morgen und kehrt alle sieben Tage wieder, abends ist die Taverne offen. Bei freiwilliger Ruhe nimmt sich nur der Fragende frei.
-
 ### Später ein Sprecher je Dorf
 
 Hast du mehrere Orte, bestimmst du dort einen Sprecher. Er entscheidet kleine Streits und Vergehen nach seiner Art: gerecht, streng, gutmütig oder geizig. Was er tut, fällt auf dich zurück. Nur große Fragen kommen noch zu dir, und du kannst ihn jederzeit ersetzen.
@@ -168,8 +158,6 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 **Turnier:** Ein Fest, zu dem auch die Nachbarn kommen. Es kostet viel, bringt Ansehen, und hinterher redet man über Sieger und Verlierer.
 
-*Heute im Spiel:* Auf dem Nachbarblatt wählst du bei der Hochzeit 30 Taler, vier Spießleute oder ein Gebiet. Dafür brauchst du 1, 2 oder 4 Ansehen. Du hast zwei Hochzeiten und je Burgstufe eine weitere. Vier Jahre lang bitten Verwandte bei Angriffen um Hilfe. Wer ausbleibt, verliert Ansehen. Freie Weiler schließen sich nach vier bis sieben guten Tagen an. Dafür brauchst du mindestens 70 Beliebtheit, je nach Weiler mindestens 60 Taler und ein Fest in den letzten sieben Tagen. An schlechten Tagen sinkt der Balken. Verkaufst oder schenkst du einem Nachbarn an fünf Tagen je vier Stück seiner Mangelware, kannst du ihm den Anschluss anbieten. Er zahlt Abgaben und braucht keine Besatzung. Ab dem dritten Tag ohne Lieferung sinkt die Abhängigkeit. Eine Handelssperre kostet dich Ansehen und ihn Taler für Ersatz. Landkauf, Kampf, Tribut und Eroberung gibt es. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz. Mädchen tragen auf dem Bild und in der Welt zwei Zöpfe.
-
 ### Truppen führen
 
 Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Tastatur. Jeder Befehl geht auch nur mit Linksklick über einen Knopf in der Truppenleiste, damit es am Trackpad genauso gut klappt. Der Rechtsklick ist die Abkürzung. Rechts ziehen dreht weiter die Kamera, auch im Kampf.
@@ -190,8 +178,6 @@ Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Ta
 - **Der Mut bleibt.** Wer schlecht gelaunt, umzingelt oder in Unterzahl ist, läuft irgendwann weg. Eine gute Aufstellung und Beliebtheit halten sie zusammen.
 - **Vorher weiß man, woran man ist:** Beim Zeigen auf einen Gegner steht, wie es wohl ausgeht.
 
-*Heute im Spiel:* Auswahl, Befehle mit beiden Maustasten, Linie, Haltung, Aufstellung, Rückzug, Mut, Flucht und die Aussicht gibt es. Du kannst Mauern, Tore und Türme besetzen und deine Rotten auf Patrouille schicken. Nach dem Kampf gehen sie ihre Runde weiter. Verwundete bleiben im Bett, bis sie wieder mitgehen können. Fehlen Freiwillige, kannst du zahlen oder sie zwingen. Bei Alarm helfen sie nur, bis die Gefahr vorbei ist.
-
 ## 7. Die ersten drei Minuten
 
 Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich dafür, und da draußen gibt es noch andere.**
@@ -206,8 +192,6 @@ Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich daf
 | 2:50 | Eine neue Familie kommt den Weg entlang, weil sie von dir gehört hat | das Dorf wächst wegen dir |
 
 **So geht es weiter:** In der ersten Viertelstunde kommt etwa jede Minute ein Erfolg, danach alle paar Minuten. Immer laufen drei Dinge zugleich: eines ist in Sekunden fertig, eines in Minuten, eines erst morgen. So gibt es stets einen Grund, noch kurz zu bleiben.
-
-*Heute im Spiel:* Am Karren liegen die Balken für ein Haus zugeschnitten bereit. Erledigte Hinweise und ihre Zeichen verschwinden auch in der Pause sofort. Wird der vorgeschlagene Platz beim Bauen oder durch einen Anbau belegt, sucht Wendelin einen freien Platz. Beim Bau zeigt Wendelin einmal die Zeitknöpfe oben rechts, sofern du noch nicht selbst beschleunigt hast. Sobald es steht, kannst du am Haus oder bei den Leuten entscheiden, wer einzieht. Ist schon ein zweites Haus frei, ziehen beide Familien ein und freuen sich. Den Krämer erkennst du schon beim ersten Besuch an seiner Kleidung und seinem Händlerbild. Er kauft dir etwas vom Vorrat ab und kommt am nächsten Tag zum Tauschen wieder. Der Gruß an den Reiter verändert das Ansehen beim Nachbarn. Danach kommt eine Familie mit vier Leuten, wenn Platz und Essen reichen. Die Entscheidung über das Haus und die beiden Besucher warten auch über das Speichern hinaus.
 
 ## 8. Alles sehen, nach und nach bauen
 
@@ -230,21 +214,14 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 **Die Bewohner steigen auf.** Eine Familie, die lange zufrieden ist und ein gutes Haus hat, wird vom Knecht zum Handwerker und dann zum Bürger. Ihr Haus wird sichtbar schöner. Sie zahlt mehr, will aber auch mehr: erst Bier und Tuch, später Wein und Glas. Geht es ihr lange schlecht, zieht sie eher weg, zurückgestuft wird niemand.
 
-*Heute im Spiel:* Bei Forsthütte, Uferhaus, Bauernhof, Berghütte und Handwerkerhaus zeigen kleine Bilder, welcher Anbau welche Ware liefert. Beim Setzen siehst du, was daneben passt. Danach markieren Pflöcke und Schnur bis zu zwei Plätze. Ein Klick baut dort oder merkt den Platz vor, bis das Haus steht. Das Kreuz blendet den Vorschlag für dieses Haus dauerhaft aus. Holzfäller, Säge, Fischer und Steinbruch kommen beim ersten Mal weiterhin von allein. In der Haustafel zeigt „Gehört daneben“, was schon steht.
-
-Auf einem frisch umgegrabenen Acker wächst erst Korn, wenn jemand gesät hat. Die Schafe werden im Mai und Juni geschoren. Für den Winter zählt Mehl mit, wenn jemand in der Backstube arbeitet. Für Korn muss auch die Mühle besetzt sein. Beim Abriss zählen die Waren weiter zum Vorrat, solange sie noch auf Abholung warten. Eine Verkaufssperre gilt auch für Waren, die schon auf dem Weg zum Händlerwagen sind. Gibst du sie wieder frei, können die Leute den Überschuss sofort verkaufen.
-
-Bei einer Gründung zeigt die Bauleiste unter acht Themen alle Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Bei Bauten, die es nur einmal gibt, zeigt ein Gerüst den Bau an. Den Haken gibt es erst, wenn das Gebäude steht. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
-
-Ab 20 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selbst. Wer trauert, geht tagsüber einmal zur fertigen Kapelle und bleibt vor der Tür stehen. Die Trauer der Familie klingt schneller ab.
-
 ## 9. Die Welt
 
 - **Jedes Gebiet bringt etwas und hat einen Haken.** Erz, aber Räuber. Gute Äcker, aber Hochwasser. Eine Furt mit Zoll, die auch der Nachbar will.
 - **Jeder Gegner ist anders zu nehmen.** Den einen gewinnt man mit Korn, den anderen beeindruckt nur Stärke, der dritte bricht jedes Wort. Man merkt es an dem, was er tut.
+- **Jedes Land hat einen Mangel und eine Enge.** Jedem fehlt eine Ware, die ein Nachbar im Überfluss hat. Zwei Länder dürfen sich auf der Karte nicht verwechseln lassen.
+- **Niemand läuft davon.** Wer viel Land hat, weckt Neid, und irgendwann schließen die anderen einen Bund. Das sieht man vorher.
+- **Eine Niederlage ist nicht das Ende.** Man zahlt oder verliert ein Gebiet und hat dann erst einmal Ruhe. Vorbei ist es nur, wenn das Dorf ausstirbt.
 - **Die Welt endet nicht.** Gehört dir alles, erkunden deine Leute den Weg hinter den Bergen. Dort liegt neues Land mit neuen Herren, die schon von dir gehört haben.
-
-*Heute im Spiel:* Vom Lager führt ein Fahrweg über den Dorfplatz zum Talrand oder auf die alte Landstraße zum Nachbarn. Händler, neue Familien und Räuber kommen auf diesem Weg ins Dorf. Mit „Weg“ baust du von Klick zu Klick oder zeichnest mit der Maus. Ein Ring zeigt den Anschluss an Weg oder Haustür. Am Bach siehst du die Brücke und ihren Preis schon beim Ziehen. Du kannst sie auch einzeln setzen. In derselben Leiste wählst du Kies oder Pflaster, baust Pfade aus, entfernst Wege oder nimmst den letzten offenen Auftrag zurück. Große Karte, eigene Landstriche und Herren mit eigenem Wesen gibt es. Das Weiterwachsen fehlt.
 
 ## 10. Was man dafür auf dem Bildschirm braucht
 
@@ -256,8 +233,6 @@ Ab 20 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selb
 - **Dorfchronik:** Deine wichtigen Entscheidungen und was daraus wurde, zum Nachblättern.
 - **Zeichen aus einem Guss:** alle gemalt wie die Häuser und Waren. Dinge und Gebäude stehen frei, Zustände stehen im Kreis, Ränge und Wappen im Schild. „Fehlt“ ist immer der rote Strich, und jedes Bild hat nur eine Bedeutung.
 - **Kein vorgegebenes Ziel.** Der Vogt schlägt etwas vor, wenn man ihn fragt.
-
-*Heute im Spiel:* Lass die Maus kurz über einem Ding ruhen, dann siehst du seinen Namen und sein Zeichen. Beim Klick erscheint der Name sofort. Vergangene Feste stehen mit ihrem Datum in der Nachlese und verschwinden vom Aushang. Ein Klick auf das Lagerfeuer öffnet die Tafel des Lagers. Ein Klick auf das Gerüstzeichen oder die fehlende Ware daneben öffnet die Baustelle. Bei Baustellen zeigen Mauszeiger, Haustafel und Wendelin denselben Prozentsatz. Auf einem Holzstapel siehst du auch die Menge, am Dorfbrunnen, ob er zugefroren ist. Bauvorschläge und den Ring gibt es auf freiem Boden. Am Familienzelt erfährst du, wann es verschwindet. Ein Klick zeigt die Familie und bietet „Wohnhaus bauen“ an. Dein Zelt und der Karren werden abgebaut, sobald die Burg steht.
 
 ## 11. Reihenfolge beim Umbau
 
