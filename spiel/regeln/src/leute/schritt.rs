@@ -157,14 +157,29 @@ impl Welt {
         if m.hoch > 0. && matches!(m.plan[0], Tun::Geh(_) | Tun::Renn(_)) {
             match self.laubenweg(m.ort).or_else(|| self.hinab(m.ort).filter(|_| m.hoch >= 1.)) {
                 Some(p) => p.into_iter().rev().for_each(|t| m.plan.push_front(t)),
-                None => self.absprung(m),
+                // A new errand can reach a guard on an isolated piece of wall.
+                // Just as at the end of a watch, climb down before walking off.
+                None => {
+                    m.pfad.clear();
+                    m.plan.push_front(Tun::Steig(self.innenfuss(m.ort), false));
+                }
             }
         }
         self.an_die_rampe(m);
         let tun = m.plan[0].clone();
         let mut fertig = false;
         match tun {
-            Tun::Geh(z) | Tun::Renn(z) => {
+            Tun::Geh(mut z) | Tun::Renn(mut z) => {
+                // A tower may have gone up between the pickup and the handover.
+                if m.pfad.is_empty()
+                    && let (Some(Tun::Schau(alt)), Some(Tun::Tu(_, _, Wirkung::Uebergabe(id, _)))) = (m.plan.get(1), m.plan.get(2))
+                    && let Some(a) = self.herren.auftrag.as_ref().filter(|a| a.id == *id)
+                    && (*alt != a.ort || !self.karte.frei(z))
+                {
+                    z = self.am_auftrag(a.ort, (z[0] - alt[0]).atan2(z[1] - alt[1]), 1.7);
+                    m.plan[0] = Tun::Geh(z);
+                    m.plan[1] = Tun::Schau(a.ort);
+                }
                 let abzug = matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Fort))) && (matches!(m.rolle, super::Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id));
                 if m.pfad.is_empty() {
                     // Out of a mountain nobody finds another way than the one he came in by.

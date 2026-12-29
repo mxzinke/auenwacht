@@ -3,6 +3,7 @@ mod ablauf;
 mod ausguck;
 mod auskunft;
 mod blick;
+mod buendel;
 mod duell;
 pub(crate) mod fremde;
 mod gefecht;
@@ -17,6 +18,7 @@ mod paare;
 mod reiter;
 mod setzling;
 mod standort;
+mod stoffmass;
 pub(crate) mod umriss;
 mod vorlagen;
 mod wehrzeug;
@@ -113,11 +115,12 @@ struct Figur {
     stufen: Stufen,
     hand: Gd<BoneAttachment3D>,
     ding: Gd<MeshInstance3D>,
+    lagen: [Option<Gd<MeshInstance3D>>; 2],
     hand2: Gd<BoneAttachment3D>,
     ding2: Gd<MeshInstance3D>,
     ablegen: Vec<Ablegen>,
     /// The axe or the hammer on the back, between one job and the next.
-    am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
+    am_guertel: Option<(Gd<MeshInstance3D>, Gd<BoneAttachment3D>)>,
     wehrzeug: Vec<wehrzeug::Stueck>,
     nebenzeit: f32,
     kerbe: Option<Gd<MeshInstance3D>>,
@@ -448,6 +451,7 @@ impl Leute {
             stufen,
             hand,
             ding,
+            lagen: [None, None],
             hand2,
             ding2,
             ablegen: vec![],
@@ -840,6 +844,7 @@ impl Leute {
             f.ballen(m);
             let uebernommen = lasten.contains_key(&m.id) || laedt.is_some() || handel.contains_key(&m.id);
             f.greife(m, welt, haeuser, haelt, c, clip_neu, uebernommen, blick, dt * tempo, &self.ruhe);
+            f.baulast(m, haelt);
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
@@ -892,5 +897,43 @@ mod tests {
         assert!(durchnaesst(None, true, 1., 0.) == 1. && durchnaesst(None, false, 1., 0.) == 0.);
         // Snow counts below zero and melts away the same.
         assert!(durchnaesst(None, true, -1., 0.) == -1. && durchnaesst(Some(-0.5), false, 0., 20.) > -0.3 && lang(-1., false, 72) == 0.);
+    }
+}
+
+impl Figur {
+    /// Bundled goods follow the first layer through lifting, walking and putting down.
+    fn baulast(&mut self, m: &Mensch, haelt: &str) {
+        let last = m.traegt.or_else(|| match m.plan.front() {
+            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(_, w, n))) if m.haltung == Haltung::Heben => Some((*w, *n)),
+            _ => None,
+        });
+        for (i, lage) in self.lagen.iter_mut().enumerate() {
+            let k = i as u16 + 1;
+            let (bild, versatz) = match (m.fuhre, last, haelt) {
+                (Fuhre::Hand, Some((Ware::Stamm, n)), "stamm") if n > k => ("stamm", if k == 1 { Vector3::UP * 0.26 } else { Vector3::new(-0.225, 0.13, 0.) }),
+                (Fuhre::Hand, Some((Ware::Stein, n)), "stein") if n > k => ("stein", Vector3::UP * (0.225 * k as f32)),
+                (Fuhre::Hand, Some((Ware::Bretter, n)), "tragbretter") if n > 2 * k => (if n == 2 * k + 1 { "tragbrett" } else { "tragbretter" }, Vector3::UP * (0.10 * k as f32)),
+                _ => {
+                    if let Some(z) = lage.as_mut().filter(|z| z.is_visible()) {
+                        z.hide();
+                    }
+                    continue;
+                }
+            };
+            let z = lage.get_or_insert_with(|| {
+                let z = MeshInstance3D::new_alloc();
+                sicht(&z, 0., 90.);
+                self.ding.add_child(&z);
+                z
+            });
+            if let Some(mesh) = geraet(bild)
+                && z.get_mesh().is_none_or(|x| x.instance_id() != mesh.instance_id())
+            {
+                z.set_mesh(&mesh);
+                z.set_position(versatz);
+            }
+            z.set_transparency(self.ding.get_transparency());
+            z.show();
+        }
     }
 }

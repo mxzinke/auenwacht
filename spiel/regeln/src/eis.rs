@@ -136,12 +136,13 @@ impl Welt {
     /// Out on the lake with nothing but ice under the feet. Not whoever cuts a corner of the bank on his way
     /// somewhere, as in summer, nor the anglers at their stage.
     pub fn auf_dem_eis(&self, m: &Mensch) -> bool {
-        let will = m.plan.iter().any(|t| matches!(t, Tun::Eis(..)));
         m.drin.is_none()
             && m.hoch <= 0.
             && self.land.y(m.ort) < 0.
             && !self.karte.frei(m.ort)
-            && (will || self.eis.dick > 0. && !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))))
+            // A child running to the bank has yet to step onto the ice.
+            && !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
+            && (self.eis.dick > 0. || m.plan.iter().any(|t| matches!(t, Tun::Eis(..))))
             && !self.bauten.iter().any(|b| b.art == Fischer && b.drin(m.ort, 2.))
             && !self.bruecken.iter().any(|b| b.hoehe(m.ort).is_some())
     }
@@ -413,3 +414,17 @@ impl crate::Bau {
 /// The two seats at the end of a stage.
 /// An arm's length and a rod apart: at 0.9 m the one pulled his catch through the other.
 pub(crate) const ANGLER: [f32; 2] = [-0.55, 0.75];
+
+#[test]
+fn dauerlauf_erst_am_ufer_beginnt_der_eisweg() {
+    let w = Welt::neu(2);
+    let ort = (-120..120)
+        .flat_map(|x| (-120..120).map(move |y| [x as f32, y as f32]))
+        .find(|&p| w.land.y(p) < -0.5 && !w.karte.frei(p) && !w.bauten.iter().any(|b| b.drin(p, 2.)))
+        .unwrap();
+    let mut m = Mensch { ort, ..Default::default() };
+    m.plan = [Tun::Renn([0., 0.]), Tun::Eis(ort, Haltung::Gehen)].into();
+    assert!(!w.auf_dem_eis(&m));
+    m.plan.pop_front();
+    assert!(w.auf_dem_eis(&m));
+}

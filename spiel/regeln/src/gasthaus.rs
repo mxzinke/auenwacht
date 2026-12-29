@@ -158,6 +158,10 @@ impl Welt {
     }
     /// Whoever would have to go on into the evening stays, if there is a bed.
     pub(crate) fn herbergsgast_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
+        // The lord's carter leaves with his load. Neither wheels nor boards go up the stairs.
+        if m.fuhre != Fuhre::Hand {
+            return None;
+        }
         let b = self.gasthaus()?.clone();
         let h = self.stunde();
         if self.zimmer(m.id).is_none() && ((3. ..14.5).contains(&h) || self.alarm()) {
@@ -349,4 +353,28 @@ impl Welt {
 /// A guest who has slept well trades longer.
 pub(crate) fn haendlertag(gasthaus: bool) -> f32 {
     if gasthaus { 17. } else { 12. }
+}
+
+#[test]
+fn dauerlauf_fuhrmann_bleibt_mit_brettern_auf_der_strasse() {
+    let mut w = Welt::neu(1);
+    w.zeit = 16. * crate::TAG as f64 / 24.;
+    w.stelle_hin(Gaestehaus, [23., 20.], 0.);
+    w.nach_dem_laden();
+    let b = w.gasthaus().unwrap();
+    let mut m = Mensch { id: 4074, rolle: Rolle::Fremder, fuhre: Fuhre::Karre, traegt: Some((Bretter, 10)), ort: b.welt([5.1, 4.5]), ..Default::default() };
+    m.hoch = w.laube(m.ort).unwrap().1;
+    assert!(matches!(w.fremder_plan(&mut m).back(), Some(Tun::Tu(_, _, Wirkung::Fort))));
+    assert!(w.zimmer(m.id).is_none());
+    // On the stairs already in an old save, with the cart facing the wall.
+    m.blick = std::f32::consts::PI;
+    m.plan = w.laubenweg(m.ort).unwrap().into();
+    w.leute.push(m);
+    for _ in 0..50 {
+        w.schritt();
+        if w.wer(4074).unwrap().hoch == 0. {
+            return;
+        }
+    }
+    panic!("still on the stairs");
 }

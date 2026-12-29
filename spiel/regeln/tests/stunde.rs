@@ -292,7 +292,7 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
     for wie in [Wie::Fisch, Wie::Acker] {
         let alle = viele(taeler(8), wie, 64.);
         zeige(wie, &alle);
-        let (mut spaet, mut frueh, mut steinlos) = (0, 0, 0);
+        let (mut spaet, mut steinlos) = (0, 0);
         for (k, _, a) in &alle {
             let um = |was: &str, x: Option<f64>, von: f64, bis: f64| {
                 assert!(x.is_some_and(|x| (von..bis).contains(&x)), "{wie:?} {k}: {was} um {x:?} statt {von} bis {bis}");
@@ -305,18 +305,16 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             // Where hands are short it comes a little later, but not in every valley.
             steinlos += a.stein.is_none_or(|t| t > 42.) as usize;
             spaet += a.turm.is_none_or(|t| t > 61.) as usize;
-            // One in twelve is so quick that it stands before the first thief comes.
-            frueh += a.turm.is_some_and(|t| t < 35.) as usize;
-            assert!(a.turm.is_none_or(|t| t >= 25.), "{wie:?} {k}: Turm um {:?}", a.turm);
+            // The first tower may now be up before the first thief. The site still comes first.
+            assert!(a.turm.is_none_or(|t| t > a.burg.unwrap()), "{wie:?} {k}: Turm um {:?}", a.turm);
             // Fish on the table, or a field that is sown: before the second night the village has a way of its own.
-            um("Eigener Weg", if wie == Wie::Fisch { a.essen } else { a.feld }, 10., 37.);
-            um("Eigenes Essen", a.essen, 10., 60.);
+            um("Eigener Weg", if wie == Wie::Fisch { a.essen } else { a.feld }, a.bote.unwrap(), 37.);
+            um("Eigenes Essen", a.essen, a.bote.unwrap(), 60.);
             // For the first steps he takes one by the hand, afterwards he only speaks up when nothing happens.
             assert!(a.geredet.iter().all(|(l, _)| geduld(*l) <= 30.), "{wie:?} {k}: Wer den Zeichen folgt, hört Wendelin nicht: {:?}", a.geredet);
             assert!(a.geschichten <= 6, "{wie:?} {k}: {} Geschichten", a.geschichten);
         }
         assert!(steinlos <= 1, "{wie:?}: in {steinlos} von 8 Tälern kommt der erste Stein spät");
-        assert!(frueh <= 2, "{wie:?}: in {frueh} von 8 Tälern steht der Turm vor dem ersten Dieb");
         // Over a hundred valleys it is one in four.
         assert!(spaet <= 4, "{wie:?}: in {spaet} von 8 Tälern kein Turm in der ersten Stunde");
     }
@@ -394,6 +392,8 @@ fn der_haendler_am_feuer_gibt_was_er_verspricht() {
     for saat in 0..6 {
         for k in 0..2 {
             let mut w = Welt::gegruendet(saat, &Aufbruch::vorschlag(saat));
+            // The lesson keeps all questions back until the first house. Play without it, with the fire lit.
+            w.befehl(Befehl::Lehre { alle: true }).unwrap();
             for _ in 0..600 {
                 w.schritt();
             }
@@ -403,7 +403,7 @@ fn der_haendler_am_feuer_gibt_was_er_verspricht() {
             while w.vorfall.as_ref().is_some_and(|v| v.stand == vorfall::Stand::Kommt) {
                 w.schritt();
             }
-            let v = w.vorfall_offen().cloned().unwrap();
+            let v = w.vorfall_offen().cloned().unwrap_or_else(|| panic!("Saat {saat}: kein Angebot am Feuer, {}", w.regie_wartet()));
             let (gibt, m) = w.tauschware(&v, k).unwrap();
             let vorher = w.alles()[gibt as usize];
             assert!(w.feuerstelle().is_some_and(|f| abstand(f.ort, v.ort) < 9.), "Er hält am Feuer");
@@ -530,7 +530,7 @@ fn sechs_erfolge() {
         let mut vergabe = None;
         let mut erreicht = vec![];
         let mut produziert = [0; WAREN];
-        let mut gebaut = false;
+        let mut suche = spieler::Suche::default();
         let mut fertig = false;
         let mut frei = false;
         // By night the village sleeps, and time goes by faster. Only the seconds of the day count.
@@ -642,17 +642,10 @@ fn sechs_erfolge() {
                 );
                 verpasst.push(saat);
             }
-            if frei && sek % 35 == 0 && !gebaut {
-                let tor = w.bauten[0].welt([0., 22.]);
-                let arten = [Art::Forsthuette, Art::Uferhaus, Art::Wohnhaus, Art::Berghuette, Art::Bauernhof, Art::Acker, Art::Wohnhaus];
-                if let Some(a) = arten.into_iter().enumerate().find_map(|(i, a)| {
-                    (w.bauten.iter().filter(|b| b.art == a).count() <= arten[..i].iter().filter(|&&b| b == a).count() + (a == Art::Wohnhaus) as usize).then_some(a)
-                }) {
-                    let ziel = w.gemeint().iter().find(|g| g.art == Some(a)).map_or(tor, |g| g.ort);
-                    baue(&mut w, a, ziel);
-                } else {
-                    gebaut = true;
-                }
+            // Once the family arrives, use the same player as in the two-hour survey.
+            // He has at most two sites open and chooses what he can actually supply.
+            if frei && sek % 10 == 0 {
+                spieler::regiere(&mut w, &mut suche);
             }
             if frei {
                 if let Some(b) = w.bitten.iter().find(|b| b.stand == Stand::Offen).map(|b| b.id) {
@@ -763,7 +756,8 @@ fn baustufen_keine_zweiten_balken() {
     let um = w.bauten[0].welt([0., 22.]);
     assert!(baue(&mut w, Art::Wohnhaus, um));
     let id = w.bauten[1].id;
-    assert!(w.meister_treibt(id) > 1.);
+    // The one set of prefitted rafters stays with this house.
+    assert_eq!(w.bau(id).unwrap().dach.as_ref().unwrap().von, 1.);
     w.befehl(Befehl::Abriss(id)).unwrap();
     for _ in 0..120 {
         w.schritt();
@@ -772,7 +766,7 @@ fn baustufen_keine_zweiten_balken() {
     assert!(baue(&mut v, Art::Wohnhaus, um));
     let neu = v.bauten.last().unwrap().id;
     assert_ne!(neu, id);
-    assert_eq!(v.meister_treibt(neu), 1.);
+    assert!(v.bau(neu).unwrap().dach.as_ref().unwrap().von < 1.);
     v.bilanz().unwrap();
 }
 

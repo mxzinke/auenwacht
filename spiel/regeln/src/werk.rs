@@ -553,15 +553,37 @@ impl Welt {
                 d.dreh = (m.ort[0] - z[0]).atan2(m.ort[1] - z[1]);
                 let ding = d.id;
                 let mut p = VecDeque::new();
-                self.hole(&mut p, Stelle::Ding(ding), z, Fisch, 1);
-                let (o, hin) = self.bau(id).unwrap().ausgabe(Fisch).unwrap();
-                p.extend([Tun::Geh(o), Tun::Schau(hin), Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), Fisch, 1))]);
+                Self::vom_steg(self.bau(id).unwrap(), ding, &mut p);
                 self.reserviere(m, &mut p);
                 self.merke(&p, 1);
                 m.plan.extend(p);
             }
         }
     }
+    // A basket out on the boards has no dry pickup point. Stand where the empty one is set down.
+    fn vom_steg(b: &Bau, ding: u32, p: &mut VecDeque<Tun>) {
+        let [x, z] = FANGKORB;
+        let (o, hin) = b.ausgabe(Fisch).unwrap();
+        p.extend([
+            Tun::Geh(b.welt([x, z - VOR])),
+            Tun::Schau(b.welt(FANGKORB)),
+            Tun::Tu(Haltung::Heben, crate::leute::zeit_fuer(Fisch), Wirkung::Nimm(Stelle::Ding(ding), Fisch, 1)),
+            Tun::Geh(o),
+            Tun::Schau(hin),
+            Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(b.id), Fisch, 1)),
+        ]);
+    }
+
+    /// The alarm or another angler may have interrupted the short trip to the stack.
+    pub(crate) fn voller_korb(&self, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        let ort = b.welt(FANGKORB);
+        let Some(d) = self.dinge.iter().filter(|d| d.ware == Fisch && d.menge > d.verplant && abstand(d.ort, ort) < 0.1).min_by(|a, b| a.seit.total_cmp(&b.seit)) else {
+            return false;
+        };
+        Self::vom_steg(b, d.id, p);
+        true
+    }
+
     /// An empty basket from the stack, if none stands ready.
     pub(crate) fn leerer_korb(&self, b: &Bau, p: &mut VecDeque<Tun>) {
         let geholt = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(i, Korb::Leer)) if *i == b.id)));
@@ -574,15 +596,22 @@ impl Welt {
         p.extend([Tun::Geh(b.welt([x, z - VOR])), Tun::Schau(b.welt(FANGKORB)), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Korb(b.id, Korb::Leer))]);
     }
 
-    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step. A tree that lies there already is only cut up.
     pub(crate) fn faelle(&self, m: &Mensch, i: usize, dauer: f32, p: &mut VecDeque<Tun>) -> bool {
+        self.baum_faellen(m, i, Some(dauer), p)
+    }
+    /// On a plot the tree comes down on the very first axe contact.
+    pub(crate) fn rode(&self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) -> bool {
+        self.baum_faellen(m, i, None, p)
+    }
+    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step. A tree that lies there already is only cut up.
+    fn baum_faellen(&self, m: &Mensch, i: usize, zeit: Option<f32>, p: &mut VecDeque<Tun>) -> bool {
         let b = &self.land.baeume[i];
         let o = b.ort;
         if b.liegt() {
             return self.zerlege(m, i, p);
         }
         // Cutting it up and the steps along it belong to the same piece of work.
-        let dauer = (dauer - b.muehe() - 7.).max(6.);
+        let dauer = zeit.map_or(1., |t| (t - b.muehe() - 7.).max(6.));
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
         let jung = b.setzling();
         let weit = if jung { GRABWEIT } else { crate::Baum::hiebweite(b.dicke()) };
@@ -601,7 +630,7 @@ impl Welt {
             p.push_back(Tun::Geh(punkt(-weit)));
             p.push_back(Tun::Schau(o));
             // Two spades of earth, and with the third the sapling leans over.
-            let (wie, schlag) = if jung { (Haltung::Graben, 7.6) } else { (Haltung::Faellen, schlag) };
+            let (wie, schlag) = if jung { (Haltung::Graben, if zeit.is_none() { 2.4 } else { 7.6 }) } else { (Haltung::Faellen, schlag) };
             p.push_back(Tun::Tu(wie, schlag, Wirkung::Baum(i as u32)));
             // Lets it come to rest first, then walks round the stump and not through it.
             p.push_back(Tun::Tu(Haltung::Stehen, 1.9, Wirkung::Nichts));
@@ -662,7 +691,8 @@ impl Welt {
         self.mache(Stamm, n);
         // On a plot the trunk stays where it is wanted.
         for j in 0..n {
-            let hier = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(b.stueck(j), 1.3) && h.fehlt(Stamm) > self.kommt(h.id, Stamm)).map(|h| h.id);
+            let hier =
+                self.bauten.iter().find(|h| !h.fertig() && !h.abriss && (h.baum_stoert(&b) || h.drin(b.stueck(j), 1.3)) && h.fehlt(Stamm) > self.kommt(h.id, Stamm)).map(|h| h.id);
             if let Some(h) = hier.and_then(|id| self.bau_mut(id)) {
                 h.lager[Stamm] += 1;
                 h.stapelt(b.form + 1);
@@ -793,4 +823,32 @@ mod tests {
         assert!(!w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.ort == [25., 28.]) && w.bau(id).unwrap().fortschritt > 0.2);
         w.bilanz().unwrap();
     }
+}
+
+#[test]
+fn dauerlauf_nach_unterbrechung_den_vollen_fangkorb_holen() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Fischer, [20., 24.], 0.);
+    let ort = w.bau(id).unwrap().welt(FANGKORB);
+    w.lege_hin(ort, Fisch, 1);
+    let mut p = VecDeque::new();
+    assert!(w.voller_korb(w.bau(id).unwrap(), &mut p));
+    assert!(matches!(p[0], Tun::Geh(o) if abstand(o, ort) < 0.5));
+    assert!(matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(i), Fisch, 1))) if *i == id));
+    w.merke(&p, 1);
+    assert!(!w.voller_korb(w.bau(id).unwrap(), &mut VecDeque::new()));
+    w.merke(&p, -1);
+    let mut m = w.dorf().find(|x| x.tauglich()).unwrap().clone();
+    (m.ort, m.drin, m.arbeit, m.plan) = (ort, None, Some(id), p);
+    m.pfad.clear();
+    w.merke(&m.plan, 1);
+    w.verkehr.erfasse(&w.leute);
+    for _ in 0..180 {
+        w.mensch_schritt(&mut m, crate::SCHRITT);
+        if m.plan.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(w.bau(id).unwrap().lager[Fisch], 1);
+    assert!(w.dinge.iter().all(|d| d.ort != ort));
 }

@@ -693,3 +693,117 @@ fn am_zahltag_bleibt_der_helfer_bei_seiner_aufgabe() {
         assert!(!w.helfer(ort, &[]).contains(&id));
     }
 }
+
+/// A cart that has missed a bend must still find its way to the other side with the same load.
+#[test]
+fn dauerlauf_karre_sucht_auch_auf_dem_letzten_stueck() {
+    let mut w = Welt::neu(1);
+    let ort = [22., 24.];
+    w.stelle_hin(Wachturm, ort, 0.);
+    w.nach_dem_laden();
+    let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    let ziel = w.karte.nah_ort([26., 24.]).unwrap();
+    m.ort = w.karte.nah_ort([18., 24.]).unwrap();
+    assert!(!w.karte.sieht(m.ort, ziel));
+    m.drin = None;
+    m.fuhre = Fuhre::Karre;
+    m.traegt = Some((crate::Ware::Brennholz, 2));
+    m.plan = [Tun::Geh(ziel)].into();
+    m.pfad = vec![ziel];
+    m.stau = 1000;
+    m.rest = 1.;
+    w.verkehr.erfasse(&w.leute);
+    for _ in 0..10 {
+        w.mensch_schritt(&mut m, crate::SCHRITT);
+        if m.pfad.len() > 1 {
+            break;
+        }
+    }
+    assert!(m.pfad.len() > 1 && m.pfad[0] == ziel);
+    assert_eq!(m.traegt, Some((crate::Ware::Brennholz, 2)));
+}
+
+#[test]
+fn dauerlauf_ein_altes_ziel_im_wachturm_endet_vor_der_wand() {
+    let mut w = Welt::neu(1);
+    let ort = [22., 24.];
+    let id = w.stelle_hin(Wachturm, ort, 0.51);
+    w.nach_dem_laden();
+    let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    m.ort = w.karte.nah_ort([17., 24.]).unwrap();
+    m.drin = None;
+    w.herren.auftrag = Some(crate::herren::Auftrag {
+        id: 3879,
+        herr: crate::herren::Herr::Walburga,
+        ziel: crate::herren::Ziel::Waren(crate::Ware::Bier, 14),
+        grund: 0,
+        taler: 87,
+        seit: 35,
+        bis: 41,
+        ort,
+        gebracht: 0,
+        gast: None,
+    });
+    w.nach_dem_laden();
+    w.verkehr.erfasse(&w.leute);
+    let stapel = w.herren.auftrag.as_ref().unwrap().ort;
+    assert!(w.karte.frei(stapel));
+    m.plan = [Tun::Geh(ort), Tun::Schau(ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Uebergabe(3879, 1))].into();
+    m.pfad.clear();
+    for _ in 0..150 {
+        w.mensch_schritt(&mut m, crate::SCHRITT);
+        assert!(!w.bau(id).unwrap().drin(m.ort, -0.5));
+        if !matches!(m.plan.front(), Some(Tun::Geh(_))) {
+            assert!(abstand(m.ort, stapel) < 2.);
+            return;
+        }
+    }
+    panic!("still on the way");
+}
+
+#[test]
+fn dauerlauf_auch_ohne_wehrgang_erst_hinabsteigen() {
+    let mut w = Welt::neu(1);
+    w.setze_wehr(Mauer, [19., 24.], [24., 24.], 0., 0, false);
+    let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    (m.ort, m.hoch, m.drin) = ([22., 24.], 1., None);
+    let fuss = w.innenfuss(m.ort);
+    assert!(abstand(m.ort, fuss) > 1.);
+    assert!(w.hinab(m.ort).is_none());
+    m.plan = [Tun::Geh([22., 16.])].into();
+    for _ in 0..100 {
+        let vorher = m.ort;
+        w.mensch_schritt(&mut m, crate::SCHRITT);
+        assert!(abstand(m.ort, vorher) < 0.4);
+        if m.hoch == 0. {
+            assert_eq!(m.ort, fuss);
+            assert!(matches!(m.plan.front(), Some(Tun::Geh(_))));
+            return;
+        }
+    }
+    panic!("still on the wall");
+}
+
+#[test]
+fn dauerlauf_nach_dem_bruch_zu_fuss_aus_dem_schutt() {
+    let mut w = Welt::neu(1);
+    w.setze_wehr(Mauer, [19., 24.], [24., 24.], 0., 0, false);
+    let ort = [22., 24.];
+    let fuss = w.innenfuss(ort);
+    let i = w.leute.iter().position(|m| m.rolle == Rolle::Dorf && m.tauglich()).unwrap();
+    let m = &mut w.leute[i];
+    (m.ort, m.hoch, m.drin) = (ort, 1., None);
+    m.plan = [Tun::Geh([22., 16.])].into();
+    w.wehrposten_pruefen();
+    let mut m = w.leute[i].clone();
+    assert_eq!((m.ort, m.hoch), (ort, 0.));
+    for _ in 0..40 {
+        let vorher = m.ort;
+        w.mensch_schritt(&mut m, crate::SCHRITT);
+        assert!(abstand(m.ort, vorher) < 0.3);
+        if m.plan.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(m.ort, fuss);
+}

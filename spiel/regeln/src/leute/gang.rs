@@ -179,8 +179,11 @@ impl Welt {
             drehen(&mut m.blick, t.blick(m.ort), dt * 5.);
             return false;
         }
+        // The bundles go to the place of work at an ordinary walking pace.
+        let zum_bau = m.traegt.is_some() && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_))));
         // Long timber is turned round slowly, and then carried briskly.
         let last: f32 = m.traegt.map_or(1., |(w, _)| match w {
+            Stamm | Stein | Bretter if zum_bau => 1.,
             Stamm => 0.8,
             Bretter => 0.98,
             Stein | Bier | Wein => 0.72,
@@ -394,11 +397,26 @@ impl Welt {
                 m.rest = -1.;
                 return false;
             }
+            // The wheels may have swung back behind a gatepost even on the last stretch.
+            // Find the bends again without dropping the delivery or restarting the wait.
+            if karre
+                && m.pfad.len() == 1
+                && m.stau % 25 == 1
+                && m.stau > 25
+                && weg.karte.frei(m.ort)
+                && weg.karte.frei(z)
+                && !weg.karte.sieht(m.ort, z)
+                && let Some(neu) = weg.karte.suche(m.ort, z).filter(|p| p.len() > 2)
+            {
+                m.pfad = neu.into_iter().skip(1).rev().collect();
+                m.rest = f32::MAX;
+                return false;
+            }
             // No corner is cut on the steps of the stage.
             let danach = m.pfad.len().checked_sub(2).map(|k| m.pfad[k]);
             if let Some(n) = danach.filter(|n| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 && !weg.karte.am_zaun(m.ort, *n) || m.stau > 25)) {
                 // The next corner, or a new way if a house stands between.
-                if m.stau > 25 && !weg.karte.sieht(m.ort, n) {
+                if (m.stau > 25 || karre && weg.karte.frei(n)) && !weg.karte.sieht(m.ort, n) {
                     // Not every time: if that is no better one is allowed through after a while, see `aussen`.
                     if m.stau % 100 == 26 {
                         m.pfad.clear();

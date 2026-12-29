@@ -36,7 +36,7 @@ const ARTEN: [&str; 153] = [
 ];
 /// Seconds of work at the place itself.
 const MUEHE: f32 = 9.;
-/// Real seconds they are glad or cross first, and after which it counts as done whatever stood in the way.
+/// Real seconds they are glad or cross first, and the limit for matters with no goods to make.
 const ERST: f64 = 7.;
 const LAENGSTENS: f64 = 1200.;
 /// How near is there.
@@ -183,7 +183,14 @@ impl Welt {
             let wartet = |m: &Mensch| matches!(v.art, Art::Reden | Art::Feiern) && m.haltung == Haltung::Stehen && Self::beim_vollzug(m, &v);
             let am_werk = v.art != Art::Weile && self.wer(erster).is_some_and(|m| (m.haltung == v.art.haltung() || wartet(m)) && abstand(m.ort, v.ort) < DA);
             self.regie.vollzug[i].getan += am_werk as u8 as f32;
-            let um = if v.art == Art::Weile { self.zeit >= v.bis && self.vollzug_zeit(&v) } else { v.getan >= MUEHE || jetzt > v.seit + LAENGSTENS };
+            // The passage of time alone cannot put a finished spear on the ground at an empty forge.
+            let um = if v.art == Art::Weile {
+                self.zeit >= v.bis && self.vollzug_zeit(&v)
+            } else if v.frage.wege[v.weg as usize].folgen.iter().any(|f| matches!(f, Folge::Ware(_, n) if *n > 0)) {
+                am_werk && v.getan >= MUEHE
+            } else {
+                v.getan >= MUEHE || jetzt > v.seit + LAENGSTENS
+            };
             if um {
                 fertig.push((v, true));
                 continue;
@@ -192,7 +199,15 @@ impl Welt {
                 continue;
             }
             for (k, &id) in v.wer.iter().enumerate() {
-                let frei = |m: &Mensch| Self::rufbar(m) && self.nichts_vor(m) && m.tauglich() && !Self::beim_vollzug(m, &v);
+                // Let the winter relief run finish, even on the way to pick up the logs.
+                // Otherwise pflegen sends the smith for them again every time he turns back.
+                let frei = |m: &Mensch| {
+                    Self::rufbar(m)
+                        && self.nichts_vor(m)
+                        && m.tauglich()
+                        && !Self::beim_vollzug(m, &v)
+                        && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, w, _)) if w.essbar() || matches!(w, crate::Ware::Brennholz | crate::Ware::Kohle)))
+                };
                 if self.wer(id).is_some_and(frei) {
                     let p = self.vollzug_wege(&v, k);
                     self.rufe(id, p);
@@ -267,4 +282,36 @@ impl Welt {
         self.spricht(wer, g.was, &g.namen, weg, Sagt::Ausgang);
         self.chronik_schreibt(g, weg);
     }
+}
+
+/// Konrad was called back from fetching logs every second. At night the time limit made a spear while he slept.
+#[test]
+fn dauerlauf_erst_holz_holen_dann_schmieden_auch_nach_der_frist() {
+    use crate::{Ware::*, gelegenheit::Weg, welt::Stelle};
+    let mut w = Welt::neu(10);
+    w.zeit = 1.4 * TAG as f64;
+    w.ohne_vorfaelle = true;
+    let id = w.dorf().find(|m| m.tauglich() && Welt::rufbar(m)).unwrap().id;
+    let ort = w.im_freien([4., 32.], 0.6);
+    let g = Gelegenheit::neu(Fall::Dorf(crate::faelle::ESSE), id).bei(ort).weg(Weg::neu(&[Folge::Ware(Waffen, 1)]));
+    w.vollzug_beginnt(&g, 0, 0.);
+    let n = w.buch.rein[Waffen as usize];
+    let weg = vec![Tun::Geh([15., -17.]), Tun::Tu(Haltung::Heben, 1., Wirkung::Nimm(Stelle::Bau(2), Brennholz, 1))];
+    assert!(w.rufe(id, weg.clone()));
+    w.takt += 12010;
+    w.vollzug_sekunde();
+    assert_eq!(w.buch.rein[Waffen as usize], n);
+    assert_eq!(w.wer(id).unwrap().plan, weg);
+    // Once the errand is over, work resumes in person, even after the time limit.
+    assert!(w.rufe(id, vec![]));
+    for _ in 0..3000 {
+        w.schritt();
+        if w.im_gang().is_empty() {
+            let m = w.wer(id).unwrap();
+            assert!(abstand(m.ort, ort) < 3. && m.haltung == Haltung::Haemmern);
+            assert_eq!(w.buch.rein[Waffen as usize], n + 1);
+            return;
+        }
+    }
+    panic!("still waiting for the smith");
 }

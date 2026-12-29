@@ -62,6 +62,13 @@ impl Welt {
                         self.dinge[i].ort = self.legeplatz(ort);
                     }
                 }
+                // The lord's delivery is a heap too, even though its count belongs to the order.
+                if let Some(a) = self.herren.auftrag.as_ref().filter(|a| matches!(a.ziel, crate::herren::Ziel::Waren(..)))
+                    && !self.karte.frei(a.ort)
+                {
+                    let ort = self.legeplatz(a.ort);
+                    self.herren.auftrag.as_mut().unwrap().ort = ort;
+                }
                 let eng = self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
                 let gelaender = self
                     .bruecken()
@@ -115,6 +122,7 @@ impl Welt {
     /// A tenth of a second.
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
+        let sekunde = self.zeit.round();
         self.takt += 1;
         self.zeit += SCHRITT as f64 * self.uhrgang();
         self.abbruch_schritt();
@@ -261,6 +269,9 @@ impl Welt {
             self.meister_ohne();
             // Nobody keeps after a man who has left the valley.
             let da: std::collections::HashSet<u32> = self.leute.iter().map(|m| m.id).collect();
+            for b in &mut self.bauten {
+                b.lehre = b.lehre.filter(|(id, _)| da.contains(id));
+            }
             self.leute.iter_mut().filter(|m| m.ziel.is_some_and(|z| !da.contains(&z))).for_each(|m| m.ziel = None);
             let (leute, tag) = (&self.leute, self.tag());
             self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
@@ -297,7 +308,6 @@ impl Welt {
             self.zuege_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
-            self.folgen();
             self.stunde_sekunde();
             self.einleitung_sekunde();
             self.zelte_pruefen();
@@ -306,6 +316,11 @@ impl Welt {
                 self.pflegen();
                 self.anbauen();
             }
+        }
+        // Each household has one second on the village clock. Sampling it once a real second
+        // misses some of them at night and visits others twice by day.
+        if self.zeit.round() != sekunde {
+            self.folgen();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);
@@ -395,4 +410,15 @@ impl Welt {
         }
         self.einziehen();
     }
+}
+
+#[test]
+fn dauerlauf_mit_dem_lehrling_endet_die_lehre() {
+    let mut w = crate::Welt::neu(1);
+    let id = w.dorf().find(|m| m.wer == crate::Wer::Kind).unwrap().id;
+    w.bauten[0].lehre = Some((id, 1));
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().fort = true;
+    w.schritt();
+    assert!(w.wer(id).is_none());
+    assert!(w.bauten[0].lehre.is_none());
 }

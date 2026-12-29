@@ -204,6 +204,13 @@ impl Ware {
             _ => 2,
         }
     }
+    /// Bundled timber and dressed stones for a building site only.
+    pub(crate) fn baulast(self) -> u16 {
+        match self {
+            Stamm | Stein | Bretter => self.last() * 3,
+            _ => self.last(),
+        }
+    }
     /// Days until it is spoilt, if it spoils at all.
     pub fn haltbar(self) -> Option<u32> {
         match self {

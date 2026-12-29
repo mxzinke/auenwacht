@@ -215,6 +215,9 @@ impl Welt {
             }
             a.taler = a.taler * 3 / 2;
         }
+        if matches!(a.ziel, Ziel::Waren(..)) {
+            a.ort = self.legeplatz(a.ort);
+        }
         self.herren.auftrag = Some(a);
         1 + (k == 2) as i32
     }
@@ -293,15 +296,25 @@ impl Welt {
         }
         id
     }
+    /// A tower can go up beside or even over the promised heap between the herald and the last delivery.
+    /// Both the bearer and the carter stand on open ground within reach of the same heap.
+    pub(crate) fn am_auftrag(&self, ort: Ort, winkel: f32, radius: f32) -> Ort {
+        (0..12)
+            .map(|k| winkel + k as f32 * std::f32::consts::TAU / 12.)
+            .map(|w| [ort[0] + radius * w.sin(), ort[1] + radius * w.cos()])
+            .find(|&o| self.karte.frei(o) && !self.bauten.iter().any(|b| !b.art.offen() && b.drin(o, 0.1)))
+            .or_else(|| self.karte.nah_ort(ort))
+            .unwrap_or(ort)
+    }
+
     /// What the carter does, or the lord at our feast.
     pub(crate) fn herrengast_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(a) = self.herren.auftrag.as_ref().filter(|a| a.gast == Some(m.id)).cloned() else { return false };
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         if matches!(a.ziel, Ziel::Waren(..)) {
             let w = self.zufall.zwischen(0., 6.28);
-            let neben = [a.ort[0] + 1.9 * w.sin(), a.ort[1] + 1.9 * w.cos()];
             if abstand(m.ort, a.ort) > 3. {
-                p.push_back(Tun::Geh(self.karte.nah_ort(neben).unwrap_or(neben)));
+                p.push_back(Tun::Geh(self.am_auftrag(a.ort, w, 1.9)));
             }
             p.extend([Tun::Schau(a.ort), tu(Haltung::Heben, 8.)]);
             return true;
@@ -334,7 +347,7 @@ impl Welt {
         let k = da.min(w.last()).min(fehlt);
         self.hole(p, s, von, w, k);
         let r = self.zufall.zwischen(0., 6.28);
-        p.push_back(Tun::Geh([ort[0] + 1.7 * r.sin(), ort[1] + 1.7 * r.cos()]));
+        p.push_back(Tun::Geh(self.am_auftrag(ort, r, 1.7)));
         p.push_back(Tun::Schau(ort));
         p.push_back(Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Uebergabe(id, k)));
         true
@@ -352,5 +365,22 @@ impl Welt {
 impl Auftrag {
     pub fn menge(&self) -> u16 {
         if let Ziel::Waren(_, n) = self.ziel { n } else { 0 }
+    }
+}
+
+#[test]
+fn dauerlauf_bier_fuer_walburga_neben_dem_wachturm() {
+    let mut w = Welt::neu(1);
+    let ort = [22., 24.];
+    let id = w.stelle_hin(Art::Wachturm, ort, 0.5117764);
+    w.nach_dem_laden();
+    let turm = w.bau(id).unwrap();
+    let stapel = [ort[0] + 0.932, ort[1] - 1.131];
+    assert!(turm.drin(stapel, 0.));
+    for r in [1.7, 1.9] {
+        for k in 0..24 {
+            let o = w.am_auftrag(stapel, k as f32 * 0.26, r);
+            assert!(w.karte.frei(o) && !turm.drin(o, 0.) && abstand(o, stapel) < 3.2, "{o:?}");
+        }
     }
 }

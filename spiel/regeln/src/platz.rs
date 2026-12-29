@@ -250,6 +250,17 @@ pub(crate) const ANKUNFT: f32 = 9.;
 /// Side by side before the store, a trunk's half from its posts.
 const RAMPE: [f32; 6] = [-0.65, 0.65, -1.95, 1.95, -3.25, 3.25];
 impl Welt {
+    /// Building timber and stone come out at either open gable of the store.
+    /// Reserve a spot in advance, favouring the shorter walk with a load.
+    pub(crate) fn baurampe(&self, m: &Mensch, lager: &Bau, ziel: Ort) -> Option<Ort> {
+        let frei = self.umkreis(m.id, lager.ort, 8.);
+        let z = lager.mass()[1] * 0.5 + 1.2;
+        let kosten = |o: Ort| {
+            let umweg = if self.karte.sieht(m.ort, o) { 0. } else { 5. };
+            abstand(o, ziel) + 0.4 * abstand(m.ort, o) + umweg
+        };
+        RAMPE.into_iter().flat_map(|x| [lager.welt([x, z]), lager.welt([x, -z])]).filter(|&o| self.karte.gut(o) && frei(o)).min_by(|&a, &b| kosten(a).total_cmp(&kosten(b)))
+    }
     /// The store whose door this plan leads to, to put something down or to take it away.
     fn ladung_am_lager<'a>(&self, mut p: impl Iterator<Item = &'a Tun>) -> Option<&crate::bauen::Bau> {
         let Some(&Tun::Geh(z)) = p.next() else { return None };
@@ -765,7 +776,9 @@ impl Welt {
     pub(crate) fn zuege_ziehen(&mut self, dt: f32) {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.fuhre == Fuhre::Karre && m.tempo > 0. && !self.faehrt_ein(m) {
+            // An old save can still have a carter on the gallery. Let him follow the stairs:
+            // turning away from the wall here would undo each turn towards the next step.
+            if m.fuhre == Fuhre::Karre && m.tempo > 0. && m.hoch <= 0. && !matches!(m.plan.front(), Some(Tun::Gang(_))) && !self.faehrt_ein(m) {
                 // The wall turns the cart aside before it goes in; straight on, towards where the way goes next.
                 let (s, c) = m.blick.sin_cos();
                 let vorn = [m.ort[0] + 1.2 * s, m.ort[1] + 1.2 * c];

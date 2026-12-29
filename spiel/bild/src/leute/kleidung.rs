@@ -94,33 +94,9 @@ pub(super) fn halstuch(m: &Mensch, gestell: &mut Gd<Skeleton3D>) {
     an.add_child(&stueck);
 }
 /// What somebody has tied to the back or the belt.
-pub(super) fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
+pub(super) fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>, sitz: Sitz) {
     if t.buendel > 0 {
-        // A sack with the household in it, the bedding rolled across the top.
-        let brust = format!("{}_chest", if m.wer == Wer::Kind { "kind" } else { sorte(m) });
-        let knochen = gestell.find_bone(&brust);
-        if knochen >= 0 {
-            let mut an = BoneAttachment3D::new_alloc();
-            gestell.add_child(&an);
-            an.add_to_group("kleid");
-            an.set_bone_name(&brust);
-            let ruhe = gestell.get_bone_global_rest(knochen);
-            let gross = if m.wer == Wer::Kind { 0.62 } else { 1. };
-            let mitte = Vector3::new(0., ruhe.origin.y, ruhe.origin.z);
-            let quer = Basis::from_axis_angle(Vector3::RIGHT, -0.12);
-            let rolle = ["tuchrolle_rot", "tuchrolle_blau", "tuchrolle_gold"][t.buendel as usize - 1];
-            for (name, ort, mass) in
-                [("mehl", Vector3::new(0., -0.2, -0.23), Vector3::new(1.02, 0.88, 0.72)), (rolle, Vector3::new(0., 0.16, -0.23), Vector3::new(1.12, 1.05, 1.05))]
-            {
-                let Some(mesh) = geraet(name) else { continue };
-                let mut stueck = MeshInstance3D::new_alloc();
-                stueck.set_mesh(&mesh);
-                let lage = Transform3D::new(quer * Basis::from_scale(mass * gross), mitte + ort * gross);
-                stueck.set_transform(ruhe.affine_inverse() * lage);
-                sicht(&stueck, 0., 90.);
-                an.add_child(&stueck);
-            }
-        }
+        buendel::aufbinden(m, t, gestell, sitz);
     }
     if t.kind > 0 && t.buendel == 0 {
         let brust = format!("{}_chest", sorte(m));
@@ -133,7 +109,7 @@ pub(super) fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
             let ruhe = gestell.get_bone_global_rest(knochen);
             let mut stueck = MeshInstance3D::new_alloc();
             stueck.set_mesh(&mesh);
-            stueck.set_transform(ruhe.affine_inverse() * Transform3D::new(Basis::IDENTITY, Vector3::new(0., ruhe.origin.y, ruhe.origin.z)));
+            stueck.set_transform(ruhe.affine_inverse() * Transform3D::new(Basis::IDENTITY, ruhe.origin + Vector3::FORWARD * (sitz.ruecken - 0.07).max(0.)));
             sicht(&stueck, 0., 90.);
             an.add_child(&stueck);
         }
@@ -154,14 +130,67 @@ pub(super) fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
         an.set_bone_name(&format!("{}_{}", sorte(m), gurt.1));
         let mut stueck = MeshInstance3D::new_alloc();
         stueck.set_mesh(&mesh);
+        if gurt.0 == "laute" {
+            // The rounded back lies 19 cm behind the instrument's origin.
+            stueck.set_position(Vector3::BACK * (0.19 - sitz.ruecken));
+        } else {
+            // Turn the bag around the hip, behind the swinging hand. The loop grips the middle of its handle.
+            let bader = gurt.0 == "badertasche";
+            let griff = if bader { Vector3::new(0.155, 0.052, -0.107) } else { Vector3::new(0.16, 0.05, 0.02) };
+            let um = Basis::from_axis_angle(Vector3::UP, if bader { 1.19 } else { 1.02 });
+            let lang = if bader { 0.056 } else { 0.019 };
+            let halt = sitz.tasche;
+            stueck.set_transform(Transform3D::new(um, halt + um * (Vector3::RIGHT * lang - griff)));
+            stueck.add_child(&lasche(Vector3::new(lang + 0.025, 0.018, 0.032), griff - Vector3::RIGHT * (lang * 0.5)));
+        }
         sicht(&stueck, 0., 60.);
         an.add_child(&stueck);
+    }
+}
+/// Measured on the dressed mesh once, in the local frames of pelvis and chest.
+#[derive(Default, Clone, Copy)]
+pub(super) struct Sitz {
+    pub(super) hammer: Transform3D,
+    pub(super) ruecken: f32,
+    pub(super) schulter: [i32; 11],
+    pub(super) tasche: Vector3,
+    pub(super) lampe: Vector3,
+    pub(super) beutel: Vector3,
+}
+impl Sitz {
+    fn neu(name: &str, t: &Tracht) -> Self {
+        let [tiefe, ruecken, mantel, links, vorn] = stoffmass::masse(name).map(|mm| mm as f32 * 0.001);
+        let y = if t.wer == Wer::Frau { stoffmass::FRAU } else { stoffmass::MANN };
+        // Run across the skirt, clear of the swinging arm. A narrow waist flares below the belt.
+        let quer = if t.wer == Wer::Frau { -0.25 } else { -0.38 };
+        let neigung = ((0.117 - tiefe) * 4.5).clamp(-0.09, 0.11);
+        let b = Basis::from_cols(Vector3::FORWARD, Vector3::UP, Vector3::RIGHT) * Basis::from_axis_angle(Vector3::BACK, neigung) * Basis::from_axis_angle(Vector3::RIGHT, quer);
+        let band = Vector3::new(stoffmass::X, y, -tiefe - stoffmass::ACHSE);
+        Self {
+            hammer: Transform3D::new(b, band - b * Vector3::UP * stoffmass::SCHLAUFE),
+            schulter: if t.buendel == 0 {
+                [0; 11]
+            } else if t.winter || t.regen {
+                stoffmass::schulter(match t.wer {
+                    Wer::Kind => "kind_umhang",
+                    Wer::Frau => "frau_umhang",
+                    Wer::Mann => "mann_umhang",
+                })
+            } else {
+                stoffmass::schulter(name)
+            },
+            ruecken: if t.winter || t.regen { mantel } else { ruecken },
+            lampe: Vector3::new(links, y, -0.06),
+            tasche: Vector3::new(0.065, y, -tiefe),
+            beutel: Vector3::new(vorn, y, 0.08),
+        }
     }
 }
 /// The clothes for near, middle and far, and the plainer shadow of those nearby. Only what the distance asks for
 /// is there for Godot: every piece that moves along costs, seen or not.
 #[derive(Default)]
 pub(super) struct Stufen {
+    pub(super) sitz: Sitz,
     pub(super) netze: [Vec<Gd<MeshInstance3D>>; 4],
     pub(super) an: [bool; 4],
 }
@@ -291,7 +320,7 @@ impl Leute {
         let mut stufen = Stufen::default();
         getragen(gestell).into_iter().for_each(|x| x.free());
         (0..WEITEN.len()).for_each(|l| self.lage_an(m, t, gestell, l, &mut stufen));
-        guerte(m, t, gestell);
+        guerte(m, t, gestell, stufen.sitz);
         stufen
     }
     /// All pieces for one distance, not to be seen yet.
@@ -300,6 +329,9 @@ impl Leute {
         let wurf = [Wurf::OFF, Wurf::ON, Wurf::ON, Wurf::SHADOWS_ONLY][l];
         let (von, bis) = WEITEN[l];
         let mut stuecke = self.stuecke(m, t);
+        if l == 0 {
+            stufen.sitz = Sitz::neu(&stuecke[0], t);
+        }
         if l == 2 {
             if t.winter && self.schrank.contains_key(&format!("{}_winter_2", stuecke[0])) {
                 stuecke[0] += "_winter";
@@ -485,7 +517,13 @@ impl Leute {
                         f.neu = Some(neu);
                     } else {
                         neu.alt.into_iter().for_each(|x| x.free());
-                        guerte(m, tracht, &mut gestell);
+                        guerte(m, tracht, &mut gestell, neu.stufen.sitz);
+                        if let Some((ding, _)) = &mut f.am_guertel {
+                            ding.set_transform(neu.stufen.sitz.hammer);
+                        }
+                        for s in f.wehrzeug.drain(..) {
+                            s.entferne();
+                        }
                         f.umziehen = 0.;
                         f.tracht = tracht.clone();
                         f.stufen = neu.stufen;

@@ -109,3 +109,83 @@ fn die_ruhende_baustelle_sagt_worauf_sie_wartet() {
     }
     assert!(!matches!(was(&w), Some(Warten::Haende | Warten::Nacht)), "daran wird gearbeitet");
 }
+
+/// A shortage stops the walls exactly where the boards are needed. Supplying
+/// one bundle must be enough to finish the house, without another order.
+#[test]
+fn ohne_bretter_wartet_der_bau_auf_nachschub() {
+    use Ware::Bretter;
+    for saat in 0..4 {
+        let mut w = morgen(saat);
+        for b in &mut w.bauten {
+            w.buch.raus[Bretter as usize] += i64::from(std::mem::take(&mut b.lager[Bretter]));
+        }
+        let id = bau(&mut w, Art::Wohnhaus);
+        for _ in 0..1200 {
+            w.schritt();
+        }
+        let b = w.bau(id).unwrap();
+        assert!(b.fortschritt > 0. && b.fortschritt <= 0.4 && b.fehlt(Bretter) == 6, "{saat}: {}", b.fortschritt);
+        w.bilanz().unwrap();
+        w.bauten[1].lager[Bretter] += 6;
+        w.buch.rein[Bretter as usize] += 6;
+        let mut buendel = false;
+        for _ in 0..1800 {
+            w.schritt();
+            for m in w.dorf().filter(|m| m.traegt == Some((Bretter, 6))) {
+                assert_ne!(m.haltung, Haltung::Rennen);
+                buendel |= m.haltung == Haltung::Gehen;
+            }
+            if w.bau(id).unwrap().fertig() {
+                break;
+            }
+        }
+        assert!(buendel && w.bau(id).unwrap().fertig(), "Saat {saat}, Bündel {buendel}");
+        w.bilanz().unwrap();
+    }
+}
+
+#[path = "../examples/bautempo/messen.rs"]
+mod messen;
+
+/// One order, the same twelve valleys as in the before/after survey. First-day
+/// orders start with the actual camp and cart. Every case checks the ledger.
+#[test]
+fn bauzeiten_im_dorf_und_im_lager() {
+    use Art::*;
+    pruefe_zeiten(&messen::faelle().filter(|&(_, a)| a != Stadtkirche).collect::<Vec<_>>());
+}
+
+/// All six stages with a continuous supply of materials, including nights.
+#[test]
+fn bauzeit_der_stadtkirche() {
+    pruefe_zeiten(&[(Art::Stadtkirche.name(), Art::Stadtkirche)]);
+}
+
+fn pruefe_zeiten(faelle: &[(&str, Art)]) {
+    use Art::*;
+
+    let zeiten: Vec<_> = (5000..5012).map(|saat| messen::tal(saat, faelle)).collect();
+    let mut langsam = vec![];
+    for (i, &(name, art)) in faelle.iter().enumerate() {
+        let ziel = match (name, art) {
+            ("Erstes Haus", _) => 120.,
+            ("Forstgruppe", _) => 180.,
+            ("Palisade", _) => 77.9 / 3.,
+            ("Steinmauer", _) => 87.5 / 3.,
+            (_, Weg) => 76.8 / 3.,
+            (_, Burg) => 240.,
+            (_, Stadtkirche) => 14083.8 / 4.,
+            (_, Glockenturm | Gaestehaus | Bergfried | Palas | Rundtuerme | Stadtburg) => 360.,
+            (_, Bauernhof | Muehle | Taverne | Marktplatz | Wachturm) => 120.,
+            (_, a) if a.anbau() => 40.,
+            _ => 75.,
+        };
+        let werte: Vec<_> = zeiten.iter().map(|z| z[i].sekunden()).collect();
+        let mittel = werte.iter().sum::<f32>() / werte.len() as f32;
+        if mittel > ziel || werte.iter().any(|&s| s > 2. * ziel) {
+            langsam.push(format!("{name}: {mittel:.1} s statt höchstens {ziel:.1} s, Täler ab 5000 {werte:.1?}"));
+        }
+    }
+    assert!(langsam.is_empty(), "{}", langsam.join("\n"));
+}

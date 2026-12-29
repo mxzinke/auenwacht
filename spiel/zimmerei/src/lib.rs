@@ -58,7 +58,7 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
-pub use brauhaus::{hopfenkorb, schaum};
+pub use brauhaus::{hopfenhaufen, hopfenstangen, hopfenwand, schaum};
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
 pub use brunnen::{
