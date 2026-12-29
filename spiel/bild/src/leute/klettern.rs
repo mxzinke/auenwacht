@@ -34,7 +34,8 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     }
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
     for b in welt.bauten.iter().filter(|b| {
-        b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch)
+        b.fertig()
+            && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Schmiede | Art::Braukeller | Art::Kelter | Art::Backstube | Art::Salzerei | Art::Steinbruch)
     }) {
         let vorn = if b.art == Art::Backstube { zimmerei::VORPLATZ } else { 0. };
         let stufen = matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Steinbruch);
@@ -58,6 +59,13 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
             }
             let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
             return boden + (y - boden) * (rand / if vorn > 0. && !stufen { 0.5 } else { 0.8 }).clamp(0., 1.);
+        }
+    }
+    // Up the wall of a terrace and along it, not through it.
+    for b in welt.bauten.iter().filter(|b| b.art == Art::Weinberg && b.fertig() && b.drin(m.ort, 0.)) {
+        if let Some(h) = haeuser.alle.get(&b.id) {
+            let o = h.lage.affine_inverse() * Vector3::new(m.ort[0], 0., m.ort[1]);
+            return boden.max(zimmerei::wein::boden([o.x, o.z], &|p| welt.land.y(b.welt(p))));
         }
     }
     let schuppen = crate::karren::grund(welt, haeuser, m.ort);

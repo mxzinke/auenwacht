@@ -31,7 +31,12 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
-            Art::Acker | Art::Weinberg | Art::Hopfengarten if b.fortschritt >= 1. => Belag::Acker,
+            // Grass between the terraces, soil on them.
+            Art::Weinberg if b.fortschritt >= 1. => {
+                f.extend([-2.98, -0.48, 2.02].map(|z| Flaeche { ort: b.welt([0., z]), dreh: b.dreh, mass: [10.5, 1.0], art: Belag::Beet }));
+                Belag::Grab
+            }
+            Art::Acker | Art::Hopfengarten if b.fortschritt >= 1. => Belag::Acker,
             Art::Weide if b.fortschritt >= 1. => Belag::Weide,
             Art::Marktplatz => Belag::Markt,
             Art::Steinbruch | Art::Stollen => Belag::Bruch,
@@ -279,6 +284,7 @@ impl Spiel {
     pub(crate) fn flaechen(&mut self, t: &mut Teile) {
         t.natur.flaechen(&flaechen(&self.welt));
         t.natur.hopfen(t.haeuser.hopfen(&self.welt));
+        t.natur.weinberge(t.haeuser.weinberge(&self.welt));
     }
     /// What the one under the mouse is about, for which house or with whom.
     fn tut_gerade(&self) -> tafel::Hand {

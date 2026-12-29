@@ -33,9 +33,6 @@ impl Umstand {
 }
 /// How many of the plants in the flower boxes are out, 0 to 1. Below zero: nobody looks after them, not even in winter.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
-    if b.art == Art::Weinberg {
-        return b.wuchs * 0.6 + 0.4 * b.reif as f32 / b.garben.max(1) as f32;
-    }
     if b.art == Art::Foerster {
         // The young trees in the nursery, with those of the forest.
         return kurve(&[0.15, 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 0.55, 0., 0., 0., 0.], welt.uhr());

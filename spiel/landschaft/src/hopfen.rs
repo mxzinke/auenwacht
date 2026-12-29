@@ -56,7 +56,12 @@ const BILD: [[f32; 4]; 8] = [
 /// One field turned to the eye, `gross` metres from edge to edge. What hangs (2, 3) hangs from `m` and is one of the two in its field, what
 /// stands (4 to 6) stands on it.
 fn karte(p: &mut Pflanze, teil: usize, feld: usize, m: Vector3, normal: Vector3, gross: f32, ton: [f32; 3]) {
-    let [mut l, u, mut r, o] = BILD[feld];
+    karte_von(p, &BILD, teil, feld, m, normal, gross, ton);
+}
+/// The same from any sheet laid out like this one.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn karte_von(p: &mut Pflanze, bild: &[[f32; 4]; 8], teil: usize, feld: usize, m: Vector3, normal: Vector3, gross: f32, ton: [f32; 3]) {
+    let [mut l, u, mut r, o] = bild[feld];
     let (mut mitte, mut hoch, mut roll) = (0., 0., p.z.zwischen(-0.5, 0.5));
     if let 2 | 3 = feld {
         (l, r, mitte) = if p.z.zahl() < 0.5 { (l, 0., -0.24) } else { (0., r, 0.26) };
@@ -73,10 +78,10 @@ fn karte(p: &mut Pflanze, teil: usize, feld: usize, m: Vector3, normal: Vector3,
     });
     p.karte(teil, m, normal, k, ton);
 }
-fn rund(a: f32) -> Vector3 {
+pub(crate) fn rund(a: f32) -> Vector3 {
     Vector3::new(a.sin(), 0., a.cos())
 }
-fn mal(c: [f32; 3], k: f32) -> [f32; 3] {
+pub(crate) fn mal(c: [f32; 3], k: f32) -> [f32; 3] {
     c.map(|x| x * k)
 }
 /// A piece of the column: slim at the foot, broad at the head, where shoots hang over on all sides. Dark within, bright without.
@@ -230,7 +235,7 @@ fn soll(w: &Welt, b: &Bau) -> Stand {
     Stand { hoch: if b.wuchs > 0. { hoch } else { 0. }, kahl: b.garben.saturating_sub(b.reif) as f32 / Ware::Hopfen.last() as f32, liegt: (b.garben > 0) as u8 as f32 }
 }
 /// The number an instance carries to stand there at this size: the shader unearths it by `stand.z`, which is one half here.
-fn versteckt(gross: f32) -> f32 {
+pub(crate) fn versteckt(gross: f32) -> f32 {
     let t = 0.5 - ((1. - 2. * gross.clamp(0., 1.)).asin() / 3.).sin();
     (0.5 - 0.1 * t) / 0.9
 }
@@ -383,7 +388,7 @@ impl Hopfen {
         self.alle = alle;
     }
 }
-fn fuelle(m: &mut Gd<MultiMesh>, daten: &PackedFloat32Array) {
+pub(crate) fn fuelle(m: &mut Gd<MultiMesh>, daten: &PackedFloat32Array) {
     let n = daten.len() as i32 / 16;
     if m.get_instance_count() != n {
         m.set_instance_count(n);

@@ -26,6 +26,7 @@ mod streuobst;
 mod strich;
 pub mod vorab;
 mod wald;
+pub mod wein;
 pub use wald::GRENZEN;
 pub mod wind;
 pub use gelaende::draussen;
@@ -76,6 +77,8 @@ pub struct Landschaft {
     beete: beet::Beete,
     hopfen: hopfen::Hopfen,
     hopfenorte: Vec<hopfen::Ort>,
+    reben: wein::Reben,
+    weinberge: Vec<wein::Ort>,
     streuobst: streuobst::Streuobst,
     flaechen: Vec<Flaeche>,
     stege: Vec<Flaeche>,
@@ -106,6 +109,7 @@ impl Landschaft {
         let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
         let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
         let hopfen = lade("Hopfen", || hopfen::Hopfen::neu(eltern, &boden));
+        let reben = lade("Reben", || wein::Reben::neu(eltern, &boden));
         let streuobst = lade("Streuobst", || streuobst::Streuobst::neu(eltern, &boden));
         // Last of all: until then it is sown.
         let kraut = lade("Kraut", || kraut::Kraut::neu(&mut wiese, &welt.land, &mut boden, saat));
@@ -120,6 +124,8 @@ impl Landschaft {
             beete,
             hopfen,
             hopfenorte: vec![],
+            reben,
+            weinberge: vec![],
             streuobst,
             flaechen: vec![],
             stege: vec![],
@@ -185,6 +191,7 @@ impl Landschaft {
         let [x, z] = self.licht.wetter.wind;
         self.beete.zeige(welt, ebnen.as_ref(), x.hypot(z), dt);
         self.hopfen.zeige(welt, &self.hopfenorte, ebnen.is_some(), dt);
+        self.reben.zeige(welt, &self.weinberge, ebnen.is_some(), dt);
         self.streuobst.zeige(&welt.land, welt.uhr(), auge, self.wald.obst());
         drop(p);
         let p = profil::teil("Land Wald");
@@ -226,6 +233,10 @@ impl Landschaft {
     pub fn hopfen(&mut self, orte: Vec<hopfen::Ort>) {
         self.hopfenorte = orte;
     }
+    /// Every vineyard that is laid out.
+    pub fn weinberge(&mut self, orte: Vec<wein::Ort>) {
+        self.weinberge = orte;
+    }
     pub fn ruht(&self) -> bool {
         !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
     }
@@ -264,6 +275,7 @@ impl Landschaft {
         self.korn.sofort();
         self.beete.sofort();
         self.hopfen.sofort();
+        self.reben.sofort();
     }
     /// Changes the weather by hand, for pictures.
     pub fn zwinge(&mut self, wie: impl FnOnce(&mut licht::Zwang)) {

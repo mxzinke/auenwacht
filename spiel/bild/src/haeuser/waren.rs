@@ -21,6 +21,9 @@ pub struct Waren {
 }
 /// The sheets come after the goods.
 const PLANE: usize = regeln::WAREN;
+/// What only the press has: grapes in baskets, and those in the tub.
+const TRAUBEN: usize = PLANE + 1;
+const MAISCHE: usize = PLANE + 2;
 pub fn warenbild(w: Ware) -> &'static str {
     match w {
         Ware::Stamm => "stamm",
@@ -130,7 +133,7 @@ impl Waren {
         mm.set_transform_format(TransformFormat::TRANSFORM_3D);
         mm.set_use_colors(true);
         mm.set_use_custom_data(true);
-        if let Some(m) = geraet(Ware::ALLE.get(w).map_or("plane", |w| warenbild(*w))) {
+        if let Some(m) = geraet(Ware::ALLE.get(w).map_or_else(|| ["plane", "trauben", "maische"][w - PLANE], |w| warenbild(*w))) {
             mm.set_mesh(&m);
         }
         let mut k = MultiMeshInstance3D::new_alloc();
@@ -147,7 +150,7 @@ impl Waren {
         for b in &welt.bauten {
             (b.id, b.fertig(), b.lager.0).hash(&mut h);
             if b.art == Art::Kelter {
-                (b.wein.trauben, b.wein.most).hash(&mut h);
+                (b.wein.trauben, b.wein.most, welt.im_jahr() < regeln::kalender::WINTER).hash(&mut h);
             }
             if b.ruhe < 60. && b.fertig() {
                 [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl, Ware::Stein].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
@@ -186,7 +189,7 @@ impl Waren {
         }
         self.stand = neu;
         self.stapel.clear();
-        let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; PLANE + 1];
+        let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; MAISCHE + 1];
         // Trunks that remember their tree: which one, and what it was.
         let mut hoelzer: Vec<(usize, u8)> = vec![];
         for b in &welt.bauten {
@@ -198,13 +201,24 @@ impl Waren {
             hoelzer.extend(b.hoelzer.iter().take(lager[Ware::Stamm] as usize).enumerate().map(|(i, h)| (ab + i, *h)));
             let boden = haeuser.get(&b.id).filter(|_| !b.art.burgteil()).map(|x| x.lage).unwrap_or_else(|| lage(b.ort, welt.land.y(b.ort), b.dreh));
             if b.art == Art::Kelter && b.fertig() {
-                // Temporary basket and barrel shapes, separate from the stock by the door.
-                for (ware, n, x) in [(Ware::Hopfen, b.wein.trauben, -1.55), (Ware::Wein, b.wein.most, 1.55)] {
-                    for i in 0..n.min(3) {
-                        let stelle = Transform3D::new(Basis::IDENTITY, Vector3::new(x, 0., 0.75 + i as f32 * 0.85));
-                        orte[ware as usize].push((boden * stelle * in_reihe(ware, 0), false));
-                    }
+                // What ripens lies behind, what is ready before it, all of it on one stack.
+                let ab = orte[Ware::Wein as usize].len();
+                let faesser = (b.wein.most + lager[Ware::Wein]) as usize;
+                let mitte = geraet("wein").map_or(Vector3::ZERO, |m| m.get_aabb().center());
+                for (i, o) in zimmerei::wein::faesser().take(faesser).enumerate() {
+                    // On their sides across the beams, thicker than those one can carry.
+                    let k = Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2 + 0.05 * los(i)) * Basis::from_scale(Vector3::new(1.36, 1.24, 1.62));
+                    let o = Vector3::new(o[0] + 0.05 * los(i + 5), o[1] + 0.222, o[2]);
+                    orte[Ware::Wein as usize].push((boden * Transform3D::new(k, o - k * mitte), false));
                 }
+                self.merke(Ware::Wein, &orte[Ware::Wein as usize][ab..], faesser as u16);
+                for (i, o) in zimmerei::wein::koerbe().take(b.wein.trauben as usize).enumerate() {
+                    orte[TRAUBEN].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, i as f32 * 2.4), Vector3::from_array(o)), false));
+                }
+                if b.wein.trauben > 0 || b.wein.most > 0 && (regeln::wein::LESE..regeln::kalender::WINTER).contains(&welt.im_jahr()) {
+                    orte[MAISCHE].push((boden * Transform3D::new(Basis::IDENTITY, Vector3::from_array(zimmerei::wein::BOTTICH.0)), false));
+                }
+                continue;
             }
             if let Some(h) = haeuser.get(&b.id).filter(|_| b.art == Art::Lager && b.fertig()) {
                 let regale: Vec<_> = h.plan.bau.plaetze.iter().map(|p| (p.ort, p.blick)).collect();

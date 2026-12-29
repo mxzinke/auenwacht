@@ -198,6 +198,9 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     if haelt == "kohle" && beladen {
         haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
     }
+    if haelt == "hopfen" && beladen {
+        haelt = "trauben";
+    }
     if bauernwehr && haelt == "spiess" {
         haelt = "mistgabel";
     }

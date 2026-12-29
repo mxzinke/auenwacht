@@ -17,6 +17,7 @@ Die vierzehn PNGs in diesem Ordner sind eigene, für Auenwacht entworfene Textur
 | borke.png | Längsfasern mit dunklen Rissen |
 | blatt.png | Sechzehn freigestellte Büschel: Laub, Birke, Busch, Fichte, Kiefer, Farn, Gräser, drei Blumen, Ähren, Schilf, Seerose und Kohl (2048 × 2048) |
 | hopfen.png | Acht freigestellte Hopfenstücke: zweimal Laub, hängende Triebe, Doldenbüschel, Aprilsprosse, Ackerkraut, abgenommene Ranke und lockeres Laub (2048 × 1024). Malt `landschaft/pinsel.py`. |
+| wein.png | Acht freigestellte Weinstücke in derselben Ordnung: zweimal Laub, hängende Ranken, Trauben, Aprilspitzen, Ackerkraut, Schnittholz und lockeres Laub (2048 × 1024). Malt `landschaft/pinsel.py`. |
 | reisig.png | Buchen-, Eichen-, Birkenreisig und Nadelzweige mit Masken für Deckung, Licht und Raureif. Der Alphakanal enthält die durchbrochene Krone für den Schatten und links oben 64 × 64 Pixel kachelbares blaues Rauschen. |
 | streu.png | Masken für helle Blüten, Herbstlaub mit Blattadern und zwei gegenläufige Schrittfolgen |
 | windbild.png | Vier kachelbare Datenkanäle für Wolken, Materialwechsel, Wasser und feine Störungen |

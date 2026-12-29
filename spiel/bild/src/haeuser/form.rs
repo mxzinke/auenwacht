@@ -142,7 +142,7 @@ impl Rohform {
             return Self { hoehen, ..Self::gebaut(bau, None, true) };
         }
         let bau = match art {
-            Art::Weinberg => zimmerei::wein::berg(art.plan().mass, regeln::wein::stockort),
+            Art::Weinberg => zimmerei::wein::berg(art.plan().mass, saat as u16 % 3, &|_| 0.),
             Art::Kelter => {
                 let mut bau = zimmerei::wein::kelter(saat % 8 * 7919 + art as u64);
                 bau.schmiege(schmal(saat >> 8));
@@ -185,13 +185,13 @@ impl Rohform {
     }
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
     pub(super) fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
-        let mut bau = if b.art == Art::Weinberg {
-            zimmerei::wein::berg(b.art.plan().mass, regeln::wein::stockort)
-        } else {
-            zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne)
-        };
         let null = boden(welt, b.art, b.ort, b.dreh);
         let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
+        if b.art == Art::Weinberg {
+            // Stone by stone on the ground there: drawn over the slope afterwards every stone of it would stand askew.
+            return Self::aus(zimmerei::wein::berg(b.art.plan().mass, b.wein.herbste, &y), None);
+        }
+        let mut bau = zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne);
         let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
             vec![
                 (
@@ -201,7 +201,7 @@ impl Rohform {
                 ),
                 ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583])),
             ]
-        } else if matches!(b.art, Art::Weinberg | Art::Hopfengarten) {
+        } else if b.art == Art::Hopfengarten {
             vec![]
         } else {
             vec![([3.347, 2.473], [1.2, 1.2], y([3.347, 2.473]))]
@@ -259,7 +259,7 @@ pub(super) struct Plan {
     /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
     pub(super) eng: (u64, HashMap<u32, u64>),
     /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
-    pub(super) haenge: ((u32, usize), HashMap<u32, u64>),
+    pub(super) haenge: ((u32, usize, u32), HashMap<u32, u64>),
 }
 impl Plan {
     /// The key of a shape that no other house has.
@@ -305,7 +305,9 @@ impl Plan {
                 *self.eng.1.entry(b.id).or_default() |= zimmerei::OHNE_SCHEUCHE as u64;
             }
         }
-        let gelaende = (welt.land.gestalt, welt.bauten.len() + dort().count() * 1000);
+        // The vines grow stout in their first two years.
+        let reben = welt.bauten.iter().filter(|b| b.art == Art::Weinberg).map(|b| b.wein.herbste.min(2) as u32).sum();
+        let gelaende = (welt.land.gestalt, welt.bauten.len() + dort().count() * 1000, reben);
         if self.haenge.0 != gelaende {
             let zaeune = welt.bauten.iter().chain(dort().map(|b| b.1)).filter(|b| matches!(b.art, Art::Acker | Art::Weide | Art::Weinberg | Art::Hopfengarten));
             self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
@@ -389,6 +391,7 @@ pub(super) fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
     }
     let mut s = std::hash::DefaultHasher::new();
     h.iter().for_each(|h| s.write_i32(*h));
+    s.write_u16(b.wein.herbste.min(2));
     s.finish() | 1 << 63
 }
 pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {

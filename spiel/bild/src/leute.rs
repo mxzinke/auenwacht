@@ -632,7 +632,7 @@ impl Leute {
                 Hoch::Da(da) => Some(da),
             });
             let m = ersatz.as_ref().unwrap_or(m);
-            // The same woven basket stands in for grapes on the slope and at the press.
+            // Grapes are no good of their own: they are carried like hops, and `waehle` puts the right basket into the arms.
             let last = handlast(m).or_else(|| m.traubenkorb().map(|_| regeln::Ware::Hopfen));
             let beladen = last.map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
             let m = beladen.as_ref().unwrap_or(m);

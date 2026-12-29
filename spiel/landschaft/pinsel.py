@@ -449,6 +449,154 @@ if soll("hopfen"):
         atlas.paste(f.fertig(), (i % 4 * Z, i // 4 * Z))
     atlas.save(ordner / "hopfen.png")
 
+# --- Vines --------------------------------------------------------------------------------------
+# Four fields across and two down like the hops, see landschaft/src/wein.rs. Green, yellow, red and blue all come from the net.
+def weinblatt(z, x, y, a, l, c):
+    """A broad leaf from its stalk at (x, y): five shallow lobes round a heart, toothed, each half in its own light."""
+    lappen = [(0, 1.), (.92, .90), (-.92, .90), (1.95, .66), (-1.95, .66)]
+    stauch = z.r(.74, 1.)
+    def rand(seite):
+        p = []
+        for i in range(0, 25):
+            w = i / 24 * 2.72
+            r = max(h * max(0, 1 - (abs(w - abs(m)) / .74) ** 1.5) ** .55 for m, h in lappen if m * seite >= 0)
+            r = max(r, .60 if w < 1.6 else .46 if w < 2.4 else .22) * (1 if i % 2 else .91)
+            p.append((r * cos(w), r * sin(w) * seite * stauch))
+        return p
+    u, v = cos(a), sin(a)
+    def hin(q):
+        return x + (q[0] * u - q[1] * v) * l, y + (q[0] * v + q[1] * u) * l
+    hell = 1 if u > 0 else -1
+    for s, k in [(hell, .80), (-hell, 1.)]:
+        z.stift.polygon([(x, y), *map(hin, rand(s))], ton(c, k))
+    if l > 26:
+        for m, h in lappen:
+            z.stift.line([(x, y), hin((h * .80 * cos(m), h * .80 * sin(m) * stauch))], ton(c, 1.17), max(2, round(l * .024)))
+
+
+REBGRUEN = (226, 238, 190)
+
+
+# October, from the vein outwards: what is still green, then straw, gold, copper and wine.
+REBHERBST = [(150, 172, 66), (206, 196, 84), (246, 204, 92), (244, 172, 66), (222, 116, 52), (170, 62, 46)]
+
+
+def weinlaub(saat, n, gross, herbst=False):
+    """A tuft of leaves that all hang towards the light, dark ones behind. In autumn it turns from one side and from the edge."""
+    z = Zelle(saat, (120, 84, 40) if herbst else ton(REBGRUEN, .6))
+    r = z.r
+    phase = r(0, tau)
+    for j in range(n):
+        f = j / n
+        a, d = r(0, tau), r(0, 1) ** .55 * (1.04 - .10 * f) * G * .37
+        d *= 1 + .13 * sin(3 * a + phase) + .09 * sin(5 * a)
+        x, y = G / 2 + d * cos(a), G / 2 + d * sin(a) - 24
+        k = (.50 + .32 * f + .20 * (G / 2 - y) / (G * .4)) * r(.80, 1.14)
+        w = pi / 2 - .8 * cos(a) + r(-.6, .6)
+        c = ton(REBGRUEN, k)
+        l = gross * r(.68, 1.2)
+        if herbst:
+            t = 2.1 + 1.5 * d / (G * .36) * cos(a - phase) + r(-1.3, 1.3)
+            c = ton(REBHERBST[max(0, min(5, round(t)))], .30 + .72 * k)
+            weinblatt(z, x - cos(w) * l * .4, y - sin(w) * l * .4, w, l, c)
+            continue
+        weinblatt(z, x - cos(w) * l * .4, y - sin(w) * l * .4, w, l, (round(c[0] * (.88 + .18 * f)), c[1], c[2]))
+    return z
+
+
+def weinranken(saat):
+    """Two shoots that hang over, with curling tendrils between the leaves."""
+    z = Zelle(saat, ton(REBGRUEN, .6))
+    r = z.r
+    for q in (0, 1):
+        def ort(t):
+            return G * (.25 + .5 * q) + G * .05 * sin(t * 4. + q * 2.3), G * .13 + t * G * .78
+        z.stift.line([ort(i / 30) for i in range(31)], (176, 138, 86), 8)
+        for i in range(5):
+            t = .28 + i * .16
+            x, y = ort(t)
+            s = i % 2 * 2 - 1
+            p = [(x + s * (30 + 78 * k / 24) + s * 20 * (k / 24) * cos(k * .55), y + 44 * k / 24 + 24 * (k / 24) * sin(k * .55)) for k in range(25)]
+            z.stift.line([(x, y), *p], (196, 200, 120), 5)
+        for i in range(17):
+            t = (i // 2 + .3) / 9
+            x, y = ort(t)
+            s = i % 2 * 2 - 1
+            weinblatt(z, x + s * r(10, 44), y + r(-16, 16), pi / 2 - s * r(.2, 1.1), (142 - 72 * t) * r(.8, 1.12), ton(REBGRUEN, r(.54, 1.04)))
+    return z
+
+
+def traube(z, x, y, breit, lang, zahl):
+    """A bunch that hangs from (x, y): shoulders above, a point below, every berry round, with its shine."""
+    r = z.r
+    z.stift.line([(x + 6, y - 30), (x, y + 30)], (150, 120, 80), 9)
+    beeren = []
+    for i in range(zahl):
+        t = (i + .5) / zahl
+        t = t ** .8
+        b = breit * (.62 + .5 * sin(min(1, t * 2.6) * pi / 2) - .98 * t ** 1.5)
+        q = r(-1, 1)
+        beeren.append((abs(q) + r(-.25, .25), x + q * b, y + 24 + t * lang + r(-8, 8), q, t))
+    # Those at the edge lie further back.
+    for _, bx, by, q, t in sorted(beeren, reverse=True):
+        g = r(27, 34)
+        k = (1.02 - .34 * abs(q) - .20 * t) * r(.86, 1.12)
+        z.stift.ellipse([bx - g, by - g, bx + g, by + g], ton((196, 196, 206), k * .40))
+        z.stift.ellipse([bx - g * .90, by - g * .94, bx + g * .84, by + g * .80], ton((206, 208, 220), k * .74))
+        z.stift.ellipse([bx - g * .72, by - g * .80, bx + g * .44, by + g * .34], ton((222, 226, 238), k * .96))
+        z.stift.ellipse([bx - g * .46, by - g * .58, bx - g * .02, by - g * .16], ton((255, 255, 255), min(1, k * 1.12)))
+
+
+def zwei_trauben(saat):
+    z = Zelle(saat, (120, 122, 132))
+    # The left one long with a wing, the right one short.
+    traube(z, G * .17, G * .10, 74, 330, 34)
+    traube(z, G * .27, G * .07, 118, 640, 104)
+    traube(z, G * .76, G * .09, 122, 470, 82)
+    return z
+
+
+def rebspitzen(saat):
+    """April: woolly buds that open, on short rods."""
+    z = Zelle(saat, (170, 160, 110))
+    r = z.r
+    for i in range(9):
+        x0, dx, h = G / 2 + r(-250, 250), r(-150, 150), r(.30, .72) * G
+        p = [(x0 + dx * t ** 1.4 + 12 * sin(t * 6 + i), G - h * t) for t in [k / 12 for k in range(13)]]
+        z.stift.line(p, ton((178, 128, 82), r(.8, 1.05)), 13)
+        for k in range(4, 13, 2):
+            s = (k // 2 % 2) * 2 - 1
+            w = -pi / 2 + s * r(.4, 1.1)
+            weinblatt(z, *p[k], w, r(58, 100), ton((236, 232, 168), r(.72, 1.08)))
+            weinblatt(z, *p[k], w - s * .8, r(36, 60), ton((250, 214, 170), r(.8, 1.05)))
+    return z
+
+
+def schnittholz(saat):
+    """What the billhook took off: rods across each other, thicker at one end."""
+    z = Zelle(saat, (120, 84, 56))
+    r = z.r
+    for i in range(44):
+        f = i / 44
+        x = G / 2 + r(-1, 1) * G * .22
+        y = G - 16 - r(0, 1) * (1 - .8 * abs(x - G / 2) / (G * .3)) * G * .22 * (.4 + f)
+        w = r(-.42, .42) + (pi if i % 2 else 0)
+        l = r(200, 330)
+        c = ton((206, 146, 96), (.45 + .6 * f) * r(.8, 1.15))
+        p = [(x + cos(w) * l * t + 0, min(G - 4, y - abs(sin(w)) * l * t * .7 - 26 * sin(t * pi))) for t in [k / 8 for k in range(9)]]
+        for k in range(8):
+            z.stift.line([p[k], p[k + 1]], c, round(15 - 9 * k / 8))
+        z.stift.ellipse([x - 9, y - 9, x + 9, y + 9], ton((255, 226, 168), .7 + .35 * f))
+    return z
+
+
+if soll("wein"):
+    felder = [weinlaub(61, 128, 112), weinlaub(62, 104, 124), weinranken(63), zwei_trauben(64), rebspitzen(65), ackerkraut(66), schnittholz(67), weinlaub(70, 112, 122, True)]
+    atlas = Image.new("RGBA", (4 * Z, 2 * Z))
+    for i, f in enumerate(felder):
+        atlas.paste(f.fertig(), (i % 4 * Z, i // 4 * Z))
+    atlas.save(ordner / "wein.png")
+
 # --- Fields of noise. All of them repeat ---------------------------------------------------------
 N = 1024
 y, x = np.indices((N, N), dtype=np.float32)
