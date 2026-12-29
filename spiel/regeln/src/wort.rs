@@ -979,3 +979,48 @@ fn alle_geschaefte_bis_zum_schuldspruch() {
         }
     }
 }
+
+#[test]
+fn wer_den_vorschuss_erhaelt_und_wer_ihn_zurueckzahlt() {
+    let mut w = dorf();
+    w.zeit = 2.5 * TAG as f64;
+    let vorher = w.clone();
+    let id = zeige(&mut w, 15);
+    assert!(w.richte(id, 2));
+    assert_eq!(w.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    let g = w.regie.wartet.pop().unwrap();
+    assert_eq!(g.was, Fall::Dorf(RUECKZAHLUNG));
+    let rueck = g.id;
+    w.regie.offen.push(g);
+    let mut arm = w.clone();
+    arm.haushalte[1].beutel = 0;
+    assert!(!arm.richte(rueck, 0));
+    assert_eq!(arm.taler, vorher.taler - 3);
+    assert!(w.richte(rueck, 0));
+    assert_eq!(w.taler, vorher.taler + 1);
+    assert_eq!(w.haushalte[1].beutel, vorher.haushalte[1].beutel - 4 * crate::steuer::PFENNIG);
+    w.geldbilanz().unwrap();
+}
+
+#[test]
+fn der_alte_soldat_steht_an_einem_tor() {
+    let mut w = dorf();
+    w.zeit = 12.5 * TAG as f64;
+    assert!(!w.hat(Tor));
+    assert!(!w.fall_passt(&FAELLE[69]));
+    w.stelle_hin(Tor, [39., 14.], 0.);
+    assert!(w.fall_passt(&FAELLE[69]));
+}
+
+#[test]
+fn kein_sturm_und_keine_nassen_bretter_bei_trockenem_wetter() {
+    let mut w = dorf();
+    w.stelle_hin(Acker, [40., 20.], 0.);
+    let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
+    w.bau_mut(b).unwrap().fortschritt = 0.6;
+    w.zeit = (10 * 24..15 * 24).map(|h| h as f64 * TAG as f64 / 24.).find(|&t| (0..=12).all(|i| !w.himmel().faellt(t + i as f64 * TAG as f64 / 48.))).unwrap();
+    assert_eq!(w.jahreszeit(), 2);
+    assert!(!w.fall_passt(&FAELLE[31]));
+    assert!(!w.fall_passt(&FAELLE[56]));
+}
