@@ -432,3 +432,21 @@ fn ein_neuer_tag_liest_keine_fremden_doerfer() {
     a.sichere(0, &dorf(7, 6), "", None).unwrap();
     assert!(!a.gemerkt().contains_key(&1));
 }
+
+#[test]
+fn der_naechste_tag_im_grossen_land_bleibt_gleich() {
+    let (_r, a) = Regal::neu("morgen");
+    let mut w = crate::frisches_land(5001, true, true);
+    for _ in 0..250 {
+        w.schritt();
+    }
+    a.sichere(0, &w, "", None).unwrap();
+    let mut geladen = a.lies(0).unwrap();
+    assert!(w.speichern() == geladen.speichern(), "das Laden hat das Lager verändert");
+    let bis = w.zeit + regeln::TAG as f64;
+    while w.zeit < bis {
+        w.schritt();
+        geladen.schritt();
+    }
+    assert!(w.speichern() == geladen.speichern(), "nach einem Tag unterscheiden sich die Dörfer");
+}
