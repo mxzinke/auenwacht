@@ -137,3 +137,25 @@ fn im_herbst_bleibt_das_brennholz() {
     assert!(w.holz_fehlt() > 0 && w.kerbe_gilt(Ware::Brennholz).unwrap() > 1000);
     assert_eq!(w.kerben[Ware::Brennholz as usize], Some(0));
 }
+
+#[test]
+fn zwei_foerster_belegen_mit_axt_und_saege_keinen_vierten_platz() {
+    let mut w = mit(Forsthuette, 1);
+    sekunden(&mut w, 6);
+    let haus = stehen(&w, Forsthuette)[0].id;
+    assert_eq!(w.bauten.iter().filter(|b| b.an == Some(haus) && b.weicht()).count(), 2);
+    let mut frei = (0..2000)
+        .map(|k| [(k % 45) as f32 * 2. - 44., (k / 45) as f32 * 2. - 44.])
+        .filter(|&o| w.bauten.iter().all(|b| abstand(o, b.ort) > 10.) && w.pruefe(Foerster, o, 0.) == Ok(Some(haus)));
+    let eins = frei.next().unwrap();
+    let zwei = frei.find(|&o| abstand(o, eins) > 10.).unwrap();
+    let auftrag = |ort| Befehl::Bau { art: Foerster, ort, dreh: 0. };
+    w.befehl(auftrag(eins)).unwrap();
+    assert_eq!(w.befehl(auftrag(zwei)), Err(bauen::Nein::Voll));
+    assert_eq!(w.haupthaus_fehlt(Foerster), Some(bauen::Nein::Voll));
+    assert!(w.nimmt_auf(Saege));
+    let alt = stehen(&w, Saege)[0];
+    w.befehl(Befehl::Bau { art: Saege, ort: alt.ort, dreh: alt.dreh }).unwrap();
+    assert_eq!(w.bauten.iter().filter(|b| b.an == Some(haus)).count(), bauen::ANBAUTEN);
+    w.bilanz().unwrap();
+}

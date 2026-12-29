@@ -37,3 +37,23 @@ fn feste_liegen_auf_ihrem_tag_und_niemand_tanzt_hungrig() {
     }
     assert!(!gefeiert(MAITANZ + 1, 0.));
 }
+
+#[test]
+fn ohne_einwohner_gibt_es_keinen_festaufbau() {
+    for im in [MAITANZ, kalender::JAHRMARKT] {
+        let mut w = Welt::neu(9);
+        w.ohne_vorfaelle = true;
+        w.zeit = (kalender::im_jahre(1, im) as f64 + 7.99 / 24.) * TAG as f64;
+        assert!(w.termine().iter().any(|&(_, t)| t.fest()));
+        let leute: Vec<_> = w.dorf().map(|m| m.id).collect();
+        for id in leute {
+            w.sterben(id, welt::Tod::Kaelte);
+        }
+        assert_eq!(w.einwohner(), 0);
+        for _ in 0..15 {
+            w.schritt();
+        }
+        assert!(w.feier.is_none(), "Fest trotz leerem Dorf am {}", kalender::Datum::von(w.tag()));
+        assert!(!w.termine().iter().any(|&(_, t)| t.fest()));
+    }
+}

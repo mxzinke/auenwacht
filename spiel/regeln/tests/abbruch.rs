@@ -207,3 +207,33 @@ fn nach_widerruf_erst_wieder_einziehen_wenn_das_dach_steht() {
     assert!(w.haushalte.iter().all(|h| h.haus != Some(haus)));
     w.bilanz().unwrap();
 }
+
+#[test]
+fn widerruf_am_anbau_hebt_auch_den_spaeteren_auftrag_auf() {
+    let mut w = Welt::neu(1);
+    let haus = w.stelle_hin(Art::Forsthuette, [21., 21.], 0.);
+    let saege = w.stelle_hin(Art::Saege, [27., 21.], 0.);
+    w.bau_mut(saege).unwrap().an = Some(haus);
+    w.befehl(Befehl::Abriss(haus)).unwrap();
+    lauf(&mut w, BEDENKZEIT / 2.);
+    w.befehl(Befehl::Abriss(saege)).unwrap();
+    lauf(&mut w, BEDENKZEIT / 2. + 0.5);
+    assert!(w.bau(saege).unwrap().abriss);
+    w.befehl(Befehl::Abriss(saege)).unwrap();
+    assert!(w.widerruf().is_none());
+    lauf(&mut w, BEDENKZEIT);
+    assert!([haus, saege].into_iter().all(|id| !w.bau(id).unwrap().abriss));
+}
+
+#[test]
+fn widerruf_besetzt_keine_stelle_mit_einem_toten() {
+    let (mut w, _, hof) = dorf();
+    let wer = w.leute[1].id;
+    w.befehl(Befehl::Abriss(hof)).unwrap();
+    lauf(&mut w, BEDENKZEIT + 0.5);
+    assert_eq!(w.wer(wer).unwrap().arbeit, None);
+    w.sterben(wer, welt::Tod::Kampf);
+    w.befehl(Befehl::Abriss(hof)).unwrap();
+    assert_eq!(w.wer(wer).unwrap().arbeit, None);
+    w.bilanz().unwrap();
+}

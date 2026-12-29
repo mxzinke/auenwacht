@@ -249,15 +249,19 @@ impl Welt {
         // Beside it or at the other end of the valley: only the way is longer then. The nearest one that still takes something on.
         let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss).map(|b| (abstand(b.ort, ort), b.id)).collect();
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let frei = eltern.iter().find(|(_, id)| self.bauten.iter().filter(|b| b.an == Some(*id) && !b.weicht()).count() < ANBAUTEN);
+        let frei = eltern.iter().find(|(_, id)| self.anbau_frei(*id, art));
         match frei {
             Some(&(_, id)) => Ok(Some(id)),
             None => Err((if eltern.is_empty() { Nein::OhneHaus } else { Nein::Voll }, ort)),
         }
     }
+    /// Moving an automatic workshop reuses its slot. A different craft needs one of its own.
+    fn anbau_frei(&self, haus: u32, art: Art) -> bool {
+        self.bauten.iter().filter(|b| b.an == Some(haus) && !(b.art == art && b.weicht())).count() < ANBAUTEN
+    }
     /// Is there a house this one could belong to, with room for one more?
     pub fn nimmt_auf(&self, art: Art) -> bool {
-        self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && b.fertig() && !b.abriss && self.bauten.iter().filter(|x| x.an == Some(b.id) && !x.weicht()).count() < ANBAUTEN)
+        self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && b.fertig() && !b.abriss && self.anbau_frei(b.id, art))
     }
     /// What stands in its way everywhere: the house it leans on is missing, still being built, or full.
     pub fn haupthaus_fehlt(&self, art: Art) -> Option<Nein> {
