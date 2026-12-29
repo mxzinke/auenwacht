@@ -96,6 +96,8 @@ Eine Entscheidung zählt nur, wenn es wenige sind.
 - **Gefragt wird nur, wenn etwas dranhängt:** Taler oder Waren in spürbarer Menge, ein Unrecht, eine Gefahr oder das Leben einer Familie. Wo die Bank steht und wer zuerst an den Schleifstein darf, machen die Leute unter sich aus.
 - **Kein Nicken.** Wer Geld zurückbringt oder ein Geschenk schickt, tut es einfach.
 
+*Heute im Spiel:* Wer das nächste Haus zugesagt bekommt, zieht in das nächste freie Haus ein. Die Vogelscheuche gehört auf den Acker, um den es ging, auch wenn der Bauer inzwischen woanders arbeitet. Die Burg nimmt für ein Urteil nur Waren, die im Lager noch frei sind. Geldstrafen zahlen die betroffenen Familien aus ihrem Beutel.
+
 ### Kleine Streits
 
 Kleine Streits bleiben. Jeder folgt aber denselben vier Regeln:
