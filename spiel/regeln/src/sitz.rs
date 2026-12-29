@@ -121,7 +121,7 @@ impl Bank {
 }
 // The top of the barrel table has a radius of 76.3 cm. Allow room
 // for the torso as well, including on the first frame of an older save.
-const TISCHRAND: f32 = 1.04;
+pub(crate) const TISCHRAND: f32 = 1.04;
 fn fasstische(f: Option<&Feier>) -> impl Iterator<Item = Ort> + '_ {
     f.into_iter().flat_map(|f| &f.dinge).filter(|a| a.was == Festding::Tisch && a.stand > 0.).map(|a| a.ort)
 }
@@ -141,16 +141,18 @@ fn freiraum(h: Haltung, f: Option<&Feier>, p: Ort) -> f32 {
         _ => 0.19,
     }
 }
-fn neben_dem_tisch(f: Option<&Feier>, baenke: &[Bank], p: Ort) -> Option<(Ort, Ort)> {
-    let o = fasstische(f).find(|&o| abstand(o, p) < TISCHRAND)?;
+fn neben_dem_tisch(f: Option<&Feier>, baenke: &[Bank], p: Ort, vorab: bool) -> Option<(Ort, Ort, bool)> {
+    let f = f?;
+    let t = f.dinge.iter().find(|a| a.was == Festding::Tisch && (a.stand > 0. || vorab && a.geholt > 0 && !f.baut_ab()) && abstand(a.ort, p) < TISCHRAND)?;
+    let o = t.ort;
     // In the narrow gap between table and bench, move round the rim
     // instead of pushing the guest back into the plank.
     let w = (p[0] - o[0]).atan2(p[1] - o[1]);
     for i in 0..24 {
         let a = w + ((i + 1) / 2) as f32 * (PI / 12.).copysign(if i % 2 == 0 { 1. } else { -1. });
         let q = [o[0] + 1.05 * a.sin(), o[1] + 1.05 * a.cos()];
-        if baenke.iter().all(|b| b.abstand(q) >= 0.19) && fasstische(f).all(|t| abstand(t, q) >= TISCHRAND) {
-            return Some((q, o));
+        if baenke.iter().all(|b| b.abstand(q) >= 0.19) && fasstische(Some(f)).all(|t| abstand(t, q) >= TISCHRAND) {
+            return Some((q, o, t.stand == 0.));
         }
     }
     None
@@ -163,7 +165,7 @@ pub fn draussen(baenke: &[Bank], mut p: Ort, h: Haltung, f: Option<&Feier>) -> O
     for b in baenke {
         p = b.an_der_tischkante(b.ausweichen(p, rand));
     }
-    neben_dem_tisch(f, baenke, p).map_or(p, |x| x.0)
+    neben_dem_tisch(f, baenke, p, false).map_or(p, |x| x.0)
 }
 pub fn phase(m: &Mensch, anteil: f32) -> f32 {
     let t = (m.seit - (1. - anteil) * crate::SCHRITT).max(0.);
@@ -409,8 +411,14 @@ impl Welt {
                     m.pfad.extend([dort, hier]);
                 }
             }
-            if let Some((frei, o)) = neben_dem_tisch(self.feier.as_ref(), &holz, m.ort) {
-                m.ort = frei;
+            if let Some((frei, o, vorab)) = neben_dem_tisch(self.feier.as_ref(), &holz, m.ort, true) {
+                // Make room for the barrel while it is still on its side.
+                let d = abstand(m.ort, frei);
+                if vorab && d > 0.2 {
+                    m.ort = [0, 1].map(|i| m.ort[i] + (frei[i] - m.ort[i]) * 0.2 / d);
+                } else {
+                    m.ort = frei;
+                }
                 if let Some(z) = m.pfad.last_mut() {
                     if abstand(*z, o) < TISCHRAND {
                         *z = frei;
