@@ -17,9 +17,9 @@ pub const LUST: f32 = 0.15;
 /// Loads of cabbage a garden bears in a year, and of wool a pasture.
 pub const BEET: u16 = 10;
 pub const SCHUR: u16 = 5;
-/// Nine poles, one basket per pole. The cones are picked in September.
-pub const DOLDEN: u16 = 9 * Hopfen.last();
-const PFLUECKEN: u32 = kalender::am(9, 8);
+/// A full season, from untended bines on lean ground to tended ones on rich soil.
+pub const DOLDEN: [u16; 2] = [25, 65];
+pub(crate) const PFLUECKEN: u32 = kalender::am(9, 8);
 const RANKEN_AB: u32 = kalender::am(10, 10);
 /// How long the wool is by the calendar, 1 on the morning of the shearing.
 fn schurlang(tag: u32) -> f32 {
@@ -768,6 +768,14 @@ impl Welt {
     pub fn garben(&self, ort: Ort) -> f32 {
         GARBEN * (KARG + (SATT - KARG) * self.boden(ort))
     }
+    /// Baskets from a full season. The best ground in the soil view is around 1.17.
+    pub fn dolden(&self, ort: Ort, gepflegt: bool) -> u16 {
+        let boden = ((self.boden(ort) - 0.45) / 0.72).clamp(0., 1.);
+        let [arm, gut] = DOLDEN;
+        let karg = arm as f32 / 0.7;
+        let voll = karg + (gut as f32 - karg) * boden;
+        (voll * if gepflegt { 1. } else { 0.7 }).round() as u16
+    }
     /// Days until a fresh field can be sown; 0 while there is still time.
     pub fn saat_in(&self) -> u32 {
         match self.im_jahr() {
@@ -795,10 +803,8 @@ impl Welt {
                 Hopfengarten if b.fertig() => {
                     if im < PFLUECKEN {
                         b.wuchs = (b.wuchs + 0.1).min(1.);
-                    } else if im == PFLUECKEN {
-                        b.reif = (b.wuchs * DOLDEN as f32).round() as u16;
-                        b.garben = b.reif;
                     } else if im >= RANKEN_AB {
+                        b.ranken_gepflegt = false;
                         (b.wuchs, b.reif, b.garben) = (0., 0, 0);
                     }
                 }
@@ -816,6 +822,16 @@ impl Welt {
                     }
                 }
                 _ => {}
+            }
+        }
+        if im == PFLUECKEN {
+            for i in 0..self.bauten.len() {
+                let b = &self.bauten[i];
+                if b.art == Hopfengarten && b.fertig() {
+                    let ernte = (b.wuchs * self.dolden(b.ort, b.ranken_gepflegt) as f32).round() as u16;
+                    let b = &mut self.bauten[i];
+                    (b.reif, b.garben) = (ernte, ernte);
+                }
             }
         }
         if im == KOHL {
@@ -877,14 +893,15 @@ impl Welt {
                 && g.art == Hopfengarten
                 && g.fertig()
                 && g.heil()
-                && (if pflege { g.wuchs > 0. && g.wuchs < 0.25 } else { g.reif > 0 && g.frei() >= g.reif.min(Hopfen.last()) })
+                && (if pflege { g.wuchs > 0. && !g.ranken_gepflegt } else { g.reif > 0 && g.frei() >= g.reif.min(Hopfen.last()) })
                 && !self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == g.id)))
         }) else {
             return false;
         };
         let id = g.id;
         // Walk between the rows, reach into the bine at chest height.
-        let nr = g.garben.saturating_sub(g.reif) / Hopfen.last();
+        // Spread the trips over the nine poles, visiting some twice in a good year.
+        let nr = 9 * g.garben.saturating_sub(g.reif) / g.garben.max(1);
         let x = (nr / 3) as f32 * 2. - 2.;
         let z = 1.8 - (nr % 3) as f32 * 1.8;
         let ort = g.welt([x + if x > 0. { -0.65 } else { 0.65 }, z]);
@@ -899,6 +916,7 @@ impl Welt {
         let im = self.im_jahr();
         let Some(b) = self.bau_mut(id).filter(|b| b.fertig()) else { return };
         if im < kalender::JAHRESZEIT {
+            b.ranken_gepflegt = true;
             b.wuchs = (b.wuchs + 0.2).min(1.);
         } else if b.reif > 0 && (PFLUECKEN..RANKEN_AB).contains(&im) {
             let n = Hopfen.last().min(b.reif);
@@ -1566,8 +1584,10 @@ fn hopfen_nach_korn_und_kohl() {
     assert!(matches!(p.back(), Some(Tun::Tu(Haltung::Jaeten, _, Wirkung::Feld(i))) if *i == g));
     w.feldarbeit(&mut m, g);
     assert!(w.bau(g).unwrap().wuchs > 0.25);
+    assert!(w.bau(g).unwrap().ranken_gepflegt);
+    assert!(!w.hopfengang(&m, &feld, &mut p));
     w.zeit = kalender::im_jahre(0, PFLUECKEN) as f64 * TAG as f64;
-    w.bau_mut(g).unwrap().reif = DOLDEN;
+    w.bau_mut(g).unwrap().reif = DOLDEN[1];
     feld.reif = 1;
     p.clear();
     assert!(!w.hopfengang(&m, &feld, &mut p));

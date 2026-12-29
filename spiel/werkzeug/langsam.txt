@@ -20,3 +20,4 @@ jahreszeiten::ein_dorf_lebt_nach_dem_kalender 157 s
 spielfluss::drei_stunden_ohne_leere_minute 60 s
 spielfluss::drei_stunden_im_grossen_land 120 s
 stand::alte_spielstaende_nach_zwei_tagen 111 s
+hopfen::vorrat_in_sechs_taelern 41 s

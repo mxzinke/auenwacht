@@ -65,7 +65,7 @@ impl Art {
         match self.plan().weise {
             Weise::Werk(d, e, a) if self == Schmiede => vec![(d, e, a), WAFFENREZEPT],
             Weise::Werk(d, e, a) if self == Braukeller => vec![(d, e, a), crate::bauen::HOPFENSUD],
-            Weise::Keine if self == Hopfengarten => vec![(0., &[], &[(Hopfen, crate::not::DOLDEN)])],
+            Weise::Keine if self == Hopfengarten => vec![(0., &[], &[(Hopfen, 0)])],
             Weise::Werk(d, e, a) => vec![(d, e, a)],
             Weise::Wald => vec![(0., &[], &[(Stamm, 1)]), (SPALTEN.0, &[(Stamm, 1)], &[(Brennholz, SPALTEN.1)])],
             Weise::Angeln => vec![(FANG, &[], &[(Fisch, KORBVOLL as u16)])],

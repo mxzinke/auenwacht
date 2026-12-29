@@ -325,6 +325,7 @@ impl Welt {
                 self.lager_lichten();
                 self.verderben();
                 self.felder_wachsen();
+                self.brautag();
             }
             5 => {
                 self.arbeitspforte();
