@@ -87,6 +87,17 @@ impl Vollbild {
         Some(ruf)
     }
 }
+/// Whether the system agrees that the game fills the screen. `rufen`: if not, tell it again.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+fn voll_auf_dem_schirm(rufen: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let fenster = DisplayServer::singleton().window_get_native_handle(godot::classes::display_server::HandleType::WINDOW_HANDLE);
+        return crate::mac::wirklich_voll(fenster, rufen).unwrap_or(true);
+    }
+    #[cfg(not(target_os = "macos"))]
+    true
+}
 impl Spiel {
     /// What the player has set, for the village that is there. The menu works before there is one.
     pub(crate) fn einrichten(&mut self) {
@@ -164,10 +175,18 @@ impl Spiel {
     pub(crate) fn halte_vollbild(&mut self, dt: f32) {
         let Some(mut wache) = self.vollbild else { return };
         let vorn = self.base().get_window().is_some_and(|f| f.has_focus());
-        let ruf = wache.nochmal(dt, self.dunkel.is_some() || self.hinter_vorhang(), self.fenster() == 0, vorn);
+        let gemeldet = self.fenster() == 0;
+        let ruf = wache.nochmal(dt, self.dunkel.is_some() || self.hinter_vorhang(), gemeldet && voll_auf_dem_schirm(false), vorn);
         self.vollbild = ruf.map(|_| wache);
         if ruf == Some(true) {
-            self.stelle_fenster(0);
+            godot_print!("Vollbild noch einmal verlangt");
+            if gemeldet {
+                // Godot thinks it is there already and would do nothing.
+                let _frei = self.base_mut();
+                voll_auf_dem_schirm(true);
+            } else {
+                self.stelle_fenster(0);
+            }
         }
     }
     /// In the full screen the edges move the map, so the mouse stays inside the picture, but only as long as no other

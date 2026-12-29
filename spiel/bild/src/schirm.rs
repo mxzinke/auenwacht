@@ -20,12 +20,40 @@ fn punkte_je_punkt(eigen: f64, teil: f64) -> f64 {
 /// Before Godot opens its window.
 pub fn vor_dem_fenster() {
     #[cfg(target_os = "macos")]
-    mac::tausche(true);
+    {
+        mac::tausche(true);
+        kein_eigenes_archiv();
+    }
+}
+/// Our Godot kept its finished pipelines in a file of its own, and Metal crashed while it wrote that file (Build.15, `MTLMetalScriptBuilderImpl::initFromData`).
+/// macOS keeps them as well, only not beyond an update: then the first start takes longer once. ARCHIV=1 brings the file back for trying it out.
+#[cfg(target_os = "macos")]
+fn kein_eigenes_archiv() {
+    if std::env::var_os("ARCHIV").is_none() {
+        // SAFETY: Godot has only just started and asks for this later, on this same thread.
+        unsafe { std::env::set_var("GODOT_MTL_ARCHIVE", "0") };
+    }
 }
 /// The window stands: the system itself gets its own answer again.
 pub fn nach_dem_fenster() {
     #[cfg(target_os = "macos")]
-    mac::tausche(false);
+    {
+        mac::tausche(false);
+        altes_archiv_fort();
+    }
+}
+/// What earlier versions have left of it. It grew with every build, to 167 MB on one Mac, with parts from several systems in it.
+#[cfg(target_os = "macos")]
+fn altes_archiv_fort() {
+    use godot::classes::ProjectSettings;
+    use godot::obj::Singleton;
+    let ordner = ProjectSettings::singleton().globalize_path("user://metal").to_string();
+    for e in std::fs::read_dir(ordner).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if std::env::var_os("ARCHIV").is_none() && name.starts_with("pipelines.") && !name.contains(".editor.") && (name.ends_with(".cache") || name.ends_with(".cache.new")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]

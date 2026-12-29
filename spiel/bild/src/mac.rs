@@ -39,3 +39,28 @@ pub fn leiste_fort() -> bool {
         true
     }
 }
+
+/// NSWindowStyleMaskFullScreen.
+const FENSTER_VOLL: usize = 1 << 14;
+
+/// Whether the window really fills the screen. Godot believes it from the moment it has asked, even when the system has refused.
+/// `rufen`: ask the system itself once more. None: nobody knows.
+pub fn wirklich_voll(fenster: i64, rufen: bool) -> Option<bool> {
+    let hole = |name: &CStr| unsafe { dlsym(-2isize as Ding, name.as_ptr()) };
+    let [wort, sende] = [c"sel_registerName", c"objc_msgSend"].map(hole);
+    if fenster == 0 || wort.is_null() || sende.is_null() {
+        return None;
+    }
+    // SAFETY: the window of the running game, as Godot hands it out, on the main thread; two of its own methods.
+    unsafe {
+        let wort: extern "C" fn(*const c_char) -> Ding = std::mem::transmute(wort);
+        let zahl: extern "C" fn(Ding, Ding) -> usize = std::mem::transmute(sende);
+        let tu: extern "C" fn(Ding, Ding, Ding) = std::mem::transmute(sende);
+        let fenster = fenster as Ding;
+        let voll = zahl(fenster, wort(c"styleMask".as_ptr())) & FENSTER_VOLL != 0;
+        if rufen && !voll {
+            tu(fenster, wort(c"toggleFullScreen:".as_ptr()), std::ptr::null_mut());
+        }
+        Some(voll)
+    }
+}
