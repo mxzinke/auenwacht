@@ -191,9 +191,10 @@ impl Werk {
         }
         let mut r = self.stapel(8);
         let mut z = self.zeile(7);
+        let raeumen = b.abriss && b.fortschritt <= 0. && b.lager.summe() > 0;
         if b.abriss {
             z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Die Leute bringen das gerettete Material ins Lager."));
-            z.add_child(&self.text("Wird abgetragen", 18, false));
+            z.add_child(&self.text(if raeumen { "Wird geräumt" } else { "Wird abgetragen" }, 18, false));
         } else if let Lage::Fehlt(w) | Lage::WartetBau(w) = lage {
             z.add_child(&self.bild(bild("lage", "wartet"), 30., texte::lage(lage)));
             z.add_child(&self.bild(ware(w), 34., &texte::ware(w)));
@@ -220,13 +221,20 @@ impl Werk {
             z.free();
         }
         if !b.fertig() {
-            let mut k = self.zeile(8);
-            k.add_child(&self.balken(b.fortschritt, 170., 14., WEISS));
-            k.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, if b.abriss { "So viel steht noch" } else { "So viel steht schon" }));
-            r.add_child(&k);
+            if raeumen {
+                r.add_child(&self.text("Noch abzuholen", 16, false));
+            } else {
+                let mut k = self.zeile(8);
+                k.add_child(&self.balken(b.fortschritt, 170., 14., WEISS));
+                k.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, if b.abriss { "So viel steht noch" } else { "So viel steht schon" }));
+                r.add_child(&k);
+            }
             t.add_child(&self.kopf(baubild(b.art), &r));
             let mut k = self.zeile(8);
             if b.abriss {
+                if b.lager.summe() > 0 {
+                    t.add_child(&self.lagerreihe(&b.lager, 4));
+                }
                 k.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Doch stehen lassen", Wunsch::Abriss(id)));
                 t.add_child(&k);
                 return Some(t);
