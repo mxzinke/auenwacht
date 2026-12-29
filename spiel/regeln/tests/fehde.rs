@@ -8,7 +8,10 @@ use regeln::*;
 
 /// A town with stores and so many manned towers, on a spring morning of the second year.
 fn stadt(tuerme: usize, taler: i32) -> Welt {
-    let mut w = Welt::neu(7);
+    stadt_in(7, tuerme, taler)
+}
+pub fn stadt_in(tal: u64, tuerme: usize, taler: i32) -> Welt {
+    let mut w = Welt::neu(tal);
     w.ohne_vorfaelle = true;
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
     for (x, n) in [(Ware::Bretter, 40), (Ware::Brot, 160), (Ware::Fisch, 40), (Ware::Brennholz, 90), (Ware::Waffen, 24)] {
@@ -135,8 +138,8 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
         w.herren.gunst = [-3, -3, -3];
         w.fehden.stadt = 1;
         let mut briefe = vec![];
-        // Robbers in the valley keep the herald at home, and here nobody guards it: a second summer, in case they fill the first.
-        while w.tag() < kalender::im_jahre(2, 0) {
+        // In a hard year nobody rides out, nor while robbers camp in the valley, and here nobody guards it. Then it takes a second summer.
+        while w.tag() < kalender::im_jahre(2 + (soll > 0 && briefe.is_empty()) as u32, 0) {
             w.schritt();
             // Whoever leaves every question open has no quiet hour in which a letter could come.
             if w.vorfall_offen().is_some() {

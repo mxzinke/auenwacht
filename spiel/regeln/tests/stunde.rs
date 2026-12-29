@@ -609,6 +609,9 @@ fn sechs_erfolge() {
                     }
                     if gruss {
                         foto(&w, "5-reiter");
+                        if let Some(d) = std::env::var_os("ANFANG_FOTOS").filter(|_| w.echte_nachbarn()) {
+                            std::fs::write(std::path::Path::new(&d).join("5-reiter-gross.json"), w.speichern()).unwrap();
+                        }
                         assert!(w.reitet(g.mensch));
                         assert_eq!(g.wege.len(), 3);
                     }
@@ -620,6 +623,14 @@ fn sechs_erfolge() {
                     }
                     if gruss {
                         assert_eq!(w.ansehen() - ansehen, [2, 1, -1][weg as usize]);
+                        // One can read later who it was: in the chronicle, and on the map next to us.
+                        assert!(w.dorfchronik.iter().any(|e| e.was == GRUSS && e.weg == weg), "{:?}", w.dorfchronik);
+                        if w.echte_nachbarn() {
+                            let bekannt =
+                                |nr: usize| w.land.orte.sitze.iter().any(|s| s.besitzer as usize == nr + 2 && w.land.gebiete[s.gebiet].kenntnis >= regeln::orte::Kenntnis::Gesehen);
+                            let hat = |h: &regeln::herrschaft::Herrschaft| h.gedaechtnis.0.iter().any(|e| e.von == regeln::herrschaft::Seite::Wir);
+                            assert!(w.herrschaften.liste.iter().enumerate().any(|(nr, h)| hat(h) && bekannt(nr)));
+                        }
                     }
                     if g.was == KRAEMER || gruss || frei {
                         erfolge.push(sek);

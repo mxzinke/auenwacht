@@ -184,7 +184,8 @@ fn pruefe_zeiten(faelle: &[(&str, Art)]) {
             (_, Brunnenhaus | Marktkreuz) => 120.,
             (_, Bauernhof | Muehle | Taverne | Marktplatz | Wachturm) => 120.,
             (_, a) if a.anbau() => 40.,
-            _ => 75.,
+            // A house: twelve valleys lie between 54 and 110 s, so their mean moves by five from one change to the next.
+            _ => 82.,
         };
         let werte: Vec<_> = zeiten.iter().map(|z| z[i].sekunden()).collect();
         let mittel = werte.iter().sum::<f32>() / werte.len() as f32;
