@@ -185,8 +185,13 @@ impl Welt {
         self.regie.wartet.retain(|g| zeit <= g.verfaellt);
         self.regie_erledigt();
         // Registered first, the most urgent before the rest; then what the people have among themselves.
-        let mut dran: Vec<usize> =
-            (0..self.regie.wartet.len()).filter(|&i| self.regie.wartet[i].ab <= zeit && (self.herr_hat_ruhe() || self.regie.wartet[i].drang == Drang::Jetzt)).collect();
+        let mut dran: Vec<usize> = (0..self.regie.wartet.len())
+            .filter(|&i| {
+                self.regie.wartet[i].ab <= zeit
+                    && !matches!(self.regie.wartet[i].was, Fall::Dorf(k) if UNTER_SICH.contains(&k))
+                    && (self.herr_hat_ruhe() || self.regie.wartet[i].drang == Drang::Jetzt)
+            })
+            .collect();
         dran.sort_by(|&a, &b| {
             let w = &self.regie.wartet;
             w[b].drang.cmp(&w[a].drang).then(w[a].ab.total_cmp(&w[b].ab))
@@ -208,7 +213,9 @@ impl Welt {
     fn regie_erledigt(&mut self) {
         let zeit = self.spielzeit();
         let klein = |g: &Gelegenheit| matches!(g.was, Fall::Dorf(k) if UNTER_SICH.contains(&k));
-        while let Some(i) = self.regie.wartet.iter().position(|g| g.ab <= zeit && klein(g)) {
+        // An advance can be paid back only when the family has saved the money.
+        let faellig = |w: &Self, g: &Gelegenheit| g.ab <= zeit && klein(g) && (g.was != Fall::Dorf(crate::faelle::RUECKZAHLUNG) || w.weg_moeglich(g, 0));
+        while let Some(i) = self.regie.wartet.iter().position(|g| faellig(self, g)) {
             let g = self.regie.wartet.remove(i);
             let id = g.id;
             self.regie.offen.push(g);

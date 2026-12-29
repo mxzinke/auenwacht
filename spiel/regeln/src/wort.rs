@@ -1046,6 +1046,11 @@ fn wer_den_vorschuss_erhaelt_und_wer_ihn_zurueckzahlt() {
     w.zeit = 2.5 * TAG as f64;
     let vorher = w.clone();
     let id = zeige(&mut w, 15);
+    let mut sofort = w.clone();
+    assert!(sofort.richte(id, 0));
+    assert_eq!(sofort.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
+    assert_eq!(sofort.haushalte[1].beutel, vorher.haushalte[1].beutel - 3 * crate::steuer::PFENNIG);
+    sofort.geldbilanz().unwrap();
     assert!(w.richte(id, 2));
     assert_eq!(w.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
     let mut w = Welt::laden(&w.speichern()).unwrap();
