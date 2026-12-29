@@ -68,6 +68,7 @@ fn hort(w: &Welt) -> usize {
 pub struct Griffe {
     alt: Bild,
     rein: [i64; WAREN],
+    raus: [i64; WAREN],
     banden: usize,
     feier: u32,
     zank: bool,
@@ -79,6 +80,7 @@ impl Griffe {
         Self {
             alt: bild(w),
             rein: w.buch.rein,
+            raus: w.buch.raus,
             banden: kaempft(w),
             feier: w.feier.as_ref().map_or(0, |f| f.id),
             zank: w.geruecht.as_ref().is_some_and(|g| g.tag > 0),
@@ -98,6 +100,11 @@ impl Griffe {
         let runde = w.geruecht.as_ref().map_or(0, |g| g.tag) == 0 && self.zank;
         let vorbei = |g: Ware| aus && matches!(g, Ware::Waffen | Ware::Bier) || (sieg || runde) && g == Ware::Bier;
         let art = |i: Option<u32>| i.and_then(|i| w.bau(i)).map_or("", |b| b.art.name());
+        // Admitting a stranger costs one meal, debited directly when the decision is made.
+        let mut gast = w.meldungen.iter().rev().take_while(|m| m.zeit == w.zeit).any(|m| {
+            matches!(m.was, welt::Was::Ausgang(s @ vorfall::Sache::Fremder(_), _, 1 | 2)
+                if w.chronik().iter().rev().find(|a| a.nr == s.nummer()).is_some_and(|a| a.wahl == 0))
+        });
         for (id, n) in &neu {
             let leer = (n.0, [0; WAREN], n.2);
             let a = alt.get(id).unwrap_or(&leer);
@@ -106,6 +113,15 @@ impl Griffe {
             }
             for g in 0..WAREN {
                 if a.1[g] == n.1[g] || von_selbst(w, Ware::ALLE[g], a.1[g] > n.1[g]) || a.1[g] > n.1[g] && vorbei(Ware::ALLE[g]) {
+                    continue;
+                }
+                if gast
+                    && a.1[g].checked_sub(n.1[g]) == Some(1)
+                    && w.buch.raus[g] == self.raus[g] + 1
+                    && Ware::ESSEN.contains(&Ware::ALLE[g])
+                    && n.2.and_then(|id| w.bau(id)).is_some_and(|b| b.fertig() && b.art.lager())
+                {
+                    gast = false;
                     continue;
                 }
                 // What somebody holds all at once was made just now, or it is gone from a place in reach.
@@ -146,6 +162,7 @@ impl Griffe {
             }
         }
         (self.alt, self.rein, self.banden, self.feier, self.hort) = (neu, w.buch.rein, kaempft(w), w.feier.as_ref().map_or(0, |f| f.id), hort(w));
+        self.raus = w.buch.raus;
         self.zank = w.geruecht.as_ref().is_some_and(|g| g.tag > 0);
         alle
     }
