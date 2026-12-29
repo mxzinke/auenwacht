@@ -301,6 +301,30 @@ fn der_maibaum_steht_nur_im_mai() {
     }
 }
 
+#[test]
+fn am_letzten_maiabend_legen_die_leute_den_maibaum_um() {
+    let mai = kalender::im_jahre(0, kalender::am(5, 31));
+    for saat in 1..=3 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+        tag_und(&mut w, mai, 9.);
+        w.feste(Anlass::Wein);
+        let (mut stand, mut senken) = (false, false);
+        while w.tag() == mai {
+            w.schritt();
+            if let Some(a) = w.feier.iter().flat_map(|f| &f.dinge).find(|a| a.was == Festding::Maibaum) {
+                stand |= a.fertig();
+                senken |= stand && a.stand < 1. && w.leute.iter().any(|m| w.stammhoehe(m).is_some());
+                if w.tag() != mai {
+                    assert!(a.stand <= festbau::LIEGT, "Saat {saat}, im Juni noch aufrecht");
+                }
+            }
+        }
+        assert!(stand && senken, "Saat {saat}, aufgerichtet {stand}, umgelegt {senken}");
+    }
+}
+
 /// The fir comes out of our own wood on somebody's shoulder, the booths have a keeper, and all of it stays for three evenings.
 #[test]
 fn der_weihnachtsmarkt_bleibt_drei_tage() {
