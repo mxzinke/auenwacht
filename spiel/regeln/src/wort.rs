@@ -1270,3 +1270,22 @@ fn zur_andacht_und_am_ruhetag_bleibt_der_hahn_zu() {
         }
     }
 }
+
+#[test]
+fn der_zaun_wandert_am_tatsaechlichen_beet() {
+    let mut w = dorf();
+    let a = paar(&w)[0];
+    let b = w.heim(w.wer(a).unwrap().haushalt);
+    let ort = |w: &Welt| {
+        let haus = w.bau(b).unwrap();
+        let hinten = haus.garten([0., -0.55]);
+        w.gartenzaun(haus, move |s| crate::abstand(s.ort, hinten) < 1.6).next().unwrap().ort
+    };
+    let frueher = ort(&w);
+    zeige(&mut w, 3);
+    assert!((crate::abstand(frueher, ort(&w)) - 0.8).abs() < 0.01);
+    for (k, versatz) in [(0, 0.), (1, 0.8), (2, 0.4)] {
+        let neu = nach_urteil(&w, k);
+        assert!((crate::abstand(frueher, ort(&neu)) - versatz).abs() < 0.01);
+    }
+}

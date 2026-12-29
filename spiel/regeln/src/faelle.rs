@@ -183,7 +183,7 @@ const NEID: f32 = 0.25;
 /// clicked them away. What is left has a price, a wrong or a danger to it.
 #[rustfmt::skip]
 pub const UNTER_SICH: &[u8] = &[
-    0, 1, 2, 5, 6, 8, 9, 10, 17, 22, 23, 25, 26, 29, 30, 32, 34, 35, 37, 39, 43, 44, 45, 51, 52, 53, 55, 57, 58,
+    0, 1, 2, 4, 5, 6, 8, 9, 10, 17, 22, 23, 25, 26, 29, 30, 32, 34, 35, 37, 39, 43, 44, 45, 51, 52, 53, 55, 57, 58,
     64, 67, 69, 72, 73, 74, 75, 76, 78, 79, 80, 81, 82, 85, 86, 87, 88, 89, 91, 92, 93, 94, 96, 97, 98, 99,
     100, 101, 102, 103, 104, 105, 106, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
     126, 127, 128, 129, 130, 131, 132, 133, 135, 136, 137, 138, 139, 140, 142,
@@ -255,19 +255,15 @@ pub const FAELLE: &[Klage] = &[
         woran: &[Woran::Nah],
         wo: Wo::Tuer,
         wenn: &[Haeuser],
-        wege: &[
-            w(&[er(0.3), sie(-0.3), Bund(-0.3), R(Streng), dann(ZAUN2, 1.6)]),
-            w(&[er(-0.3), sie(0.25), Bund(-0.3), dann(ZAUN2, 1.6)]),
-            kostet(3, w(&[er(0.1), sie(0.05), Bund(0.15), R(Gerecht)])),
-        ],
-        sonst: &[Bund(-0.35), dann(ZAUN2, 1.6)],
+        wege: &[w(&[er(0.3), sie(-0.3), Bund(-0.3), R(Streng)]), w(&[er(-0.3), sie(0.25), Bund(-0.3)]), kostet(3, w(&[er(0.1), sie(0.05), Bund(0.15), R(Gerecht)]))],
+        sonst: &[Bund(-0.35)],
         ..K
     },
     // 4 ... and moves again by night.
     Klage {
         thema: Thema::Grenze,
+        woran: &[Woran::Nah],
         wo: Wo::Tuer,
-        danach: true,
         wege: &[w(&[er(0.25), sie(-0.4), T(3), R(Streng), Bund(-0.2)]), kostet(2, w(&[er(0.05), sie(0.1), Bund(0.5), R(Gerecht)])), w(&[er(-0.25), sie(0.2), R(Mild), Bund(-0.1)])],
         sonst: &[Bund(-0.4)],
         ..K
@@ -1864,6 +1860,9 @@ impl Welt {
         if UNTER_SICH.contains(&k) {
             return true;
         }
+        if k == 3 && self.streitzaun(g.mensch) != Some(g.ort) {
+            return false;
+        }
         if k == 7 && (self.eiche(g.ort).is_none() || !self.faellbar(g.ort)) || k == 47 && self.pflanzplaetze(g.ort).is_none() {
             return false;
         }
@@ -1941,7 +1940,11 @@ impl Welt {
             return None;
         }
         let da = self.wer(a)?.ort;
-        let ort = if k == 7 { self.alte_eiche(a)? } else { self.wohin(a, b, da, f.wo).map_or(da, |x| x.0) };
+        let ort = match k {
+            3 => self.streitzaun(a)?,
+            7 => self.alte_eiche(a)?,
+            _ => self.wohin(a, b, da, f.wo).map_or(da, |x| x.0),
+        };
         if k == 47 {
             self.pflanzplaetze(ort)?;
         }

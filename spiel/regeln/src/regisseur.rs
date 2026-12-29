@@ -332,6 +332,9 @@ impl Welt {
     }
     pub(crate) fn regie_zeigt(&mut self, mut g: Gelegenheit) {
         self.regie_nennt(&mut g);
+        if g.was == Fall::Dorf(3) {
+            self.zaun_ruecken(&g, 0.8);
+        }
         self.regie_atmet();
         if g.id == 0 {
             self.naechste += 1;
@@ -388,7 +391,12 @@ impl Welt {
             let g = self.regie.offen.remove(i);
             match g.quelle {
                 Some(q) => self.anlass_vorbei(q),
-                None => self.folgen_tragen(&g, None, &g.sonst),
+                None => {
+                    if g.was == Fall::Dorf(3) {
+                        self.zaun_ruecken(&g, 0.4);
+                    }
+                    self.folgen_tragen(&g, None, &g.sonst)
+                }
             }
             self.beschlossen(&g, None);
         }

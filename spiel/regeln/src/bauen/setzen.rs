@@ -27,6 +27,7 @@ impl Welt {
             reif: 0,
             garben: 0,
             hof_steht: 0,
+            zaunversatz: 0.,
             korb: 0,
             gestern: [0; 2],
             schatz: None,

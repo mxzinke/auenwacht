@@ -7,6 +7,7 @@ impl Welt {
     pub(crate) fn dorfwort(&mut self, g: &Gelegenheit, k: u8) {
         let Fall::Dorf(nr) = g.was else { return };
         match nr {
+            3 => self.zaun_ruecken(g, [0., 0.8, 0.4][k as usize]),
             7 if k == 0 => self.eiche_faellen(g.ort),
             7 => self.regie.geschont.push(g.ort),
             47 if k == 2 => {
@@ -57,8 +58,8 @@ impl Welt {
         let aktualisieren = |g: &mut Gelegenheit| {
             let Fall::Dorf(nr) = g.was else { return true };
             match nr {
-                9 | 10 | 29 | 30 | 32 | 69 | WIEGE | 117 => return false,
-                7 | MITGIFT | 50 | 68 | 107 => {
+                4 | 9 | 10 | 29 | 30 | 32 | 69 | WIEGE | 117 => return false,
+                3 | 7 | MITGIFT | 50 | 68 | 107 => {
                     let f = &FAELLE[nr as usize];
                     g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
                 }
@@ -198,5 +199,22 @@ impl Welt {
     }
     pub fn schankpause(&self) -> bool {
         self.sperrstunde() || self.andacht() || self.hat_frei(0)
+    }
+}
+
+impl Welt {
+    pub(crate) fn streitzaun(&self, a: u32) -> Option<crate::Ort> {
+        let b = self.bau(self.haushalt(self.wer(a)?.haushalt)?.haus?)?;
+        if !b.hat_garten() || b.abriss || b.hof_steht != crate::bauen::ALLES {
+            return None;
+        }
+        let ort = b.garten([0., -0.55]);
+        (self.gartenzaun(b, |s| crate::abstand(s.ort, ort) < 1.6).count() == 2).then_some(ort)
+    }
+    pub(crate) fn zaun_ruecken(&mut self, g: &Gelegenheit, versatz: f32) {
+        if let Some(b) = self.bauten.iter_mut().find(|b| b.hat_garten() && b.garten([0., -0.55]) == g.ort) {
+            b.zaunversatz = versatz;
+            self.hof_geaendert();
+        }
     }
 }

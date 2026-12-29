@@ -316,7 +316,7 @@ impl Welt {
                     her(zaun, g - l * BEET[0], -2.2 + 2.2 * k as f32, QUER);
                 }
                 for k in 0..2 {
-                    her(zaun, g + (k as f32 - 0.5) * 2., -BEET[1], 0.);
+                    her(zaun, g + (k as f32 - 0.5) * 2., -BEET[1] + b.zaunversatz, 0.);
                 }
                 // The gate stays open towards the street.
                 her(zaun, g - l * 1.1, BEET[1], 0.);
