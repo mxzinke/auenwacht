@@ -13,7 +13,7 @@ Klicke zum Start auf das Feuer am Karren. Wähle unten „Wohnen“, dann das Wo
 | Näher heran oder weiter weg | Drehe das Rad oder spreize zwei Finger und führe sie wieder zusammen. Der Zeiger bestimmt das Ziel. |
 | Mit zwei Fingern wischen | Du verschiebst die Karte oder blätterst in der offenen Liste. Für die Magic Mouse wählst du unter „Spiel“ bei „Wischen“ die Einstellung „Holt heran“. Die Befehlstaste (⌘) kehrt die Wahl beim Wischen um. |
 
-Am Trackpad entspricht ein Sekundärklick dem Rechtsklick. Mit der Sonnenuhr hältst du das Spiel an oder änderst das Tempo. Neben der Karte bringt dich „Zum Lagerplatz“ oder „Zur Burg“ zurück ins Dorf.
+Am Trackpad entspricht ein Sekundärklick dem Rechtsklick. Mit der Sonnenuhr hältst du das Spiel an oder änderst das Tempo. Neben der Karte bringt dich „Zu den Zelten“ oder „Zur Burg“ zurück ins Dorf.
 
 ## Im Dorf nachsehen
 
