@@ -529,3 +529,13 @@ fn wer_die_truhe_bekam_freut_sich_ueber_die_taler() {
         assert!(w.haushalte[k as usize].dank > vorher, "Truhe an Seite {k}");
     }
 }
+
+#[test]
+fn der_bund_einer_hochzeit_wird_nicht_vom_boten_verkuerzt() {
+    let mut w = nachbar();
+    let id = brief(&mut w, Angebot::Bund);
+    w.hochzeit(0, Mitgift::Taler).unwrap();
+    let bis = w.herrschaften.vertraege.last().unwrap().bis;
+    let _ = w.boten_antwort(id, true);
+    assert_eq!(w.herrschaften.vertraege.last().unwrap().bis, bis);
+}
