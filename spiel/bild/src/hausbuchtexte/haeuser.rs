@@ -1,10 +1,6 @@
 //! The pages about houses and ranks.
 use super::*;
 
-fn bauzeit(muehe: f32) -> Vec<Stueck> {
-    let mit = |sek: f32, wer: &str| Bild(z("zeit", "sonnenuhr"), format!("{} {wer}", uhr(sek)), "So lange dauert es, gemessen an der Sonnenuhr");
-    vec![mit(muehe, "allein"), mit(muehe / 4., "zu viert")]
-}
 pub(super) fn bau(a: Art) -> Eintrag {
     use Art::*;
     let p = a.plan();
@@ -66,18 +62,14 @@ pub(super) fn bau(a: Art) -> Eintrag {
         }
         Mauer | Tor | Eckturm => {
             for s in 0..=regeln::ring::hoechste(a) {
-                let Some((preis, muehe)) = regeln::ring::kosten(a, s) else { continue };
-                let mut v = preisreihe(preis, 0);
-                v.push(bauzeit(muehe).remove(0));
-                reihen.push(reihe(["Aus Holz", "Aus Stein", "Wehrgang"][s as usize], v));
+                let Some((preis, _)) = regeln::ring::kosten(a, s) else { continue };
+                reihen.push(reihe(["Aus Holz", "Aus Stein", "Wehrgang"][s as usize], preisreihe(preis, 0)));
             }
         }
         Stadtkirche => reihen.extend(kirche()),
         Burg => reihen.push(reihe("Ausbau", Art::BURG.map(b).into())),
         _ => {
-            let mut v = preisreihe(p.preis, a.taler());
-            v.extend(bauzeit(p.muehe));
-            reihen.push(reihe("Bau", v));
+            reihen.push(reihe("Bau", preisreihe(p.preis, a.taler())));
         }
     }
     if a.anbau() {

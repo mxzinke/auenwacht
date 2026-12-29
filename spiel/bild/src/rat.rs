@@ -552,6 +552,10 @@ mod proben {
         crate::platzsuche::sofort(true);
         let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Wohnhaus).unwrap().0[0];
         w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh }).unwrap();
+        // Hands set off with the order. Here it is about what lies in the store.
+        w.leute.iter_mut().for_each(|m| m.plan.clear());
+        // What is on its way is only counted anew on loading.
+        let mut w = Welt::laden(&w.speichern()).unwrap();
         let b = w.bauten.last().unwrap();
         let (x, k) = b.posten().iter().map(|&(x, _)| (x, b.fehlt(x))).find(|x| x.1 > 1).unwrap();
         for b in &mut w.bauten {

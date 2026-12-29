@@ -173,13 +173,18 @@ impl Kamera {
             self.soll = Blick { x, z: y, weit: weit.max(5.), dreh, neig: neig.clamp(0.2, 1.35) };
         }
     }
-    /// From high up over this place, far out to that one.
-    pub fn ausblick(&mut self, von: Ort, nach: Ort) {
+    /// From up on the tower at this place, far out to that one. The eye stands at its rail, so that no post is before it.
+    pub fn ausblick(&mut self, land: &regeln::Land, von: Ort, nach: Ort) {
         use std::f32::consts::{PI, TAU};
+        const WEIT: f32 = 85.;
+        const RAND: f32 = 3.5;
+        const HOCH: f32 = 11.;
         let (x, z) = (nach[0] - von[0], nach[1] - von[1]);
         let l = x.hypot(z).max(1.);
-        self.springe(von[0] + x / l * 16., von[1] + z / l * 16.);
-        (self.soll.weit, self.soll.neig) = (36., 0.2);
+        let hin = [von[0] + x / l * (WEIT + RAND), von[1] + z / l * (WEIT + RAND)];
+        self.springe(hin[0], hin[1]);
+        let hoch = land.y(von).max(0.) + HOCH - land.y(hin).max(0.);
+        (self.soll.weit, self.soll.neig) = (WEIT, (hoch / WEIT).clamp(0.09, 0.5).asin());
         self.soll.dreh += ((-x).atan2(-z) - self.soll.dreh + PI).rem_euclid(TAU) - PI;
     }
     /// The whole castle, seen from before its gate.

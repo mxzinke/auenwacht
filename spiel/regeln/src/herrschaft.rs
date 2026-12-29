@@ -292,6 +292,13 @@ impl Welt {
             h.gedaechtnis.merke(von, was, mass, tag, h.wesen.gedaechtnis);
         }
     }
+    /// Whose messenger stood before us, of him we know where he lives.
+    pub(crate) fn hoert_von(&mut self, nr: u8) {
+        if let Some(g) = self.land.orte.sitze.iter().find(|s| s.besitzer == nr as crate::orte::Besitzer + 2).map(|s| s.gebiet) {
+            let k = &mut self.land.gebiete[g].kenntnis;
+            *k = (*k).max(crate::orte::Kenntnis::Gesehen);
+        }
+    }
     /// Whether their armed people and ours go for each other.
     pub fn feindlich(&self, nr: u8) -> bool {
         self.herrschaft(nr).is_some_and(|h| h.offen_bis > self.zeit)

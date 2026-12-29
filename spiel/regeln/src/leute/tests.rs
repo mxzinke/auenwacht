@@ -646,17 +646,22 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     for m in &mut w.leute {
         (m.plan, m.pfad, m.traegt) = (Default::default(), vec![], None);
     }
-    let frei: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].tauglich() && w.leute[i].arbeit.is_none()).take(2).collect();
-    let mut plaene = frei.iter().map(|&i| {
+    // One more than there is room for at the site.
+    let platz = w.bauten.last().unwrap().bauplaetze();
+    let frei: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].tauglich() && w.leute[i].arbeit.is_none()).take(platz + 1).collect();
+    let plaene = frei.iter().map(|&i| {
         let (mut m, mut plan) = (w.leute[i].clone(), Plan::new());
         assert!(w.helfen(&mut m, &mut plan));
         w.leute[i].plan = plan.clone();
         plan
     });
-    let (erster, zweiter) = (plaene.next().unwrap(), plaene.next().unwrap());
-    assert!(erster.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == bau)), "{erster:?}");
-    // One is at it: the next one sees to the trunk.
-    assert!(zweiter.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(_), crate::Ware::Stamm, _)))), "{zweiter:?}");
+    let plaene: Vec<Plan> = plaene.collect();
+    let baut = |p: &Plan| p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == bau));
+    let holt = |p: &Plan| p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(_), crate::Ware::Stamm, _))));
+    println!("{platz} Plätze, {} frei: {:?}", frei.len(), plaene.iter().map(|p| (baut(p), holt(p))).collect::<Vec<_>>());
+    assert!(plaene.iter().take(platz).all(baut), "{plaene:?}");
+    // The site is full: the next one sees to the trunk.
+    assert!(plaene.len() <= platz || holt(&plaene[platz]), "{plaene:?}");
 }
 
 #[test]

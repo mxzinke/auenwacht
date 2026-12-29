@@ -128,7 +128,8 @@ impl Welt {
     /// For looking at one: what this story follows from has happened yesterday.
     pub fn vorgeschichte(&mut self, k: u8) {
         let Some(Nach(nr, wahl)) = KLEIN[k as usize].nach else { return };
-        let gross: Vec<_> = self.dorf().filter(|m| m.tauglich() && !m.krank && !m.buendel && !self.ist_wache(m) && !self.am_tor(m)).map(|m| (m.id, m.haushalt)).collect();
+        let gross: Vec<_> =
+            self.dorf().filter(|m| m.tauglich() && Self::rufbar(m) && !m.krank && !m.buendel && !self.ist_wache(m) && !self.am_tor(m)).map(|m| (m.id, m.haushalt)).collect();
         let paar = gross.iter().find_map(|a| gross.iter().find(|b| b.0 != a.0 && b.1 == a.1).map(|b| (a.0, b.0)));
         if let Some((a, b)) = paar.filter(|_| self.akte(nr).is_none_or(|a| !wahl.contains(&a.wahl))) {
             self.chronik.push(Akte { nr, fassung: 0, wahl: wahl[0], tag: self.tag().saturating_sub(1), mensch: a, zweiter: Some(b), mal: 0 });

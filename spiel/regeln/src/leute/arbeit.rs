@@ -684,16 +684,17 @@ impl Welt {
         // Fences and the garden bed are for idle hands, one's own yard first.
         heim.is_some() && self.hof_plan(m, p, heim) || self.hof_plan(m, p, None)
     }
-    /// Everything lies ready at a site and nobody works there. One goes there first, the others may fetch trunks from the far wood.
+    /// Everything lies ready at a site and there is still room to work. It is filled first, only then do the others fetch trunks from the
+    /// far wood. Otherwise a cleared plot leaves sixty trunks, and the whole village carries them home while one hammers at the castle.
     fn bau_ruht(&self) -> bool {
-        let dran = |id: u32| self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id)));
+        let dran = |id: u32| self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id))).count();
         self.bauten.iter().any(|b| {
             !b.fertig()
                 && !b.abriss
                 && !b.art.wehr()
                 && b.kirche.is_none()
                 && b.fortschritt < b.deckel()
-                && !dran(b.id)
+                && dran(b.id) < if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)) { 1 } else { b.bauplaetze() }
                 && self.erreichbar(b)
                 && (b.fortschritt < crate::bauen::UNTER_BAEUMEN || self.zu_roden(b).next().is_none())
         })

@@ -277,6 +277,7 @@ impl Welt {
                 let x = &mut self.herrschaften.boten[k];
                 (x.stand, x.seit) = (Botenstand::Wartet, self.zeit);
                 let Seite::Herr(nr) = b.von else { return true };
+                self.hoert_von(nr);
                 let name = self.herrschaften.liste[nr as usize].name.clone();
                 if let Angebot::Abgabe(_, _, t) = b.was {
                     self.gilt(b.von, b.an, b.was, true);

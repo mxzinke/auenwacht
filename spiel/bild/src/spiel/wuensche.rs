@@ -514,7 +514,7 @@ impl Spiel {
                 Wunsch::Ausblick(von, nach) => {
                     (self.blatt, self.wahl, self.modus) = (None, Wahl::Nichts, Modus::Schau);
                     if let Some(t) = &mut self.teile {
-                        t.kamera.ausblick(von, nach);
+                        t.kamera.ausblick(&self.welt.land, von, nach);
                     }
                     if self.welt.lehre() == Some(regeln::einleitung::Lehre::Turm) {
                         let _ = self.welt.befehl(Befehl::Lehre { alle: false });

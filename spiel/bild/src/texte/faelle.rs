@@ -315,7 +315,7 @@ pub const FAELLE: &[Wort] = &[
         &[("Fang drüben an", "Seit die dicken Stämme am Hang liegen, pfeift bei {a} der Wind durch die Ritzen."), ("Weiter hinten fällen", "{n} fällt die Bäume weiter hinten und hat mit jedem Stamm einen längeren Weg. {a} hat Brot hinausgebracht.")],
         "{n} hat einfach drauflosgehackt, und {a} schaut jeden Tag nach, wie nah die Axt dem Haus schon kommt."),
     // 77
-    ("Wer bekommt das nächste Haus?", "Wir schlafen schon am längsten im Zelt. Bekommen wir das nächste Haus, das fertig wird?", "Unser Kleines liegt nachts auf dem kalten Boden! Wollt Ihr uns nicht zuerst ins Haus lassen?",
+    ("Wer bekommt das nächste Haus?", "Wir schlafen schon so lange im Zelt. Bekommen wir das nächste Haus, das fertig wird?", "Unser Kleines liegt nachts auf dem kalten Boden! Wollt Ihr uns nicht zuerst ins Haus lassen?",
         &[("{n} ist an der Reihe", "Das nächste Haus ist für {n}. Bis auch für {a} eins frei ist, schläft das Kind in drei Decken gewickelt."), ("Das Kind geht vor", "Das nächste Haus ist für {a} und das Kind. {n} lächelt tapfer und dreht sich weg."), ("Zieht das Los", "Ihr habt Hölzchen ziehen lassen und danach beiden einen Becher eingeschenkt. Da war keiner mehr böse.")],
         "Beide Familien haben ihre Bündel schon vor die Baustelle gestellt."),
     // 78

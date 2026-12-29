@@ -80,6 +80,7 @@ impl Spiel {
                     return self.klick("fehler");
                 }
                 self.klick("bauplatz");
+                self.eben = self.welt.bauten.last().map(|b| b.id);
                 // Of fields and houses one wants several: they stay in the hand until the right button. Not the very first one:
                 // whoever is still learning wants to see it being built.
                 let erstes = self.welt.wird_gelehrt() && self.welt.bauten.iter().filter(|b| b.art == art).count() < 2;
@@ -149,8 +150,7 @@ impl Spiel {
                     });
                 }
                 // What glows is what one means to click on.
-                let hier = |g: &&(Vector2, f32, Wunsch)| (self.maus.x - g.0.x).abs() < g.1 * 0.6 && (-0.1 * g.1..1.1 * g.1).contains(&(g.0.y - self.maus.y));
-                if let Some(tu) = self.gluehen.iter().find(hier).filter(|_| modus == Modus::Schau).map(|g| g.2.clone()) {
+                if let Some(tu) = self.was_glueht().filter(|_| modus == Modus::Schau).cloned() {
                     self.post.borrow_mut().push(tu);
                     return;
                 }
@@ -350,6 +350,25 @@ impl Spiel {
             t.tafel.aushang.zu();
         }
         if self.vogt { self.sagt(was, 9.) } else { self.rufe("Klick noch einmal, um den Abriss zu bestätigen.") }
+    }
+    /// The glowing sign under the mouse.
+    fn was_glueht(&self) -> Option<&Wunsch> {
+        let hier = |g: &&(Vector2, f32, Wunsch)| (self.maus.x - g.0.x).abs() < g.1 * 0.6 && (-0.1 * g.1..1.1 * g.1).contains(&(g.0.y - self.maus.y));
+        self.gluehen.iter().find(hier).map(|g| &g.2)
+    }
+    /// What a click on it does, or the stump behind it would answer for the fire.
+    pub(crate) fn glutname(&self) -> Option<crate::benennen::Name> {
+        Some(match self.was_glueht()? {
+            Wunsch::Modus(Modus::Bau(a)) => (("bau", tafel::schluessel(a.name())), format!("{} bauen", a.name())),
+            Wunsch::Ausblick(..) => (("knopf", "suche".into()), "Mit hinaufsehen".into()),
+            Wunsch::Tu(Befehl::Anzuenden) => (("grund", "warm".into()), "Feuer entzünden".into()),
+            _ => return None,
+        })
+    }
+    /// The next house is in the hand already, but the mouse still rests on the one just placed. Red ground there would look as if
+    /// that one had been refused.
+    pub(crate) fn eben_gesetzt(&self, o: Ort) -> bool {
+        self.gedrueckt.is_none() && self.eben.and_then(|id| self.welt.bau(id)).is_some_and(|b| b.drin(o, 1.5))
     }
     /// Where the house in the hand would stand.
     pub(crate) fn hand(&self, art: Art, o: Ort) -> (Ort, f32, bool) {

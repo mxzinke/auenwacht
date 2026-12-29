@@ -174,17 +174,25 @@ fn pruefe_zeiten(faelle: &[(&str, Art)]) {
             ("Palisade", _) => 77.9 / 3.,
             ("Steinmauer", _) => 87.5 / 3.,
             (_, Weg) => 76.8 / 3.,
-            (_, Burg) => 240.,
+            // With trees on the plot. On open ground it is a minute less.
+            (_, Burg) => 400.,
             (_, Stadtkirche) => 14083.8 / 4.,
-            (_, Glockenturm | Gaestehaus | Bergfried | Palas | Rundtuerme | Stadtburg) => 360.,
+            (_, Glockenturm | Gaestehaus | Bergfried) => 300.,
+            (_, Palas) => 400.,
+            (_, Rundtuerme) => 480.,
+            (_, Stadtburg) => 600.,
+            (_, Brunnenhaus | Marktkreuz) => 120.,
             (_, Bauernhof | Muehle | Taverne | Marktplatz | Wachturm) => 120.,
             (_, a) if a.anbau() => 40.,
-            _ => 75.,
+            // A house: twelve valleys lie between 54 and 110 s, so their mean moves by five from one change to the next.
+            _ => 82.,
         };
         let werte: Vec<_> = zeiten.iter().map(|z| z[i].sekunden()).collect();
         let mittel = werte.iter().sum::<f32>() / werte.len() as f32;
-        if mittel > ziel || werte.iter().any(|&s| s > 2. * ziel) {
-            langsam.push(format!("{name}: {mittel:.1} s statt höchstens {ziel:.1} s, Täler ab 5000 {werte:.1?}"));
+        // What a village is proud of must not stand there in passing.
+        let gross = matches!(art, Burg | Glockenturm | Gaestehaus) || art.burgteil();
+        if mittel > ziel || gross && mittel < ziel * 0.6 || werte.iter().any(|&s| s > 2. * ziel) {
+            langsam.push(format!("{name}: {mittel:.1} s, soll {ziel:.1} s, Täler ab 5000 {werte:.1?}"));
         }
     }
     assert!(langsam.is_empty(), "{}", langsam.join("\n"));
