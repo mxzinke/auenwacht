@@ -187,7 +187,7 @@ impl Welt {
         self.zinspflicht();
         self.herrschaften.zuege.retain(|z| z.von != er);
         // Spears and bows are taken from them. Not all of them are found.
-        self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && m.waffe).for_each(|m| {
+        self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && (m.waffe || m.rotte.is_some())).for_each(|m| {
             (m.waffe, m.rotte, m.plan) = (false, None, Default::default());
         });
         self.herrschaften.rotten.retain(|r| r.seite != er);

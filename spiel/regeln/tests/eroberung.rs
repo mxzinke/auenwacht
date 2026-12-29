@@ -223,3 +223,12 @@ fn wer_verliert_zahlt_oder_gibt_land() {
         w.bilanz().unwrap();
     }
 }
+
+#[test]
+fn auch_der_landsturm_legt_die_waffen_nieder() {
+    let (mut w, _) = besiegt(2);
+    assert!(w.leute.iter().any(|m| m.rolle == leute::Rolle::Nachbar(0) && m.rotte.is_some() && !m.waffe && m.tot.is_none()));
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    let w = Welt::laden(&w.speichern()).unwrap();
+    assert!(w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0)).all(|m| !m.waffe && m.rotte.is_none()));
+}
