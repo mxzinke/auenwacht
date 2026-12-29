@@ -1,49 +1,111 @@
 #!/usr/bin/env python3
-"""Boot image (keep height) and carved types for dunkel.rs. Run with Pillow, numpy, scipy.
-One unit here is a point in a window 900 high. The marks share their dimensions with titelstudio.gdshader."""
+"""Bake the depth, moonlight and shore for titelstudio.gdshader from the game's trees.
+
+    werkzeug/dran bau python3 werkzeug/studio
+
+As for titelbild, run from spiel after a build, with numpy, scipy and Pillow.
+One point in the painting is one pixel at the final logo size in a window 900 high.
+"""
+import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from scipy import ndimage as nd
 
-ROOT = Path(__file__).resolve().parents[1] / 'godot'
-OUT = ROOT / 'bilder'
-splash = Image.new("RGB", (2880, 1800), "#0b251f")
-draw = ImageDraw.Draw(splash)
-draw.ellipse((1336, 716, 1543, 923), "white")
-draw.rounded_rectangle((1280, 996, 1599, 1027), radius=16, fill="white")
-splash.save(OUT / 'titelstudio.png', optimize=True)
-
-# End grain, a bevel with a sharp upper lip and five points of darker wood below it.
-K = 5
-N = 100 * K
-atlas = Image.new('RGBA', (3 * N, 3 * N))
+SPIEL = Path(__file__).resolve().parents[1]
+GODOT = SPIEL / 'godot'
+OUT = GODOT / 'bilder'
 rng = np.random.default_rng(42)
-face = ImageFont.truetype(str(ROOT / 'tafel/schrift/Alegreya.ttf'), 89 * K)
-face.set_variation_by_axes([860])
-for i, letter in enumerate('UNCLUTTER'):
-    mask = Image.new('L', (N, N))
-    ImageDraw.Draw(mask).text((N / 2, N / 2), letter, font=face, anchor='mm', fill=255)
-    left, top, right, bottom = mask.getbbox()
-    mask = mask.crop((left, top, right, bottom))
-    plaque = Image.new('L', (N, N))
-    plaque.paste(mask, ((N - mask.width) // 2, N // 2 + 29 * K - mask.height))
-    front = np.array(plaque) > 127
-    inset = nd.distance_transform_edt(front) / K
-    bevel = nd.gaussian_filter(np.minimum(inset, 1.65), K * .34)
-    dy, dx = np.gradient(bevel * K)
-    y, x = np.indices(front.shape) / K
-    u = y + .14 * x + 2.4 * np.sin(.066 * x + .08 * y + i)
-    rings = np.sin(u * 3.2 + .5 * np.sin(7 * u)) + .66 * np.cos(u * 5 + .32 * x)
-    fibre = rng.normal(0, .035, front.shape) + .042 * rings + .045 * np.cos(u * .5)
-    shadow = np.roll(nd.gaussian_filter(front.astype(float), 3 * K), 9 * K, axis=0)
-    side = np.roll(nd.maximum_filter1d(front, 5 * K, axis=0), 2 * K, axis=0)
-    col = np.zeros((N, N, 4))
-    col[:, :, 3] = shadow * 139
-    col[side] = [121, 67, 33, 255]
-    col[:, :, :3] *= (1 + fibre * 2 + .17 * np.cos(y * 3))[:, :, None]
-    light = 1.10 - y * .002 + fibre + .34 * (dy + .52 * dx)
-    col[front] = [254, 211, 140, 255]
-    col[front, :3] *= light[front, None]
-    atlas.paste(Image.fromarray(np.uint8(np.clip(col, 0, 255))), (i % 3 * N, i // 3 * N))
-atlas.resize((900, 900), Image.Resampling.LANCZOS).save(OUT / 'titelholz.webp', quality=96, method=6)
+
+
+def baeume(ort):
+    # Reuse the libraries from werkzeug/bau, including exactly the same tree generator.
+    deps = Path(os.environ["CARGO_TARGET_DIR"]) / 'schnell/deps'
+    args = ['rustc', '--edition', '2024', '-C', 'opt-level=2', '-L', f'dependency={deps}']
+    for name in ['godot', 'regeln']:
+        lib = max(deps.glob(f'lib{name}-*.rlib'), key=lambda p: p.stat().st_mtime)
+        args.extend(['--extern', f'{name}={lib}'])
+    exe = ort / 'kronen'
+    subprocess.run(args + [str(SPIEL / 'werkzeug/kronen.rs'), '-o', str(exe)], check=True)
+    (ort / 'blatt.rgba').write_bytes(Image.open(GODOT / 'natur/blatt.png').convert('RGBA').tobytes())
+    subprocess.run([exe, ort], check=True)
+
+
+def wald(ort):
+    # A storey of small trees under the old trees, with birches along the bank.
+    kronen = np.fromfile(ort / 'kronen.rgba', np.uint8).reshape(15, 640, 640, 4)
+    h, w, k = 1536, 2560, 5
+    y, x = np.indices((h, w), np.float32)
+    y, x = (y-h/2)/k, (x-w/2)/k
+
+    def rauschen(s):
+        return nd.zoom(rng.standard_normal((h//s, w//s), dtype=np.float32), s, order=1)
+
+    def wasser(a, b):
+        # Pond and brook in the very positions of the circle and line.
+        return np.minimum(np.hypot(a, b+40)-52, np.hypot(np.maximum(abs(a)-72, 0), b-56)-8)
+    ufer = wasser(x, y) + 1.2*rauschen(32) + .55*rauschen(16) + .24*rauschen(4)
+    oben = np.zeros((h, w, 4), dtype=np.uint8)
+    for abstand, groesse in [(10, .48), (22, 1.)]:
+        for yc in np.arange(0, h, k*abstand):
+            for xc in np.arange(0, w, k*abstand):
+                a, b = np.int32([xc, yc] + rng.uniform(-.45, .45, 2)*abstand*k)
+                rand = wasser((a-w/2)/k, (b-h/2)/k)
+                art = rng.choice(5, p=[.27,.23,.16,.23,.11])
+                z = groesse * rng.uniform(.72, 1.28)
+                if rand < 2 + [13,15,8,9,10][art]*z:
+                    continue
+                baum = kronen[3*art+rng.integers(3)]
+                # Combine rotation and the orthographic projection into one lookup.
+                r = int(6 * 5.2 * k * z)
+                size = 2*r
+                t = rng.uniform(-np.pi, np.pi)
+                rot = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])*320/r
+                tupfer = nd.affine_transform(baum, np.pad(rot, ((0,1),(0,1)))+np.diag([0,0,1]),
+                            [*(320-rot@[r,r]), 0], output_shape=(size,size,4), order=0)
+                tupfer[:,:,0] = np.clip(tupfer[:,:,0]*z, 0, 255)
+                i, j = max(0,b-r), max(0,a-r)
+                hier = oben[i:b+r, j:a+r]
+                dort = tupfer[i-b+r:i-b+r+len(hier), j-a+r:j-a+r+hier.shape[1]]
+                np.copyto(hier, dort, where=(dort[:,:,0]>hier[:,:,0])[:,:,None])
+    # Cast light back from the water. Relief at three scales, from leaves to whole crowns.
+    hoch, blatt, gruen, obenan = (v.astype(np.float32)/255 for v in oben.transpose(2,0,1))
+    hoehe = nd.gaussian_filter(hoch, 1.15)
+    mitte = nd.gaussian_filter(hoch, 5.)
+    breit = nd.gaussian_filter(hoch, 17.)
+    dx, dy = -x+3, -y-40
+    r = np.hypot(dx, dy)+1
+    nx, ny = dx/r, dy/r
+    def randlicht(feld, schritt, faktor):
+        yy, xx = np.indices((h,w), np.float32)
+        nach = nd.map_coordinates(feld, [yy+ny*schritt, xx+nx*schritt], order=1, mode='nearest')
+        return np.clip((feld-nach)*faktor, -1, 1)
+    streif = randlicht(mitte, 10, 5.) + .65*randlicht(hoehe, 3, 5.)
+    hell = .17 + .42*hoch + .40*(hoch-breit) + .22*(hoch-mitte) + .12*obenan + .18*streif
+    hell *= np.clip(.46 + .52*blatt + .41*gruen, .4, 1.3)
+    hell = np.clip(hell, .04, 1)
+    # The water stores the shadow of the overhanging trees, the open sky and the dark bank.
+    schatten = np.clip(1.-breit*3.1-mitte*1.6, 0., 1.)
+    wasser = np.clip(.96-nd.gaussian_filter(ufer, .9)*.31, 0., 1.) * (hoch == 0.)
+    blau = np.where(hoch>0., np.clip(.32+gruen*.74+.15*rauschen(32), 0., 1.), schatten)
+    # Upper half of red is the height. Zero is open water. The lower bank carries glints of moss.
+    rot = np.where(hoch>0., .35+.65*hoch, .34*(1.-wasser))
+    gruen = np.where(hoch>0., hell, np.clip(.11+.07*rauschen(8)+.035*rauschen(2),0.,1.))
+    rgb = np.uint8(255*np.stack((rot,gruen,blau),axis=-1))
+    Image.fromarray(rgb).save(OUT / 'titelwald.webp', quality=94, method=5)
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as d:
+        ort = Path(d)
+        if len(sys.argv)>1:
+            ort = Path(sys.argv[1])
+        else:
+            baeume(ort)
+        wald(ort)
+    # The first frame in the engine and in the shader. No mark gives the surprise away.
+    Image.new("RGB", (16,16), "#0b251f").save(OUT / 'titelstudio.png')

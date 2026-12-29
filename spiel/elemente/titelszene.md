@@ -6,10 +6,10 @@ Umfasst: `titelbild.gdshader`, `titelrauch.gdshader`, `titelvoegel.gdshader`, `s
 
 ## Wo im Code
 - Ablauf und Zeiten: `bild/src/auftritt.rs`. `Morgen::stelle` sagt, was zu welcher Sekunde geschieht (Licht, Nebel, Laterne, Tauben), `RUNDE` den Weg des Nachtwächters, `taube()` ihre Form, `Schild` das Pendeln, `stelle_bretter` das Menü, `Luft` das Wetter um Schild und Fenster. Die Töne dazu macht `klangwerk/auftritt.py`, Zeiten nur zusammen ändern.
-- Der Nachtwächter hat 48 gleichmäßig verteilte Bilder für den Doppelschritt und 48 fürs Anhalten, Stehen und Weitergehen. Nach zwei Doppelschritten stellt er die Füße nebeneinander und atmet ruhig, bis die Stadt fertig ist. Ändert sich die Figur, nimmt `werkzeug/waechter.gd` den Gang samt Laterne neu auf. `werkzeug/waechterbild.py` misst an beiden Standfüßen die Länge des Doppelschritts und schreibt sie mit den Orten der Flamme nach `titel_waechter.json`. Die Befehle stehen im Kopf der Datei.
+- Der Nachtwächter hat 48 gleichmäßig verteilte Bilder für den Doppelschritt und 48 fürs Anhalten, Stehen und Weitergehen. Nach zwei Doppelschritten stellt er die Füße nebeneinander und atmet ruhig, bis die Stadt fertig ist. Ändert sich die Figur, nimmt `werkzeug/waechter.gd` den Gang samt Laterne neu auf. `werkzeug/waechterbild.py` misst an beiden Standfüßen die Länge des Doppelschritts und schreibt sie mit den Orten der Flamme nach `werkzeug/wachgang.json`. Die Befehle stehen im Kopf der Datei.
 - Gemalte Stadt: sechs Aufnahmen derselben Titelstadt (`godot/titel.json`), gemacht von `werkzeug/titelbild` und `auftrittbilder.py`. `titel_karte` trägt je Punkt Nähe, Höhe, wann das Licht angeht, und in der Deckung, wohin die Fläche zeigt (ab 128) oder wie sehr sie sich als Baum wiegt (darunter).
 - Wendelins Fenster samt Gans: `bild/src/fenster.rs`, `vogt.gdshader`.
-- Vor dem ersten Bild: `bild/src/dunkel.rs`, `werkzeug/studio`, `titelstudio.gdshader`, `titelholz.gdshader`.
+- Vor dem ersten Bild: `bild/src/dunkel.rs`, `werkzeug/studio`, `werkzeug/kronen.rs`, `titelstudio.gdshader`.
 - Karte, Buch, Wolken: `bild/src/vorhang.rs`, `bild/src/buch.rs`. Wann der Vorhang fällt und aufgeht: `titelstadt`, `im_dunkeln`, `vorhang_auf` in `bild/src/umzug.rs`.
 
 ## Weitere Art hinzufügen
@@ -33,7 +33,7 @@ regen     | hand | titel; ohne; auftritt 16 .6 1
 Alles in Bewegung zeigt nur ein Film: `werkzeug/auftrittfilm AUS.mp4 lang 20`, `… kurz 12`. Mit `--titel --spur DATEI` dahinter auch, was danach kommt (`knopf Weiterspielen`, `knopf Menü`, `knopf Zum Anfang`, `knopf Beenden`). `DATEN=ORDNER` mit `Auenwacht/dorf-0.json` gibt ein Dorf zum Weiterspielen, `GROESSE=2520x1080` ein anderes Fenster.
 
 ## Bewegung
-- Beim Start ordnen sich erst die Buchstaben von Unclutter, der goldene Kreis sinkt in die Laterne. Nach der Nachtwache beginnt der Morgen, gut 12 Sekunden später fällt das Schild. Ein Klick überspringt. Wendelin schaut beim ersten und bei jedem vierten Start heraus, und wenn jemand lange im Menü bleibt.
+- Beim Start steigt der Blick über den Wald. Weiher und Bach werden zum Zeichen von Unclutter. Der goldene Kreis sinkt in die Laterne. Nach der Nachtwache beginnt der Morgen, gut 12 Sekunden später fällt das Schild. Ein Klick überspringt. Wendelin schaut beim ersten und bei jedem vierten Start heraus, und wenn jemand lange im Menü bleibt.
 - Das Auge zieht aus 5,5 m Nähe zurück, das Gemälde verschiebt sich dabei nach seiner Tiefe. `titelbild.gdshader` geht dafür je Bildpunkt den Blick entlang, bis er die Stadt trifft. Was hinter einer Dachkante hervorkommt, hat keine Aufnahme gesehen: Dort steht der Streifen daneben ein zweites Mal.
 - Der Nachtwächter geht die Gasse hinauf, am Gartenzaun vorbei zum Anger. Seine Laterne bescheint Wände und Boden, keine Dächer von oben. Im Morgennebel erlischt sie.
 - Bäume wiegen sich im selben Wind wie die echten, Leute und Tiere fehlen im Gemälde, bis die echte Stadt da ist. Sie blenden in 1,8 s ein.

@@ -11,7 +11,7 @@ use vorhang::Vorhang;
 /// What a picture may spend on the village behind the curtain, in milliseconds. While the opening runs it stays below a sixtieth.
 const HAPPEN: f64 = 26.;
 const HAPPEN_AUFTRITT: f64 = 11.;
-/// While the studio pieces tumble, leave the rest of the frame to them.
+/// While the eye rises over the forest, leave the rest of the frame to them.
 const HAPPEN_DUNKEL: f64 = 7.;
 /// So many pictures of the finished town are drawn in the dark, and so many seconds it waits for stragglers.
 const WARM: u32 = 5;
@@ -370,6 +370,15 @@ impl Beiwagen {
         // The first pass queues the surface pipelines without drawing any of them. Drawing
         // immediately would force the renderer to wait for every single one in the same frame.
         self.fahre();
+        // The village sun is on layer 1, out of sight of this camera. Without a light
+        // of its own the rehearsal never draws a shadow, e.g. of bare branches in winter.
+        let mut sonne = DirectionalLight3D::new_alloc();
+        sonne.set_layer_mask(PROBE);
+        sonne.set_cull_mask(PROBE);
+        sonne.set_shadow(true);
+        sonne.set_rotation(Vector3::new(-0.88, 0.4, 0.));
+        self.fenster.add_child(&sonne);
+        let _licht = Weg(sonne.upcast());
         self.auge.set_cull_mask(PROBE);
         let einzel = stuecke.get_children().iter_shared().filter_map(|n| n.try_cast::<GeometryInstance3D>().ok()).collect::<Vec<_>>();
         let gruppen = einzel.chunks(if alles { 8 } else { einzel.len().max(1) });
@@ -774,7 +783,7 @@ impl Spiel {
             }
             return false;
         }
-        if self.dunkel.as_ref().is_some_and(|d| d.purzelt()) {
+        if self.dunkel.as_ref().is_some_and(|d| d.steigt()) {
             return true;
         }
         self.uhr += dt;

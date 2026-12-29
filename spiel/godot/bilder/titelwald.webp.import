@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bw8oh8abss5nx"
-path="res://.godot/imported/titelholz.webp-e93f84d1c0745ecb7bca162ea07b95bf.ctex"
+uid="uid://b6bkohg3chkxf"
+path="res://.godot/imported/titelwald.webp-dfb34ec1afc1fda11fc6f2f6a9e4e2b4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://bilder/titelholz.webp"
-dest_files=["res://.godot/imported/titelholz.webp-e93f84d1c0745ecb7bca162ea07b95bf.ctex"]
+source_file="res://bilder/titelwald.webp"
+dest_files=["res://.godot/imported/titelwald.webp-dfb34ec1afc1fda11fc6f2f6a9e4e2b4.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

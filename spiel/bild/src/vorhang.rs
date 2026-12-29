@@ -145,7 +145,7 @@ impl Vorhang {
         }
         s
     }
-    /// Reading a painting must never hold up a falling letter.
+    /// Reading a painting must never hold up the flight over the pond.
     pub fn bereit(&mut self) -> bool {
         if self.morgen.is_none() {
             if GEMAELDE.iter().any(|n| ResourceLoader::singleton().call("load_threaded_get_status", &[format!("res://bilder/{n}.webp").to_variant()]).to::<i64>() == 1) {
