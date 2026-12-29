@@ -1,0 +1,453 @@
+//! What an answer promises must still be true when the lord gives it and when he loads the village again.
+use crate::faelle::*;
+use crate::gelegenheit::Fall;
+use crate::wunsch::{Anliegen, Bitte, Stand};
+use crate::{Art::*, Ware::*, Welt};
+
+fn paar(w: &Welt) -> [u32; 2] {
+    [0, 1].map(|i| w.dorf().find(|m| m.haushalt == w.haushalte[i].id && m.tauglich()).unwrap().id)
+}
+
+fn zeige(w: &mut Welt, k: u8) -> u32 {
+    let [a, b] = paar(w);
+    let g = w.fall_mit(k, a, Some(b)).unwrap();
+    w.regie_zeigt(g);
+    w.gelegenheiten()[0].id
+}
+
+fn bitte(w: &mut Welt, was: Anliegen) {
+    let m = w.wer(paar(w)[0]).unwrap();
+    w.bitten.push(Bitte {
+        id: 1,
+        mensch: m.id,
+        haushalt: m.haushalt,
+        name: m.name.clone(),
+        was,
+        stand: Stand::Offen,
+        bis: w.zeit,
+        lohn: was.lohn(),
+        dank: false,
+        trotz: 0.,
+        mal: 0,
+        besorgt: false,
+        seit: w.zeit,
+        still: false,
+    });
+}
+
+use crate::dank::Zug;
+use crate::gelegenheit::Folge;
+use crate::{TAG, Ware};
+
+fn dorf() -> Welt {
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    w.taler = 80;
+    for ware in Ware::ALLE {
+        w.bauten[0].lager[ware] += 5;
+        w.mache(ware, 5);
+    }
+    w
+}
+
+fn pruefe_wege(w: &Welt) -> usize {
+    let g = &w.gelegenheiten()[0];
+    assert!(g.wege.len() >= 2 && !g.namen.is_empty());
+    for id in [Some(g.mensch), g.zweiter].into_iter().flatten() {
+        let m = w.wer(id).unwrap();
+        assert!(m.tauglich() && g.namen.split('|').any(|s| s == m.name));
+    }
+    for (k, weg) in g.wege.iter().enumerate() {
+        let k = k as u8;
+        let mut nach = w.clone();
+        let mut waren = w.alles();
+        let mut taler = w.taler;
+        for zug in weg.zuege() {
+            match zug {
+                Zug::Ware(x, n) => waren[x as usize] += n as i64,
+                Zug::Taler(n) => taler += n,
+                Zug::Kopf(_) => unreachable!(),
+            }
+        }
+        assert!(nach.richte(g.id, k), "{:?}/{k} gesperrt", g.was);
+        assert_eq!(nach.taler, taler, "{:?}/{k}", g.was);
+        assert_eq!(nach.alles(), waren, "{:?}/{k}", g.was);
+        nach.bilanz().unwrap();
+        assert_eq!(nach.urteil(g.was).unwrap().weg, Some(k));
+        assert!(!nach.richte(g.id, k));
+        for f in &weg.folgen {
+            if let Folge::Spaeter(was, tage) = *f {
+                let neu = nach.regie.wartet.iter().find(|f| f.was == was).unwrap();
+                assert!((neu.ab - w.spielzeit() - (tage * TAG) as f64).abs() < 0.01);
+                assert_eq!(neu.mensch, g.mensch);
+                let braucht_zweiten = !matches!(was, Fall::Dorf(k) if FAELLE[k as usize].mit == Mit::Keiner);
+                assert_eq!(neu.zweiter, g.zweiter.filter(|_| braucht_zweiten));
+            }
+        }
+    }
+    g.wege.len()
+}
+
+#[test]
+fn die_frage_bleibt_nach_dem_laden_beim_selben_menschen() {
+    let mut w = dorf();
+    let id = zeige(&mut w, 18);
+    let mut weiter = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(weiter.gelegenheit(id), w.gelegenheit(id));
+    assert!(weiter.richte(id, 2));
+    assert!(weiter.gelegenheit(id).is_none());
+}
+
+#[test]
+fn alle_dorffragen_mit_jeder_antwort() {
+    let basis = dorf();
+    let mut n = 0;
+    let mut fragen = 0;
+    for (k, f) in FAELLE.iter().enumerate() {
+        let k = k as u8;
+        if UNTER_SICH.contains(&k) {
+            continue;
+        }
+        let mut w = basis.clone();
+        for bedingung in f.wenn {
+            match *bedingung {
+                Wenn::ImLager => w.bauten[0].zeltlager = true,
+                Wenn::Ruf(r) => {
+                    w.regie.leumund.zieh(r);
+                    w.regie.leumund.zieh(r);
+                }
+                Wenn::Feinde | Wenn::Freunde => {
+                    for a in &w.haushalte {
+                        for b in w.haushalte.iter().filter(|b| b.id > a.id) {
+                            w.regie.bande.push((a.id, b.id, if *bedingung == Wenn::Feinde { -0.5 } else { 0.5 }));
+                        }
+                    }
+                }
+                Wenn::Hat(art) if !w.hat(art) => {
+                    w.stelle_hin(art, [36., 20.], 0.);
+                }
+                _ => {}
+            }
+        }
+        for (i, art) in [if let Wer::In(a) = f.wer { Some(a) } else { None }, if let Mit::In(a) = f.mit { Some(a) } else { None }].into_iter().enumerate() {
+            if let Some(art) = art {
+                let id = w.bauten.iter().find(|b| b.art == art).map(|b| b.id).unwrap_or_else(|| w.stelle_hin(art, [36., 20.], 0.));
+                let wer = paar(&w)[i];
+                w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(id);
+            }
+        }
+        assert!(
+            (58..24 * 27).any(|h| {
+                w.zeit = h as f64 * TAG as f64 / 24.;
+                w.fall_passt(f)
+            }),
+            "Keine Zeit für Fall {k}"
+        );
+        let g = (0..50).find_map(|_| w.fall_besetzt(k)).unwrap_or_else(|| panic!("Niemand für Fall {k}"));
+        w.regie_zeigt(g);
+        n += pruefe_wege(&w);
+        fragen += 1;
+    }
+    println!("{fragen} Dorffragen, {n} Antworten");
+}
+
+fn winterfall(w: &Welt, lage: crate::winterlage::Lage) -> crate::winterlage::Offen {
+    serde_json::from_value(serde_json::json!({"id":2000,"lage":lage,"ort":w.bauten[2].tuer(),"haus":w.bauten[2].id,"mensch":null,"bis":w.zeit+300.})).unwrap()
+}
+
+#[test]
+fn jedes_winterwort() {
+    use crate::winterlage::{ANLAESSE, Folge::*, Lage::*};
+    let mut basis = dorf();
+    basis.zeit = 18.5 * TAG as f64;
+    for a in ANLAESSE {
+        let mut d = basis.clone();
+        let mut o = winterfall(&d, a.lage);
+        match a.lage {
+            Krank | Alte => {
+                let wer = paar(&d)[0];
+                let m = d.leute.iter_mut().find(|m| m.id == wer).unwrap();
+                m.krank = a.lage == Krank;
+                m.gesicht = 7;
+                o.mensch = Some(wer);
+            }
+            Schneelast => {}
+            Stube => d.haushalte[1].unter = o.haus,
+            Kalt => {
+                d.haushalte[0].glut = 0.;
+                d.haushalte[0].kalt = 1.;
+            }
+            Maeuse | Frostkohl => {
+                o.haus = Some(d.bauten[1].id);
+                d.bauten[1].lager[Korn] += 15;
+                d.mache(Korn, 15);
+            }
+            Vieh | Winterarbeit | Eisfang | Duenneis => {
+                let art = match a.lage {
+                    Vieh => Weide,
+                    Winterarbeit => Bauernhof,
+                    _ => Fischer,
+                };
+                o.haus = Some(d.stelle_hin(art, [40., 20.], 0.));
+            }
+            _ => o.haus = None,
+        }
+        if let Some(b) = o.haus {
+            o.ort = d.bau(b).unwrap().tuer();
+        }
+        d.winter.lagen.push(o.clone());
+        for (k, weg) in a.wege.iter().enumerate() {
+            let mut w = d.clone();
+            let mut taler = w.taler - weg.taler;
+            let mut waren = w.alles();
+            if let Some((x, n)) = weg.ware {
+                waren[x as usize] -= n as i64;
+            }
+            assert!(w.winter_entscheide(o.id, k as u8), "{:?}/{k}", o.lage);
+            assert!(!w.winter_entscheide(o.id, k as u8));
+            // Finish the errand, skipping only the walking.
+            if weg.haende > 0 {
+                w.wintertat(o.id);
+            }
+            w.zeit += TAG as f64 / 4.;
+            w.winter_sekunde();
+            assert!(w.winterlagen().is_empty());
+            for f in weg.folgen {
+                match *f {
+                    Gibt(x, n) => waren[x as usize] += n as i64,
+                    Taler(n) => taler += n,
+                    Borgt => assert_eq!(w.schuld, crate::winterlage::GELIEHEN.1),
+                    Trennt => assert_eq!(w.haushalte[1].unter, None),
+                    Rueckt => assert!(w.haushalte[0].unter.is_some()),
+                    Gestuetzt => assert!(w.winter.gestuetzt.contains(&o.haus.unwrap())),
+                    Genesen(1.) => assert!(!w.wer(o.mensch.unwrap()).unwrap().krank),
+                    _ => {}
+                }
+            }
+            assert_eq!(w.taler, taler, "{:?}/{k}", o.lage);
+            assert_eq!(w.alles(), waren, "{:?}/{k}", o.lage);
+            w.bilanz().unwrap();
+        }
+    }
+}
+
+#[test]
+fn jeder_erlass_gilt_zur_angekuendigten_zeit_und_laesst_sich_widerrufen() {
+    use crate::erlass::Erlass;
+    let basis = dorf();
+    for e in Erlass::ALLE {
+        let mut w = basis.clone();
+        w.verkuende(e).unwrap();
+        assert!(w.erlasse.an(e) && !w.erlass_gilt(e));
+        let stunden = if e == Erlass::KleineRationen { 8 } else { 1 };
+        assert_eq!(w.wartezeit(e), stunden);
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        w.zeit += stunden as f64 * TAG as f64 / 24.;
+        assert!(w.erlass_gilt(e));
+        w.verkuende(e).unwrap();
+        assert!(!w.erlass_gilt(e) && !w.erlasse.an(e));
+    }
+}
+
+use crate::herrschaft::{Seite, gedaechtnis::Tat, hochzeit::Mitgift, platz::Platz, vertrag::Angebot};
+
+fn nachbar() -> Welt {
+    let mut w = Welt::probeland(43, None);
+    w.herrschaften_gruenden(&[Platz { ort: [90., -100.], gebiete: vec![2], ..Default::default() }], true);
+    let g = (1..w.land.gebiete.len()).find(|&g| w.land.besitzer(g) == crate::orte::NIEMAND && g != w.land.gebiet(w.herrschaft(0).unwrap().platz.mitte())).unwrap();
+    w.land.uebergeben(g, crate::orte::SPIELER + 1);
+    let tag = w.tag();
+    let h = &mut w.herrschaften.liste[0];
+    h.gebiete.insert(0, g);
+    h.gedaechtnis.merke(Seite::Wir, Tat::Hilfe, 2., tag, h.wesen.gedaechtnis);
+    h.buch.taler = 95.;
+    w.taler = 90;
+    w.familie(4, None, None);
+    w
+}
+
+fn brief(w: &mut Welt, was: Angebot) -> u32 {
+    use crate::herrschaft::boten::{Bote, Botenstand};
+    let id = 91;
+    w.herrschaften.boten.push(Bote {
+        id,
+        von: Seite::Herr(0),
+        an: Seite::Wir,
+        was,
+        stand: Botenstand::Wartet,
+        seit: w.zeit,
+        antwort: None,
+        mensch: None,
+        strecke: vec![],
+        gelaufen: 0.,
+        wo: w.bauten[0].tuer(),
+    });
+    id
+}
+
+#[test]
+fn alle_mitgiften_und_briefe() {
+    let basis = nachbar();
+    for was in [Mitgift::Taler, Mitgift::Truppen, Mitgift::Land] {
+        let mut w = basis.clone();
+        let g = w.hochzeitsland(0).unwrap();
+        w.hochzeit(0, was).unwrap();
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        assert_eq!(w.hochzeiten_frei() + 1, basis.hochzeiten_frei());
+        assert_eq!(w.feier.as_ref().unwrap().anlass, crate::fest::Anlass::Hochzeit);
+        assert!(w.herrschaften.verbuendet(Seite::Wir, Seite::Herr(0)));
+        assert!(w.hochzeit(0, was).is_err());
+        assert_eq!(w.taler - basis.taler, if was == Mitgift::Taler { 30 } else { 0 });
+        assert_eq!(w.einwohner() - basis.einwohner(), if was == Mitgift::Truppen { 4 } else { 0 });
+        assert_eq!(w.land.gebiete[g].eigen, was == Mitgift::Land);
+    }
+    use Angebot::*;
+    for (was, preis) in [(Geschenk(12), 12), (Handel(Tuch, 8, 40), -40), (Frieden(0), 0), (Frieden(12), 12), (Bund, 0), (Tribut(9), -9), (Heirat(30), 30)] {
+        let mut d = basis.clone();
+        let id = brief(&mut d, was);
+        for ja in [false, true] {
+            let mut w = d.clone();
+            w.boten_antwort(id, ja).unwrap();
+            assert!(w.boten_antwort(id, ja).is_err());
+            assert_eq!(w.taler - basis.taler, if ja { preis } else { 0 }, "{was:?}");
+            assert_eq!(w.herrschaften.boten.last().unwrap().antwort, Some(ja));
+            assert_eq!(w.herrschaften.verbuendet(Seite::Wir, Seite::Herr(0)), ja && matches!(was, Bund | Heirat(_)));
+        }
+    }
+}
+
+#[test]
+fn alle_nachbarfragen() {
+    let mut w = nachbar();
+    for ware in Ware::ALLE {
+        w.bauten[0].lager[ware] += 5;
+        w.mache(ware, 5);
+    }
+    for k in 0..crate::nachbarfragen::SACHEN.len() {
+        let mut d = w.clone();
+        // Let this be the only matter not raised in the last few days.
+        d.zeit = 2.5 * TAG as f64;
+        d.herrschaften.liste[0].gedaechtnis.0.clear();
+        for j in 0..crate::nachbarfragen::SACHEN.len() {
+            let zeit = d.spielzeit();
+            if k != j {
+                d.regie.urteile.push(crate::gelegenheit::Urteil { was: Fall::Herrschaft(j as u8), weg: None, zeit });
+            }
+        }
+        d.nachbarn_fragen();
+        let g = d.regie.wartet.pop().unwrap_or_else(|| panic!("Frage {k}"));
+        assert_eq!(g.was, Fall::Herrschaft(k as u8));
+        d.regie_zeigt(g);
+        pruefe_wege(&d);
+    }
+}
+
+#[test]
+fn bitten_ja_und_nein() {
+    use Anliegen::*;
+    let basis = dorf();
+    for was in [Dach, Holz, Essen, Bier, Tuch, Werkzeug, Wache, Weg, Fest].into_iter().chain(Ware::ESSEN.into_iter().filter(|&w| w != Kohl).map(Speise)) {
+        for ja in [false, true] {
+            let mut w = basis.clone();
+            bitte(&mut w, was);
+            let seit = w.zeit;
+            w.versprich(1, ja);
+            let b = &w.bitten[0];
+            assert_eq!(b.stand, if ja { Stand::Versprochen } else { Stand::Vorbei });
+            if ja {
+                assert_eq!(b.bis, seit + was.frist(false) * TAG as f64);
+            } else {
+                assert_eq!(w.haushalte[0].abgewiesen, 1.);
+            }
+        }
+    }
+}
+
+#[test]
+fn vorfaelle_mit_jeder_antwort() {
+    use crate::{
+        klein::{Frage, KLEIN},
+        vorfall::Sache::*,
+    };
+    let mut basis = dorf();
+    basis.rang = crate::wunsch::Rang::Stadt;
+    basis.zeit = 2.4 * TAG as f64;
+    let [a, b] = paar(&basis);
+    for (ware, n) in [(Brennholz, 100), (Bretter, 60)] {
+        basis.bauten[1].lager[ware] += n;
+        basis.mache(ware, n);
+    }
+    let arten = [Fund, Wette, Nachbar, Hochzeit, Herold, Tausch].into_iter().chain((0..KLEIN.len() as u8).map(Klein));
+    for was in arten.filter(|s| !s.von_allein() && Welt::winterfrage(*s) != Some(Frage::Steuer)) {
+        let mut d = basis.clone();
+        let anzahl = match was {
+            Fund => {
+                d.leute.iter_mut().find(|m| m.id == a).unwrap().haltung = crate::Haltung::Graben;
+                3
+            }
+            Wette => {
+                let id = d.stelle_hin(Holzfaeller, [30., -30.], 0.);
+                d.bau_mut(id).unwrap().betrieb = crate::bauen::Betrieb::Immer;
+                for m in d.leute.iter_mut().filter(|m| [a, b].contains(&m.id)) {
+                    m.arbeit = Some(id);
+                }
+                3
+            }
+            Hochzeit => {
+                for (i, wer) in [crate::leute::Wer::Frau, crate::leute::Wer::Mann].into_iter().enumerate() {
+                    let id = d.mensch(["Rosa", "Kurt"][i], wer, d.haushalte[i].id, crate::leute::Rolle::Dorf, d.bauten[i + 2].tuer(), 1);
+                    d.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
+                }
+                2
+            }
+            Nachbar => 2,
+            Tausch | Herold => 3,
+            Klein(k) => {
+                d.vorgeschichte(k);
+                let x = &KLEIN[k as usize];
+                d.zeit = if x.frage.is_some() { 18.4 } else { 2.4 } * TAG as f64;
+                if let crate::klein::Wer::In(art) = x.wer {
+                    let ort = d.land.ort((0..d.land.felder()).find(|&f| d.land.nass(d.land.ort(f)) && crate::abstand(d.land.ort(f), [0., 0.]) < 65.).unwrap());
+                    let id = d.stelle_hin(art, ort, 0.);
+                    d.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);
+                }
+                x.antworten.len()
+            }
+            _ => unreachable!(),
+        };
+        let beginnt = if was == Herold { (0..20).any(|_| d.herold()) } else { (0..20).any(|_| d.beginne(was)) };
+        assert!(beginnt, "{was:?}");
+        d.oeffentlich();
+        let v = d.vorfall_fragt().unwrap();
+        for k in 0..anzahl as u8 {
+            let mut w = d.clone();
+            assert!(w.entscheide(k), "{was:?}/{k}");
+            assert!(w.vorfall_fragt().is_none());
+            if let Klein(_) = was {
+                w.klein_aus(None, v.id);
+                assert!(w.vorfall.is_none());
+            }
+            match was {
+                Fund | Klein(_) => {
+                    for (zug, sicher) in d.zuege(v, k) {
+                        if !sicher {
+                            continue;
+                        }
+                        match zug {
+                            Zug::Taler(n) => assert_eq!(w.taler - d.taler, n),
+                            Zug::Ware(x, n) => assert_eq!(w.alles()[x as usize] - d.alles()[x as usize], n as i64),
+                            Zug::Kopf(n) => assert_eq!(w.einwohner() as i32 - d.einwohner() as i32, n),
+                        }
+                    }
+                }
+                Hochzeit if k == 1 => assert_eq!(w.wer(v.mensch).unwrap().haushalt, w.wer(v.zweiter.unwrap()).unwrap().haushalt),
+                Hochzeit => assert!(w.feier.is_some()),
+                Wette if k != 2 => assert!(w.taler < d.taler),
+                Nachbar | Tausch if (k as usize) + 1 < anzahl => assert_eq!(w.vorfall.as_ref().unwrap().wahl, Some(k)),
+                _ => {}
+            }
+            w.bilanz().unwrap();
+        }
+        println!("{was:?}: {anzahl}");
+    }
+}

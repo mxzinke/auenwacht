@@ -283,3 +283,6 @@ impl Zufall {
         ((self.zahl() * n as f32) as usize).min(n.saturating_sub(1))
     }
 }
+
+#[cfg(test)]
+mod wort;
