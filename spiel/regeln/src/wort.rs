@@ -52,6 +52,7 @@ fn dorf() -> Welt {
 }
 
 fn pruefe_wege(w: &Welt) -> usize {
+    let w = &Welt::laden(&w.speichern()).unwrap();
     let g = &w.gelegenheiten()[0];
     assert!(g.wege.len() >= 2 && !g.namen.is_empty());
     for id in [Some(g.mensch), g.zweiter].into_iter().flatten() {
@@ -74,6 +75,7 @@ fn pruefe_wege(w: &Welt) -> usize {
         while let Some(v) = nach.regie.vollzug.pop() {
             nach.vollbracht(&v);
         }
+        let mut nach = Welt::laden(&nach.speichern()).unwrap();
         assert_eq!(nach.taler, taler, "{:?}/{k}", g.was);
         assert_eq!(nach.alles(), waren, "{:?}/{k}", g.was);
         nach.bilanz().unwrap();
@@ -1220,10 +1222,21 @@ fn das_reisekind_kommt_gesund_zurueck() {
     for (k, tage) in [(0, 5), (1, 0), (2, 3)] {
         let mut neu = nach_urteil(&w, k);
         assert_eq!(kinder(&neu).len() + usize::from(k != 1), kinder(&w).len());
-        neu.zeit += tage as f64 * TAG as f64;
+        assert_eq!(neu.einwohner(), w.einwohner());
+        if tage > 0 {
+            let (m, _) = neu.regie.reise.as_ref().unwrap();
+            assert!(neu.wer(m.id).is_none() && m.tot.is_none() && !m.fort);
+            neu.zeit += tage as f64 * TAG as f64 - 1.;
+            neu.regie_sekunde();
+            assert!(neu.regie.reise.is_some());
+            neu = Welt::laden(&neu.speichern()).unwrap();
+            neu.zeit += 1.;
+        }
         neu.regie_sekunde();
         let neu = Welt::laden(&neu.speichern()).unwrap();
         assert_eq!(kinder(&w), kinder(&neu));
+        assert!(neu.regie.reise.is_none());
+        assert_eq!(neu.einwohner(), w.einwohner());
     }
 }
 
@@ -1234,7 +1247,7 @@ fn eiche_ins_revier(w: &mut Welt) {
 
 #[test]
 fn foerster_und_holzfaeller_hinterlassen_spuren() {
-    for (nr, art, k) in [(7, Holzfaeller, 0), (47, Foerster, 2)] {
+    for (nr, art) in [(7, Holzfaeller), (47, Foerster)] {
         let mut w = dorf();
         if nr == 7 {
             eiche_ins_revier(&mut w);
@@ -1244,9 +1257,31 @@ fn foerster_und_holzfaeller_hinterlassen_spuren() {
         w.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);
         w.zeit = 6.5 * TAG as f64;
         zeige(&mut w, nr);
-        let neu = nach_urteil(&w, k);
+        let g = &w.gelegenheiten()[0];
         let zahl = |w: &Welt| w.land.baeume.iter().filter(|b| b.gefaellt.is_none() && if nr == 7 { b.form == 1 } else { b.setzling() }).count() as i32;
-        assert_eq!(zahl(&neu) - zahl(&w), if nr == 7 { -1 } else { 6 });
+        for k in 0..g.wege.len() as u8 {
+            let mut neu = nach_urteil(&w, k);
+            match (nr, k) {
+                (7, 0) => {
+                    assert_eq!(zahl(&neu) - zahl(&w), -1);
+                    assert_eq!(neu.alles()[Stamm as usize] - w.alles()[Stamm as usize], 2);
+                    assert!(neu.land.baeume.iter().any(|b| b.ort == g.ort && b.gefaellt.is_some()));
+                }
+                (7, 1) => {
+                    let i = neu.eiche(g.ort).unwrap();
+                    assert_ne!(neu.naechster_baum(g.ort, g.ort), Some(i));
+                    assert_eq!(zahl(&neu), zahl(&w));
+                }
+                (47, 2) => {
+                    assert_eq!(zahl(&neu) - zahl(&w), 6);
+                    let n = w.land.baeume.len();
+                    let gestern = neu.land.baeume[n].wuchs;
+                    neu.land.ein_tag(&mut neu.zufall, &neu.bauten);
+                    assert!(neu.land.baeume[n..].iter().all(|b| b.wuchs > gestern));
+                }
+                _ => assert_eq!(zahl(&neu), zahl(&w)),
+            }
+        }
     }
 }
 
