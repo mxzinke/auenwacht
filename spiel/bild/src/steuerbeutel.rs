@@ -58,7 +58,7 @@ impl Steuerbeutel {
             // A save may open in the middle of collecting at a door.
             let schon = if nimmt { (m.seit * 2.5).clamp(0., 1.) } else { 0. };
             let b = self.0.entry(m.id).or_insert_with(|| neu(wurzel, s.geld, schon));
-            let (Some(huefte), Some(hand)) = (leute.huefte(m.id), leute.linke_faust(m.id)) else {
+            let (Some(huefte), Some(hand)) = (leute.huefte(m.id, 0.127 * dick(s.geld)), leute.linke_faust(m.id)) else {
                 b.knoten.hide();
                 b.geld = s.geld;
                 b.hand = schon;
@@ -72,12 +72,11 @@ impl Steuerbeutel {
             // He takes it from the belt while they talk, and only puts it back once the coin is in.
             let nimmt = b.faellt.is_some() || nimmt;
             b.hand = (b.hand + if nimmt { dt } else { -dt } * 2.5).clamp(0., 1.);
-            let t = b.hand * b.hand * (3. - 2. * b.hand);
             // It hangs down by its own weight, however he turns and bends.
             // The rope around the mouth is 11 cm from the axis. Keep the fist at the rim, clear of the falling coin.
             let dreh = Basis::from_axis_angle(Vector3::UP, leute.blick(m.id).unwrap_or(m.blick));
             let rand = dreh * Vector3::new(0.10, -0.07, 0.) * dick(b.geld);
-            let ort = huefte.lerp(hand + rand, t);
+            let ort = if b.hand < 0.5 { huefte } else { hand + rand };
             b.knoten.set_transform(Transform3D::new(dreh.scaled(Vector3::ONE * dick(b.geld)), ort));
             b.knoten.show();
             b.faellt = b.faellt.map(|f| f + dt).filter(|f| *f < FALL);

@@ -17,6 +17,7 @@ mod paare;
 mod reiter;
 mod setzling;
 mod standort;
+mod stoffmass;
 pub(crate) mod umriss;
 mod vorlagen;
 mod wehrzeug;
@@ -117,7 +118,7 @@ struct Figur {
     ding2: Gd<MeshInstance3D>,
     ablegen: Vec<Ablegen>,
     /// The axe or the hammer on the back, between one job and the next.
-    am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
+    am_guertel: Option<(Gd<MeshInstance3D>, Gd<BoneAttachment3D>)>,
     wehrzeug: Vec<wehrzeug::Stueck>,
     nebenzeit: f32,
     kerbe: Option<Gd<MeshInstance3D>>,

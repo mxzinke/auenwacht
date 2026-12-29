@@ -1,4 +1,5 @@
 //! What is in the hands: taken from belt, back, shelf or trestle, and put back there.
+use super::stoffmass::{RING, SCHLAUFE};
 use super::*;
 
 /// Where a tool waits while nobody works with it.
@@ -12,9 +13,6 @@ pub struct Ruhe {
 pub(super) struct Ablegen {
     pub(super) ding: Gd<MeshInstance3D>,
     pub(super) start: Transform3D,
-    pub(super) guertel: bool,
-    /// Short enough to stay there until it is needed again.
-    pub(super) bleibt: Option<String>,
     /// Back to its place, not to the belt.
     pub(super) ruhe: Option<Ruhe>,
     pub(super) zeit: f32,
@@ -76,15 +74,46 @@ fn jaetet(m: &Mensch) -> bool {
 }
 /// These stay in the belt. The rest is too long or too thick for it and would go through the skirt or an arm, or it belongs to a place.
 const BLEIBT: [&str; 1] = ["hammer"];
-/// In the belt behind the right hip, seen from the pelvis at rest: the head at the belt, the handle down along the thigh, flat against the body.
-/// Measured against skin, skirt and swinging arms in all the ways of walking.
-fn im_guertel(frau: bool) -> Transform3D {
-    let (winkel, weit, kippt, schraeg): (f32, f32, f32, f32) = if frau { (1.309, 0.17, 0., 0.209) } else { (1.134, 0.17, 0.07, -0.436) };
-    let aus = Vector3::new(-winkel.cos(), 0., -winkel.sin());
-    let b = Basis::from_cols(aus, Vector3::UP, aus.cross(Vector3::UP)) * Basis::from_axis_angle(Vector3::BACK, kippt) * Basis::from_axis_angle(Vector3::RIGHT, schraeg);
-    Transform3D::new(b, aus * weit + Vector3::UP * 0.06 - b * Vector3::UP * 0.27)
+pub(super) fn leder(form: &mut Gd<impl Inherits<PrimitiveMesh> + Inherits<Mesh>>, ort: Vector3) -> Gd<MeshInstance3D> {
+    let mut haut = StandardMaterial3D::new_gd();
+    haut.set_albedo(Color::from_rgb(0.43, 0.25, 0.14));
+    haut.set_roughness(0.86);
+    form.upcast_mut::<PrimitiveMesh>().set_material(&haut);
+    let mut band = MeshInstance3D::new_alloc();
+    band.set_mesh(&*form);
+    band.set_position(ort);
+    sicht(&band, 0., 15.);
+    band
 }
-pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
+/// The underside of the head is at 281 mm. The band is 38 mm wide.
+fn schlaufe(ding: &mut Gd<MeshInstance3D>) {
+    let mut ring = CylinderMesh::new_gd();
+    ring.set_height(0.038);
+    ring.set_radial_segments(12);
+    ring.set_rings(0);
+    ring.set_top_radius(RING);
+    ring.set_bottom_radius(RING);
+    ding.add_child(&leder(&mut ring, Vector3::UP * SCHLAUFE));
+    let mut lasche = BoxMesh::new_gd();
+    lasche.set_size(Vector3::new(0.012, 0.058, 0.036));
+    ding.add_child(&leder(&mut lasche, Vector3::new(-0.021, SCHLAUFE + 0.009, 0.)));
+}
+fn einstecken(f: &mut Figur) {
+    let Some(mesh) = f.ding.get_mesh().filter(|_| f.ding.is_visible()) else { return };
+    let mut an = BoneAttachment3D::new_alloc();
+    f.gestell.add_child(&an);
+    an.set_bone_idx(1);
+    let mut ding = MeshInstance3D::new_alloc();
+    ding.set_mesh(&mesh);
+    sicht(&ding, 0., 45.);
+    an.add_child(&ding);
+    ding.set_transform(f.stufen.sitz.hammer);
+    schlaufe(&mut ding);
+    if let Some((_, mut alt)) = f.am_guertel.replace((ding, an)) {
+        alt.queue_free();
+    }
+}
+pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, ruhe: Option<Ruhe>) {
     if !ding.is_visible() {
         return;
     }
@@ -93,15 +122,15 @@ pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<Me
     alt.set_mesh(&mesh);
     sicht(&alt, 0., 65.);
     let start = k.get_global_transform().affine_inverse() * ding.get_global_transform();
-    // What is not hung on the belt stays behind where it was let go.
-    alt.set_as_top_level(!guertel);
+    // Goods stay where they were let go.
+    alt.set_as_top_level(ruhe.is_none());
     k.add_child(&alt);
-    if guertel {
+    if ruhe.is_some() {
         alt.set_transform(start);
     } else {
         alt.set_global_transform(ding.get_global_transform());
     }
-    aus.push(Ablegen { ding: alt, start, guertel, bleibt: None, ruhe: None, zeit: 0. });
+    aus.push(Ablegen { ding: alt, start, ruhe, zeit: 0. });
 }
 
 /// Between the palms of two arms full.
@@ -173,27 +202,19 @@ pub(super) fn geraetewechsel(
         return;
     }
     let geruest = f.knoten.get_global_transform();
-    let guertel = Transform3D::new(Basis::IDENTITY, f.gestell.get_bone_global_rest(1).origin) * im_guertel(f.clip.starts_with("frau"));
     if wechsel {
+        // A brief cut between hand and belt. Only things set on a bench travel to it.
         if am_gurt(&f.haelt) {
-            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
-            if let Some(a) = f.ablegen.last_mut().filter(|_| BLEIBT.contains(&f.haelt.as_str())) {
-                a.bleibt = Some(f.haelt.clone());
-            }
-            if let (Some(r), Some(a)) = (f.ruhe.take(), f.ablegen.last_mut())
-                && r.lage.origin.distance_squared_to(geruest.origin) < 6.
-            {
-                (a.guertel, a.bleibt, a.ruhe) = (false, None, Some(r));
+            if let Some(r) = f.ruhe.take().filter(|r| r.lage.origin.distance_squared_to(geruest.origin) < 6.) {
+                verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, Some(r));
+            } else if BLEIBT.contains(&f.haelt.as_str()) && !am_gurt(haelt) {
+                einstecken(f);
             }
         } else if let Some(lage) = hin.filter(|_| f.haelt == "stamm") {
-            // From the shoulder down onto the trestle, where it stays.
-            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);
-            if let Some(a) = f.ablegen.last_mut() {
-                (a.guertel, a.ruhe) = (false, Some(Ruhe { bau: 0, geraet: "", lage }));
-            }
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, Some(Ruhe { bau: 0, geraet: "", lage }));
         } else if haelt.is_empty() && !uebernommen && f.hand.get_bone_name().to_string().ends_with("_ladung") {
             // Set down it goes over into the store, it does not blink out.
-            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, false);
+            verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, None);
         }
         if am_gurt(haelt)
             && let Some((_, mut a)) = f.am_guertel.take()
@@ -244,42 +265,16 @@ pub(super) fn geraetewechsel(
     f.wechselzeit = (f.wechselzeit + dt).min(0.28);
     let u = f.wechselzeit / 0.28;
     let q = u * u * (3. - 2. * u);
-    let am_knochen = f.gestell.get_bone_global_rest(1).affine_inverse() * guertel;
-    let gurt = f.gestell.get_bone_global_pose(1) * am_knochen;
     f.ablegen.retain_mut(|a| {
         a.zeit += dt;
         let v = (a.zeit / 0.28).min(1.);
-        if a.guertel {
-            a.ding.set_transform(dazwischen(&a.start, &gurt, v * v * (3. - 2. * v)));
-        } else if let Some(r) = &a.ruhe {
+        if let Some(r) = &a.ruhe {
             a.ding.set_transform(dazwischen(&a.start, &(geruest.affine_inverse() * r.lage), v * v * (3. - 2. * v)));
-        }
-        let blende = if a.ruhe.is_some() {
-            0.
-        } else if a.bleibt.is_some() {
-            0.
-        } else if a.guertel {
-            ((v - 0.64) / 0.36).clamp(0., 1.)
+            a.ding.set_transparency(f.blende);
         } else {
-            v
-        };
-        a.ding.set_transparency(blende.max(f.blende));
+            a.ding.set_transparency(v.max(f.blende));
+        }
         if v >= 1. {
-            if let Some(was) = a.bleibt.take().filter(|w| *w != f.haelt) {
-                let mut an = BoneAttachment3D::new_alloc();
-                f.gestell.add_child(&an);
-                an.set_bone_idx(1);
-                let mut ding = MeshInstance3D::new_alloc();
-                if let Some(mesh) = a.ding.get_mesh() {
-                    ding.set_mesh(&mesh);
-                }
-                sicht(&ding, 0., 45.);
-                an.add_child(&ding);
-                ding.set_transform(am_knochen);
-                if let Some((_, mut alt)) = f.am_guertel.replace((was, an)) {
-                    alt.queue_free();
-                }
-            }
             a.ding.queue_free();
         }
         v < 1.
@@ -291,12 +286,7 @@ pub(super) fn geraetewechsel(
             f.ding2.set_transparency((1. - v * 2.).max(f.blende));
             if am_gurt(&z.geraet) {
                 let ziel = griff(z.ort, z.drehung);
-                let hand = f.hand2.get_global_transform().affine_inverse();
-                let lage = match f.haengt(&z.geraet) {
-                    Some(ruecken) => wehrzeug::aussenrum(&(hand * ruecken), &ziel, v, hand.basis * geruest.basis.col_a()),
-                    None => dazwischen(&(hand * geruest * gurt), &ziel, v * v * (3. - 2. * v)),
-                };
-                f.ding2.set_transform(lage);
+                f.ding2.set_transform(ziel);
             }
         }
         if let Some((_, d)) = &mut f.dritte {
@@ -366,9 +356,8 @@ pub(super) fn geraetewechsel(
         f.ding.set_transform(dazwischen(&start, &ziel, q));
         f.ding.set_transparency(f.blende);
     } else if am_gurt(haelt) && u < 1. {
-        let start = f.hand.get_global_transform().affine_inverse() * geruest * gurt;
-        f.ding.set_transform(dazwischen(&start, &ziel, q));
-        f.ding.set_transparency((1. - u * 3.).max(0.));
+        f.ding.set_transform(ziel);
+        f.ding.set_transparency((1. - u * 4.).max(f.blende));
     } else {
         f.ding.set_transform(ziel);
         // It comes out of the store or the bag while the hands close on it.

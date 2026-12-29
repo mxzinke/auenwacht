@@ -41,8 +41,6 @@ pub(crate) fn nachtglas() -> Gd<MeshInstance3D> {
 
 /// Where the left hand closes round a shaft, in the frame of its bone.
 pub(super) const FAUST: Vector3 = Vector3::new(0.0047, -0.0728, 0.084);
-/// Where the lantern hangs, seen from the pelvis.
-pub(super) const GURTLAMPE: Vector3 = Vector3::new(0.235, 0.02, -0.06);
 impl Figur {
     /// The watchman's lantern, the torch of a band, the lamp at the belt while the horn blows. True if that one shows.
     #[allow(clippy::too_many_arguments)]
@@ -125,6 +123,9 @@ impl Figur {
             g.set_mesh(&mesh);
             sicht(&g, 0., 90.);
             g.add_child(&nachtglas());
+            let mut lasche = BoxMesh::new_gd();
+            lasche.set_size(Vector3::new(0.09, 0.022, 0.034));
+            g.add_child(&leder(&mut lasche, Vector3::new(-0.034, -0.005, 0.)));
             self.knoten.add_child(&g);
             self.gurtlampe = Some(g);
         }
@@ -146,9 +147,10 @@ impl Figur {
             let schwung = if m.tempo > 0. { 0.2 } else { 0.06 };
             let vorn = becken.basis.col_c();
             let dreh = vorn.x.atan2(vorn.z);
-            let hang = Basis::from_axis_angle(Vector3::RIGHT, schwung * takt.sin()) * Basis::from_axis_angle(Vector3::BACK, 0.14 + 0.4 * schwung * (takt * 0.5).cos());
-            let ort = becken.origin + Basis::from_axis_angle(Vector3::UP, dreh) * GURTLAMPE;
-            g.set_transform(Transform3D::new(hang.scaled(Vector3::ONE * 0.8), ort));
+            let hang = Basis::from_axis_angle(Vector3::RIGHT, schwung * takt.sin()) * Basis::from_axis_angle(Vector3::BACK, 0.37 + 0.25 * schwung * (takt * 0.5).cos());
+            let haken = becken * self.stufen.sitz.lampe;
+            let hang = Basis::from_axis_angle(Vector3::UP, dreh) * hang;
+            g.set_transform(Transform3D::new(hang.scaled(Vector3::ONE * 0.8), haken + hang * Vector3::RIGHT * 0.057));
         }
     }
 }
