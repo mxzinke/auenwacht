@@ -51,7 +51,7 @@ impl Welt {
     }
     /// A soldier of another lordship who goes for us on sight. Behind a door nobody can get at him.
     pub(crate) fn feindlicher_nachbar(&self, m: &Mensch) -> bool {
-        matches!(m.rolle, Rolle::Nachbar(h) if m.waffe_oder_gabel() && self.feindlich(h)) && m.tot.is_none() && m.drin.is_none()
+        matches!(m.rolle, Rolle::Nachbar(h) if m.waffe_oder_gabel() && self.feindlich(h)) && m.tauglich() && m.drin.is_none()
     }
     /// Called up, and there is something to do: then they count as guards.
     pub(crate) fn rotte_ruft(&self, m: &Mensch) -> bool {
@@ -684,6 +684,9 @@ impl Welt {
     }
     /// What one of them does next. False: nothing out of the ordinary, they live like everybody else.
     pub(crate) fn rotten_plan(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if !m.tauglich() {
+            return false;
+        }
         let Some(r) = m.rotte.and_then(|r| self.rotte(r)).cloned() else { return false };
         let wir = r.seite == Seite::Wir;
         if wir && r.art == Truppenart::Wache && !r.im_dienst() {
@@ -924,6 +927,7 @@ impl Welt {
             let m = &self.leute[i];
             if m.rolle == Rolle::Nachbar(nr as u8)
                 && m.waffe
+                && m.tauglich()
                 && m.drin.is_some()
                 && m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| r.stand != Stand::Flieht || r.herz > FASST_SICH)
             {

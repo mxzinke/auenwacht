@@ -606,3 +606,41 @@ fn kinderbilder_alter_spielstaende_behalten_die_variante() {
     assert_eq!(w.wer(id).unwrap().gesicht, kopf);
     assert_eq!(w.herrschaften.liste[0].haus.herr.gesicht, erbe);
 }
+
+#[test]
+fn verwundete_bleiben_beim_marsch_im_bett() {
+    let (mut w, r) = angetreten(Truppenart::Spiess);
+    let id = w.rotte(r).unwrap().leute[0];
+    let heim = w.heim(w.wer(id).unwrap().haushalt);
+    let ort = w.bau(heim).unwrap().tuer();
+    let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+    (m.wund, m.drin, m.ort) = (24, Some(heim), ort);
+    m.plan.clear();
+    m.pfad.clear();
+    ziel(&mut w, r, Klick::Boden([-35., 45.]));
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    bis(&mut w, 15., |_| false);
+    let m = w.wer(id).unwrap();
+    assert!(m.wund > 0);
+    assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan);
+    assert!(bis(&mut w, TAG * 1.5, |w| w.wer(id).is_some_and(|m| m.tauglich() && abstand(m.ort, [-35., 45.]) < 5.)));
+}
+
+#[test]
+fn verwundete_nachbarn_bleiben_in_der_burg() {
+    let mut w = land(4, None);
+    stunde(&mut w, 9.);
+    w.herrschaften.schaut = Some([60., -50.]);
+    bis(&mut w, 2., |_| false);
+    let b = &w.herrschaften.liste[1].dorf.bauten[0];
+    let (heim, ort) = (b.id, b.tuer());
+    let m = w.leute.iter_mut().find(|m| m.rolle == Rolle::Nachbar(1) && m.waffe).unwrap();
+    let id = m.id;
+    (m.wund, m.drin, m.ort) = (24, Some(heim), ort);
+    m.plan.clear();
+    m.pfad.clear();
+    w.herrschaften.liste[1].offen_bis = w.zeit + 40.;
+    bis(&mut w, 15., |_| false);
+    let m = w.wer(id).unwrap();
+    assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan);
+}

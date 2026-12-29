@@ -384,11 +384,12 @@ impl Welt {
         // The night is over in two minutes: they set out while there is light left.
         let (auf, ab) = self.sonne();
         let nacht = !(auf + 0.4 + (m.id % 9) as f32 * 0.1..ab - 1.4 + (m.id % 7) as f32 * 0.1).contains(&self.stunde());
-        if gefahr || nacht {
+        let ruht = m.krank || m.wund > 0;
+        if gefahr || nacht || ruht {
             if m.drin.is_none() {
                 p.extend([if gefahr { Tun::Renn(tuer) } else { Tun::Geh(tuer) }, Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus))]);
             }
-            p.push_back(tu(if nacht { Haltung::Liegen } else { Haltung::Stehen }, 15.));
+            p.push_back(tu(if nacht || ruht { Haltung::Liegen } else { Haltung::Stehen }, 15.));
             return p;
         }
         let belagert = self.belagert(nr);
