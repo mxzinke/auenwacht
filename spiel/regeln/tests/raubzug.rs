@@ -165,3 +165,19 @@ fn eine_fackel_wird_nicht_vergessen() {
     // In the rain, or with an arrow in the back, nobody holds a torch to anything.
     assert_eq!((mit.0, mit.1), (mit.3, mit.3));
 }
+
+#[test]
+fn ein_geplanter_raubzug_faellt_nach_der_einnahme_aus() {
+    use regeln::herrschaft::eroberung::Siegwahl;
+    let mut w = land(4);
+    let r = trupp(&mut w, 6);
+    let p = plan(&w, r, Art::Lager, Tageszeit::Nacht, Beutewunsch::Alles);
+    w.befehl(Befehl::Raubzug(p.clone())).unwrap();
+    w.herrschaften.liste[0].besiegt = true;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    w = Welt::laden(&w.speichern()).unwrap();
+    bis(&mut w, 2., |_| false);
+    assert!(w.im_raub(r).is_none());
+    assert!(w.raubrat(&p).is_err());
+    assert!(w.befehl(Befehl::Raubzug(p)).is_err());
+}

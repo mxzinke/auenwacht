@@ -424,7 +424,7 @@ impl Werk {
         }
         let mut z = self.zeile(12);
         z.add_child(&self.knopf(bild("knopf", "suche"), 56., false, "Zu ihrer Burg", Wunsch::Schwenk(h.platz.ort)));
-        if h.vogtei.is_none()
+        if h.vogtei.is_none() && !h.besiegt
             && let Some(k) = self.raubknopf(welt, id)
         {
             z.add_child(&k);

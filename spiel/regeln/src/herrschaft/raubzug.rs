@@ -90,7 +90,7 @@ impl Welt {
         if p.rotten.is_empty() || !p.rotten.iter().all(gut) {
             return Err(Nein::Gesperrt);
         }
-        let (nr, b) = self.fremder_bau(p.ziel).filter(|(_, b)| b.wehr.is_none() && b.fertig()).ok_or(Nein::Gesperrt)?;
+        let (nr, b) = self.fremder_bau(p.ziel).filter(|(nr, b)| self.angreifbar(*nr) && b.wehr.is_none() && b.fertig()).ok_or(Nein::Gesperrt)?;
         let von = self.rotte(p.rotten[0]).unwrap().sammelplatz;
         let hin = self.karte.nah(b.tuer()).map(|f| self.land.ort(f)).ok_or(Nein::KeinWeg)?;
         let weg = self.fernweg(von, hin).ok_or(Nein::KeinWeg)?;
@@ -295,6 +295,9 @@ impl Welt {
         z.rotten.retain(|&r| self.rotte(r).is_some_and(|r| r.seite == Seite::Wir));
         if z.rotten.is_empty() {
             return self.zug_daheim(z);
+        }
+        if !self.angreifbar(nr) && z.stand != Zugstand::Rueckweg {
+            z.wort = Some(Zugwort::Umkehren);
         }
         let mitte = {
             let v: Vec<Ort> = self.zugleute(z).map(|m| m.ort).collect();
