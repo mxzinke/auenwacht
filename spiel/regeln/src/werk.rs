@@ -834,6 +834,7 @@ fn dauerlauf_nach_unterbrechung_den_vollen_fangkorb_holen() {
     (m.ort, m.drin, m.arbeit, m.plan) = (ort, None, Some(id), p);
     m.pfad.clear();
     w.merke(&m.plan, 1);
+    w.verkehr.erfasse(&w.leute);
     for _ in 0..180 {
         w.mensch_schritt(&mut m, crate::SCHRITT);
         if m.plan.is_empty() {
