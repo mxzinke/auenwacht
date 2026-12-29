@@ -68,3 +68,23 @@ impl Welt {
         b.lager[Stamm] + unterwegs < STAPEL && b.frei() > unterwegs
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{leute::Wirkung, welt::Stelle};
+
+    #[test]
+    fn die_letzte_luecke_im_lager_wird_genutzt() {
+        let mut w = Welt::neu(2);
+        let id = w.stelle_hin(Saege, [15., 20.], 0.);
+        w.bau_mut(id).unwrap().lager[Bretter] = 2;
+        for b in w.bauten.iter_mut().filter(|b| b.art.lager()) {
+            b.lager[Stein] += b.frei() - 1;
+        }
+        let mut p = VecDeque::new();
+        assert!(w.schaffe(&w.leute[0], Stelle::Bau(id), w.bau(id).unwrap().tuer(), Bretter, 2, None, &mut p));
+        assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Bretter, 1)))));
+        assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(_, Bretter, 1)))));
+    }
+}

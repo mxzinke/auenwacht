@@ -554,8 +554,19 @@ impl Welt {
     pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
-        let ziel = if let Some(b) = platz { self.stapel_platz(b).then_some(b.id) } else { self.senke(ort, w, n).map(|s| s.0) };
-        let Some(id) = ziel else { return false };
+        let (id, n) = if let Some(b) = platz {
+            if !self.stapel_platz(b) {
+                return false;
+            }
+            (b.id, n)
+        } else if let Some((id, _)) = self.senke(ort, w, n) {
+            (id, n)
+        } else if n > 1 && let Some(b) = self.senke(ort, w, 1).and_then(|(id, _)| self.bau(id)) {
+            // No store takes a whole load. Leave what does not fit for the next trip.
+            (b.id, n.min(b.frei().saturating_sub(self.kommt_alles(b.id))))
+        } else {
+            return false;
+        };
         self.hole(p, s, ort, w, n);
         self.bringe(p, id, w, n);
         true
