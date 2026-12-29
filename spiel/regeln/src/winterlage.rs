@@ -388,9 +388,10 @@ impl Welt {
             let o = self.winter.lagen[i].clone();
             let a = anlass(o.lage);
             let Some(k) = o.wahl else {
-                if self.zeit > o.bis || !self.lage_steht(&o) {
+                let gilt = self.lage_steht(&o);
+                if self.zeit > o.bis || !gilt {
                     self.winter.lagen.remove(i);
-                    if self.zeit > o.bis {
+                    if gilt {
                         self.winter_traegt(&o, a.stumm);
                         self.melde(Was::Winter(o.lage, None), o.ort);
                     }
@@ -416,11 +417,20 @@ impl Welt {
     }
     /// The trouble may go by itself: the sick one gets up, the thaw comes.
     fn lage_steht(&self, o: &Offen) -> bool {
+        if o.haus.is_some_and(|id| self.bau(id).is_none_or(|b| !b.fertig()))
+            || o.mensch.is_some_and(|id| self.wer(id).is_none_or(|m| m.tot.is_some() || m.fort || Some(self.heim(m.haushalt)) != o.haus))
+        {
+            return false;
+        }
         match o.lage {
             Lage::Krank => o.mensch.and_then(|m| self.wer(m)).is_some_and(|m| m.krank && m.tot.is_none()),
             Lage::Kalt => o.haus.is_some_and(|b| !self.hat_rauch(b)),
             Lage::Schneelast => o.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.heil()),
-            Lage::Stube => self.haushalte.iter().any(|h| h.unter.is_some()),
+            Lage::Stube => o.haus.is_some() && self.haushalte.iter().any(|h| h.unter == o.haus),
+            Lage::Frostkohl => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Kohl] > 0),
+            Lage::Maeuse => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Korn] > 0),
+            Lage::Alte => o.mensch.and_then(|id| self.wer(id)).is_some_and(|m| !m.krank),
+            Lage::Winterarbeit => self.hat(Acker) && self.himmel().schneetief(self.uhr()) > 0.1,
             _ => true,
         }
     }
@@ -590,6 +600,9 @@ impl Welt {
     }
     /// Whether this way is open: hands, goods, thalers.
     pub fn winterweg_geht(&self, o: &Offen, k: u8) -> bool {
+        if !self.lage_steht(o) {
+            return false;
+        }
         let Some(w) = anlass(o.lage).wege.get(k as usize) else { return false };
         let da = w.ware.is_none_or(|(x, n)| self.greifbar_im_lager(x) >= n as u32) && self.taler >= w.taler;
         let platz = !w.folgen.contains(&Rueckt) || o.haus.is_some_and(|h| self.obdach(h).is_some());

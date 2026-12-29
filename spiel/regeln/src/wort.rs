@@ -187,7 +187,11 @@ fn jedes_winterwort() {
             Vieh | Winterarbeit | Eisfang | Duenneis => {
                 let art = match a.lage {
                     Vieh => Weide,
-                    Winterarbeit => Bauernhof,
+                    Winterarbeit => {
+                        d.stelle_hin(Acker, [50., 20.], 0.);
+                        d.zeit = (16..22).map(|t| (t as f64 + 0.5) * TAG as f64).find(|&t| d.himmel().schneetief(t) > 0.1).unwrap();
+                        Bauernhof
+                    }
                     _ => Fischer,
                 };
                 o.haus = Some(d.stelle_hin(art, [40., 20.], 0.));
@@ -553,4 +557,27 @@ fn kein_zweiter_kohlkarren_statt_der_eigenen_bestellung() {
     assert!(!w.winter_entscheide(o.id, 0));
     assert!(vorher.winter_entscheide(o.id, 0));
     assert!(vorher.fuhre_bestellen(Korn).is_err());
+}
+
+#[test]
+fn ein_abgerissenes_haus_kann_keinen_frostschaden_mehr_haben() {
+    let mut w = dorf();
+    let mut o = winterfall(&w, crate::winterlage::Lage::Frostkohl);
+    o.haus = Some(w.bauten[1].id);
+    w.winter.lagen.push(o.clone());
+    w.bauten[1].abriss = true;
+    w.winter_sekunde();
+    assert!(w.winterlagen().is_empty());
+    assert!(!w.winterweg_geht(&o, 1));
+}
+
+#[test]
+fn ohne_schnee_und_acker_keine_winterarbeit_auf_dem_hof() {
+    let mut w = Welt::neu(1);
+    w.stelle_hin(Bauernhof, [40., 20.], 0.);
+    w.zeit = 16.5 * TAG as f64;
+    w.rang = crate::wunsch::Rang::Hofdorf;
+    w.winter.zuletzt = crate::winterlage::ANLAESSE.iter().filter(|a| a.lage != crate::winterlage::Lage::Winterarbeit).map(|a| (a.lage, w.tag() + 2)).collect();
+    w.winterlage_stunde(12);
+    assert!(!w.winterlagen().iter().any(|o| o.lage == crate::winterlage::Lage::Winterarbeit));
 }
