@@ -30,6 +30,7 @@ mod bilder;
 mod botentafel;
 mod bruecken;
 mod burg;
+mod doerfer;
 mod einstellungen;
 mod haus;
 mod heer;
@@ -123,10 +124,13 @@ pub enum Blatt {
     Truhe,
     Leute,
     Menue,
-    Laden,
+    Laden(Option<u32>),
+    /// Village and selected earlier save.
+    Frueher(u32, u32),
+    Loeschen(u32, (u64, u64)),
     Namen,
     /// Three valleys to choose from before a new village.
-    Tal,
+    Tal(usize, Option<u32>),
     /// How well this machine draws the village.
     Messung,
     /// Sound, letters and light, before there is a village.
@@ -164,7 +168,8 @@ impl Blatt {
             "titel" => Blatt::Titel,
             "namen" => Blatt::Namen,
             "einstellungen" => Blatt::Einstellungen,
-            "tal" => Blatt::Tal,
+            "tal" => Blatt::Tal(0, None),
+            "laden" => Blatt::Laden(None),
             "urkunde" => Blatt::Urkunde,
             "hausbuch" => Blatt::Hausbuch,
             _ => return None,
@@ -172,7 +177,7 @@ impl Blatt {
     }
     /// Sheets that open from the title as well.
     pub fn vorn(self) -> bool {
-        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung | Blatt::Einstellungen | Blatt::Ungesichert)
+        matches!(self, Blatt::Laden(_) | Blatt::Frueher(..) | Blatt::Loeschen(..) | Blatt::Namen | Blatt::Tal(..) | Blatt::Messung | Blatt::Einstellungen | Blatt::Ungesichert)
     }
 }
 #[derive(Clone, Debug)]
@@ -214,7 +219,7 @@ pub enum Wunsch {
     Neu(u64),
     /// Shuffles the three valleys on offer.
     Wuerfeln,
-    Weiter,
+    Loeschen((u64, u64)),
     Ton(f32),
     Musik(f32),
     /// Those who talk, shout and cheer.
@@ -1005,7 +1010,8 @@ impl Tafel {
         if s.blatt == Some(Blatt::Titel) {
             taeler_malen(s.saat);
         }
-        let titel = matches!(s.blatt, Some(Blatt::Titel | Blatt::Tal)) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
+        let titel =
+            matches!(s.blatt, Some(Blatt::Titel | Blatt::Tal(..) | Blatt::Laden(_) | Blatt::Frueher(..) | Blatt::Loeschen(..))) || s.blatt.is_some_and(Blatt::vorn) && s.tempo < 0.;
         for e in [
             &mut self.rang,
             &mut self.vorrat,
@@ -1095,7 +1101,7 @@ impl Tafel {
                 Some(Blatt::Erlasse) => erlasse::stempeln(welt, h),
                 Some(Blatt::Winter) => winter::stempeln(welt, h),
                 Some(Blatt::Chronik) => chronik::stempeln(welt, h),
-                Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
+                Some(Blatt::Laden(_) | Blatt::Frueher(..) | Blatt::Loeschen(..)) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah, s.akku, s.strom),
                     s.beben,
@@ -1108,7 +1114,7 @@ impl Tafel {
                     crate::ablage().stempel(),
                 )
                     .hash(h),
-                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8), titel::aufbruch(0).friedlich).hash(h),
+                Some(Blatt::Tal(..)) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8), titel::aufbruch(0).friedlich).hash(h),
                 // Written once when it is opened, for the new name and the thalers go while the seal still dries on it.
                 Some(Blatt::Urkunde) => {}
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
@@ -1144,8 +1150,9 @@ impl Tafel {
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
                 Blatt::Hausbuch => w.hausbuch(welt, s.buch.0, s.buch.1, buchhoehe).upcast(),
-                Blatt::Laden => w.staende().upcast(),
-                Blatt::Tal => w.taeler(s.saat).upcast(),
+                Blatt::Laden(_) | Blatt::Frueher(..) => w.staende(blatt, s.tempo < 0.).upcast(),
+                Blatt::Loeschen(i, dorf) => w.loeschfrage(i, dorf).upcast(),
+                Blatt::Tal(nr, zurueck) => w.taeler(s.saat, nr, zurueck).upcast(),
                 Blatt::Urkunde => w.urkunde(welt).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => {
@@ -1180,8 +1187,10 @@ impl Werk {
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
             Blatt::Hausbuch => "Wendelins Hausbuch",
-            Blatt::Laden => "Laden",
-            Blatt::Tal => "Wohin?",
+            Blatt::Laden(_) => "Meine Dörfer",
+            Blatt::Frueher(..) => "Frühere Stände",
+            Blatt::Loeschen(..) => "Dorf löschen",
+            Blatt::Tal(..) => "Neues Dorf",
             Blatt::Urkunde => "Urkunde",
             Blatt::Messung => "Leistung",
             Blatt::Namen => "Mitwirkende",

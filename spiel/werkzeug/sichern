@@ -178,7 +178,7 @@ def messung(taste):
 
 
 def schluss(name):
-    s = Spiel(name, ["knopf Weiterspielen", "warte 60", "aussterben", "warte 30", "bild AUS/schluss.png", "marke 1"], {0: stand("b1-tag6", EIGEN)})
+    s = Spiel(name, ["knopf Meine Dörfer", "warte 40", "knopf Weiterspielen", "warte 60", "aussterben", "warte 30", "bild AUS/schluss.png", "marke 1"], {0: stand("b1-tag6", EIGEN)})
     try:
         vorher = s.fach(0)
         s.bis("marke 1")
@@ -192,7 +192,7 @@ def schluss(name):
 
 def gesperrt(ohne):
     def tu(name):
-        s = Spiel(name, ["knopf Weiterspielen", "warte 90", "marke 1", "warte 60", "klick 20 450", "warte 6", "knopf Menü", "warte 12", "knopf Zum Anfang", "warte 20", "bild AUS/blatt.png", "marke 2",
+        s = Spiel(name, ["knopf Meine Dörfer", "warte 40", "knopf Weiterspielen", "warte 90", "marke 1", "warte 60", "klick 20 450", "warte 6", "knopf Menü", "warte 12", "knopf Zum Anfang", "warte 20", "bild AUS/blatt.png", "marke 2",
                          "warte 90", *(["knopf Ohne Sicherung weiter"] if ohne else ["knopf Hierbleiben", "warte 12", "bild AUS/im-dorf.png", "marke 3", "warte 60", "knopf Menü", "warte 12", "knopf Beenden"])], {0: stand("b1-tag6", EIGEN)})
         try:
             s.bis("marke 1")
@@ -218,7 +218,7 @@ def gesperrt(ohne):
 
 
 def kaputt(name):
-    s = Spiel(name, ["knopf Laden", "warte 12", "bild AUS/liste.png", "knopf Zu", "warte 12", "knopf Weiterspielen", "warte 90", "marke 1"], {4: stand("b1-tag6", EIGEN), 0: b'{"von": "morgen"}'})
+    s = Spiel(name, ["knopf Meine Dörfer", "warte 60", "bild AUS/liste.png", "knopf Weiterspielen", "warte 90", "marke 1"], {4: stand("b1-tag6", EIGEN), 0: b'{"von": "morgen"}'})
     try:
         s.bis("marke 1")
         s.schliesse()

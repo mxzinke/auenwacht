@@ -18,12 +18,12 @@ pub(crate) fn ablage() -> &'static Ablage {
 pub(crate) fn nachgespielt(args: impl IntoIterator<Item = String>) -> bool {
     args.into_iter().any(|a| matches!(a.as_str(), "--spur" | "--stand"))
 }
-/// "26.12. 14:03", as the clock on the wall had it.
+/// "26.12.2026 14:03", as the clock on the wall had it.
 pub(crate) fn wann(i: u32) -> String {
     let zeit = ablage().zeit(i).and_then(|z| z.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
     let d = Time::singleton().get_datetime_dict_from_unix_time(zeit + Time::singleton().get_time_zone_from_system().get("bias").map_or(0, |b| b.to::<i64>()) * 60);
     let k = |k: &str| d.get(k).map_or(0, |v| v.to::<i64>());
-    format!("{}.{}. {:02}:{:02}", k("day"), k("month"), k("hour"), k("minute"))
+    format!("{}.{}.{}  {:02}:{:02}", k("day"), k("month"), k("year"), k("hour"), k("minute"))
 }
 /// Something was asked for, but the village could not be saved before.
 pub(crate) struct Ungesichert {
@@ -33,11 +33,49 @@ pub(crate) struct Ungesichert {
 impl Spiel {
     pub(crate) fn tisch(&self) -> Tisch {
         // Behind the curtain the one before lies on the shelf already, and nobody has touched it since.
-        let unterwegs = matches!(self.gleich, Some((Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_), _)));
+        let unterwegs = matches!(self.gleich, Some((Wunsch::Laden(_) | Wunsch::Neu(_) | Wunsch::Messen(_), _)));
         Tisch { partie: self.partie, leer: ausgestorben(&self.welt), zerbrochen: self.welt.zerbrochen(), unterwegs }
     }
     fn blickzettel(&self) -> String {
         self.teile.as_ref().map_or_else(|| self.merkzettel.clone(), |t| t.kamera.merkzettel())
+    }
+    /// The small photograph follows the village, wherever its saves move.
+    fn dorfbild(&self) {
+        if self.teile.is_none() || self.partie != Partie::Eigene {
+            return;
+        }
+        let dorf = (self.welt.saat, self.welt.kennung);
+        landschaft::linse::foto(Some(Box::new(move |daten, gross| {
+            let (w, h) = (gross.x as usize, gross.y as usize);
+            if w < 384 || h < 240 || daten.len() != w * h * 8 {
+                return;
+            }
+            let daten = daten.to_vec();
+            std::thread::spawn(move || {
+                // Sample only the middle 16:10 rectangle. No Godot objects go to the writer.
+                let (links, oben) = ((w - 384) / 2, (h - 240) / 2);
+                // Linear half floats. Average four samples, roll off highlights and convert to display brightness.
+                let licht = |n: u16| if n == 0 || n >= 0x7c00 { 0. } else { f32::from_bits(((n as u32) << 13) + (112 << 23)) };
+                let mut rgb = Vec::with_capacity(192 * 120 * 3);
+                for y in 0..120 {
+                    for x in 0..192 {
+                        let p = (oben + 2 * y) * w + links + 2 * x;
+                        for c in 0..3 {
+                            let l = [p, p + 1, p + w, p + w + 1]
+                                .into_iter()
+                                .map(|i| {
+                                    let b = i * 8 + c * 2;
+                                    licht(u16::from_ne_bytes([daten[b], daten[b + 1]]))
+                                })
+                                .sum::<f32>()
+                                * 0.25;
+                            rgb.push((255. * (l / (l + 0.9)).sqrt()) as u8);
+                        }
+                    }
+                }
+                ablage().lege_foto_ab(dorf, &rgb);
+            });
+        })));
     }
     /// Saves, if there is something to save. True: it lies on the shelf now.
     pub(crate) fn sichere(&mut self, warum: Anlass) -> Result<bool, Fehler> {
@@ -46,6 +84,7 @@ impl Spiel {
         let Some(i) = self.tisch().wohin(warum) else { return Ok(false) };
         let schont = if let Anlass::Laden(j) = warum { Some(j) } else { None };
         ablage().sichere(i, &self.welt, &self.blickzettel(), schont)?;
+        self.dorfbild();
         Ok(true)
     }
     /// Before anything that takes the village off the table. False: it could not be saved, the player stays in it and is asked.
@@ -105,6 +144,7 @@ impl Spiel {
     }
     /// Another village is on the table: nothing that was known about the last one holds.
     pub(crate) fn neues_dorf(&mut self, partie: Partie) {
+        landschaft::linse::foto(None);
         (self.partie, self.verzichtet, self.ungesichert) = (partie, false, None);
         // Whatever the rank allows may be built from the first day on. The steward only advises.
         if partie == Partie::Eigene {
@@ -134,10 +174,11 @@ impl Spiel {
     }
     /// Nobody touches the saves while one is being written.
     pub(crate) fn warte_auf_sicherung(&mut self) {
-        if let Some(s) = self.schreibt.take()
-            && let Err(f) = s.join().unwrap_or(Err(Fehler::Anders))
-        {
-            self.rufe(&format!("Das Dorf ist nicht gesichert. {}", f.wort()));
+        if let Some(s) = self.schreibt.take() {
+            match s.join().unwrap_or(Err(Fehler::Anders)) {
+                Ok(()) => self.dorfbild(),
+                Err(f) => self.rufe(&format!("Das Dorf ist nicht gesichert. {}", f.wort())),
+            }
         }
     }
     pub(crate) fn laden(&mut self, i: u32) {

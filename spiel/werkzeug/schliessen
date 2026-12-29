@@ -13,14 +13,14 @@ HEIM = CACHE / "auenwacht-werk/ladezeit" / SPIEL.parent.name
 GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
 FREI = HEIM / "godot"
 PROJEKT = Path(os.environ["BAU"]) if os.environ.get("BAU") else FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
-LADEN, NEU, MESSEN, WEITER = ["stand laden 2"], ["knopf Neues Dorf", "warte 6", "klick 380 420"], ["knopf Einstellungen", "warte 3", "knopf Fortgeschritten", "warte 3", "knopf Leistung messen"], ["knopf Weiterspielen"]
+LADEN, NEU, MESSEN, WEITER = ["stand laden 2"], ["knopf Meine Dörfer", "warte 16", "knopf Neues Dorf", "warte 40", "knopf Dorf gründen"], ["knopf Einstellungen", "warte 3", "knopf Fortgeschritten", "warte 3", "knopf Leistung messen"], ["knopf Meine Dörfer", "warte 40", "knopf Weiterspielen"]
 # Name: Knöpfe, Marke, Sekunden danach, welcher Stand in Fach 0 liegen soll (0: der alte, 2: der geladene, neu: ein frisches Tal)
 PHASEN = {
     "anfang": ([], "Vulkan", 0.4, 0), "bereit": ([], "Spiel bereit", 0, 0), "menue": ([], "MENÜ", 0, 0), "titelbau": ([], "MENÜ", 6, 0), "titelsteht": ([], "STEHT", 0, 0), "titel": ([], "VORHANG AUF", 1, 0),
     "laden": (LADEN, "KLICK", 0, 0), "ladenbau": (LADEN, "KLICK.*Altes abbauen", 0.5, 2), "ladensteht": (LADEN, "KLICK.*STEHT", 0, 2), "geladen": (LADEN, "KLICK.*VORHANG AUF", 1, 2),
     "neu": (NEU, "KLICK Neu", 0, 0), "neubau": (NEU, "KLICK Neu.*Altes abbauen", 0.5, "neu"), "neusteht": (NEU, "KLICK Neu.*STEHT", 0, "neu"),
     "messen": (MESSEN, "KLICK Messen", 0, 0), "messenbau": (MESSEN, "KLICK Messen.*Altes abbauen", 0.5, 0), "messensteht": (MESSEN, "KLICK Messen.*STEHT", 0, 0), "messung": (MESSEN, "KLICK Messen.*VORHANG AUF", 3, 0),
-    "weiter": (WEITER, "KLICK Weiter", 3, 0), "weitersteht": (WEITER, "KLICK Weiter.*VORHANG AUF", 1, 0),
+    "weiter": (WEITER, "KLICK Laden", 3, 0), "weitersteht": (WEITER, "KLICK Laden.*VORHANG AUF", 1, 0),
 }
 
 
