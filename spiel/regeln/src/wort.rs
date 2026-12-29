@@ -750,3 +750,10 @@ fn ohne_bach_kein_streit_ums_bachwasser() {
     w.land.laeufe.clear();
     assert!(!w.fall_passt(&FAELLE[33]));
 }
+
+#[test]
+fn vor_der_dunkelheit_ist_nicht_mitternacht() {
+    let mut w = dorf();
+    w.zeit = 2. * TAG as f64;
+    assert!(!w.fall_passt(&FAELLE[24]));
+}

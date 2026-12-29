@@ -48,6 +48,7 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    Hell,
     AmBach,
     Tochter2,
     Ledig,
@@ -437,7 +438,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Fremde,
         wo: Wo::Burg,
-        wenn: &[Da(Fisch, 3)],
+        wenn: &[Da(Fisch, 3), Hell],
         frist: 170.,
         wege: &[
             gibt(Fisch, 3, w(&[er(0.3), sie(-0.1), R(Freigebig), dann(FAMILIE2, 2.)])),
@@ -1591,6 +1592,7 @@ impl Welt {
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
         f.wenn.iter().all(|w| match *w {
             Hat(a) => self.hat(a),
+            Hell => !self.nacht(),
             AmBach => !self.land.laeufe.is_empty() && !self.himmel().schuettet(self.uhr()),
             Tochter2 => true,
             Ledig => true,
