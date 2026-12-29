@@ -413,3 +413,22 @@ fn auch_lesbarer_unsinn_ersetzt_keinen_guten_stand() {
     assert_eq!(liegt(&a, 0), Some((7, 5)));
     assert!(!a.tausch().exists());
 }
+
+#[test]
+fn das_laden_merkt_den_kopf_auch_ohne_zettel() {
+    let (_r, a) = Regal::neu("kopf");
+    fs::write(a.pfad(0), dorf(1, 6).speichern()).unwrap();
+    let w = a.lies(0).unwrap();
+    let k = Kopf::von(&w, "");
+    assert_eq!(a.gemerkt()[&0].1.as_ref(), Some(&k));
+    assert_eq!(Kopf::lies(&fs::read_to_string(a.zettel(0)).unwrap(), stempel(&a.pfad(0)).unwrap()), Some(k));
+}
+
+#[test]
+fn ein_neuer_tag_liest_keine_fremden_doerfer() {
+    let (_r, a) = Regal::neu("fremde");
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    fs::write(a.pfad(1), dorf(8, 3).speichern()).unwrap();
+    a.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert!(!a.gemerkt().contains_key(&1));
+}

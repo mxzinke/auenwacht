@@ -275,12 +275,29 @@ impl Ablage {
     /// Even a file that brings the rules to a halt is only one that cannot be read.
     pub fn lies(&self, i: u32) -> Result<Welt, String> {
         let st = stempel(&self.pfad(i));
-        let text = fs::read_to_string(self.pfad(i)).map_err(|e| e.to_string());
-        let w = text.and_then(|t| lies_text(&t));
-        if let (Err(_), Some(st)) = (&w, st) {
-            self.gemerkt().insert(i, (st, None));
+        let zettel = fs::read_to_string(self.zettel(i)).unwrap_or_default();
+        self.lies_mit_kopf(i, st, &zettel).map(|(welt, _)| welt)
+    }
+    /// Reading the village already gives us everything for the list. Never rebuild a whole land twice for a missing note.
+    fn lies_mit_kopf(&self, i: u32, st: Option<Stempel>, zettel: &str) -> Result<(Welt, Kopf), String> {
+        let w = fs::read_to_string(self.pfad(i)).map_err(|e| e.to_string()).and_then(|t| lies_text(&t));
+        let w = w.inspect_err(|_| {
+            if let Some(st) = st {
+                self.gemerkt().insert(i, (st, None));
+            }
+        })?;
+        let k = Kopf::von(&w, zettel.lines().nth(4).unwrap_or_default());
+        if let Some(st) = st {
+            // The writer may already have put another village here while this one was read.
+            if Kopf::lies(zettel, st).as_ref() != Some(&k)
+                && let Ok(_recht) = self.schreibrecht()
+                && stempel(&self.pfad(i)) == Some(st)
+            {
+                self.beschrifte(i, &k);
+            }
+            self.gemerkt().insert(i, (st, Some(k.clone())));
         }
-        w
+        Ok((w, k))
     }
     /// From the note beside it. Without one that fits, the village itself is read, once.
     pub fn kopf(&self, i: u32) -> Option<Kopf> {
@@ -289,19 +306,11 @@ impl Ablage {
             return k.clone();
         }
         let zettel = fs::read_to_string(self.zettel(i)).unwrap_or_default();
-        let k = Kopf::lies(&zettel, st).or_else(|| {
-            let w = self.lies(i).ok()?;
-            let k = Kopf::von(&w, zettel.lines().nth(4).unwrap_or_default());
-            // The writer may already have put another village here while this one was read.
-            if let Ok(_recht) = self.schreibrecht()
-                && stempel(&self.pfad(i)) == Some(st)
-            {
-                self.beschrifte(i, &k);
-            }
-            Some(k)
-        });
-        self.gemerkt().insert(i, (st, k.clone()));
-        k
+        let Some(k) = Kopf::lies(&zettel, st) else {
+            return self.lies_mit_kopf(i, Some(st), &zettel).ok().map(|(_, k)| k);
+        };
+        self.gemerkt().insert(i, (st, Some(k.clone())));
+        Some(k)
     }
     /// The note is a help, not a save: without it the village is read instead.
     fn beschrifte(&self, i: u32, k: &Kopf) {
@@ -439,7 +448,7 @@ impl Ablage {
     fn weicht(&self, alt: &Kopf, neu: &Kopf, kommt: Kommt) -> bool {
         // Two old villages without a number may be the same or not. While one is played it is, from the shelf nobody knows.
         let dieselbe = alt.dieselbe_partie(neu) && (alt.kennung != 0 || kommt == Kommt::VomTisch);
-        self.lohnt(alt, Some(LAUFENDES)) && !(dieselbe && alt.zeit <= neu.zeit + EBEN)
+        !(dieselbe && alt.zeit <= neu.zeit + EBEN) && self.lohnt(alt, Some(LAUFENDES))
     }
     /// Begun, and not lying in another place as well.
     fn lohnt(&self, k: &Kopf, ausser: Option<u32>) -> bool {
