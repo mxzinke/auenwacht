@@ -151,7 +151,7 @@ impl Tiere {
                 if t.hunger.weg.is_empty() {
                     t.hunger.weg = match t.sorte {
                         Sorte::Kraehe | Sorte::Schaf | Sorte::Ochse => vec![futter.stand],
-                        _ => futterweg(t.ort, futter.stand, |p| welt.karte_frei(p)),
+                        _ => futterweg(t.ort, futter.stand, |p| welt.karte_frei(p) && self.mauern.hof.frei(p, t.sorte.leib().1 * t.groesse)),
                     };
                 }
                 t.ziel = t.hunger.weg.pop();
@@ -166,6 +166,9 @@ impl Tiere {
         }
         t.ziel = None;
         t.eilig = false;
+        if t.sorte.frei() {
+            t.v = 0.;
+        }
         let dreh = (futter.blick - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         t.blick += dreh.clamp(-3.2 * dt, 3.2 * dt);
         if dreh.abs() > 0.12 {

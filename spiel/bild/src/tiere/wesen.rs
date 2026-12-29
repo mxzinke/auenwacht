@@ -199,11 +199,17 @@ impl Tiere {
             let schwer = matches!(t.sorte, Sorte::Reh | Sorte::Schaf | Sorte::Ochse | Sorte::Schwein) && !t.eilig;
             // Missed by a step is near enough: nobody circles round a tuft of grass.
             let daneben = schwer && !futter && !schur && l < 0.8 && dreh.abs() > 0.7;
-            if l < v * dt + 0.08 || daneben {
+            let bremst = t.sorte.frei() && t.hunger.weg.is_empty() && t.anreise.is_empty();
+            if l < if bremst { t.v * dt + 0.06 } else { v * dt + 0.08 } || daneben {
                 t.flug = 0.;
                 (t.ziel, t.eilig) = (None, false);
                 (t.ast, t.wipfel) = (oben, None);
                 t.noch = 0.;
+                if bremst {
+                    t.v = 0.;
+                    self.stelle(t, "stehen");
+                    return;
+                }
             } else {
                 // The light ones turn on the spot, the heavy ones take their time. The last bit goes slower.
                 let flink = match t.sorte {
@@ -224,7 +230,13 @@ impl Tiere {
                     // Give a dog time for the first strides. Otherwise even the shortest legs change
                     // from standing to walking, trotting and galloping within a single blend.
                     let zieht = if t.eilig && t.sorte == Sorte::Hund { 3.6 * t.groesse } else { (if t.eilig { 7. } else { 1.6 }) * (0.4 + geh) };
-                    let bremst = if t.hunger.weg.is_empty() { (2. * zieht * l).sqrt().max(0.25 * geh) } else { v };
+                    let bremst = if bremst {
+                        (2. * zieht * (l - 0.06).max(0.)).sqrt().max(0.1)
+                    } else if t.hunger.weg.is_empty() {
+                        (2. * zieht * l).sqrt().max(0.25 * geh)
+                    } else {
+                        v
+                    };
                     let soll = if schwer && dreh.abs() > 1.15 && l > 2.2 {
                         0.5 * geh
                     } else if dreh.abs() > 1.15 {
@@ -247,6 +259,9 @@ impl Tiere {
                         t.hunger.pause = 2.;
                     }
                     (t.ziel, t.noch) = (None, 0.3 + self.z());
+                    if t.sorte.frei() {
+                        t.v = 0.;
+                    }
                     // Cats do not stand about.
                     self.stelle(t, if t.sorte == Sorte::Katze { "sitzen" } else { "stehen" });
                     return;

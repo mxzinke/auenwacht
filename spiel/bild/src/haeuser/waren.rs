@@ -707,3 +707,18 @@ impl Waren {
         }
     }
 }
+
+impl Haeuser {
+    pub(crate) fn warenstand(&self) -> u64 {
+        self.waren.stand
+    }
+    /// The actual baskets, barrels and other loads, including loose goods and those outside the door.
+    pub(crate) fn waren_am_boden(&self) -> impl Iterator<Item = (Transform3D, Aabb)> + '_ {
+        self.waren.stapel.iter().map(|&(t, k, ..)| (t, k))
+    }
+
+    #[cfg(werkzeug)]
+    pub(crate) fn warenprobe(&mut self, welt: &Welt) {
+        self.waren.zeige(welt, &self.alle, &self.gestapelt);
+    }
+}

@@ -29,6 +29,7 @@
 //!                      hand is about; ware shows who makes and who needs it, karte what the land yields
 //!   ueber X Z          the mouse over this spot of the valley, no click. After sicht
 //!   posten WHO X Z     this guard is told to stand there: his pennant
+//!   tiergang SECONDS [fuchs] [spur]   three pictures per step of the rules, with optional fox and individual contacts
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
@@ -406,6 +407,40 @@ impl Spiel {
                     l.foto = Some(Foto { wohin, noch: n, tempo: self.tempo, gewartet: 0 });
                 }
                 self.tempo = 0.;
+            }
+            "tiergang" => {
+                if let Some(t) = &mut self.teile {
+                    let mut probe = tiere::tierprobe::Tierprobe::default();
+                    let fuchs = regeln::vorfall::Sache::Klein(47);
+                    let rufen = z.iter().any(|s| s == "fuchs");
+                    let spur = z.iter().any(|s| s == "spur");
+                    let mut da = false;
+                    let dt = SCHRITT / 3.;
+                    let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), 0, dt);
+                    feld.alle = true;
+                    for i in 0..(zahl(1) / SCHRITT) as usize {
+                        if rufen && !da && i % 10 == 0 {
+                            da = self.welt.beginne_als(fuchs, 0);
+                        }
+                        if da && self.welt.vorfall_fragt().is_some_and(|v| v.was == fuchs) {
+                            let _ = self.welt.befehl(regeln::Befehl::Entscheide(0));
+                        }
+                        self.welt.schritt();
+                        if self.welt.takt % 2 == 0 {
+                            t.haeuser.warenprobe(&self.welt);
+                        }
+                        t.leute.schritt(&self.welt, &t.haeuser);
+                        t.requisiten.schritt(&self.welt);
+                        for k in 0..3 {
+                            feld.bild += 1;
+                            t.leute.zeige(&self.welt, &t.haeuser, k as f32 / 3., 0., 1., dt, t.wirkung.blut, &feld);
+                            t.tiere.zeige(&self.welt, &t.haeuser, &feld, 1., dt, &mut t.leute);
+                            t.requisiten.zeige(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &feld, k as f32 / 3., 0., 1., dt);
+                            probe.bild(&t.tiere, &t.leute, &self.welt, &t.haeuser, spur);
+                        }
+                    }
+                    probe.bericht();
+                }
             }
             // With the rules alone a whole day takes seconds.
             "suche" if z.get(2).is_some_and(|w| w == "regeln") => {
