@@ -31,11 +31,17 @@ thread_local! {
     /// The hour of the picture, in seconds of the long opening, and the clock everything else runs by.
     static STAND: Cell<(f32, f32, f32)> = const { Cell::new((TAG_DA, 0., -99.)) };
     static BRETTER_DA: RefCell<Vec<Brett>> = const { RefCell::new(Vec::new()) };
+    static MORGENRUHE: Cell<f32> = const { Cell::new(0.) };
     static MUSIK_BIS: Cell<f32> = const { Cell::new(0.) };
 }
 /// Whether the music of the opening still plays; then nothing else may begin.
 pub fn musiziert() -> bool {
     MUSIK_BIS.get() > 0.
+}
+
+/// The two roosters on the soundtrack have the morning to themselves.
+pub fn morgenruhe() -> bool {
+    MORGENRUHE.get() > 0.
 }
 
 /// The round of the night watchman: up the lane between the houses to the green, past the garden fence.
@@ -202,7 +208,7 @@ fn taube() -> (Vec<[f32; 2]>, Vec<[f32; 2]>) {
 impl Morgen {
     pub fn neu(flaeche: &mut Gd<Control>) -> Option<(Self, Gd<ShaderMaterial>)> {
         let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
-        let gang: Wachgang = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/titel_waechter.json").to_string()).ok()?;
+        let gang: Wachgang = serde_json::from_str(include_str!("../../werkzeug/wachgang.json")).ok()?;
         if gang.flamme.len() != 96 || gang.rast.len() != 48 || gang.dauer <= 0. {
             return None;
         }
@@ -301,7 +307,7 @@ impl Morgen {
         setze("nebelfarbe", nebel.to_variant());
         // The feet and the position in the lane must advance on exactly the same tick.
         let (ort, bild, flamme) = self.gang.schritt(self.davor.max(0.), t);
-        // The studio mark reaches the lantern at 4.77 s. Only then does the wick catch.
+        // The studio mark reaches the lantern at 6.67 s. Only then does the wick catch.
         setze("angezuendet", lauf(self.davor, &[(-0.18, 0.), (0., 1.)]).to_variant());
         setze("wer", ort.to_variant());
         setze("schrittbild", (bild as f32).to_variant());
@@ -494,6 +500,7 @@ pub struct Auftritt {
 }
 impl Auftritt {
     pub fn neu(kurz: bool, starts: usize) -> Self {
+        MORGENRUHE.set(30.);
         Fenster::bestelle();
         crate::ton::pulte();
         let mut schicht = CanvasLayer::new_alloc();
@@ -598,6 +605,9 @@ impl Auftritt {
     }
     /// A sound of the menu, also while nothing else can make one yet.
     pub fn klick(&mut self, was: &str, laut: f32) {
+        if was == "geese" && morgenruhe() {
+            return;
+        }
         let z = self.wuerfel();
         let Some((datei, von, dauer)) = self.buch.schnitt(was, z) else { return };
         let Some(s) = lade::<AudioStream>(&format!("res://klang/{datei}.mp3")) else { return };
@@ -688,6 +698,9 @@ impl Auftritt {
     }
     /// The title is seen or not. When it comes back the board falls again, only faster.
     pub fn weiter(&mut self, g: Vector2, titel: bool, dt: f32) {
+        if !self.laeuft && morgenruhe() {
+            MORGENRUHE.set(MORGENRUHE.get() - dt);
+        }
         let dt = dt.min(0.1);
         self.uhr += dt;
         if self.klang.is_playing() && !self.film && self.laeuft && !self.eilt {
@@ -824,7 +837,7 @@ impl Drop for Auftritt {
 
 #[test]
 fn der_waechter_geht_ueber_alle_achtundvierzig_bilder() {
-    let gang: Wachgang = serde_json::from_str(include_str!("../../godot/bilder/titel_waechter.json")).expect("die gemessenen Schritte");
+    let gang: Wachgang = serde_json::from_str(include_str!("../../werkzeug/wachgang.json")).expect("die gemessenen Schritte");
     assert_eq!(gang.flamme.len(), 96);
     let (anfang, _, licht) = gang.schritt(0., 0.);
     for i in 1..=48 {
@@ -838,7 +851,7 @@ fn der_waechter_geht_ueber_alle_achtundvierzig_bilder() {
 
 #[test]
 fn auch_nach_zehn_minuten_stehen_beide_stiefel_auf_demselben_pflaster() {
-    let gang: Wachgang = serde_json::from_str(include_str!("../../godot/bilder/titel_waechter.json")).expect("die gemessenen Schritte");
+    let gang: Wachgang = serde_json::from_str(include_str!("../../werkzeug/wachgang.json")).expect("die gemessenen Schritte");
     let (stand, _, _) = gang.schritt(2.25, 0.);
     for sekunden in [3., 7., 13., 75., 600.] {
         let (ort, bild, _) = gang.schritt(sekunden, 0.);

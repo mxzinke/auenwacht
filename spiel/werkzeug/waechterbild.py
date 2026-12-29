@@ -44,5 +44,5 @@ assert np.ptp(rast[11:36]) < .003
 assert max(g[f][1] for g in gang[60:84] for f in ("toes_l", "toes_r")) < .02
 daten = dict(doppelschritt=schritt, flamme=lampe, rast=rast, dauer=json.loads((hier / "leute/clips.json").read_text())["clips"]["mann_wache_stehen"]["dauer"])
 ziel = hier / "bilder/titel_waechter"
-ziel.with_suffix(".json").write_text(json.dumps(daten) + "\n")
+Path(__file__).with_name("wachgang.json").write_text(json.dumps(daten) + "\n")
 bild.save(ziel.with_suffix(".webp"), quality=95, method=6, exact=True)

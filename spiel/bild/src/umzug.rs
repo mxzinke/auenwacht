@@ -633,7 +633,7 @@ impl Spiel {
             }
             kamera.stelle(&welt);
             atme();
-            let ton = lade("Ton", || ton::Ton::neu(&mut b));
+            let ton = lade("Ton", || ton::Ton::neu(&mut b, schaustadt));
             atme();
             let wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
             let gewitter = lade("Gewitter", || gewitter::Gewitter::neu(&mut b));

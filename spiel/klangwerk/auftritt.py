@@ -2,7 +2,7 @@
 
   auftritt.py [studio] [musik] [laden] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
 
-No village is heard here, no beasts and no people: a deep bell, the wind, the music, and the board. Those come with the game.
+The owl calls over the water. In the morning two roosters answer from the village below.
 
 Every sound is one the game has already (godot/klang), the music is played by the sampler. The times are those of
 bild/src/auftritt.rs: whoever moves one there moves it here.
@@ -169,22 +169,21 @@ def write(wave, path, name):
 
 
 def studio():
-    """Carved letters strike, rebound and snap into place in pairs. A struck wooden bowl rings on into the night."""
-    s = Scene(6.6)
-    for i, t in enumerate([.90, 1.06, .83, 1.15, 1.29, .98, 1.21, 1.09, .88]):
-        pan = (i - 4) * .13
-        s.shot('knock', t, .23, pan, .07, .19, i, 1.06 + .11 * (i % 3))
-        s.shot('clunk', t + .195, .087, pan, .04, .27, i, 1.23)
-    s.shot('thud', 1.61, .38, 0, .08, .27, 1, 1.28)
-    for i in range(5):
-        t = 2.04 + .107 * i
-        s.shot('clunk', t, .41, -.095 * i, .10, .12, i, .88 + i * .093)
-        s.shot('knock', t + .012, .36, .095 * i, .08, .04, i, .90 + i * .078)
+    """The moon clears the cloud. A drop in the pond, then its deeper, longer echo."""
+    s = Scene(7.8)
+    s.lay('wind', [(0, 0), (.7, .12), (2.1, .17), (4.8, .075), (6.6, .08), (7.8, 0)])
+    s.lay('brook', [(0, 0), (.65, .21), (1.8, .16), (3.4, .065), (5, 0)], 5.)
+    s.lay('leaves', [(0, 0), (.4, .04), (1.9, .13), (3.85, 0)], 2.)
+    s.shot('owl', .28, .23, -.46, .74, .23, 0)
+    t = np.arange(int(.37 * RATE)) / RATE
+    drop = np.sin(2 * np.pi * (620 * t + 1070 * (t - .042 * (1 - np.exp(-t / .042)))))
+    drop *= np.exp(-27 * t) * (1 - np.exp(-2400 * t))
+    s.put(np.repeat(drop[:, None], 2, axis=1), 2.92, .17, .08, .74)
     t = np.arange(3 * RATE) / RATE
     ring = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-b * t) for f, a, b in
                [(196, .7, 2.1), (392, .55, 1.25), (393.3, .21, 1.6), (784, .17, 1.95), (1175, .15, 3.1), (1991, .06, 5.)])
-    s.put(np.repeat((ring * (1 - np.exp(-38 * t)))[:, None], 2, axis=1), 3.35, .29, far=.48)
-    s.finish('studio', -22)
+    s.put(np.repeat((ring * (1 - np.exp(-32 * t)))[:, None], 2, axis=1), 3.92, .25, far=.48)
+    s.finish('studio', -24)
 
 
 def sign(s, at):
@@ -210,6 +209,13 @@ def lang():
     # The bell of the night, on the beat of the music, each stroke a little nearer to the day.
     for at, loud in [(0.4, 0.30), (4.4, 0.36), (8.4, 0.44)]:
         s.shot('bell', at, loud, 0.35, 0.8, 0.25, 0, BELL)
+    # First sunlight in the lane, then an answer behind the roofs.
+    # In the last half-second of the long take two hens start clucking.
+    ruf = clip('rooster', 0)[:int(2.065 * RATE)].copy()
+    ende = int(.075 * RATE)
+    ruf[-ende:] *= np.linspace(1., 0., ende)[:, None]
+    s.put(ruf, 7.52, .43, -.24, .26, .12)
+    s.shot('rooster', 10.26, .22, .37, .71, .38, 1)
     sign(s, HIT)
     boards(s, 14.15)
     s.finish('auftritt', -22)
