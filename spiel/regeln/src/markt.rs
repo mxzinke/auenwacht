@@ -1035,8 +1035,10 @@ impl Welt {
         use crate::kasse::Posten;
         let i = w as usize;
         let uebrig = self.taler - preis;
+
         if self.steuer.von_hand || self.steuer.amt[i] > 0 {
-            if uebrig < if self.steuer.von_hand || self.steuer.zusatz[i] > 0 { 0 } else { self.steuer.ruecklage } {
+            let eigens = self.steuer.von_hand || self.steuer.zusatz[i] > 0;
+            if uebrig < 0 || !eigens && uebrig < self.steuer.ruecklage.max(self.eiserne_taler()) {
                 return false;
             }
             self.steuer.amt[i] = self.steuer.amt[i].saturating_sub(1);
@@ -1047,9 +1049,21 @@ impl Welt {
         if self.dorf_zahlt(preis) {
             return true;
         }
-        let not = self.haushalte.iter().any(|h| if w == Brennholz { h.kalt > 0.3 } else { h.hunger > 0.3 });
-        if !(w.essbar() || matches!(w, Brennholz | Korn)) || uebrig < if not { 0 } else { self.steuer.ruecklage } {
+        if !(w.essbar() || matches!(w, Brennholz | Korn)) || uebrig < 0 {
             return false;
+        }
+        let not = self.haushalte.iter().any(|h| if w == Brennholz { h.kalt > 0.3 } else { h.hunger > 0.3 });
+        if !not {
+            if uebrig < self.steuer.ruecklage {
+                return false;
+            }
+            // Keep buying for tonight before the last fire dies. Laying in more can wait.
+            if uebrig < self.eiserne_taler() {
+                let tage = if w == Brennholz { self.feuer_reicht() } else { self.essen_reicht() };
+                if tage >= 1. {
+                    return false;
+                }
+            }
         }
         self.bucht(Posten::Hilfe, -preis);
         true
@@ -1126,5 +1140,41 @@ impl Welt {
             return true;
         }
         false
+    }
+}
+
+#[cfg(test)]
+mod truhe {
+    use super::*;
+    use crate::kasse::Posten;
+
+    #[test]
+    fn vorrat_und_spiesse_warten_beim_zahltag_not_und_eigener_auftrag_nicht() {
+        let mut w = Welt::neu(1);
+        w.kasse.ab = 5;
+        w.steuer.ruecklage = 2;
+        w.steuer.kasten = 0;
+        w.haushalte.iter_mut().for_each(|h| h.beutel = 0);
+        let soll = w.eiserne_taler();
+        assert!(soll > 3 && w.essen_reicht() >= 1.);
+        w.taler = soll + 1;
+        w.geld_zaehlen();
+        let i = Waffen as usize;
+        w.steuer.amt[i] = 2;
+        assert!(w.zahlt_einer(Waffen, 1));
+        assert_eq!(w.taler, soll);
+        assert!(!w.zahlt_einer(Waffen, 1));
+        assert!(!w.zahlt_einer(Korn, 1));
+        assert_eq!(w.steuer.amt[i], 1);
+        w.steuer.zusatz[i] = 1;
+        assert!(w.zahlt_einer(Waffen, 1));
+        w.haushalte[0].hunger = 1.;
+        assert!(w.zahlt_einer(Kohl, 1));
+        w.haushalte[0].kalt = 1.;
+        assert!(w.zahlt_einer(Brennholz, soll - 2));
+        assert_eq!(w.taler, 0);
+        assert_eq!(w.woche()[Posten::Hilfe as usize], 1 - soll);
+        assert!(!w.zahlt_einer(Brennholz, 1));
+        w.geldbilanz().unwrap();
     }
 }
