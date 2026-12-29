@@ -36,66 +36,96 @@ def baeume(ort):
 
 
 def wald(ort):
-    # A storey of small trees under the old trees, with birches along the bank.
-    kronen = np.fromfile(ort / 'kronen.rgba', np.uint8).reshape(15, 640, 640, 4)
-    h, w, k = 1536, 2560, 5
-    y, x = np.indices((h, w), np.float32)
-    y, x = (y-h/2)/k, (x-w/2)/k
-
+    # Near the pond every leaf is seen, at the edge a crown is only a few pixels wide.
+    # This projection lets us keep the whole wood in one picture without tiling it.
+    h, w = 1536, 2560
+    xx = 80*np.sinh(np.linspace(-3.33, 3.33, w, dtype=np.float32))
+    yy = 66*np.sinh(np.linspace(-2.78, 2.78, h, dtype=np.float32))
+    x, y = np.meshgrid(xx, yy)
     def rauschen(s):
         return nd.zoom(rng.standard_normal((h//s, w//s), dtype=np.float32), s, order=1)
-
     def wasser(a, b):
-        # Pond and brook in the very positions of the circle and line.
-        return np.minimum(np.hypot(a, b+40)-52, np.hypot(np.maximum(abs(a)-72, 0), b-56)-8)
-    ufer = wasser(x, y) + 1.2*rauschen(32) + .55*rauschen(16) + .24*rauschen(4)
-    oben = np.zeros((h, w, 4), dtype=np.uint8)
-    for abstand, groesse in [(10, .48), (22, 1.)]:
-        for yc in np.arange(0, h, k*abstand):
-            for xc in np.arange(0, w, k*abstand):
-                a, b = np.int32([xc, yc] + rng.uniform(-.45, .45, 2)*abstand*k)
-                rand = wasser((a-w/2)/k, (b-h/2)/k)
-                art = rng.choice(5, p=[.27,.23,.16,.23,.11])
-                z = groesse * rng.uniform(.72, 1.28)
-                if rand < 2 + [13,15,8,9,10][art]*z:
+        # The brook runs on under the trees at either end.
+        return np.minimum(np.hypot(a, b+40)-52, np.hypot(np.maximum(abs(a)-88, 0), b-56)-8)
+    ufer = wasser(x,y) + rauschen(32) + .47*rauschen(16) + .24*rauschen(4)
+    hoch, licht, ton = (np.zeros_like(x) for _ in range(3))
+    # Three views each of the five kinds in landschaft. Normalise their heights so that
+    # a group of spreading oak crowns catches as much moonlight as the tallest fir.
+    kronen = []
+    for bild in np.fromfile(ort / 'kronen.rgba', np.uint8).reshape(15,640,640,4):
+        z, laub, gruen, oben = (a.astype(np.float32)/255 for a in bild.transpose(2,0,1))
+        b, a = np.where(z>0.)
+        r = (np.ptp(a)+np.ptp(b))*.25
+        z /= z.max()
+        weich = nd.gaussian_filter(z, 8)
+        # Preserve clusters of leaves and light the rim of each of the smaller boughs.
+        detail = .76*(z-weich) + .32*(laub-.46) + .18*(oben-.72) + .20*(gruen-.48)
+        detail += .55*(weich-nd.gaussian_filter(z,21))
+        kronen.append((a.mean(), b.mean(), r, z, detail))
+    def baum(a,b,r,art,stufe):
+        # Project the tree onto the water and onto its neighbours, keeping the topmost branch.
+        l, rechts = np.searchsorted(xx, [a-1.6*r, a+1.6*r])
+        o, unten = np.searchsorted(yy, [b-1.6*r, b+1.6*r])
+        if rechts<=l or unten<=o:
+            return
+        hier = np.s_[o:unten,l:rechts]
+        u,v = (x[hier]-a)/r, (y[hier]-b)/r
+        t = rng.uniform(-np.pi,np.pi)
+        c,s = np.cos(t),np.sin(t)
+        mx,my,m,z,detail = kronen[3*art+rng.integers(3)]
+        i,j = np.int32(my+(s*u+c*v)*m),np.int32(mx+(c*u-s*v)*m)
+        i,j = np.clip(i,0,639),np.clip(j,0,639)
+        ast = z[i,j]
+        r2 = u*u+v*v
+        rund = np.sqrt(np.clip(1.-.91*r2,0.,1.))
+        gipfel = stufe*(.47*ast+.42*rund+.11) * (ast>0.)
+        decke = gipfel>hoch[hier]
+        # The reflection lights the bank. Higher up the moon itself shines from
+        # the upper left and the light on the water is only a second, softer source.
+        d = np.hypot(a+5.4,b+48.)
+        nah = np.clip(1.-(d-60)/310.,.38,.94)
+        mond = -nah*(u*(a+5.4)+v*(b+48.))/max(1.,d) - (1.-nah)*(.59*u+.81*v)
+        mond += .11*(np.sin(a*8.)*u+np.cos(b*5.)*v)
+        if art == 4:
+            # Fir boughs form tiers and radiate from a much brighter tip.
+            richtung = np.arctan2(v,u)
+            zweig = np.sin(9*richtung+t+r2)*.045+np.cos(16*richtung-t)*.029
+            spitze = .47*ast + zweig*(.55+1.5*rund)
+        else:
+            spitze = .21*ast+.11*rund
+        form = .088+spitze+.19*mond+.14*rund*mond
+        hell = (.29+.79*stufe)*form + detail[i,j]*.90
+        np.copyto(hoch[hier], gipfel, where=decke)
+        np.copyto(licht[hier], np.clip(hell,.026,.87), where=decke)
+        np.copyto(ton[hier], rng.uniform(.11,.94) if art!=4 else .11, where=decke)
+    # A loose canopy, smaller trees growing into the gaps. Keep the two storeys apart
+    # so that each high crown keeps its rounded outline even in a dense stand.
+    for mass in [.64,1.]:
+        schritt = 27*mass
+        for reihe,b in enumerate(np.arange(-555,556,schritt*.87)):
+            for a in np.arange(-1160,1160,schritt):
+                d,e = rng.uniform(-.41,.41,2)
+                ax = a+schritt*(d+.5*(reihe%2))
+                by = b+schritt*e
+                art = rng.choice(5,p=[.34,.26,.08,.08,.24])
+                r = schritt*rng.uniform(.40,.81)
+                if art==4:
+                    r *= .98
+                if wasser(ax,by)<r*.85+1.:
                     continue
-                baum = kronen[3*art+rng.integers(3)]
-                # Combine rotation and the orthographic projection into one lookup.
-                r = int(6 * 5.2 * k * z)
-                size = 2*r
-                t = rng.uniform(-np.pi, np.pi)
-                rot = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])*320/r
-                tupfer = nd.affine_transform(baum, np.pad(rot, ((0,1),(0,1)))+np.diag([0,0,1]),
-                            [*(320-rot@[r,r]), 0], output_shape=(size,size,4), order=0)
-                tupfer[:,:,0] = np.clip(tupfer[:,:,0]*z, 0, 255)
-                i, j = max(0,b-r), max(0,a-r)
-                hier = oben[i:b+r, j:a+r]
-                dort = tupfer[i-b+r:i-b+r+len(hier), j-a+r:j-a+r+hier.shape[1]]
-                np.copyto(hier, dort, where=(dort[:,:,0]>hier[:,:,0])[:,:,None])
-    # Cast light back from the water. Relief at three scales, from leaves to whole crowns.
-    hoch, blatt, gruen, obenan = (v.astype(np.float32)/255 for v in oben.transpose(2,0,1))
-    hoehe = nd.gaussian_filter(hoch, 1.15)
-    mitte = nd.gaussian_filter(hoch, 5.)
-    breit = nd.gaussian_filter(hoch, 17.)
-    dx, dy = -x+3, -y-40
-    r = np.hypot(dx, dy)+1
-    nx, ny = dx/r, dy/r
-    def randlicht(feld, schritt, faktor):
-        yy, xx = np.indices((h,w), np.float32)
-        nach = nd.map_coordinates(feld, [yy+ny*schritt, xx+nx*schritt], order=1, mode='nearest')
-        return np.clip((feld-nach)*faktor, -1, 1)
-    streif = randlicht(mitte, 10, 5.) + .65*randlicht(hoehe, 3, 5.)
-    hell = .17 + .42*hoch + .40*(hoch-breit) + .22*(hoch-mitte) + .12*obenan + .18*streif
-    hell *= np.clip(.46 + .52*blatt + .41*gruen, .4, 1.3)
-    hell = np.clip(hell, .04, 1)
-    # The water stores the shadow of the overhanging trees, the open sky and the dark bank.
-    schatten = np.clip(1.-breit*3.1-mitte*1.6, 0., 1.)
-    wasser = np.clip(.96-nd.gaussian_filter(ufer, .9)*.31, 0., 1.) * (hoch == 0.)
-    blau = np.where(hoch>0., np.clip(.32+gruen*.74+.15*rauschen(32), 0., 1.), schatten)
-    # Upper half of red is the height. Zero is open water. The lower bank carries glints of moss.
+                baum(ax,by,r,art,mass*rng.uniform(.80,1.11))
+    # A few branches reaching out over the water. The stream vanishes into shadow.
+    for a,b,r,art in [(-49,-65,14,1),(51,-18,13,0),(10,18,9,2),(-90,54,18,0),(92,58,18,1)]:
+        baum(a,b,r,art,1.06)
+    # Keep the smallest clusters of leaves. Shade the narrow gaps between the tall trees.
+    licht += .44*(hoch-nd.gaussian_filter(hoch,3.8))
+    licht += .13*(hoch-nd.gaussian_filter(hoch,1.3))
+    dunkel = np.clip(1.-nd.gaussian_filter(hoch,11.)*2.7-nd.gaussian_filter(hoch,3.)*1.6,0.,1.)
+    wasser = np.clip(.92-nd.gaussian_filter(ufer,.8)*.46,0.,1.)*(hoch==0.)
+    blau = np.where(hoch>0., ton+.053*rauschen(8), dunkel)
     rot = np.where(hoch>0., .35+.65*hoch, .34*(1.-wasser))
-    gruen = np.where(hoch>0., hell, np.clip(.11+.07*rauschen(8)+.035*rauschen(2),0.,1.))
-    rgb = np.uint8(255*np.stack((rot,gruen,blau),axis=-1))
+    gruen = np.where(hoch>0., licht, .093+.047*rauschen(8)+.035*rauschen(2))
+    rgb = np.uint8(255*np.clip(np.stack((rot,nd.gaussian_filter(gruen,.48),blau),axis=-1),0.,1.))
     Image.fromarray(rgb).save(OUT / 'titelwald.webp', quality=94, method=5)
 
 

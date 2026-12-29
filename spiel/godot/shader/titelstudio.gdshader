@@ -14,7 +14,7 @@ float strich(vec2 p, float halb, float dick) {
 }
 
 // The moon in a light breeze. The long streaks break into flecks further from the reflection.
-vec3 weiher(vec2 p, float t, float frei, float schatten) {
+vec3 weiher(vec2 p, float t, float schatten) {
     vec2 d = p - vec2(-5.4, -48.);
     vec2 w = texture(rausch, p*vec2(.021,.088)+vec2(-.031,.057)*t).rg-.5;
     float ring = length(d-vec2(17.,21.))-(8.*t+6.);
@@ -34,47 +34,62 @@ vec3 weiher(vec2 p, float t, float frei, float schatten) {
     float wolke = texture(rausch,d*.009+vec2(-.042*t,.24)).g;
     float freiheit = mix(.96,.75,smoothstep(.35,.76,wolke)) + .15*smoothstep(1.7,2.62,t);
     blau = mix(blau,vec3(.94,.99,1.)*(.92+.19*rund-.18*meer)*freiheit + wellen*.085,mond);
-    blau *= mix(.11,1.,schatten);
-    return mix(blau, vec3(.89,.97,1.)+w.y*.065, frei);
+    // Ripples carry a bright front out from the moon, then along the brook.
+    bool bach = p.y>33.;
+    float lauf = bach ? (t-2.82)*173.-abs(p.x) : (t-2.29)*86.-weite;
+    float frei = smoothstep(-13.,11.,lauf+w.x*7.+wellen*2.);
+    float schimmer = exp(-abs(lauf+w.y*8.)*.095);
+    float spiegellicht = sin(p.y*1.52+w.y*4.+t*3.2+p.x*.15)*.29 + w.x*1.35+wellen*.32;
+    float glitzer = smoothstep(.34,.80,spiegellicht);
+    vec3 silber = vec3(.34,.57,.68)+vec3(.67,.75,.77)*(.20*spiegellicht+.51*glitzer+.31*schimmer);
+    silber += vec3(.17,.18,.18)*smoothstep(2.85,3.54,t);
+    vec3 farbe = mix(blau,max(blau,silber),frei);
+    farbe += vec3(.53,.73,.92)*schimmer*(.23+glitzer);
+    // The trees reach back into the water. Displace their reflection with the waves.
+    float innen = bach ? 8.-abs(p.y-56.) : 52.-length(p+vec2(0.,40.));
+    vec2 von = bach ? vec2(0.,sign(p.y-56.)) : (p+vec2(0.,40.))/max(1.,52.-innen);
+    vec2 ast = p+von*(2.*innen+4.) + vec2(w.x,wellen)*4.;
+    float e = texture(wald,.5+.5*asinh(ast/vec2(80.,66.))/vec2(3.33,2.78)).r;
+    float decke = smoothstep(.31,.91,e)*(1.-smoothstep(0.,bach ? 6. : 17.,innen+w.y*4.));
+    float dunkel = min(schatten,1.-.94*decke);
+    if (bach) dunkel *= 1.-smoothstep(63.,85.,abs(p.x));
+    return farbe*mix(.10,1.,dunkel);
+}
+
+vec2 waldort(vec2 q) {
+    return .5+.5*asinh(q/vec2(80.,66.))/vec2(3.33,2.78);
 }
 
 vec3 lichtung(vec2 p, float t) {
     float steigt = smoothstep(.33,3.98,t);
-    float klar = smoothstep(2.35,3.55,t);
     float licht = smoothstep(2.54,3.38,t);
     float eben = smoothstep(3.21,4.03,t);
     float z = exp(mix(log(7.2),0.,steigt));
     vec2 q = p/z + vec2(-2.2,-37.)*(1.-steigt);
-    vec2 uv = q / vec2(512.,307.2);
-    // Let the nearest leaves swing further than the floor. The moon itself stays on the water.
-    float h = max(0.,texture(wald,.5+uv).r-.35);
+    // The nearest leaves swing further than the floor. The moon itself stays on the water.
+    float h = max(0.,texture(wald,waldort(q)).r-.35);
     vec2 luft = texture(rausch, q*.006+vec2(.021,.004)*t).rg-.5;
-    vec2 wind = (luft+vec2(sin(t*1.8+q.y*.071),cos(t*1.4+q.x*.077))*.32)*h*1.32;
-    vec2 ort = q + wind + (q-vec2(0.,-37.))*h*(.079-.065*steigt);
-    vec3 w = texture(wald,.5+ort/vec2(512.,307.2)).rgb;
-    // Extend the wood past the banks with a second view of a strip of uninterrupted canopy.
-    // The drifting mist softens the transition even on very wide screens.
-    float rand = smoothstep(.33,.48,length(uv));
-    vec2 weit = mat2(vec2(.86,.51),vec2(-.51,.86))*(q+luft*13.);
-    vec2 saumwald = abs(fract(weit / vec2(256.,556.))-.5)*vec2(.5,1.82);
-    vec3 fern = texture(wald,saumwald+vec2(.706,.04)).rgb;
-    w = mix(w,fern,rand);
+    vec2 wind = (luft+vec2(sin(t*1.8+q.y*.071),cos(t*1.4+q.x*.077))*.32)*h*1.17;
+    vec2 ort = q + wind + (q-vec2(0.,-37.))*h*.026*(1.-steigt);
+    vec3 w = texture(wald,waldort(ort)).rgb;
     float tiefe = smoothstep(.34,.95,w.r);
     float wasser = 1.-smoothstep(.03,.24,w.r);
     float nebel = texture(rausch,q*.0026+vec2(-.019,.005)*t).g;
     float dunst = smoothstep(.40,.93,nebel+luft.x*.17)*(1.-tiefe*.85);
     float strahl = exp(-length((q-vec2(-2.,-39.))*vec2(.011,.013)));
-    vec3 laub = mix(vec3(.12,.28,.32),vec3(.21,.41,.30),w.b);
-    float hell = w.g*w.g*1.7 + .28*w.g;
+    vec3 laub = mix(vec3(.095,.29,.35),vec3(.21,.42,.27),w.b);
+    float hell = w.g*w.g*1.39 + .55*w.g;
     vec3 wipfel = vec3(.008,.035,.047)+laub*hell*(.73+.64*strahl);
-    wipfel += vec3(.46,.69,.86)*pow(max(0.,w.g-.32),1.46)*(.52+strahl*.83+licht*.85);
-    vec3 wasserfarbe = weiher(q,t,klar,w.b);
+    wipfel += vec3(.46,.69,.86)*pow(max(0.,w.g-.35),1.6)*(.67+strahl*.83+licht*.49);
+    // A passing cloud leaves some clearings in shade.
+    wipfel *= .71+.44*smoothstep(.22,.74,nebel+.11*luft.y);
+    vec3 wasserfarbe = weiher(q,t,w.b);
     vec3 bild = mix(wipfel,wasserfarbe,wasser);
-    bild += vec3(.115,.184,.236)*dunst*(.64+.35*strahl);
+    bild += vec3(.09,.145,.191)*dunst*(.31+.32*strahl);
     float ufer = min(abs(length(q+vec2(0.,40.))-52.),abs(strich(q-vec2(0.,56.),80.,8.)));
     bild += vec3(.14,.28,.36)*exp(-ufer*.063)*licht*(1.-wasser)*(.21+hell);
-    bild *= .75+.25*strahl+.26*licht;
-    bild = mix(bild,GRUEN,smoothstep(2.6,3.98,t)*smoothstep(.2,1.8,length(uv)));
+    bild *= .79+.21*strahl+.18*licht;
+    bild = mix(bild,GRUEN,smoothstep(2.6,3.98,t)*smoothstep(.2,1.8,length(q/vec2(512.,307.2))));
     // The two banks gradually lose their last twigs and become the studio mark.
     float marke = min(length(p+vec2(0.,40.))-52.,strich(p-vec2(0.,56.),80.,8.));
     float saum = max(.5*fwidth(p.y),.45);
