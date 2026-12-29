@@ -801,8 +801,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         assert!(w.feier.as_ref().is_some_and(|f| f.laeuft && w.fest > 0. || f.ab < w.zeit + 1.), "Saat {saat}: {:?}", w.feier);
                     }
                     Was::Rang(Rang::Dorf) => dorf = dorf.or(Some(minute)),
-                    Was::Ernte(Ware::Korn, _) if w.im_jahr() == kalender::ERNTE => {
-                        ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
+                    // Whoever has his field by May cuts it in July already.
+                    Was::Ernte(Ware::Korn, _) if [kalender::ROGGEN, kalender::ERNTE].contains(&w.im_jahr()) => {
+                        ernte.extend(w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif));
                     }
                     _ => {}
                 }
