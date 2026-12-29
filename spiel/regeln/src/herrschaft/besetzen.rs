@@ -171,7 +171,8 @@ impl Welt {
                 continue;
             }
             let bruch = match m.plan.front() {
-                Some(Tun::Steig(z, true)) => self.unter_fuss(*z).is_none(),
+                // A climber may still be a step to one side of the ladder. Its top counts too.
+                Some(Tun::Steig(z, true)) => self.unter_fuss(*z).is_none() && self.festleiter(*z).is_none(),
                 Some(Tun::Steig(_, false)) => false,
                 _ => m.hoch == 1. && (gefallen.contains(&m.id) || self.unter_fuss(m.ort).is_none()),
             };

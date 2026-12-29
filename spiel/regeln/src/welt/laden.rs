@@ -78,6 +78,14 @@ impl Welt {
         }
     }
     pub fn speichern(&self) -> String {
+        // A save between an order and the next step would keep the old paths.
+        // Settle pending changes on the snapshot, just as the next step would.
+        if self.gelaende_neu {
+            let mut stand = self.clone();
+            stand.gestelle_pruefen();
+            stand.karte_pruefen();
+            return serde_json::to_string(&stand).unwrap_or_default();
+        }
         serde_json::to_string(self).unwrap_or_default()
     }
     /// Whatever is wrong with a save comes back as a reason, in words the player can read.
@@ -100,6 +108,16 @@ impl Welt {
         // Somebody the first builds lost in the middle of a step.
         w.leute.retain(|m| m.id > 0);
         w.pruefen()?;
+        // In the old books, goods placed or taken away by hand could go unrecorded.
+        // Settle just that difference once, before the migrations touch any of the stores.
+        if w.fassung <= 2 {
+            for (i, da) in w.alles().into_iter().enumerate() {
+                let (rein, raus) = (&mut w.buch.rein[i], &mut w.buch.raus[i]);
+                let fehlt = da - (*rein - *raus);
+                *rein += fehlt.max(0);
+                *raus += (-fehlt).max(0);
+            }
+        }
         w.alte_dorffragen();
         if w.land.wesen.leer() {
             w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);

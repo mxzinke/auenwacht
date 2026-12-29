@@ -246,11 +246,25 @@ impl Welt {
     /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
     /// Without this the dead and a captured banner once called the same woman back and forth all day.
     /// Who is on the way to a bucket counts too: the sleeper was never wetted because somebody's hat lay about.
+    /// On pay day the mason and the table must not call the same helper back every second.
     pub(crate) fn beauftragt(m: &Mensch) -> bool {
         m.plan.iter().any(|t| {
             matches!(
                 t,
-                Tun::Tu(_, _, Wirkung::Tat(_) | Wirkung::Winter(_) | Wirkung::Fehde(_) | Wirkung::Wiege(_) | Wirkung::Bahre(_) | Wirkung::Gelaeut(_) | Wirkung::Eimer(true))
+                Tun::Tu(
+                    _,
+                    _,
+                    Wirkung::Tat(_)
+                        | Wirkung::Winter(_)
+                        | Wirkung::Fehde(_)
+                        | Wirkung::Wiege(_)
+                        | Wirkung::Bahre(_)
+                        | Wirkung::Gelaeut(_)
+                        | Wirkung::Eimer(true)
+                        | Wirkung::Unterhalt
+                        | Wirkung::Zahltisch
+                        | Wirkung::Zahltruhe(_)
+                )
             )
         })
     }

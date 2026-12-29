@@ -175,6 +175,7 @@ impl Welt {
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
+                            m.umweg = None;
                             m.seit = 0.;
                         }
                         continue;

@@ -1275,7 +1275,8 @@ impl Welt {
             self.hinterlassen(self.banden[k].id);
             let mut b = self.banden.remove(k);
             self.feuer_aus_im_wald(&b);
-            if b.lager.is_some() || b.rast {
+            // The fire and the two logs are on the map even before the first rest.
+            if b.lager.is_some() || !b.dieb {
                 self.hof_geaendert();
             }
             if b.rast || b.hort.summe() > 0 {

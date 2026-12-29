@@ -471,6 +471,9 @@ pub struct Mensch {
     /// Where the way was last looked for, and how often running from there: see `irrt`.
     #[serde(default)]
     pub gesucht: Option<(Ort, u8)>,
+    /// Where this stretch began, the destination and how many steps without getting away.
+    #[serde(default)]
+    pub umweg: Option<(Ort, Ort, u16)>,
     /// For so many steps held up by a bench or a barrel table.
     #[serde(default)]
     pub am_holz: u8,
@@ -655,9 +658,23 @@ impl Mensch {
     pub(crate) fn irrt_schon(&self) -> bool {
         self.gesucht.is_some_and(|(von, n)| n > 5 && crate::abstand(von, self.ort) < 1.2)
     }
-    /// Six seconds on the spot on the last stretch, and two more in which he was allowed to push through.
+    /// Changing corners, looking for another way and waiting for another wagon all reset
+    /// the short count. None of them means the wagon has got away from this spot.
+    pub(crate) fn fortschritt(&mut self) {
+        let Some(Tun::Geh(z) | Tun::Renn(z)) = self.plan.front() else { return };
+        let (von, ziel, n) = self.umweg.get_or_insert((self.ort, *z, 0));
+        if *ziel != *z || crate::abstand(*von, self.ort) > 3. {
+            (*von, *ziel, *n) = (self.ort, *z, 0);
+        }
+        *n = n.saturating_add(1);
+    }
+    /// A full minute circling one spot.
+    pub(crate) fn kreist(&self) -> bool {
+        self.umweg.is_some_and(|(_, _, n)| n >= 600)
+    }
     pub(crate) fn steckt(&self) -> bool {
-        self.pfad.len() == 1 && self.stau > 110
+        // On the last stretch, give the wheels time to turn before choosing the same way again.
+        self.fuhre == Fuhre::Hand && self.pfad.len() == 1 && self.stau > 110 || self.kreist()
     }
     pub fn tauglich(&self) -> bool {
         self.wer != Wer::Kind && self.tot.is_none() && !self.krank && self.wund == 0 && !self.fort

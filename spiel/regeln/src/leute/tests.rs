@@ -658,3 +658,38 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     // One is at it: the next one sees to the trunk.
     assert!(zweiter.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(_), crate::Ware::Stamm, _)))), "{zweiter:?}");
 }
+
+#[test]
+fn auch_bei_wechselnden_ecken_merkt_der_karren_dass_er_festsitzt() {
+    let mut w = Welt::neu(1);
+    let m = &mut w.leute[0];
+    m.fuhre = Fuhre::Karre;
+    m.plan = [Tun::Geh([100., 0.])].into();
+    m.pfad = vec![[100., 0.], [65., 0.]];
+    for i in 0..700 {
+        m.ort = [i as f32 * 0.09, 0.];
+        m.fortschritt();
+        assert!(!m.steckt());
+    }
+    for i in 0..605 {
+        m.ort = [63., (i % 2) as f32];
+        m.pfad[1] = [65., (i % 2) as f32];
+        m.stau = 0;
+        m.fortschritt();
+    }
+    assert!(m.steckt());
+    m.plan[0] = Tun::Geh([80., 0.]);
+    m.fortschritt();
+    assert!(!m.steckt());
+}
+
+#[test]
+fn am_zahltag_bleibt_der_helfer_bei_seiner_aufgabe() {
+    let mut w = Welt::neu(1);
+    let ort = w.bauten[0].tuer();
+    let id = w.helfer(ort, &[])[0];
+    for auftrag in [Wirkung::Unterhalt, Wirkung::Zahltisch, Wirkung::Zahltruhe(true), Wirkung::Zahltruhe(false)] {
+        assert!(w.rufe(id, vec![Tun::Geh(ort), Tun::Tu(Haltung::Haemmern, 12., auftrag)]));
+        assert!(!w.helfer(ort, &[]).contains(&id));
+    }
+}
