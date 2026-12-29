@@ -27,10 +27,17 @@ impl Welt {
             self.haushalten();
         }
     }
+    pub(crate) fn backvorrat(&self, da: impl Fn(Ware) -> u32) -> u32 {
+        let besetzt = |a| self.bauten.iter().any(|b| b.art == a && b.fertig() && b.betrieb != Betrieb::Steht && self.haende(b.id) > 0);
+        if !besetzt(Backstube) {
+            return 0;
+        }
+        da(Mehl) + if besetzt(Muehle) { da(Korn) } else { 0 }
+    }
     /// Suppers in store and at home, with what the ovens will still make of the corn.
     pub fn essen_mit_korn(&self) -> f32 {
         let am_tag: u32 = self.haushalte.iter().map(|h| self.portion(h.id) as u32).sum();
-        let brot = if self.hat(Backstube) { 2 * (self.bestand(Mehl) + if self.hat(Muehle) { self.bestand(Korn) } else { 0 }) } else { 0 };
+        let brot = 2 * self.backvorrat(|w| self.bestand(w));
         self.essen_reicht() + brot as f32 / am_tag.max(1) as f32
     }
     /// Sets the notches, the prices and the orders anew.

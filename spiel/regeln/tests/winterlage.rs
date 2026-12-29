@@ -168,3 +168,29 @@ fn halbe_schuesseln_strecken_den_vorrat() {
     println!("voll {voll}, knapp {knapp}, Not {not}");
     assert!(voll - knapp > 0.6 * familien && voll - not > 1.5 * familien, "{voll} {knapp} {not}, {familien} Familien");
 }
+
+#[test]
+fn ohne_mueller_zaehlt_nur_das_mehl_ohne_baecker_beides_nicht() {
+    use bauen::Betrieb;
+    let mut w = Welt::neu(2);
+    w.zeit = kalender::naechster(0, kalender::WINTER) as f64 * TAG as f64;
+    let m = w.stelle_hin(Art::Muehle, [28., 24.], 0.);
+    let b = w.stelle_hin(Art::Backstube, [36., 24.], 0.);
+    w.leute[1].arbeit = Some(b);
+    let tage = |w: &Welt| [w.winteraussicht().essen, w.essen_mit_korn()];
+    let vorher = tage(&w);
+    w.bauten[0].lager[Ware::Korn] += 12;
+    w.buch.rein[Ware::Korn as usize] += 12;
+    assert_eq!(tage(&w), vorher);
+    w.bauten[0].lager[Ware::Mehl] += 6;
+    w.buch.rein[Ware::Mehl as usize] += 6;
+    let mehl = tage(&w);
+    assert!((0..2).all(|i| mehl[i] > vorher[i]));
+    w.leute[2].arbeit = Some(m);
+    assert!((0..2).all(|i| tage(&w)[i] > mehl[i]));
+    w.befehl(Befehl::Betrieb(m, Betrieb::Steht)).unwrap();
+    assert_eq!(tage(&w), mehl);
+    w.befehl(Befehl::Betrieb(b, Betrieb::Steht)).unwrap();
+    assert_eq!(tage(&w), vorher);
+    w.bilanz().unwrap();
+}
