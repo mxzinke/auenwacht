@@ -34,6 +34,7 @@ uniform vec3 wer = vec3(0.0);
 uniform float schrittbild = 0.0;
 uniform vec2 traegt = vec2(-.438, 1.133);
 uniform float laterne = 0.0;
+uniform float angezuendet = 1.0;
 uniform sampler2D mann : filter_linear_mipmap, repeat_disable;
 
 vec3 hell(vec3 c) {
@@ -46,7 +47,7 @@ float nah(vec2 bei) {
 }
 /// The watchman as he goes, step for step, eight in a row (werkzeug/waechterbild): from where in metres beside him, and how large.
 const vec4 GESTALT = vec4(-0.70, -0.22, 1.40, 2.80);
-const vec2 TAFEL = vec2(8.0, 6.0);
+const vec2 TAFEL = vec2(8.0, 12.0);
 /// How much of him covers this point, and what is seen of him there.
 vec4 waechter(vec2 p, float px) {
 	vec2 u = (p - GESTALT.xy) / GESTALT.zw;
@@ -161,7 +162,7 @@ void fragment() {
 		vec2 l = (n - v.xy / -v.z * brenn) * -v.z / brenn;
 		// In his left hand, a little before him.
 		vec3 flamme = wer + achsen * vec3(traegt.x, 0.0, -0.32) + vec3(0.0, traegt.y, 0.0);
-		float f = laterne * (1.0 + 0.10 * sin(uhr * 9.7) * sin(uhr * 4.3 + 1.0));
+		float f = angezuendet * laterne * (1.0 + 0.10 * sin(uhr * 9.7) * sin(uhr * 4.3 + 1.0));
 		vec3 hier = von + hin * min((von.y - hoch) / max(-hin.y, 0.03), 260.0);
 		vec3 d = hier - flamme;
 		float w = dot(d, d);

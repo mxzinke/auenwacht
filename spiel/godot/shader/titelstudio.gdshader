@@ -54,7 +54,7 @@ void fragment() {
 		a = max(a, max(stern, licht * zug));
 	}
 
-	float da = 1.0 - smoothstep(4.67, 4.95, t);
+	float da = 1.0 - smoothstep(4.77, 4.95, t);
 	float glanz = gold * da * exp(-max(0., r - radius) / (radius + 14.));
 	c += vec3(.75, .32, .06) * glanz;
 	a = max(a, glanz);

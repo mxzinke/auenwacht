@@ -85,6 +85,7 @@ pub struct Dunkel {
     klang: Gd<AudioStreamPlayer>,
     musik: Gd<AudioStreamPlayer>,
     uhr: f32,
+    beginn: std::time::Instant,
     anteil: f32,
     pub eilig: bool,
     pub bilder: u32,
@@ -154,6 +155,7 @@ impl Dunkel {
             klang,
             musik,
             uhr: -3.,
+            beginn: std::time::Instant::now(),
             anteil: 0.,
             eilig: false,
             bilder: 0,
@@ -209,7 +211,10 @@ impl Dunkel {
         }
         let seit = (t - STUDIO).max(0.);
         // Ease towards finished work only, more gently on a machine that has to translate everything.
-        let schritt = 1. - (-dt * if self.kalt { 0.38 } else { 1.9 }).exp();
+        // The driver counts a whole batch the moment it is queued. Spread the light of that
+        // batch over more frames on a slow first start. Time alone never adds a window.
+        let traegheit = if self.kalt && anteil < 0.85 { (self.beginn.elapsed().as_secs_f32() * 0.16).clamp(0.75, 20.) } else { 0.52 };
+        let schritt = 1. - (-dt / traegheit).exp();
         self.anteil = if anteil >= 1. { 1. } else { self.anteil + (anteil - self.anteil).max(0.) * schritt };
         // Fixed exposures for the contact sheet made with werkzeug/auftrittfilm.
         if self.bogen {
@@ -219,7 +224,7 @@ impl Dunkel {
         self.studio.set_shader_parameter("mass", &g.to_variant());
         self.studio.set_shader_parameter("stand", &self.anteil.to_variant());
         if bereit {
-            let ziel = v.nacht(seit, self.anteil);
+            let ziel = v.nacht(t - STUDIO, self.anteil);
             self.studio.set_shader_parameter("ziel", &ziel.to_variant());
         }
         if t < 3.75 {

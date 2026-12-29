@@ -41,18 +41,31 @@ pub fn musiziert() -> bool {
 /// The round of the night watchman: up the lane between the houses to the green, past the garden fence.
 const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [8.9, 0.5, 13.0], [6.3, 0.22, 9.5], [3.6, -0.12, 5.4], [0.2, -0.45, 0.2]];
 /// One second per complete stride. The length and the position of the flame come from the
-/// very same 48 poses as the sprite sheet (werkzeug/waechterbild.py).
+/// very same poses as the sprite sheet (werkzeug/waechterbild.py).
 #[derive(serde::Deserialize)]
 struct Wachgang {
     doppelschritt: f32,
     flamme: Vec<[f32; 2]>,
+    rast: Vec<f32>,
+    dauer: f32,
 }
 impl Wachgang {
-    fn schritt(&self, sekunden: f32) -> (Vector3, usize, Vector2) {
-        let n = self.flamme.len();
-        let bild = (sekunden * n as f32).round() as usize;
-        let ort = runde(bild as f32 * self.doppelschritt / n as f32);
-        (ort, bild % n, Vector2::from_array(self.flamme[bild % n]))
+    fn schritt(&self, nacht: f32, morgen: f32) -> (Vector3, usize, Vector2) {
+        // After two strides, bring the right foot alongside the left, and stand watch
+        // until dawn. The world position through both transitions follows the left toe.
+        let zeit = nacht.min(2.25) + morgen;
+        let tick = (zeit * 48.).round() as usize;
+        let (weg, bild) = if nacht >= 2. && (97..120).contains(&tick) {
+            let i = match tick {
+                97..108 => tick - 97,
+                108 => 12 + (((nacht - 2.25).max(0.) / self.dauer * 24.) as usize % 24),
+                _ => tick - 109 + 36,
+            };
+            (2. * self.doppelschritt + self.rast[i], 48 + i)
+        } else {
+            (tick as f32 * self.doppelschritt / 48., tick % 48)
+        };
+        (runde(weg), bild, Vector2::from_array(self.flamme[bild]))
     }
 }
 const FAHRT: Vector3 = Vector3::new(0.8, -0.5, -5.5);
@@ -190,7 +203,7 @@ impl Morgen {
     pub fn neu(flaeche: &mut Gd<Control>) -> Option<(Self, Gd<ShaderMaterial>)> {
         let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
         let gang: Wachgang = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/titel_waechter.json").to_string()).ok()?;
-        if gang.flamme.len() != 48 {
+        if gang.flamme.len() != 96 || gang.rast.len() != 48 || gang.dauer <= 0. {
             return None;
         }
         let mut boden = stoff("titelbild");
@@ -267,7 +280,7 @@ impl Morgen {
     /// As it looks at this moment of the opening.
     pub fn stelle(&mut self, g: Vector2) {
         let (t, uhr, feuer) = if self.nacht.is_some() { (0., 0., 0.) } else { STAND.get() };
-        let uhr = uhr + self.davor;
+        let uhr = uhr + self.davor.max(0.);
         let feuer = if self.davor > 0. { -8. } else { feuer };
         // From close over the roofs back to where the eye stays.
         let weg = 1. - lauf(t, &[(0., 0.), (3., 0.13), (12.8, 1.)]);
@@ -287,8 +300,9 @@ impl Morgen {
         let nebel = farblauf(t, &[(2.4, [0.012, 0.022, 0.048]), (6.2, [0.13, 0.17, 0.26]), (8.6, [0.60, 0.38, 0.20]), (12., [0.66, 0.52, 0.34])]);
         setze("nebelfarbe", nebel.to_variant());
         // The feet and the position in the lane must advance on exactly the same tick.
-        // On a slow machine pause after three full strides, with both feet on the ground.
-        let (ort, bild, flamme) = self.gang.schritt(self.davor.min(3.) + t);
+        let (ort, bild, flamme) = self.gang.schritt(self.davor.max(0.), t);
+        // The studio mark reaches the lantern at 4.77 s. Only then does the wick catch.
+        setze("angezuendet", lauf(self.davor, &[(-0.18, 0.), (0., 1.)]).to_variant());
         setze("wer", ort.to_variant());
         setze("schrittbild", (bild as f32).to_variant());
         setze("traegt", flamme.to_variant());
@@ -811,13 +825,26 @@ impl Drop for Auftritt {
 #[test]
 fn der_waechter_geht_ueber_alle_achtundvierzig_bilder() {
     let gang: Wachgang = serde_json::from_str(include_str!("../../godot/bilder/titel_waechter.json")).expect("die gemessenen Schritte");
-    assert_eq!(gang.flamme.len(), 48);
-    let (anfang, _, licht) = gang.schritt(0.);
+    assert_eq!(gang.flamme.len(), 96);
+    let (anfang, _, licht) = gang.schritt(0., 0.);
     for i in 1..=48 {
-        let (ort, nr, _) = gang.schritt(i as f32 / 48.);
+        let (ort, nr, _) = gang.schritt(i as f32 / 48., 0.);
         assert_eq!(nr, i % 48);
         assert!((anfang.distance_to(ort) - gang.doppelschritt * i as f32 / 48.).abs() < 0.00001);
     }
-    assert_eq!(licht, gang.schritt(1.).2);
-    assert!(licht.distance_to(gang.schritt(0.5).2) > 0.02);
+    assert_eq!(licht, gang.schritt(1., 0.).2);
+    assert!(licht.distance_to(gang.schritt(0.5, 0.).2) > 0.02);
+}
+
+#[test]
+fn auch_nach_zehn_minuten_stehen_beide_stiefel_auf_demselben_pflaster() {
+    let gang: Wachgang = serde_json::from_str(include_str!("../../godot/bilder/titel_waechter.json")).expect("die gemessenen Schritte");
+    let (stand, _, _) = gang.schritt(2.25, 0.);
+    for sekunden in [3., 7., 13., 75., 600.] {
+        let (ort, bild, _) = gang.schritt(sekunden, 0.);
+        assert!((60..84).contains(&bild));
+        assert!(ort.distance_to(stand) < 0.003);
+        assert_eq!(gang.schritt(sekunden, 0.25).1, 24);
+        assert_eq!(gang.schritt(sekunden, 0.75).1, 0);
+    }
 }
