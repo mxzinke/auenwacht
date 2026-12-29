@@ -620,7 +620,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Haus,
         mit: Mit::In(Schmiede),
         wo: Wo::Drueben,
-        wenn: &[Hat(Schmiede)],
+        wenn: &[Hat(Schmiede), Haeuser],
         wege: &[w(&[er(0.3), sie(-0.3), G(Werkzeug, -1), Bund(-0.2)]), w(&[er(-0.35), sie(0.25), G(Werkzeug, 1), Bund(-0.2)]), gibt(Stein, 3, w(&[er(0.25), sie(0.2), Bund(0.2)]))],
         sonst: &[Bund(-0.25)],
         ..K

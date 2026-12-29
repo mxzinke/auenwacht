@@ -765,3 +765,15 @@ fn ohne_tor_klopft_niemand_ans_tor() {
     assert!(!w.hat(Tor));
     assert!(!w.fall_passt(&FAELLE[134]));
 }
+
+#[test]
+fn zwei_haeuser_sprechen_ueber_die_funken() {
+    let mut w = dorf();
+    let b = w.stelle_hin(Schmiede, [40., 20.], 0.);
+    let [_, id] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(b);
+    for h in &mut w.haushalte {
+        h.haus = None;
+    }
+    assert!(w.fall_besetzt(42).is_none());
+}
