@@ -261,6 +261,9 @@ impl Welt {
             self.meister_ohne();
             // Nobody keeps after a man who has left the valley.
             let da: std::collections::HashSet<u32> = self.leute.iter().map(|m| m.id).collect();
+            for b in &mut self.bauten {
+                b.lehre = b.lehre.filter(|(id, _)| da.contains(id));
+            }
             self.leute.iter_mut().filter(|m| m.ziel.is_some_and(|z| !da.contains(&z))).for_each(|m| m.ziel = None);
             let (leute, tag) = (&self.leute, self.tag());
             self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
@@ -393,4 +396,15 @@ impl Welt {
         }
         self.einziehen();
     }
+}
+
+#[test]
+fn dauerlauf_mit_dem_lehrling_endet_die_lehre() {
+    let mut w = crate::Welt::neu(1);
+    let id = w.dorf().find(|m| m.wer == crate::Wer::Kind).unwrap().id;
+    w.bauten[0].lehre = Some((id, 1));
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().fort = true;
+    w.schritt();
+    assert!(w.wer(id).is_none());
+    assert!(w.bauten[0].lehre.is_none());
 }
