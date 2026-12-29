@@ -330,6 +330,12 @@ const NAH: f32 = 70.;
 
 impl Welt {
     /// What stands open and what is being done about it.
+    pub fn brunnenfeuer(&self) -> Option<Ort> {
+        self.winter.brunnen.1.filter(|_| self.zeit < self.winter.brunnen.0)
+    }
+    pub fn brunneneis(&self) -> f32 {
+        if self.zeit < self.winter.brunnen.0 { 0. } else { self.eis.dick }
+    }
     pub fn winterlagen(&self) -> &[Offen] {
         &self.winter.lagen
     }
@@ -405,6 +411,10 @@ impl Welt {
             if !noch {
                 self.winter.lagen.remove(i);
                 let folgen = if o.fertig > 0 || weg.haende == 0 { weg.folgen } else { a.stumm };
+                if o.lage == Lage::Brunnen && o.fertig > 0 {
+                    let feuer = (k == 0).then(|| self.im_freien([o.ort[0] + 2.8, o.ort[1]], 0.9));
+                    self.winter.brunnen = (self.zeit + TAG as f64, feuer);
+                }
                 self.winter_traegt(&o, folgen);
                 self.melde(Was::Winter(o.lage, (o.fertig > 0 || weg.haende == 0).then_some(k)), o.ort);
             }
@@ -423,6 +433,7 @@ impl Welt {
             return false;
         }
         match o.lage {
+            Lage::Brunnen => self.brunneneis() >= 5. && !self.hat(Brunnenhaus),
             Lage::Krank => o.mensch.and_then(|m| self.wer(m)).is_some_and(|m| m.krank && m.tot.is_none()),
             Lage::Kalt => o.haus.is_some_and(|b| !self.hat_rauch(b)),
             Lage::Schneelast => o.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.heil()),
@@ -512,7 +523,7 @@ impl Welt {
             Lage::Brunnen => {
                 let c = crate::hof::PLATZ;
                 let verbaut = self.bauten.iter().any(|b| b.id != self.bauten[0].id && (b.drin(c, 0.5) || b.im_garten(c, 0.3)));
-                (self.eis.dick >= 5. && !verbaut && !self.hat(Brunnenhaus) && self.himmel().kaelte(self.uhr()) > 1.).then_some((c, None, None))
+                (self.brunneneis() >= 5. && !verbaut && !self.hat(Brunnenhaus) && self.himmel().kaelte(self.uhr()) > 1.).then_some((c, None, None))
             }
             Lage::Woelfe => {
                 let f = &self.winter.faehrte;

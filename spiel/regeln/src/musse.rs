@@ -428,7 +428,7 @@ impl Welt {
     fn wasser_holen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, t)) = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer())) else { return false };
         let markt = self.marktleben(t);
-        let mut da: Vec<_> = self.kurbeln().filter(|k| k.brunnen == crate::hof::PLATZ || Some(k.brunnen) == markt).collect();
+        let mut da: Vec<_> = self.kurbeln().filter(|k| k.brunnen == crate::hof::PLATZ && self.brunneneis() < 5. || Some(k.brunnen) == markt).collect();
         da.sort_by(|a, b| abstand(a.brunnen, t).total_cmp(&abstand(b.brunnen, t)));
         // One crank, one pair of hands: whoever finds it taken goes on to the other well.
         let Some(k) = da.into_iter().find(|k| self.an_die_kurbel(k) && self.frei_fuer(m.id, k.stand)) else { return false };

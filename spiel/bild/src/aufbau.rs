@@ -539,7 +539,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(FEST | 32 | k as u64, Was::Zier(Zier::Erntekranz), k as u64, a.welt([zimmerei::KRONENROLLE[0], zimmerei::KRONENROLLE[2]]), a.dreh, 1.2, festplatz::gebunden(a));
         }
     }
-    for (k, o) in welt.eisfeuer().iter().copied().chain(welt.waldfeuer()).enumerate() {
+    for (k, o) in welt.eisfeuer().iter().copied().chain(welt.waldfeuer()).chain(welt.brunnenfeuer()).enumerate() {
         her(7 << 40 | (64 + k as u64), Was::Zier(Zier::Lagerfeuer), 0, o, 0., 6., 1.);
     }
     if let Some(f) = &welt.feuer {

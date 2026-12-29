@@ -195,6 +195,11 @@ fn jedes_winterwort() {
                 o.mensch = Some(wer);
             }
             Schneelast => {}
+            Brunnen => {
+                d.eis.dick = 10.;
+                o.haus = None;
+                o.ort = crate::hof::PLATZ;
+            }
             Stube => d.haushalte[1].unter = o.haus,
             Kalt => {
                 d.haushalte[0].glut = 0.;
@@ -865,4 +870,22 @@ fn das_feuer_gegen_die_woelfe_brennt_am_waldrand_weiter() {
     assert_eq!(w.waldfeuer(), Some(ort));
     w.zeit += TAG as f64 / 3.;
     assert_eq!(w.waldfeuer(), None);
+}
+
+#[test]
+fn frisch_aufgehacktes_eis_braucht_keinen_zweiten_helfer() {
+    use crate::winterlage::Lage;
+    let mut w = dorf();
+    w.zeit = TAG as f64 * 18.5;
+    w.eis.dick = 10.;
+    let mut o = winterfall(&w, Lage::Brunnen);
+    o.ort = crate::hof::PLATZ;
+    o.haus = None;
+    w.winter.lagen.push(o.clone());
+    assert!(w.winter_entscheide(o.id, 1));
+    w.wintertat(o.id);
+    w.zeit += TAG as f64 / 4.;
+    w.winter_sekunde();
+    assert!(w.winterlagen().is_empty());
+    assert!(!w.winterweg_geht(&o, 1));
 }
