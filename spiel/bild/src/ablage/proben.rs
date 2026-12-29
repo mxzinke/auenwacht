@@ -367,3 +367,24 @@ fn auch_nach_einem_abbruch_bleibt_das_noch_zu_ladende_dorf_erhalten() {
     assert_eq!((liegt(&b, 0), liegt(&b, 4), liegt(&b, 5)), (Some((3, 2)), Some((1, 9)), Some((2, 4))));
     assert!(!b.tausch().exists());
 }
+
+#[test]
+fn bei_zerrissenem_stand_findet_weiter_den_letzten_tag() {
+    let (r, a) = Regal::neu("gestern");
+    for tag in 5..=7 {
+        a.sichere(0, &dorf(7, tag), &tag.to_string(), None).unwrap();
+    }
+    assert_eq!(a.belegt(), vec![0]);
+    assert_eq!(a.zuletzt_gespielt(), vec![0, GESTERN]);
+    fs::write(a.pfad(0), b"{").unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    let (i, w) = b.zuletzt_gespielt().into_iter().find_map(|i| Some((i, b.lies(i).ok()?))).unwrap();
+    assert_eq!((i, w.kennung, w.tag()), (GESTERN, 7, 6));
+    b.hole_an_den_tisch(i, &w).unwrap();
+    assert_eq!(liegt(&b, 0), Some((7, 6)));
+    assert_eq!(b.kopf(0).unwrap().blick, "6");
+    assert_eq!(fs::read(b.pfad(5)).unwrap(), b"{");
+    assert_eq!(b.belegt(), vec![0, 5]);
+}

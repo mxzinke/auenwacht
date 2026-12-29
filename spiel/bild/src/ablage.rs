@@ -18,6 +18,8 @@ pub const LAUFENDES: u32 = 0;
 pub const VORIGES: u32 = 4;
 /// Whatever cannot be read is never written over. It moves here, untouched, and stays in the list.
 const ABSEITS: std::ops::Range<u32> = 5..100;
+/// The last daily save. Only "Continue" looks here, after the current file failed to load.
+const GESTERN: u32 = ABSEITS.end;
 const TAUSCH: &str = "dorf-tausch.json";
 /// Two states of one village no further apart than this are the same.
 const EBEN: f64 = 60.;
@@ -223,10 +225,10 @@ impl Ablage {
         Ok(schloss)
     }
     pub fn pfad(&self, i: u32) -> PathBuf {
-        self.ordner.join(format!("dorf-{i}.json"))
+        if i == GESTERN { self.ordner.join("dorf-gestern.json") } else { self.ordner.join(format!("dorf-{i}.json")) }
     }
     fn zettel(&self, i: u32) -> PathBuf {
-        self.ordner.join(format!("dorf-{i}.kurz"))
+        self.pfad(i).with_extension("kurz")
     }
     fn tausch(&self) -> PathBuf {
         self.ordner.join(TAUSCH)
@@ -244,7 +246,14 @@ impl Ablage {
     /// The same, the latest first.
     pub fn zuletzt_gespielt(&self) -> Vec<u32> {
         let mut da = self.belegt();
-        da.sort_by_key(|&i| std::cmp::Reverse(stempel(&self.pfad(i))));
+        // An older copy must never win over the current village, even on a coarse file clock.
+        if da.contains(&LAUFENDES) && self.gibt_es(GESTERN) {
+            da.push(GESTERN);
+        }
+        da.sort_by_cached_key(|&i| {
+            let zeit = self.zeit(i);
+            std::cmp::Reverse(if i == GESTERN { zeit.min(self.zeit(LAUFENDES)) } else { zeit })
+        });
         da
     }
     pub fn zeit(&self, i: u32) -> Option<SystemTime> {
@@ -392,18 +401,36 @@ impl Ablage {
     }
     /// Who waits in `TAUSCH` takes the first place, after whoever sits there has moved. On failure: whether he had moved already.
     fn ruecke_nach(&self, k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), (Fehler, bool)> {
-        let weicht = match self.kopf(LAUFENDES) {
+        let vorher = self.kopf(LAUFENDES);
+        let weicht = match &vorher {
             None if self.gibt_es(LAUFENDES) => Some(None),
-            Some(alt) if self.weicht(&alt, k, kommt) => Some(Some(VORIGES).filter(|v| schont != Some(*v))),
+            Some(alt) if self.weicht(alt, k, kommt) => Some(Some(VORIGES).filter(|v| schont != Some(*v))),
             _ => None,
         };
         if let Some(hin) = weicht {
             hin.map_or_else(|| self.freier_platz(), Ok).and_then(|j| self.schiebe(j)).map_err(|f| (f, !self.gibt_es(LAUFENDES)))?;
+        } else if vorher.is_some_and(|alt| alt.dieselbe_partie(k)) && kommt == Kommt::VomTisch {
+            self.behalte_gestern().map_err(|f| (f, false))?;
         }
         self.schritt(|| fs::rename(self.tausch(), self.pfad(LAUFENDES))).map_err(|e| (e.into(), weicht.is_some()))?;
         self.ordner_sichern().map_err(|f| (f, true))?;
         self.beschrifte(LAUFENDES, k);
         Ok(())
+    }
+    /// One extra name for the old file, no second write of the world. The next rename leaves it alone.
+    fn behalte_gestern(&self) -> Result<(), Fehler> {
+        let gestern = self.pfad(GESTERN);
+        if gestern.try_exists()? {
+            self.schritt(|| fs::remove_file(&gestern))?;
+        }
+        match self.schritt(|| fs::hard_link(self.pfad(LAUFENDES), &gestern)) {
+            // Some removable drives have no hard links. Saving must still work there.
+            Err(e) if matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::PermissionDenied) => return Ok(()),
+            r => r?,
+        }
+        let _ = self.schritt(|| fs::remove_file(self.zettel(GESTERN)));
+        let _ = self.schritt(|| fs::hard_link(self.zettel(LAUFENDES), self.zettel(GESTERN)));
+        self.ordner_sichern()
     }
     /// Whether the village in the first place has to be kept when `neu` comes: not if it only is an earlier day of the same one.
     fn weicht(&self, alt: &Kopf, neu: &Kopf, kommt: Kommt) -> bool {
