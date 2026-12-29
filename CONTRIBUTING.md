@@ -1,6 +1,6 @@
 # Contributing to Auenwacht
 
-Issues and pull requests are welcome in English or German. All text a player sees is German. Comments in the code are English, names in the code are German.
+Issues and pull requests are welcome in English or German. All text a player sees is German. Use German names and English comments in Rust.
 
 ## Up and running
 
@@ -19,21 +19,11 @@ GODOT=/path/to/godot godot/einlesen.sh                          # imports pictur
 
 ## Where things live
 
-| Folder in `spiel/` | What it does |
-| --- | --- |
-| `regeln` | All rules: land, people, goods, houses, trade, fights. No pictures, no input. |
-| `bild` | The game as Godot sees it: draws the state, takes clicks, sends orders, plays sounds. |
-| `zimmerei` | Houses, castle, fences and carts, timber by timber, in the order they are built. |
-| `landschaft` | Ground, trees, water, light, weather. |
-| `bewegung` | Python that computes bodies and movements of people and animals. |
-| `klangwerk` | Python tools for preparing audio. |
-| `godot` | The Godot project: shaders, pictures, imported files. |
-
-[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) explains how they fit together, [docs/SPIELLOGIK.md](docs/SPIELLOGIK.md) what the game wants to be.
+The [documentation index](docs/README.md) links to the [architecture guide](docs/ARCHITEKTUR.md), the [game rules and plans](docs/SPIELLOGIK.md) and the [development tools](spiel/WERKZEUGE.md).
 
 ## Three rules that keep the game together
 
-1. **Nothing is conjured.** Every good is always in exactly one place, and somebody carries it. A test counts them all.
+1. **Nothing is conjured.** Every good is always in exactly one place, and somebody carries it. The balance checks account for production and consumption.
 2. **The rules decide.** The picture shows the state and sends orders. If it needs to know whether something is allowed, it asks.
 3. **Same start, same orders, same game.** The rules have no clock and no chance of their own. A saved game continues exactly as if it had never been closed.
 
@@ -45,7 +35,7 @@ cargo test --release -p regeln
 cargo run --release -p regeln --example lauf -- 40 1     # forty days with a stand-in player
 ```
 
-If something drawn changes, add a picture before and after. `./bild.sh out.png --tag 20 --stunde 17` takes one without a window; it needs Linux, `xvfb-run` and a Vulkan driver.
+If something drawn changes, add a picture before and after. `./bild.sh out.png --tag 20 --stunde 17` takes one without a window. It needs Linux, `xvfb-run` and a Vulkan driver.
 
 ## Good places to start
 
