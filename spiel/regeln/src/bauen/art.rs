@@ -157,7 +157,7 @@ impl Art {
         use Weise as W;
         match self {
             // The wood first: with it stands the first tower, see stunde.rs. Then the stone.
-            Burg => p("Burg", [26., 26.], &[(Stamm, 8), (Bretter, 6), (Stein, 14)], 310., 0, W::Keine, &[], 0.),
+            Burg => p("Burg", [26., 26.], &[(Stamm, 8), (Bretter, 6), (Stein, 14)], 950., 0, W::Keine, &[], 0.),
             Lager => p("Lager", [8., 10.], &[(Stamm, 5), (Bretter, 6)], 54., 0, W::Keine, &[], 0.),
             Wohnhaus => p("Wohnhaus", [7., 9.], &[(Stamm, 4), (Bretter, 6)], 22., 0, W::Keine, &[], 0.),
             Forsthuette => p("Forsthütte", [7., 8.], &[(Stamm, 4)], 25., 0, W::Keine, &[], 0.),
@@ -195,18 +195,18 @@ impl Art {
             Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 16., 0, W::Keine, &[], 0.),
             Pranger => p("Pranger", [3.2, 2.8], &[(Stamm, 2), (Bretter, 2)], 18., 0, W::Keine, &[], 0.),
             Garten => p("Garten", [6., 5.], &[(Stamm, 2), (Bretter, 4)], 21., 0, W::Keine, &[], 0.),
-            Kapelle => p("Kapelle", [3.5, 4.9], &[(Stein, 8), (Stamm, 4), (Bretter, 4)], 58., 0, W::Keine, &[], 0.),
+            Kapelle => p("Kapelle", [3.5, 4.9], &[(Stein, 8), (Stamm, 4), (Bretter, 4)], 118., 0, W::Keine, &[], 0.),
             Festplatz => p("Festplatz", [7., 7.], &[(Stamm, 4), (Bretter, 8)], 43., 0, W::Keine, &[], 0.),
-            Gaestehaus => p("Gästehaus", [11., 9.], &[(Stein, 10), (Stamm, 8), (Bretter, 16)], 290., 1, W::Herberge, &[], 0.),
-            Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 112., 0, W::Keine, &[], 0.),
-            Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 295., 0, W::Keine, &[], 0.),
-            Marktkreuz => p("Marktkreuz", [3.4, 3.4], &[(Stein, 16), (Eisen, 1), (Tuch, 1)], 98., 0, W::Keine, &[], 0.),
+            Gaestehaus => p("Gästehaus", [11., 9.], &[(Stein, 10), (Stamm, 8), (Bretter, 16)], 630., 1, W::Herberge, &[], 0.),
+            Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 225., 0, W::Keine, &[], 0.),
+            Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 645., 0, W::Keine, &[], 0.),
+            Marktkreuz => p("Marktkreuz", [3.4, 3.4], &[(Stein, 16), (Eisen, 1), (Tuch, 1)], 215., 0, W::Keine, &[], 0.),
             // The price of the first stone; what comes after it, the master says himself.
             Stadtkirche => p("Stadtkirche", [15., 22.], &[(Stein, 20), (Stamm, 6), (Bretter, 8)], 180., 0, W::Keine, &[], 0.),
-            Bergfried => p("Bergfried", [6., 4.], &[(Stein, 14), (Stamm, 4), (Bretter, 6)], 260., 0, W::Keine, &[], 0.),
-            Palas => p("Palas", [6., 4.], &[(Stein, 28), (Stamm, 8), (Bretter, 14)], 330., 0, W::Keine, &[], 0.),
-            Rundtuerme => p("Rundtürme", [6., 4.], &[(Stein, 40), (Stamm, 8), (Bretter, 12)], 370., 0, W::Keine, &[], 0.),
-            Stadtburg => p("Stadtburg", [6., 4.], &[(Stein, 60), (Stamm, 12), (Bretter, 24)], 430., 0, W::Keine, &[], 0.),
+            Bergfried => p("Bergfried", [6., 4.], &[(Stein, 14), (Stamm, 4), (Bretter, 6)], 720., 0, W::Keine, &[], 0.),
+            Palas => p("Palas", [6., 4.], &[(Stein, 28), (Stamm, 8), (Bretter, 14)], 980., 0, W::Keine, &[], 0.),
+            Rundtuerme => p("Rundtürme", [6., 4.], &[(Stein, 40), (Stamm, 8), (Bretter, 12)], 1170., 0, W::Keine, &[], 0.),
+            Stadtburg => p("Stadtburg", [6., 4.], &[(Stein, 60), (Stamm, 12), (Bretter, 24)], 1465., 0, W::Keine, &[], 0.),
         }
     }
     pub fn name(self) -> &'static str {

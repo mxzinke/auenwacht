@@ -378,15 +378,16 @@ fn jede_kleine_geschichte_laesst_sich_ansehen() {
             .collect();
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
-    // What has nobody or no place for it in this village gets its chance in the next two.
-    let (mut fehlt, mut fehler): (Vec<_>, Vec<_>) = fehler.into_iter().partition(|f| f.contains("kommt nicht"));
+    // What has nobody or no place for it in this village, or is too far from him to be told in time, gets its chance in the next two.
+    let spaeter = |f: &String| f.contains("kommt nicht") || f.contains("wird nie gefragt: None");
+    let (mut fehlt, mut fehler): (Vec<_>, Vec<_>) = fehler.into_iter().partition(spaeter);
     for naechstes in 1..=2 {
         if fehlt.is_empty() {
             break;
         }
         let w = dorf(saat() + naechstes, 6.);
         let nochmal: Vec<String> = nr.iter().filter(|&&k| fehlt.iter().any(|f| f.starts_with(&format!("{k} ")))).flat_map(|&k| probiere(&w, k)).collect();
-        let (nicht, falsch): (Vec<_>, Vec<_>) = nochmal.into_iter().partition(|f| f.contains("kommt nicht"));
+        let (nicht, falsch): (Vec<_>, Vec<_>) = nochmal.into_iter().partition(spaeter);
         fehlt = nicht;
         fehler.extend(falsch);
     }
@@ -409,10 +410,11 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         w.schritt();
     }
     w.taler = 50;
-    w.vorgeschichte(k);
     let mut fehler = vec![];
     let geht = (0..40).any(|_| {
         (0..20).for_each(|_| w.schritt());
+        // For what follows on something else two of a family have to be at leisure.
+        w.vorgeschichte(k);
         w.vorfall.is_none() && w.beginne(Sache::Klein(k)) || w.vorfall.is_some()
     });
     if !geht {
