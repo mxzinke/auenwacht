@@ -109,6 +109,12 @@ pub fn tuecher(herren: &[Wappen]) -> Option<Gd<Texture2DArray>> {
     if lagen.create_from_images(&bilder) != godot::global::Error::OK {
         return None;
     }
+    BILDER.with_borrow_mut(|b| {
+        b.retain(|(bild, _), _| match bild {
+            Bild::Schild(w) => wer.contains(w),
+            Bild::Zeichen(_) => true,
+        })
+    });
     TUECHER.set(Some((wer, lagen.clone())));
     Some(lagen)
 }
