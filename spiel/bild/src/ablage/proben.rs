@@ -353,3 +353,17 @@ fn eine_halbe_neben_datei_bleibt_beim_neustart_aussen_vor() {
     assert!(!neu.exists());
     assert_eq!(liegt(&b, 0), Some((7, 6)));
 }
+
+#[test]
+fn auch_nach_einem_abbruch_bleibt_das_noch_zu_ladende_dorf_erhalten() {
+    let (r, a) = Regal::neu("dreitausch");
+    a.sichere(4, &dorf(1, 9), "", None).unwrap();
+    a.sichere(0, &dorf(2, 4), "", None).unwrap();
+    // Saving village 3 before fetching village 1: the exchange is durable, the first move still to come.
+    fs::write(a.tausch(), dorf(3, 2).speichern()).unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    assert_eq!((liegt(&b, 0), liegt(&b, 4), liegt(&b, 5)), (Some((3, 2)), Some((1, 9)), Some((2, 4))));
+    assert!(!b.tausch().exists());
+}

@@ -372,7 +372,10 @@ impl Ablage {
             self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?;
             return self.ordner_sichern();
         };
-        self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, None).map_err(|(f, _)| f)
+        // The crash lost the request that told us which village was about to be fetched.
+        // Only displace the previous one if an exact copy of it is waiting in TAUSCH.
+        let schont = (self.gibt_es(VORIGES) && !fs::read(self.pfad(VORIGES)).is_ok_and(|da| da == text)).then_some(VORIGES);
+        self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, schont).map_err(|(f, _)| f)
     }
 
     fn an_den_tisch(&self, text: &[u8], k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), Fehler> {
