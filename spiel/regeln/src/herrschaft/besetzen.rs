@@ -178,8 +178,10 @@ impl Welt {
             };
             if bruch {
                 let mut m = std::mem::take(&mut self.leute[i]);
-                self.absprung(&mut m);
+                // The boards are gone. Land directly below and walk clear of the rubble.
+                m.hoch = 0.;
                 self.verwerfen(&mut m);
+                m.plan.push_back(Tun::Gang(self.innenfuss(m.ort)));
                 self.leute[i] = m;
             } else if m.plan.iter().any(|t| matches!(t,Tun::Gang(o) if self.unter_fuss(*o).is_none())) {
                 self.leute[i].plan.clear();

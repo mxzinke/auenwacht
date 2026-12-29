@@ -62,6 +62,13 @@ impl Welt {
                         self.dinge[i].ort = self.legeplatz(ort);
                     }
                 }
+                // The lord's delivery is a heap too, even though its count belongs to the order.
+                if let Some(a) = self.herren.auftrag.as_ref().filter(|a| matches!(a.ziel, crate::herren::Ziel::Waren(..)))
+                    && !self.karte.frei(a.ort)
+                {
+                    let ort = self.legeplatz(a.ort);
+                    self.herren.auftrag.as_mut().unwrap().ort = ort;
+                }
                 let eng = self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
                 let gelaender = self
                     .bruecken()
