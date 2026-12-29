@@ -104,7 +104,7 @@ impl Welt {
         self.jahreszeit() == 3 && [Frage::Holz, Frage::Quartier, Frage::Eis].into_iter().any(|f| self.frage_moeglich(f))
     }
     fn essen(&self) -> u32 {
-        Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum()
+        Ware::ESSEN.iter().map(|&w| self.lieferbar(w)).sum()
     }
     /// Whether this answer can be borne. Nobody may stuff the ovens with what the end of winter needs.
     pub(crate) fn frage_geht(&self, f: Frage, k: u8) -> bool {
@@ -121,7 +121,7 @@ impl Welt {
         match f {
             Frage::Holz => vec![(Last(Brennholz, -self.stubenholz(k)), false)],
             Frage::Quartier => {
-                let mut z = vec![(Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1), true)];
+                let mut z = vec![(Last(Ware::ESSEN.into_iter().find(|&w| self.lieferbar(w) > 0).unwrap_or(Brot), -1), true)];
                 z.extend((k == 0).then_some((Kopf(1), true)));
                 z
             }
@@ -154,7 +154,7 @@ impl Welt {
         match (f, k) {
             (Frage::Holz, k) => self.winter.stuben = Some((STUBEN[k as usize % 2], bis)),
             (Frage::Quartier, k) => {
-                if let Some(w) = Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0) {
+                if let Some(w) = Ware::ESSEN.into_iter().find(|&w| self.lieferbar(w) > 0) {
                     self.nimm_irgendwo(w, 1);
                 }
                 let bett = self.freies_bett().filter(|_| k == 0);

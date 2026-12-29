@@ -41,7 +41,7 @@ pub struct Nachbarfuhre {
 impl Welt {
     /// Whether the neighbours send one: only to a place whose name they know, and one after the other.
     pub fn fuhre_geht(&self) -> bool {
-        self.rang >= Rang::Dorf && self.nachbarfuhre.da.is_none()
+        self.rang >= Rang::Dorf && self.nachbarfuhre.da.is_none() && !self.winter.lagen.iter().any(|o| o.lage == crate::winterlage::Lage::Nachbar && o.wahl == Some(0))
     }
     /// Seasons since the founding, counted from one.
     fn fuhrsaison(&self) -> u32 {

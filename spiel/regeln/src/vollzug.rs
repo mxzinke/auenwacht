@@ -245,10 +245,11 @@ impl Welt {
         darf.then(|| self.vollzug_wege(v, k))
     }
     /// Done, for all to see: what it brings lies there, and somebody says how it went.
-    fn vollbracht(&mut self, v: &Vollzug) {
+    pub(crate) fn vollbracht(&mut self, v: &Vollzug) {
         let g = &v.frage;
         let spaet: Vec<Folge> = g.wege[v.weg as usize].folgen.iter().copied().filter(erst_getan).collect();
-        self.folgen_tragen(g, &spaet);
+        self.folgen_tragen(g, Some(v.weg), &spaet);
+        self.besonderes(g, v.weg);
         self.ausgegangen(g, Some(v.weg), v.wer.first().copied());
     }
     /// How it went is said over their heads, on the slip and in the chronicle.

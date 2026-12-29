@@ -39,6 +39,11 @@ pub struct Regie {
     /// How two houses stand to each other, the smaller number first.
     pub bande: Vec<(u32, u32, f32)>,
     pub leumund: Leumund,
+    #[serde(default)]
+    pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
+    /// The family promised the next vacant house.
+    #[serde(default)]
+    pub(crate) naechstes_haus: Option<u32>,
     /// The step of the last new question of any kind, and which story and request that was.
     letzte: u64,
     gesehen: [u32; 2],
@@ -73,6 +78,10 @@ impl Welt {
     /// then everything would be due at once.
     pub fn spielzeit(&self) -> f64 {
         self.takt as f64 * SCHRITT as f64
+    }
+    /// The fire against wolves burns at the edge of the forest until sunrise.
+    pub fn waldfeuer(&self) -> Option<crate::Ort> {
+        self.regie.waldfeuer.filter(|&(_, bis)| self.uhr() < bis).map(|(o, _)| o)
     }
     /// Registers something to decide. The director shows it when there is room, at the earliest at `ab`. False if that is known already.
     pub fn anmelden(&mut self, mut g: Gelegenheit) -> bool {
@@ -241,7 +250,7 @@ impl Welt {
     fn regie_frei(&self, g: &Gelegenheit) -> bool {
         // Whoever is not from here stands where the module has put them.
         let geht = |id: u32| self.wer(id).is_some_and(|m| m.rolle != crate::leute::Rolle::Dorf && m.tot.is_none() && !m.fort || self.ansprechbar(m));
-        geht(g.mensch) && g.zweiter.is_none_or(geht)
+        geht(g.mensch) && g.zweiter.is_none_or(geht) && self.frage_gilt(g)
     }
     /// Too early for quarrels and offences.
     pub(crate) fn schonfrist(&self) -> bool {
@@ -322,7 +331,7 @@ impl Welt {
     /// Who is dead, ill or gone asks nothing any more.
     fn regie_abgang(&mut self) {
         let da = |id: u32| self.leute.iter().any(|m| m.id == id && m.tot.is_none() && !m.fort && !m.krank);
-        let weg: Vec<u32> = self.regie.offen.iter().filter(|g| !da(g.mensch) || g.zweiter.is_some_and(|z| !da(z))).map(|g| g.id).collect();
+        let weg: Vec<u32> = self.regie.offen.iter().filter(|g| !da(g.mensch) || g.zweiter.is_some_and(|z| !da(z)) || !self.frage_gilt(g)).map(|g| g.id).collect();
         if !weg.is_empty() {
             self.regie.offen.retain(|g| !weg.contains(&g.id));
         }
@@ -345,7 +354,7 @@ impl Welt {
             let g = self.regie.offen.remove(i);
             match g.quelle {
                 Some(q) => self.anlass_vorbei(q),
-                None => self.folgen_tragen(&g, &g.sonst),
+                None => self.folgen_tragen(&g, None, &g.sonst),
             }
             self.beschlossen(&g, None);
         }
@@ -369,10 +378,12 @@ impl Welt {
         bund
     }
     /// What comes of it later waits in the queue with everything else.
-    pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, was: Fall, tage: f32) {
+    pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, weg: Option<u8>, was: Fall, tage: f32) {
         // Nobody knows the day beforehand.
         let ab = (tage * self.zufall.zwischen(0.8, 1.7) * TAG) as f64;
         let neu = match was {
+            // The one who kept the chest finds its hidden compartment and asks first.
+            Fall::Dorf(k @ crate::faelle::DOPPELBODEN) if weg == Some(1) => g.zweiter.and_then(|z| self.fall_mit(k, z, Some(g.mensch))),
             Fall::Dorf(k) => self.fall_mit(k, g.mensch, g.zweiter),
             // Other modules register their own, see `eigene_folge`.
             _ => None,

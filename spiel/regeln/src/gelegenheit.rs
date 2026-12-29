@@ -141,8 +141,22 @@ pub struct Gelegenheit {
     /// What in the village is behind it.
     #[serde(default)]
     pub woran: Option<crate::faelle::Woran>,
+    /// The field in question, even after the farmer changes jobs.
+    #[serde(default)]
+    pub acker: Option<u32>,
 }
 impl Gelegenheit {
+    /// Thalers changing hands within the village. Positive means this household receives them.
+    fn beutel(&self, k: u8) -> Option<[i32; 2]> {
+        match (self.was, k) {
+            (Fall::Dorf(4 | 48), 0) => Some([0, -3]),       // fence, watch
+            (Fall::Dorf(13 | 46 | 47), 0) => Some([0, -2]), // firewood, fishing, young trees
+            (Fall::Dorf(49), 2) => Some([-2, -2]),          // market stalls
+            (Fall::Dorf(54), 0) => Some([2, -2]),           // refund for the oil
+            (Fall::Dorf(54), 2) => Some([2, 0]),
+            _ => None,
+        }
+    }
     pub fn neu(was: Fall, mensch: u32) -> Self {
         Self {
             id: 0,
@@ -160,6 +174,7 @@ impl Gelegenheit {
             verfaellt: f64::MAX,
             quelle: None,
             woran: None,
+            acker: None,
         }
     }
     /// Real seconds left, and all there were.
@@ -297,12 +312,33 @@ impl Welt {
     }
     /// Whether the purse and the stores are up to this way.
     pub fn weg_moeglich(&self, g: &Gelegenheit, k: u8) -> bool {
+        if !self.frage_gilt(g) {
+            return false;
+        }
         if let Some(q) = g.quelle {
-            return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
+            return self.anlaesse().iter().any(|a| {
+                a.id == q
+                    && self
+                        .anlass_wege(a)
+                        .get(k as usize)
+                        .is_some_and(|w| w.geht && (g.was != crate::handelsfrage::SCHULD || k != 2 || g.wege.get(2).is_some_and(|weg| weg.zuege() == w.preis)))
+            });
+        }
+        if let Some([a, b]) = g.beutel(k) {
+            let reicht = |id, n| self.wer(id).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
+            if !reicht(g.mensch, a) || !g.zweiter.is_some_and(|id| reicht(id, b)) {
+                return false;
+            }
         }
         self.vergehen_moeglich(g, k)
             && g.wege.get(k as usize).is_some_and(|w| {
-                w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| if g.was == crate::stunde::KRAEMER { self.verkaufbar(w, n) } else { self.bestand(w) >= n as u32 })
+                // Some losses are part of the outcome, e.g. the grain left out in the storm.
+                // Count only what nimm_irgendwo can take, including for these losses.
+                w.zuege().into_iter().all(|z| match z {
+                    Zug::Ware(x, n) if n < 0 => self.lieferbar(x) >= n.unsigned_abs(),
+                    Zug::Taler(n) if n < 0 => self.taler >= -n,
+                    _ => true,
+                })
             })
     }
     pub(crate) fn richte(&mut self, id: u32, k: u8) -> bool {
@@ -315,14 +351,24 @@ impl Welt {
         }
         let g = self.regie.offen.remove(i);
         let w = g.wege[k as usize].clone();
-        if w.taler != 0 {
+        if let Some([a, b]) = g.beutel(k) {
+            for (id, n) in [(Some(g.mensch), a), (g.zweiter, b)] {
+                if let Some(h) = id.and_then(|id| self.wer(id)).map(|m| m.haushalt)
+                    && let Some(h) = self.haushalte.iter_mut().find(|x| x.id == h)
+                {
+                    h.beutel += n * crate::steuer::PFENNIG;
+                }
+            }
+            self.bucht_innen(crate::kasse::Posten::Dank, -a - b);
+        } else if w.taler != 0 {
             self.bucht(crate::kasse::Posten::Dank, -w.taler);
         }
         if let Some((w, n)) = w.ware {
             self.nimm_irgendwo(w, n);
         }
         if crate::vollzug::art(g.was, k).0 == crate::vollzug::Art::Gleich {
-            self.folgen_tragen(&g, &w.folgen);
+            self.folgen_tragen(&g, Some(k), &w.folgen);
+            self.besonderes(&g, k);
             if matches!(g.was, crate::stunde::KRAEMER | crate::stunde::GRUSS) {
                 self.gast_verabschieden(&g, k);
             }
@@ -331,20 +377,41 @@ impl Welt {
         }
         // What has to be done first comes when it is done, see vollzug.rs.
         let jetzt: Vec<Folge> = w.folgen.iter().copied().filter(|f| !crate::vollzug::erst_getan(f)).collect();
-        self.folgen_tragen(&g, &jetzt);
+        self.folgen_tragen(&g, Some(k), &jetzt);
         let bund = self.sogleich(&g, Some(k));
         self.vollzug_beginnt(&g, k, bund);
         true
     }
-    pub(crate) fn folgen_tragen(&mut self, g: &Gelegenheit, folgen: &[Folge]) {
+    /// What two of the cases bring besides, once it is done.
+    pub(crate) fn besonderes(&mut self, g: &Gelegenheit, k: u8) {
+        if g.was == Fall::Dorf(crate::faelle::HAUS) {
+            let los = if k == 2 { self.zufall.unter(2) as u8 } else { k };
+            let wer = if los == 0 { Some(g.mensch) } else { g.zweiter };
+            self.regie.naechstes_haus = wer.and_then(|id| self.wer(id)).map(|m| m.haushalt);
+        }
+        if g.was == Fall::Dorf(crate::faelle::WOLFSNACHT) && k == 0 {
+            let tag = self.tag() + u32::from(self.stunde() > 12.);
+            let bis = (tag as f64 + self.sonne().0 as f64 / 24.) * crate::TAG as f64;
+            self.regie.waldfeuer = Some((g.ort, bis));
+        }
+    }
+    pub(crate) fn folgen_tragen(&mut self, g: &Gelegenheit, weg: Option<u8>, folgen: &[Folge]) {
         let haus = |w: &Self, s: Seite| w.wer(if s == Seite::Er { Some(g.mensch) } else { g.zweiter }?).map(|m| m.haushalt);
         let (er, sie) = (haus(self, Seite::Er), haus(self, Seite::Sie));
         for f in folgen {
             match *f {
+                Folge::Taler(_) if weg.and_then(|k| g.beutel(k)).is_some() => {}
                 Folge::Taler(n) => self.bucht(crate::kasse::Posten::Dank, n),
                 Folge::Ware(w, n) if n < 0 => self.nimm_irgendwo(w, n.unsigned_abs() as u16),
                 Folge::Ware(w, n) => {
                     // It lies where it is about, and somebody carries it to the store.
+                    if g.was == Fall::Dorf(crate::faelle::ERNTEHILFE)
+                        && w == Ware::Korn
+                        && let Some(id) = g.acker.or_else(|| self.wer(g.mensch)?.arbeit)
+                        && let Some(b) = self.bau_mut(id).filter(|b| b.reif >= n as u16)
+                    {
+                        Self::garben_schneiden(b, n as u16);
+                    }
                     self.mache(w, n as u16);
                     self.lege_dazu(g.ort, w, n as u16);
                 }
@@ -361,7 +428,7 @@ impl Welt {
                     }
                 }
                 Folge::Ruf(r) => self.regie.leumund.zieh(r),
-                Folge::Spaeter(was, tage) => self.spaeter_mehr(g, was, tage),
+                Folge::Spaeter(was, tage) => self.spaeter_mehr(g, weg, was, tage),
                 Folge::Eigen(n) => self.eigene_folge(g, n),
             }
         }
@@ -372,11 +439,11 @@ impl Welt {
         match g.was {
             Fall::Herrschaft(_) => self.nachbar_merkt(g, n),
             Fall::Dorf(crate::faelle::KRAEHEN) => {
-                // On the field of whoever asked, or on the nearest one if they have changed their trade since.
+                // Only older saves need the fallback to the current or nearest field.
                 let acker = |b: &&crate::Bau| b.art == crate::Art::Acker && b.fertig();
                 let seiner = self.wer(g.mensch).and_then(|m| m.arbeit).and_then(|id| self.bau(id)).filter(acker);
                 let nah = || self.bauten.iter().filter(acker).min_by(|a, b| crate::abstand(a.ort, g.ort).total_cmp(&crate::abstand(b.ort, g.ort)));
-                if let Some(id) = seiner.or_else(nah).map(|b| b.id) {
+                if let Some(id) = g.acker.or_else(|| seiner.or_else(nah).map(|b| b.id)) {
                     self.bau_mut(id).unwrap().scheuche = true;
                 }
             }

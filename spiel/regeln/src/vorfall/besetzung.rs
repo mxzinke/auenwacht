@@ -100,7 +100,7 @@ impl Welt {
                 let ledig: Vec<_> = self
                     .dorf()
                     .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer && h.hunger <= 0.))
-                    .filter(|m| self.dorf().filter(|x| x.haushalt == m.haushalt && x.tauglich()).count() >= 3)
+                    .filter(|m| self.erwachsenes_kind(m))
                     .collect();
                 let (a, b) = ledig.iter().enumerate().find_map(|(i, a)| ledig[i + 1..].iter().find(|b| b.haushalt != a.haushalt && b.wer != a.wer).map(|b| (*a, *b)))?;
                 let ware = [(Bier, 3), (Wein, 1), (Brot, 4), (Fisch, 4)].into_iter().find(|&(w, n)| self.bestand(w) >= n as u32 + if w.essbar() { 6 } else { 0 })?;

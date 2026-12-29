@@ -27,6 +27,17 @@ impl Welt {
             }
         }
         for a in &da {
+            if let Geschaeft::Schuld { taler, .. } = a.was {
+                // Both the debt and the family's purse can change while they wait for a verdict.
+                let wege = self.anlass_wege(a);
+                if let Some(g) = self.regie.offen.iter_mut().chain(&mut self.regie.wartet).find(|g| g.quelle == Some(a.id)) {
+                    g.wege[2] = zeichen(SCHULD, 2, &wege[2].preis, &wege[2].folgen);
+                    if let Some((name, _)) = g.namen.split_once('|') {
+                        g.namen = format!("{name}||0|0|{taler}|");
+                    }
+                    continue;
+                }
+            }
             if self.regie.offen.iter().chain(&self.regie.wartet).all(|g| g.quelle != Some(a.id)) {
                 if let Some(g) = self.handelsfrage(a) {
                     self.anmelden(g);

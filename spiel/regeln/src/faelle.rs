@@ -49,6 +49,12 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    Ernte,
+    Alt,
+    Hell,
+    AmBach,
+    Tochter2,
+    Ledig,
     /// So many loads in the stores.
     Da(Ware, u32),
     Taler(i32),
@@ -199,6 +205,9 @@ pub const SPOTT: u8 = 71;
 pub const WIEGE: u8 = 72;
 /// The third answer puts up a scarecrow, and with one on the field nobody asks any more.
 pub const KRAEHEN: u8 = 84;
+pub const WOLFSNACHT: u8 = 95;
+pub const HAUS: u8 = 77;
+pub const ERNTEHILFE: u8 = 56;
 
 pub const FAELLE: &[Klage] = &[
     // 0 Both want their tent by the fire.
@@ -340,7 +349,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Liebe,
         woran: &[Woran::Nah],
         wo: Wo::Ufer,
-        wenn: &[Uhr(9., 21.)],
+        wenn: &[Uhr(9., 21.), Ledig],
         wege: &[
             w(&[er(0.35), sie(0.2), Alle(-0.06), Bund(0.2), R(Mild), dann(MITGIFT, 1.8)]),
             w(&[er(-0.1), sie(0.1), R(Gerecht), Bund(0.05)]),
@@ -353,6 +362,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Liebe,
         wo: Wo::Tuer,
+        wenn: &[Ledig],
         danach: true,
         wege: &[
             kostet(6, w(&[er(0.5), sie(0.5), Bund(0.6), R(Freigebig), dann(WIEGE, 3.)])),
@@ -367,6 +377,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Diebstahl,
         woran: &[Woran::Knapp(Brennholz, 10)],
         wo: Wo::Drueben,
+        wenn: &[Haeuser, Tochter2],
         wege: &[
             w(&[er(0.3), sie(-0.4), T(2), Bund(-0.4), R(Streng), dann(SCHEITE2, 2.)]),
             gibt(Brennholz, 3, w(&[er(0.1), sie(0.4), Bund(0.05), R(Mild), dann(SCHEITE2, 2.)])),
@@ -499,7 +510,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Fremde,
         woran: &[Woran::Genug],
         wo: Wo::Burg,
-        wenn: &[Da(Fisch, 3)],
+        wenn: &[Da(Fisch, 3), Hell],
         frist: 170.,
         wege: &[
             gibt(Fisch, 3, w(&[er(0.3), sie(-0.1), R(Freigebig), dann(FAMILIE2, 2.)])),
@@ -572,7 +583,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Wetter,
         woran: &[Woran::Zeit],
         wo: Wo::Lager,
-        wenn: &[Haeuser, Jahr(2)],
+        wenn: &[Haeuser, Jahr(2), Da(Korn, 2), Da(Bretter, 2)],
         frist: 150.,
         wege: &[w(&[er(0.3), sie(-0.2), G(Korn, -2)]), w(&[er(-0.25), sie(0.3), G(Bretter, -2)]), kostet(4, w(&[er(0.2), sie(0.2), Alle(0.05), R(Freigebig)]))],
         sonst: &[G(Bretter, -2), G(Korn, -2)],
@@ -594,7 +605,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Wasser,
         woran: &[Woran::Zeit],
         wo: Wo::Brunnen,
-        wenn: &[Jahr(1)],
+        wenn: &[Jahr(1), AmBach],
         wege: &[w(&[er(0.25), sie(-0.25), G(Kohl, 3), Bund(-0.2)]), w(&[er(-0.25), sie(0.25), Alle(0.04), Bund(-0.2)]), w(&[er(-0.05), sie(-0.05), Bund(0.2), R(Gerecht)])],
         sonst: &[G(Kohl, -2), Bund(-0.2)],
         ..K
@@ -697,7 +708,7 @@ pub const FAELLE: &[Klage] = &[
         woran: &[Woran::Bei(Schmiede), Woran::Zwist],
         mit: Mit::In(Schmiede),
         wo: Wo::Drueben,
-        wenn: &[Hat(Schmiede)],
+        wenn: &[Hat(Schmiede), Haeuser],
         wege: &[w(&[er(0.3), sie(-0.3), G(Werkzeug, -1), Bund(-0.2)]), w(&[er(-0.35), sie(0.25), G(Werkzeug, 1), Bund(-0.2)]), gibt(Stein, 3, w(&[er(0.25), sie(0.2), Bund(0.2)]))],
         sonst: &[Bund(-0.25)],
         ..K
@@ -741,7 +752,7 @@ pub const FAELLE: &[Klage] = &[
         woran: &[Woran::Hunger, Woran::Zwist],
         wer: Wer::In(Fischer),
         wo: Wo::Ufer,
-        wenn: &[Hat(Fischer), Ab(1), NACHTS],
+        wenn: &[Hat(Fischer), Ab(1), Kind2, NACHTS],
         wege: &[
             w(&[er(0.3), sie(-0.35), T(2), Bund(-0.3), R(Streng)]),
             w(&[er(-0.25), sie(0.3), G(Fisch, -1), R(Mild)]),
@@ -792,9 +803,10 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Arbeit,
         woran: &[Woran::Haende],
+        wer: Wer::In(Holzfaeller),
         mit: Mit::Keiner,
         wo: Wo::Tuer,
-        wenn: &[Ab(2)],
+        wenn: &[Ab(2), Alt],
         wege: &[gibt(Brennholz, 2, w(&[er(0.35), Alle(0.05), R(Mild)])), w(&[er(0.15), G(Brennholz, 1), R(Gerecht)]), w(&[er(-0.35), G(Brennholz, 3), R(Streng)])],
         ..K
     },
@@ -861,7 +873,7 @@ pub const FAELLE: &[Klage] = &[
         woran: &[Woran::Haende],
         wer: Wer::In(Acker),
         wo: Wo::Arbeit,
-        wenn: &[Hat(Acker), Jahr(2)],
+        wenn: &[Hat(Acker), Jahr(2), Ernte],
         frist: 200.,
         wege: &[
             w(&[er(0.35), sie(-0.25), G(Korn, 4), G(Bretter, -2)]),
@@ -1082,7 +1094,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Haus,
         woran: &[Woran::KeinDach],
         wo: Wo::Burg,
-        wenn: &[Zelt, Kind2],
+        wenn: &[Zelt, Zelt2, Kind2],
         wege: &[w(&[er(0.35), sie(-0.3), Bund(-0.3), R(Gerecht)]), w(&[er(-0.3), sie(0.35), Bund(-0.3), R(Mild)]), kostet(2, w(&[er(-0.05), sie(-0.05), Bund(0.15), R(Gerecht)]))],
         sonst: &[Bund(-0.25)],
         ..K
@@ -1153,7 +1165,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Land,
         woran: &[Woran::Zeit],
         wer: Wer::In(Acker),
-        wo: Wo::Beet,
+        wo: Wo::Arbeit,
         wenn: &[Hat(Acker), Kind2, Jahr(0), OhneScheuche],
         wege: &[w(&[er(0.25), sie(-0.2), G(Kohl, 3), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.15), sie(0.1), Bund(0.1), Folge::Eigen(0)]))],
         sonst: &[Bund(-0.05)],
@@ -1675,7 +1687,7 @@ pub const FAELLE: &[Klage] = &[
         woran: &[Woran::Genug],
         mit: Mit::Keiner,
         wo: Wo::Burg,
-        wenn: &[ImDorf, NACHTS],
+        wenn: &[ImDorf, Hat(Tor), NACHTS],
         frist: 120.,
         wege: &[w(&[er(-0.1), Alle(-0.03), T(2), R(Mild)]), gibt(Kohl, 1, w(&[er(0.15), Alle(0.02), R(Freigebig)])), w(&[er(0.1), Alle(0.03), R(Streng)])],
         ..K
@@ -1761,9 +1773,17 @@ pub const FAELLE: &[Klage] = &[
 impl Welt {
     /// Whether day, weather, stores and name allow it. What depends on the two people is asked with them.
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
+        self.umstaende(f, false)
+    }
+    fn umstaende(&self, f: &Klage, offen: bool) -> bool {
         f.wenn.iter().all(|w| match *w {
+            // Once asked, having fewer goods rules out an answer, not the whole question.
+            Da(..) | Taler(_) if offen => true,
             Hat(a) => self.hat(a),
-            Da(w, n) => self.bestand(w) >= n,
+            Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
+            Hell => !self.nacht(),
+            AmBach => !self.land.laeufe.is_empty() && !self.himmel().schuettet(self.uhr()),
+            Da(w, n) => self.lieferbar(w) >= n,
             Taler(n) => self.taler >= n,
             Jahr(j) => self.jahreszeit() == j,
             NichtWinter => self.jahreszeit() != 3,
@@ -1774,20 +1794,32 @@ impl Welt {
             Ruf(r) => self.regie.leumund.gilt(r),
             ImLager => self.lagerplatz(),
             ImDorf => !self.lagerplatz(),
-            Haeuser | Zelt | Zelt2 | Kind | Kind2 | OhneScheuche | Feinde | Freunde => true,
+            Haeuser | Zelt | Zelt2 | Kind | Kind2 | Tochter2 | Ledig | Alt | OhneScheuche | Feinde | Freunde => true,
         })
     }
-    fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>) -> bool {
+    fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>, acker: Option<u32>) -> bool {
+        if f.wenn.contains(&Zelt) && f.wenn.contains(&Zelt2) {
+            let wartet = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.sucht_dach() && !self.wartet_auf_haus(h.id));
+            if self.regie.naechstes_haus.is_some() || !wartet(a) || !b.is_some_and(wartet) {
+                return false;
+            }
+        }
         let haus = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some());
-        let kind = |m: &Mensch| self.dorf().any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none());
+        let kind = |m: &Mensch, tochter: bool| {
+            self.dorf()
+                .any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none() && !x.fort && (!tochter || crate::leben::ausgewachsen(&x.name) == Person::Frau))
+        };
         let bund = b.map_or(0., |b| self.bund(a.haushalt, b.haushalt));
         f.wenn.iter().all(|w| match *w {
+            Ledig => self.erwachsenes_kind(a) && b.is_some_and(|b| b.wer != a.wer && self.erwachsenes_kind(b)),
+            Alt => a.alt(),
+            Ernte => acker.is_none_or(|id| Some(id) == a.arbeit) && a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.fertig() && b.reif >= 4),
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
             Zelt2 => b.is_some_and(|b| !haus(b)),
-            Kind => kind(a),
-            Kind2 => b.is_some_and(kind),
-            OhneScheuche => !a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.scheuche),
+            Kind => kind(a, false),
+            Kind2 | Tochter2 => b.is_some_and(|m| kind(m, *w == Tochter2)),
+            OhneScheuche => acker.or(a.arbeit).and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.fertig() && !b.scheuche),
             Feinde => bund <= -crate::gelegenheit::FREUNDE,
             Freunde => bund >= crate::gelegenheit::FREUNDE,
             _ => true,
@@ -1826,6 +1858,31 @@ impl Welt {
             Woran::Name | Woran::Zeit => true,
         }
     }
+    /// Recheck the people and the setting at the last possible moment, also for delayed questions.
+    pub(crate) fn frage_gilt(&self, g: &Gelegenheit) -> bool {
+        let Fall::Dorf(k) = g.was else { return true };
+        let Some(f) = FAELLE.get(k as usize) else { return false };
+        if UNTER_SICH.contains(&k) {
+            return true;
+        }
+        let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer));
+        let Some(a) = da(g.mensch) else { return false };
+        let b = g.zweiter.and_then(da);
+        if !self.umstaende(f, true) || !self.paar_passt(f, a, b, g.acker) {
+            return false;
+        }
+        if g.acker.is_none()
+            && let Wer::In(art) = f.wer
+            && !self.arbeitet_in(a, art)
+        {
+            return false;
+        }
+        match f.mit {
+            Mit::Keiner => true,
+            Mit::Nachbar => b.is_some_and(|m| m.haushalt != a.haushalt),
+            Mit::In(art) => b.is_some_and(|m| m.haushalt != a.haushalt && self.arbeitet_in(m, art)),
+        }
+    }
     fn arbeitet_in(&self, m: &Mensch, a: Art) -> bool {
         m.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == a && b.fertig())
     }
@@ -1845,16 +1902,17 @@ impl Welt {
         v.sort_by_key(|m| (eben(m), (m.id as usize ^ los).wrapping_mul(2654435761) >> 7 & 1023));
         let (a, b) = v.into_iter().take(8).find_map(|m| {
             if f.mit == Mit::Keiner {
-                return (self.paar_passt(f, m, None) && self.fall_grund(f, m, None).is_some()).then_some((m.id, None));
+                return (self.paar_passt(f, m, None, None) && self.fall_grund(f, m, None).is_some()).then_some((m.id, None));
             }
             let andere = self.dorf().filter(|x| {
                 x.haushalt != m.haushalt
                     && self.ansprechbar(x)
+                    && self.haushalt(x.haushalt).is_some_and(|h| !h.koffer)
                     && match f.mit {
                         Mit::In(a) => self.arbeitet_in(x, a),
                         _ => !self.ist_wache(x),
                     }
-                    && self.paar_passt(f, m, Some(x))
+                    && self.paar_passt(f, m, Some(x), None)
                     && self.fall_grund(f, m, Some(x)).is_some()
             });
             let z = andere.min_by(|x, y| (eben(x), abstand(m.ort, x.ort)).partial_cmp(&(eben(y), abstand(m.ort, y.ort))).unwrap())?;
@@ -1877,6 +1935,9 @@ impl Welt {
         let da = self.wer(a)?.ort;
         let ort = self.wohin(a, b, da, f.wo).map_or(da, |x| x.0);
         let mut g = Gelegenheit::neu(Fall::Dorf(k), a).bei(ort).sonst(f.sonst);
+        if matches!(k, KRAEHEN | ERNTEHILFE) {
+            g.acker = self.wer(a)?.arbeit;
+        }
         g.zweiter = b;
         g.woran = self.wer(a).and_then(|m| self.fall_grund(f, m, b.and_then(|b| self.wer(b))));
         g.frist = (f.frist > 0.).then_some(f.frist);

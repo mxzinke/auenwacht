@@ -17,11 +17,11 @@ impl Welt {
             (Sache::Verlaufen, 2) => v.stand != Stand::Heim,
             _ if v.stand != Stand::Offen => false,
             (Sache::Klein(_), k) => {
-                self.klein_antwort(v, k).is_some_and(|a| self.taler >= a.taler && a.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32))
+                self.klein_antwort(v, k).is_some_and(|a| self.taler >= a.taler && a.ware.is_none_or(|(w, n)| self.verkaufbar(w, n)))
                     && Welt::winterfrage(v.was).is_none_or(|f| self.frage_geht(f, k))
             }
             (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) | (Sache::Zecher, 0 | 2) => !self.helfer(v.ort, &[v.mensch, v.zweiter.unwrap_or(0)]).is_empty(),
-            (Sache::Fremder(_), 0) => Ware::ESSEN.iter().any(|&w| self.bestand(w) > 0),
+            (Sache::Fremder(_), 0) => Ware::ESSEN.iter().any(|&w| self.lieferbar(w) > 0),
             (Sache::Wette, 0 | 1) => self.taler >= EINSATZ,
             (Sache::Nachbar | Sache::Hochzeit, 0) | (Sache::Tausch, 0 | 1) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
             (Sache::Tausch, 2) => true,

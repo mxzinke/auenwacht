@@ -32,6 +32,9 @@ pub struct Winter {
     /// Fires beside the stages, and until when.
     #[serde(default)]
     pub(crate) feuer: (Vec<Ort>, f64),
+    /// Free access to the well until it freezes over again, and the fire beside it if one was lit.
+    #[serde(default)]
+    pub(crate) brunnen: (f64, Option<Ort>),
     #[serde(default)]
     pub(crate) rutsch: f64,
     /// What the lord has ordered for the winter, see winterlage.rs.

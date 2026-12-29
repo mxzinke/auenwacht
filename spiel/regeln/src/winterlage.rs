@@ -330,6 +330,12 @@ const NAH: f32 = 70.;
 
 impl Welt {
     /// What stands open and what is being done about it.
+    pub fn brunnenfeuer(&self) -> Option<Ort> {
+        self.winter.brunnen.1.filter(|_| self.zeit < self.winter.brunnen.0)
+    }
+    pub fn brunneneis(&self) -> f32 {
+        if self.zeit < self.winter.brunnen.0 { 0. } else { self.eis.dick }
+    }
     pub fn winterlagen(&self) -> &[Offen] {
         &self.winter.lagen
     }
@@ -388,9 +394,10 @@ impl Welt {
             let o = self.winter.lagen[i].clone();
             let a = anlass(o.lage);
             let Some(k) = o.wahl else {
-                if self.zeit > o.bis || !self.lage_steht(&o) {
+                let gilt = self.lage_steht(&o);
+                if self.zeit > o.bis || !gilt {
                     self.winter.lagen.remove(i);
-                    if self.zeit > o.bis {
+                    if gilt {
                         self.winter_traegt(&o, a.stumm);
                         self.melde(Was::Winter(o.lage, None), o.ort);
                     }
@@ -404,6 +411,10 @@ impl Welt {
             if !noch {
                 self.winter.lagen.remove(i);
                 let folgen = if o.fertig > 0 || weg.haende == 0 { weg.folgen } else { a.stumm };
+                if o.lage == Lage::Brunnen && o.fertig > 0 {
+                    let feuer = (k == 0).then(|| self.im_freien([o.ort[0] + 2.8, o.ort[1]], 0.9));
+                    self.winter.brunnen = (self.zeit + TAG as f64, feuer);
+                }
                 self.winter_traegt(&o, folgen);
                 self.melde(Was::Winter(o.lage, (o.fertig > 0 || weg.haende == 0).then_some(k)), o.ort);
             }
@@ -416,11 +427,21 @@ impl Welt {
     }
     /// The trouble may go by itself: the sick one gets up, the thaw comes.
     fn lage_steht(&self, o: &Offen) -> bool {
+        if o.haus.is_some_and(|id| self.bau(id).is_none_or(|b| !b.fertig()))
+            || o.mensch.is_some_and(|id| self.wer(id).is_none_or(|m| m.tot.is_some() || m.fort || Some(self.heim(m.haushalt)) != o.haus))
+        {
+            return false;
+        }
         match o.lage {
+            Lage::Brunnen => self.brunneneis() >= 5. && !self.hat(Brunnenhaus),
             Lage::Krank => o.mensch.and_then(|m| self.wer(m)).is_some_and(|m| m.krank && m.tot.is_none()),
             Lage::Kalt => o.haus.is_some_and(|b| !self.hat_rauch(b)),
             Lage::Schneelast => o.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.heil()),
-            Lage::Stube => self.haushalte.iter().any(|h| h.unter.is_some()),
+            Lage::Stube => o.haus.is_some() && self.haushalte.iter().any(|h| h.unter == o.haus),
+            Lage::Frostkohl => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Kohl] > 0),
+            Lage::Maeuse => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Korn] > 0),
+            Lage::Alte => o.mensch.and_then(|id| self.wer(id)).is_some_and(|m| !m.krank),
+            Lage::Winterarbeit => self.hat(Acker) && self.himmel().schneetief(self.uhr()) > 0.1,
             _ => true,
         }
     }
@@ -502,7 +523,7 @@ impl Welt {
             Lage::Brunnen => {
                 let c = crate::hof::PLATZ;
                 let verbaut = self.bauten.iter().any(|b| b.id != self.bauten[0].id && (b.drin(c, 0.5) || b.im_garten(c, 0.3)));
-                (self.eis.dick >= 5. && !verbaut && !self.hat(Brunnenhaus) && self.himmel().kaelte(self.uhr()) > 1.).then_some((c, None, None))
+                (self.brunneneis() >= 5. && !verbaut && !self.hat(Brunnenhaus) && self.himmel().kaelte(self.uhr()) > 1.).then_some((c, None, None))
             }
             Lage::Woelfe => {
                 let f = &self.winter.faehrte;
@@ -590,10 +611,14 @@ impl Welt {
     }
     /// Whether this way is open: hands, goods, thalers.
     pub fn winterweg_geht(&self, o: &Offen, k: u8) -> bool {
+        if !self.lage_steht(o) {
+            return false;
+        }
         let Some(w) = anlass(o.lage).wege.get(k as usize) else { return false };
         let da = w.ware.is_none_or(|(x, n)| self.greifbar_im_lager(x) >= n as u32) && self.taler >= w.taler;
         let platz = !w.folgen.contains(&Rueckt) || o.haus.is_some_and(|h| self.obdach(h).is_some());
-        da && platz && self.winterhelfer(o.ort, w).len() >= (w.haende as usize).min(1)
+        let wagen = !w.folgen.contains(&Borgt) || self.schuld == 0 && self.nachbarfuhre.da.is_none();
+        da && platz && wagen && self.winterhelfer(o.ort, w).len() >= (w.haende as usize).min(1)
     }
     /// What the stores can give at once.
     fn greifbar_im_lager(&self, w: Ware) -> u32 {

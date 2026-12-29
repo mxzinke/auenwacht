@@ -836,20 +836,25 @@ impl Welt {
             }
         }
     }
+    pub(crate) fn garben_schneiden(b: &mut crate::Bau, n: u16) {
+        b.garben = b.ernte();
+        b.reif -= n;
+        if b.art == Acker {
+            b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - n as f32 / (GARBEN + 2.)).max(0.02) };
+        }
+    }
     pub(crate) fn feldarbeit(&mut self, m: &mut Mensch, id: u32) {
         let waechst = self.im_jahr() < ERNTE;
         let Some(b) = self.bau_mut(id) else { return };
         b.geschirr -= 0.008;
         if b.reif > 0 {
-            b.garben = b.ernte();
-            b.reif -= 1;
+            Self::garben_schneiden(b, 1);
             let w = match b.art {
                 Acker => Korn,
                 Weide => Wolle,
                 _ => Kohl,
             };
             if b.art == Acker {
-                b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - 1. / (GARBEN + 2.)).max(0.02) };
                 let feierabend = b.reif == 0;
                 return self.garbe(m, id, feierabend);
             }
@@ -1099,7 +1104,14 @@ impl Welt {
         for haus in leer {
             let Some(i) = (0..self.haushalte.len())
                 .filter(|&i| self.haushalte[i].sucht_dach() && !self.wartet_auf_haus(self.haushalte[i].id) && !self.nur_kinder(self.haushalte[i].id))
-                .min_by_key(|&i| (self.vergeben_an(haus) != Some(self.haushalte[i].id), !wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
+                .min_by_key(|&i| {
+                    (
+                        self.vergeben_an(haus) != Some(self.haushalte[i].id),
+                        self.regie.naechstes_haus != Some(self.haushalte[i].id),
+                        !wort.contains(&self.haushalte[i].id),
+                        self.haushalte[i].seit,
+                    )
+                })
             else {
                 break;
             };
@@ -1130,6 +1142,7 @@ impl Welt {
         // What the last of a family leaves behind belongs to everybody.
         self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
+        self.regie.naechstes_haus = self.regie.naechstes_haus.filter(|&id| self.haushalt(id).is_some_and(|h| h.sucht_dach()) && !self.nur_kinder(id));
     }
     /// A winter without need is one that takes nobody away. A cold night or an empty pot is a fright and no more.
     fn not_im_winter(&mut self) {

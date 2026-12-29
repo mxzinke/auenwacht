@@ -300,8 +300,9 @@ impl Brunnenwerk {
                 }
             }
         }
-        let eis = (welt.eis.dick / ZU).clamp(0., 1.);
-        for b in self.alle.values_mut() {
+        for (&id, b) in &mut self.alle {
+            let dick = if id == DORF { welt.brunneneis() } else { welt.eis.dick };
+            let eis = (dick / ZU).clamp(0., 1.);
             if b.eis != eis {
                 b.eis = eis;
                 b.wasser.set_instance_shader_parameter("eis", &eis.to_variant());
