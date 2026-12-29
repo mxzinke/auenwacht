@@ -310,16 +310,23 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
     // During the day, with nothing else going on: at night nobody stands before the castle.
     (w.vorfall, w.ohne_vorfaelle) = (None, true);
     assert!(bis(&mut w, 1.5, |w| (9. ..10.).contains(&w.stunde())) && w.steuer.fall.is_some());
+    // They finish carrying their loads before anyone can speak for the family.
+    // Try once a second, keeping other stories out until this one starts.
+    let k = klein::KLEIN.iter().position(|k| k.frage == Some(klein::Frage::Steuer)).unwrap();
+    let sache = vorfall::Sache::Klein(k as u8);
+    for _ in 0..40 {
+        if w.beginne(sache) {
+            break;
+        }
+        for _ in 0..10 {
+            w.schritt();
+        }
+    }
     w.ohne_vorfaelle = false;
-    let mensch = |w: &Welt, v: &vorfall::Vorfall| w.wer(v.mensch).map(|m| m.haushalt);
-    let was = (0..40u8).find_map(|_| {
-        let mut v = w.clone();
-        v.vorfall = None;
-        let kleine = klein::KLEIN.iter().position(|k| k.frage == Some(klein::Frage::Steuer))?;
-        v.beginne(vorfall::Sache::Klein(kleine as u8)).then_some(v)
-    });
-    let basis = was.expect("die Geschichte beginnt nicht");
-    assert_eq!(mensch(&basis, basis.vorfall.as_ref().unwrap()), Some(h));
+    let v = w.vorfall.as_ref().expect("die Geschichte beginnt nicht");
+    assert_eq!(v.was, sache);
+    assert_eq!(w.wer(v.mensch).unwrap().haushalt, h);
+    let basis = w;
     let nach = |k: u8| {
         let mut w = basis.clone();
         let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
