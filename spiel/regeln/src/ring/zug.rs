@@ -441,7 +441,9 @@ impl Welt {
     /// Days for a handful of builders who also have other things to do. Whatever is not in store yet
     /// has to be felled and broken first, some four or five a day for each pair of hands.
     pub(super) fn bautage(&self, muehe: f32, preis: &Vorrat) -> f32 {
-        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.62 * TAG);
+        // The walks overlap on several pieces. With bundles and the crews working
+        // straight from the load, allow half the former time per item.
+        let bau = (muehe / 2.6 + preis.summe() as f32 * 4.5) / (0.62 * TAG);
         let nachschub = |w: Ware, art: Art| {
             let fehlt = (preis[w] as f32 - self.bestand(w) as f32).max(0.);
             let haende: usize = self.bauten.iter().filter(|b| b.art == art).map(|b| self.haende(b.id)).sum();

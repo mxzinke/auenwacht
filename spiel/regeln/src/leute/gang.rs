@@ -179,8 +179,11 @@ impl Welt {
             drehen(&mut m.blick, t.blick(m.ort), dt * 5.);
             return false;
         }
+        // The bundles go to the place of work at an ordinary walking pace.
+        let zum_bau = m.traegt.is_some() && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_))));
         // Long timber is turned round slowly, and then carried briskly.
         let last: f32 = m.traegt.map_or(1., |(w, _)| match w {
+            Stamm | Stein | Bretter if zum_bau => 1.,
             Stamm => 0.8,
             Bretter => 0.98,
             Stein | Bier | Wein => 0.72,

@@ -18,7 +18,7 @@ pub const TAGELOHN: i32 = 12;
 /// How much faster it goes while he stands beside it.
 pub const TRIEB: f32 = 2.;
 /// Seconds of work that must be left on a site before he looks at it.
-const LOHNT: f32 = 400.;
+const LOHNT: f32 = 125.;
 /// Days between two of them.
 pub const RUHE: u32 = 3;
 /// What an adorned roof does for the mood of everybody, and how many of them count.
@@ -119,9 +119,6 @@ impl Welt {
     }
     /// Work on this site goes so much faster just now.
     pub fn meister_treibt(&self, bau: u32) -> f32 {
-        if self.zugeschnitten(bau) && self.zimmern() {
-            return 4.;
-        }
         let da = self.baumeister.da.as_ref().filter(|g| g.phase == Phase::Baut && g.bau == bau);
         let steht = da.and_then(|g| self.wer(g.mensch)).is_some_and(|m| {
             m.drin.is_none()

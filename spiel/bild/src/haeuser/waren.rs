@@ -667,9 +667,17 @@ mod proben {
         ];
         for (w, m) in formen {
             let k = Aabb::new(Vector3::new(-0.1, -0.05, -0.2), Vector3::from_array(m));
-            for (bett, n) in [([0.74, 1.02, 1.05], w.last() as usize * 4), ([1.3, 2.08, 1.25], 8)] {
+            for (bett, ochse) in [([0.74, 1.02, 1.05], false), ([1.3, 2.08, 1.25], true)] {
+                let bau = matches!(w, Ware::Stein | Ware::Stamm | Ware::Bretter);
+                let n = if bau {
+                    regeln::leute::baufuhrlast(w, ochse) as usize
+                } else if ochse {
+                    8
+                } else {
+                    w.last() as usize * 4
+                };
                 let t = auf_dem_wagen(w, k, bett, n);
-                assert!(t.len() >= n.min(4), "{w:?}: {} von {n}", t.len());
+                assert!(t.len() >= if bau { n } else { n.min(4) }, "{w:?}: {} von {n}", t.len());
                 let mitte = mitten(&t, k);
                 for (i, a) in mitte.iter().enumerate() {
                     let b = t[i].basis * k.size;

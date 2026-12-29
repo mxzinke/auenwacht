@@ -29,7 +29,7 @@ impl Decke {
     }
     /// Seconds of work of one hand for a metre.
     pub fn muehe(self) -> f32 {
-        [2.4, 7.][self as usize]
+        [0.28, 0.34][self as usize]
     }
 }
 /// A finished road: its middle line.
@@ -679,7 +679,7 @@ fn kosten(l: f32, decke: Decke, bruecke: bool) -> Vec<(Ware, u16)> {
     }
 }
 fn muehe(l: f32, decke: Decke, bruecke: bool) -> f32 {
-    (l * decke.muehe()).max(6.) + if bruecke { [50., 120.][decke as usize] } else { 0. }
+    (l * decke.muehe()).max(1.3) + if bruecke { [15., 35.][decke as usize] } else { 0. }
 }
 /// How fast one gets along: on foot or with wheels, on worn ground, gravel or stone, in the wet.
 pub fn schwung(pfad: f32, fest: u8, karre: bool, nass: f32) -> f32 {

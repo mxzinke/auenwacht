@@ -27,6 +27,20 @@ impl Welt {
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
+                // One of the carpenters goes straight to the ladder while the others
+                // finish the frame. Only start early if there is enough timber for the roof.
+                if m.plan.len() == 1
+                    && m.traegt.is_none()
+                    && m.haltung != Haltung::Decken
+                    && let Some(b) = self.bau(id).filter(|b| !b.abriss)
+                    && let Some(d) = b.dach.as_ref().filter(|d| d.von < 1. && (0.25..d.bis).contains(&b.fortschritt))
+                    && self.dachholz_unterwegs(b, d.bis)
+                    && (d.offen(b.fortschritt)
+                        || b.fortschritt < d.von && self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))))
+                    && self.dach_decken(b, &mut m.plan)
+                {
+                    return true;
+                }
                 // The way up and down the ladder is not lost: from the boards the work goes quicker.
                 let oben = if m.haltung == Haltung::Decken && self.bau(id).is_some_and(|b| b.kirche.is_none()) { 1.4 } else { 1. };
                 let dt = dt * oben * self.meister_treibt(id);
@@ -40,7 +54,10 @@ impl Welt {
                 }
                 // The roof is the work of the one on the roof.
                 if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)) {
-                    return true;
+                    // Prepare the fittings on the ground, leave the roof itself to the roofer.
+                    return b.deckel() < 1.
+                        || m.haltung != Haltung::Haemmern
+                        || !self.leute.iter().any(|x| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == id));
                 }
                 let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.baubar());
                 let alt = b.fortschritt;
@@ -104,7 +121,7 @@ impl Welt {
             Wirkung::Decken(id) => {
                 let schnell = self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
-                let Some(d) = b.dach.clone() else { return true };
+                let Some(d) = b.dach.as_ref().filter(|d| (d.von..d.bis).contains(&b.fortschritt)).cloned() else { return true };
                 let deckel = b.deckel().min(d.bis);
                 // First over the roof to the place, then the hammer.
                 if m.seit * crate::bauen::KLETTERT > d.wege[d.stelle(b.fortschritt)] {
@@ -189,6 +206,10 @@ impl Welt {
                     let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.liegt()) else { return true };
                     b.arbeit = (b.arbeit - dt).max(0.01);
                     let offen = b.muehe() - b.abschnitte().nth(bis as usize).unwrap_or(0.);
+                    // Timber cut to fit on the spot needs just one stroke at each cut.
+                    if m.seit >= crate::land::HIEB - 0.75 && self.bauten.iter().any(|h| !h.fertig() && !h.abriss && h.baum_stoert(b)) {
+                        b.arbeit = b.arbeit.min(offen.max(0.01));
+                    }
                     fertig = b.arbeit <= offen + 0.02;
                 }
                 if let Some(b) = m.arbeit.and_then(|id| self.bau_mut(id)) {

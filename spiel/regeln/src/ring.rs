@@ -59,13 +59,13 @@ pub(crate) const ZUGLEICH: usize = 5;
 /// Price and seconds of work of a piece in its stage.
 pub fn kosten(art: Art, stufe: u8) -> Option<(&'static [(Ware, u16)], f32)> {
     Some(match (art, stufe) {
-        (Mauer, 0) => (&[(Stamm, 1)], 26.),
-        (Mauer, 1) => (&[(Stein, 2)], 60.),
-        (Mauer, _) => (&[(Bretter, 2)], 46.),
-        (Tor, 0) => (&[(Stamm, 2), (Bretter, 2)], 90.),
-        (Tor, _) => (&[(Stein, 4), (Bretter, 3)], 160.),
-        (Eckturm, 0) => (&[(Stamm, 2), (Bretter, 1)], 70.),
-        (Eckturm, _) => (&[(Stein, 5), (Bretter, 2)], 170.),
+        (Mauer, 0) => (&[(Stamm, 1)], 1.6),
+        (Mauer, 1) => (&[(Stein, 2)], 5.),
+        (Mauer, _) => (&[(Bretter, 2)], 9.),
+        (Tor, 0) => (&[(Stamm, 2), (Bretter, 2)], 20.),
+        (Tor, _) => (&[(Stein, 4), (Bretter, 3)], 35.),
+        (Eckturm, 0) => (&[(Stamm, 2), (Bretter, 1)], 16.),
+        (Eckturm, _) => (&[(Stein, 5), (Bretter, 2)], 36.),
         _ => return None,
     })
 }
@@ -390,6 +390,7 @@ impl Welt {
         b.fortschritt = 0.;
         b.verbaut = Vorrat::default();
         b.wehr.as_mut().unwrap().steht = Some(alt);
+        self.zum_bau_rufen(id);
         self.hof_geaendert();
     }
     /// The last blow of the hammer on a piece.

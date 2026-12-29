@@ -169,6 +169,12 @@ impl Welt {
         }
         b.am_hang = art.am_hang() && self.gefaelle(&b) > art.krumm();
         b.dach = b.dachplan();
+        // The small lean-to gets its own prefitted rafters, like the first house at camp.
+        if art == Gaestekammer
+            && let Some(d) = &mut b.dach
+        {
+            (d.von, d.bis) = (1., 1.);
+        }
         self.bauten.push(b);
         if art == Wohnhaus && !fertig {
             self.erster_bau(id);

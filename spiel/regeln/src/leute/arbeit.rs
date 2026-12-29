@@ -362,6 +362,96 @@ impl Welt {
         if self.einwohner() >= VIELE && self.jahreszeit() != 3 && !self.leute.iter().any(am_hof) && self.zufall.zahl() < 0.3 && self.hof_plan(m, p, None) {
             return true;
         }
+        self.baustellenplan(m, p) || self.notschlag(m, p) || self.verwaister_stamm(m, p)
+    }
+    /// A fresh order reaches people between errands at once. Leave anybody carrying something,
+    /// eating, off duty, on a ladder, or playing a part in a story to finish in peace.
+    pub(crate) fn zum_bau_rufen(&mut self, id: u32) {
+        if !self.bauhell() || self.alarm() || self.feiert().is_some() {
+            return;
+        }
+        let Some(b) = self.bau(id).filter(|b| !b.fertig() && !b.abriss) else { return };
+        let quelle = b.posten().iter().find_map(|&(w, _)| self.quelle(b.ort, w, 1, Some(b.id)));
+        let lager = quelle.and_then(|(q, _, _)| match q {
+            Stelle::Bau(id) => self.bau(id).filter(|x| x.art == Lager),
+            _ => None,
+        });
+        let ort = quelle.map_or(b.ort, |q| q.1);
+        let mut frei: Vec<_> = self
+            .leute
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| {
+                m.rolle == Rolle::Dorf
+                    && !m.buendel
+                    && !m.schlaf
+                    && m.rotte.is_none()
+                    && m.bote.is_none()
+                    && m.plan.iter().all(|t| {
+                        matches!(
+                            t,
+                            Tun::Geh(_)
+                                | Tun::Schau(_)
+                                | Tun::Tu(
+                                    Haltung::Stehen
+                                        | Haltung::Reden
+                                        | Haltung::Sitzen
+                                        | Haltung::Aufstehen
+                                        | Haltung::Fegen
+                                        | Haltung::Staunen
+                                        | Haltung::Strecken
+                                        | Haltung::Klopfen
+                                        | Haltung::Jaeten
+                                        | Haltung::Naehen,
+                                    _,
+                                    Wirkung::Nichts
+                                )
+                        )
+                    })
+                    && !self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.)
+                    && self.ansprechbar(m)
+                    && !self.ist_wache(m)
+                    && !self.hat_frei(m.id)
+                    && (m.arbeit.is_none() || !m.plan.is_empty() && self.arbeitszeit())
+            })
+            .map(|(i, m)| {
+                let aufstehen = if matches!(m.haltung, Haltung::Sitzen | Haltung::Naehen) { 5. } else { 0. };
+                let ab = lager.and_then(|l| self.baurampe(m, l, b.ort)).unwrap_or(ort);
+                let umweg = if self.karte.sieht(m.ort, ab) { 0. } else { 6. };
+                ((10. * (abstand(m.ort, ab) + 2. * abstand(ab, b.ort) + aufstehen + umweg)) as u32, i)
+            })
+            .collect();
+        frei.sort_unstable();
+        for (_, i) in frei {
+            let mut m = std::mem::take(&mut self.leute[i]);
+            let mut plan = Plan::new();
+            if self.baustellenplan(&m, &mut plan) {
+                self.verwerfen(&mut m);
+                if matches!(m.haltung, Haltung::Sitzen | Haltung::Naehen) {
+                    plan.push_front(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+                }
+                self.hinunter(&m, &mut plan);
+                self.reserviere(&m, &mut plan);
+                self.merke(&plan, 1);
+                m.plan = plan;
+            }
+            self.leute[i] = m;
+        }
+    }
+    fn baustellenplan(&self, m: &Mensch, p: &mut Plan) -> bool {
+        let hat = self.baustelle_suchen(m, p);
+        // As at the first house, hurry only on the outward journey with empty hands.
+        if hat
+            && m.traegt.is_none()
+            && m.fuhre == Fuhre::Hand
+            && let Some(&Tun::Geh(o)) = p.front()
+            && abstand(m.ort, o) > 5.
+        {
+            p[0] = Tun::Renn(o);
+        }
+        hat
+    }
+    fn baustelle_suchen(&self, m: &Mensch, p: &mut Plan) -> bool {
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let eins = self.zuerst.filter(|&id| self.bau(id).is_some_and(|b| !b.fertig())).or_else(|| self.erst_dies());
         let zuerst = eins.and_then(|id| self.bauten.iter().find(|b| b.id == id));
@@ -402,7 +492,7 @@ impl Welt {
             }
             // Trees on the plot come down first and become part of the house. Meanwhile the others bring the rest and begin to dig.
             let baeume: Vec<usize> = self.zu_roden(b).collect();
-            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.faelle(m, i, crate::leute::RODEN, p)) {
+            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.rode(m, i, p)) {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
@@ -421,33 +511,68 @@ impl Welt {
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 || self.mauer_wartet(b, w) {
+                if fehlt == 0 || bereit && bauer == 0 && b.kirche.is_none() && (b.lager.summe() > 0 || b.fortschritt > 0.) || self.mauer_wartet(b, w) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
-                    let n = da.min(fehlt).min(w.last());
-                    self.hole(p, s, ort, w, n);
-                    self.bringe(p, b.id, w, n);
+                    let n = da.min(fehlt).min(w.baulast());
+                    let ab = if let Stelle::Bau(id) = s
+                        && let Some(lager) = self.bau(id).filter(|x| x.art == Lager && x.fertig())
+                    {
+                        self.baurampe(m, lager, b.ort).unwrap_or(ort)
+                    } else {
+                        ort
+                    };
+                    self.hole(p, s, ab, w, n);
+                    // Lay the load straight down at the place of work. No second walk around
+                    // the house. Leave the ladder to the roofer, and the church to its lodge.
+                    if b.kirche.is_none() && !am_dach && bauer < b.bauplaetze() && self.baue(m, b, p, Wirkung::Bauen(b.id)) {
+                        p.insert(p.len() - 1, Tun::Tu(Haltung::Ablegen, super::zeit_fuer(w), Wirkung::Gib(Stelle::Bau(b.id), w, n)));
+                    } else {
+                        self.bringe(p, b.id, w, n);
+                    }
                     return true;
                 }
             }
-            if let Some(d) = b.dach.as_ref().filter(|d| d.offen(b.fortschritt)) {
-                let oben = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Decken(i)) if *i == b.id));
-                if bereit && !self.leute.iter().any(oben) {
-                    p.push_back(Tun::Geh(d.fuss));
-                    p.push_back(Tun::Schau(d.blick));
-                    p.push_back(Tun::Tu(Haltung::Steigen, d.hoch / crate::bauen::STEIGT, Wirkung::Nichts));
-                    p.push_back(Tun::Tu(Haltung::Decken, 75., Wirkung::Decken(b.id)));
-                    p.push_back(Tun::Tu(Haltung::Absteigen, d.hoch / crate::bauen::KLETTERT, Wirkung::Nichts));
-                    return true;
+            // The last carpenter can make for the ladder while the frame goes up.
+            let dach_bereit = bauer > 0 && b.dach.as_ref().is_some_and(|d| d.von < 1. && (0.25..d.von).contains(&b.fortschritt) && self.dachholz_unterwegs(b, d.bis));
+            if bereit && (am_dach || dach_bereit) && self.dach_decken(b, p) {
+                return true;
+            }
+            if am_dach {
+                // While the last rows are being laid, a carpenter can already
+                // come back for the shutters instead of crossing the village afterwards.
+                if bauer > 0 || b.deckel() < 1. || !self.leute.iter().any(|x| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == b.id)) {
+                    continue;
                 }
-                continue;
             }
             if b.kirche.is_none() && bereit && bauer < b.bauplaetze() && self.baue(m, b, p, Wirkung::Bauen(b.id)) {
                 return true;
             }
         }
-        self.notschlag(m, p) || self.verwaister_stamm(m, p)
+        false
+    }
+    /// The ladder can go up when the frame has its timber and the shingles
+    /// are on the way. Only delivered material ever counts towards progress.
+    pub(super) fn dachholz_unterwegs(&self, b: &Bau, bis: f32) -> bool {
+        let da = b.deckel();
+        da >= bis || da >= 0.5 && b.posten().iter().all(|&(w, _)| b.fehlt(w) <= self.kommt(b.id, w))
+    }
+    pub(super) fn dach_decken(&self, b: &Bau, p: &mut Plan) -> bool {
+        let Some(d) = &b.dach else {
+            return false;
+        };
+        if self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Decken(i)) if *i==b.id))) {
+            return false;
+        }
+        p.extend([
+            Tun::Renn(d.fuss),
+            Tun::Schau(d.blick),
+            Tun::Tu(Haltung::Steigen, d.hoch / crate::bauen::STEIGT, Wirkung::Nichts),
+            Tun::Tu(Haltung::Decken, 75., Wirkung::Decken(b.id)),
+            Tun::Tu(Haltung::Absteigen, d.hoch / crate::bauen::KLETTERT, Wirkung::Nichts),
+        ]);
+        true
     }
     /// A tree that was felled and then left lying: whoever has nothing to do cuts it up.
     fn verwaister_stamm(&self, m: &Mensch, p: &mut Plan) -> bool {
@@ -610,14 +735,17 @@ impl Welt {
         }
         // Dig at the edge; beams are cut on trestles beside it, never under the scaffold behind the house.
         // A house comes down under the pick, and the rubble is shovelled away.
-        let (haltung, weg) = match (b.abriss, b.fortschritt < crate::bauen::GRABEN) {
+        let abholen = p.iter().find_map(|t| if let Tun::Geh(o) = t { Some(*o) } else { None });
+        let von = abholen.unwrap_or(m.ort);
+        let (haltung, weg) = match (b.abriss, abholen.is_none() && b.fortschritt < crate::bauen::GRABEN) {
             (true, false) => (Haltung::Brechen, 0.85),
             (false, false) => (Haltung::Haemmern, 1.2),
             (_, true) => (Haltung::Graben, 0.55),
         };
         let geruest = self.geruest(b).filter(|_| b.wehr.is_none());
         // Every other one climbs, as long as nobody is up there. He gets there late and stays longer.
-        if was == Wirkung::Bauen(b.id)
+        if abholen.is_none()
+            && was == Wirkung::Bauen(b.id)
             && let Some(g) = self.geruest_ruft(b)
             && self.umkreis(m.id, g.ort, 3.)(g.fuss())
             && ((self.zeit / 60.) as u32 + m.id).is_multiple_of(2)
@@ -647,8 +775,8 @@ impl Welt {
         }
         let Some((steht, ziel)) = plaetze
             .into_iter()
-            .filter(|&(o, _)| abstand(m.ort, o) > 1. && frei(o))
-            .min_by(|a, b| (!self.karte.gut(a.0), abstand(m.ort, a.0)).partial_cmp(&(!self.karte.gut(b.0), abstand(m.ort, b.0))).unwrap())
+            .filter(|&(o, _)| abstand(von, o) > 1. && frei(o))
+            .min_by(|a, b| (!self.karte.gut(a.0), abstand(von, a.0)).partial_cmp(&(!self.karte.gut(b.0), abstand(von, b.0))).unwrap())
         else {
             return false;
         };
@@ -727,7 +855,7 @@ impl Welt {
                     continue;
                 }
                 if let Some((q, ort, da)) = self.quelle(s.ort, w, 2, Some(s.id)) {
-                    let n = da.min(fehlt).min(last(w));
+                    let n = da.min(fehlt).min(super::baufuhrlast(w, ochse));
                     let id = s.id;
                     self.hole(p, q, ort, w, n);
                     self.bringe(p, id, w, n);

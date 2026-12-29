@@ -605,8 +605,6 @@ const ZAUNHAELT: f32 = 320.;
 pub const SPALTEN: (f32, u16) = (42., 4);
 /// Seconds for a tree, for a block in the quarry, for a basket in the mine.
 pub const FAELLEN: f32 = 26.;
-/// The same on a plot: nobody dawdles there, everybody waits for the house.
-pub const RODEN: f32 = 12.;
 pub const BRECHEN: f32 = 78.;
 pub const SCHUERFEN: f32 = 120.;
 /// Seconds for a full basket of fish, and how many more it can take.
@@ -622,6 +620,16 @@ pub const AM_BRUNNEN: f32 = 0.8;
 /// How many loads go on one cart, by hand or behind the ox.
 pub fn fuhrlast(w: Ware, ochse: bool) -> u16 {
     if ochse { if matches!(w, Stamm | Stein | Korn) { 8 } else { 6 } } else { w.last() * 4 }
+}
+/// Construction loads, stacked in layers on the cart bed.
+pub fn baufuhrlast(w: Ware, ochse: bool) -> u16 {
+    match (w, ochse) {
+        (Stein | Bretter, true) => 16,
+        (Stein, false) => 8,
+        (Stamm, true) | (Bretter, false) => 10,
+        (Stamm, false) => 6,
+        _ => fuhrlast(w, ochse),
+    }
 }
 /// Hands that stay free to carry and to build, for so many families.
 pub fn bleibt_frei(familien: usize) -> usize {
