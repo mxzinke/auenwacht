@@ -562,7 +562,9 @@ impl Welt {
             (b.id, n.min(self.stapel_frei(b)))
         } else if let Some((id, _)) = self.senke(ort, w, n) {
             (id, n)
-        } else if n > 1 && let Some(b) = self.senke(ort, w, 1).and_then(|(id, _)| self.bau(id)) {
+        } else if n > 1
+            && let Some(b) = self.senke(ort, w, 1).and_then(|(id, _)| self.bau(id))
+        {
             // No store takes a whole load. Leave what does not fit for the next trip.
             (b.id, n.min(b.frei().saturating_sub(self.kommt_alles(b.id))))
         } else {

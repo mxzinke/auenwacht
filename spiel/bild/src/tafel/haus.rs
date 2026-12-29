@@ -451,9 +451,7 @@ impl Werk {
             } else if b.art == Art::Acker {
                 let (wort, mehr) = match welt.saat_fuer(b) {
                     n if !b.besaet() && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Die Leute säen bis zum Frühsommer und im Herbst."),
-                    _ if b.besaet() => {
-                        (format!("{} {}", (welt.garben(b.ort)) as i32, texte::in_tagen(welt.ernte_in())), "Die nächste Ernte, wenn der Acker gut gepflegt wird")
-                    }
+                    _ if b.besaet() => (format!("{} {}", (welt.garben(b.ort)) as i32, texte::in_tagen(welt.ernte_in())), "Die nächste Ernte, wenn der Acker gut gepflegt wird"),
                     _ => (format!("bis {:.0}", welt.garben(b.ort)), "So viel trägt der Boden hier im Jahr"),
                 };
                 z.add_child(&self.zahl(&wort, 18, false, mehr));
