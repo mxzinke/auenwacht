@@ -193,7 +193,19 @@ fn seitwaerts(saat: u64) -> [f32; 2] {
         for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && !Welt::oben(m)) {
             let Some(v) = vor.iter().find(|v| v.0 == m.id && v.2.is_none()) else { continue };
             let d = abstand(v.1, m.ort);
-            assert!(d < 0.48, "{} springt {d} m", m.name);
+            assert!(
+                d < 0.48,
+                "Saat {saat} {:.2} h: {} springt {d} m von {:.2?} nach {:.2?}, {:?} {:?}, Stau {}, {:?}, {:?}",
+                w.stunde(),
+                m.name,
+                v.1,
+                m.ort,
+                m.haltung,
+                m.fuhre,
+                m.stau,
+                m.pfad,
+                m.plan
+            );
             if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
                 // The last step of a run counts for the run.
                 assert!(d < 0.16 || v.3, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);

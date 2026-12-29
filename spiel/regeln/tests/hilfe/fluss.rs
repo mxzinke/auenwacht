@@ -325,7 +325,11 @@ fn schliesse(seit: &mut f64, warum: &mut HashMap<String, f64>, liste: &mut Vec<L
 }
 /// Plays for so many real seconds at the plain speed: answers everything, builds, buys, hears what is whispered and settles quarrels.
 /// The other one does all that out of his own head and lets everybody wave.
-pub fn spiele(mut w: Welt, sekunden: f64, uebergeht: bool) -> (Welt, Fluss) {
+pub fn spiele(w: Welt, sekunden: f64, uebergeht: bool) -> (Welt, Fluss) {
+    spiele_und(w, sekunden, uebergeht, |_| {})
+}
+/// The same, and every ten seconds he does something of his own besides.
+pub fn spiele_und(mut w: Welt, sekunden: f64, uebergeht: bool, dazu: impl Fn(&mut Welt)) -> (Welt, Fluss) {
     let mut s = Suche::default();
     (s.tuechtig, s.bedenkt, s.uebergeht) = (true, BEDENKT, uebergeht);
     let mut f = Fluss::neu(&w);
@@ -341,6 +345,7 @@ pub fn spiele(mut w: Welt, sekunden: f64, uebergeht: bool) -> (Welt, Fluss) {
             continue;
         }
         spieler::regiere(&mut w, &mut s);
+        dazu(&mut w);
         if uebergeht {
             continue;
         }

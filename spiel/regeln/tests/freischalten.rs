@@ -66,7 +66,9 @@ fn wer_haeuser_baut_wartet_nicht_lange() {
             spieler::regiere(&mut w, &mut s);
             let offen = w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && !b.fertig()).count();
             let ohne = w.haushalte.iter().filter(|h| h.haus.is_none()).count();
+            // Planks come from a saw: whoever spends the last ones on houses before that waits for ever.
             if w.takt % 300 == 0
+                && w.hat(Art::Saege)
                 && offen < 2
                 && w.leere_haeuser() + offen < ohne + 1
                 && let Some(ort) = hausplatz(&w)

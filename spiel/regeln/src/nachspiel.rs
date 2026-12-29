@@ -231,14 +231,16 @@ impl Welt {
         self.rufe(a, plan(mitte, gegen));
         self.rufe(b, plan(gegen, mitte));
     }
-    /// The one sits down and lets the work be work. The other one leaves an armful of wood for the lord.
+    /// The one sits down and lets the work be work. The other one carries an armful of wood to the lord.
     fn bei_der_arbeit(&mut self, n: &Nachspiel) {
         let Some((da, arbeit)) = self.wer(n.mensch).map(|m| (m.ort, m.arbeit)) else { return };
         if n.froh {
             let (ort, hin) = self.vor_der_burg(0.6);
-            if self.rufe(n.mensch, vec![Tun::Geh(ort), Tun::Schau(hin), tu(Haltung::Ablegen), tu(Haltung::Verbeugen), tu(Haltung::Winken)]) {
+            if self.rufe(n.mensch, vec![Tun::Geh(ort), Tun::Schau(hin), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Fallen), tu(Haltung::Verbeugen), tu(Haltung::Winken)]) {
                 self.mache(Ware::Brennholz, 1);
-                self.lege_dazu(ort, Ware::Brennholz, 1);
+                if let Some(m) = self.leute.iter_mut().find(|m| m.id == n.mensch) {
+                    m.traegt = Some((Ware::Brennholz, 1));
+                }
             }
             return;
         }
