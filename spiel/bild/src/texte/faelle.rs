@@ -288,7 +288,7 @@ pub const FAELLE: &[Wort] = &[
         "Der Soldat hat bis zum Abend gewartet und ist dann allein weitergezogen."),
     // 70
     ("Das Kind von {n} will in die Welt hinaus", "Unser Kind will mit den Flößern fort, bis ans Meer! Bitte sagt ihm doch, dass es hierbleiben soll.", "Als ich jung war, wollt ich auch ans Meer. Für mich ist es nun zu spät. Lasst das Kind doch gehen!",
-        &[("Geh, hier ist Reisegeld", "Das Kind ist mit drei Talern und einem großen Bündel losgezogen. {n} steht jeden Abend am Ufer."), ("Du bleibst hier", "Das Kind bleibt hier und wirft den lieben langen Tag Steine ins Wasser."), ("Erst bis zur nächsten Stadt", "Das Kind war drei Tage fort und kam mit Heimweh und einer Muschel zurück.")],
+        &[("Geh, hier ist Reisegeld", "Das Kind ist mit drei Talern und einem großen Bündel losgezogen. {n} steht jeden Abend am Ufer."), ("Du bleibst hier", "Das Kind bleibt hier und wirft den lieben langen Tag Steine ins Wasser."), ("Erst bis zur nächsten Stadt", "Das Kind ist für drei Tage mit den Flößern unterwegs. In der Stadt will es nach einer Muschel suchen.")],
         "Am Morgen der Abreise hat das Kind verschlafen und ist dann doch hiergeblieben."),
     // 71
     ("Über {n} geht ein Spottlied um", "Nun singen sogar die Kinder ein Spottlied über mich! Wollt Ihr’s nicht verbieten?", "Von mir ist bloß die erste Strophe! Die andern fünf sind ganz von allein dazugekommen.",

@@ -44,6 +44,9 @@ pub struct Regie {
     pub leumund: Leumund,
     #[serde(default)]
     pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
+    /// The child is away with the rafters, with all belongings and its date of return.
+    #[serde(default)]
+    pub(crate) reise: Option<(Box<Mensch>, f64)>,
     /// The family promised the next vacant house.
     #[serde(default)]
     pub(crate) naechstes_haus: Option<u32>,
@@ -161,6 +164,7 @@ impl Welt {
     }
     /// Once a second.
     pub(crate) fn regie_sekunde(&mut self) {
+        self.heimkehr();
         self.regie_abgang();
         self.handel_fragt();
         // What others have asked counts like his own.

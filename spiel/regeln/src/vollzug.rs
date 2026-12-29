@@ -28,7 +28,7 @@ pub enum Art {
 const ARTEN: [&str; 143] = [
     "tst", "ssT", "tf", "Gsg", "sps", "ssb", "Tsb", "hs", "bBs", "sss", "sb", "rrs", "sss", "TTH", "sTH", "sss", "tBs", "ss", "tss", "sss", "rrs", "TBs", "ss", "bbs", "tss",
     "sss", "hs", "uB", "sts", "uur", "bbs", "btb", "ts", "ttt", "ssb", "sss", "sss", "sss", "usu", "THt", "sss", "rsT", "ssb", "ss", "ssT", "ssB", "sss", "ssP", "ssB", "ssss",
-    "sss", "fs", "ssf", "bbb", "sst", "uUf", "usu", "tst", "GgG", "gts", "sss", "fs", "rs", "fs", "bBs", "zs", "fss", "bs", "ss", "ssh", "ssz", "sfs", "ttb", "gts", "Tss", "ts",
+    "sss", "fs", "ssf", "bbb", "sst", "uUf", "usu", "tst", "GgG", "gts", "sss", "fs", "rs", "fs", "bBs", "zs", "fss", "bs", "ss", "ssh", "sss", "sfs", "ttb", "gts", "Tss", "ts",
     "hh", "sss", "Gsb", "fss", "sss", "Tss", "sst", "rss", "rsb", "sss", "sss", "Bgb", "sss", "usu", "swf", "Tss", "zsz", "tts", "usu", "tsz", "sss", "ssb", "tbb", "zss", "sbB",
     "szb", "gsp", "sst", "www", "sss", "wsw", "sss", "ssf", "fsf", "zsz", "bsb", "zsz", "zsz", "sss", "bsb", "tts", "TBH", "sss", "ssB", "sss", "bbbs", "ttt", "ssf", "suu", "sWs",
     "fsf", "bbb", "sst", "ssb", "ggg", "ths", "sss", "ssb", "sts", "tss", "zzz", "tst", "bsb", "zzs", "fsf", "fss", "bbb",

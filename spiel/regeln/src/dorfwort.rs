@@ -17,6 +17,15 @@ impl Welt {
                 let ration = if k == 0 { Ration::Not } else { Ration::Voll };
                 self.winter_ordnen(Ordnung { ration, ..self.winterordnung() });
             }
+            70 if k != 1 => {
+                if let Some(id) = self.reisekind(g.mensch)
+                    && self.rufe(id, vec![])
+                    && let Some(i) = self.leute.iter().position(|m| m.id == id)
+                {
+                    let bis = self.zeit + if k == 0 { 5. } else { 3. } * crate::TAG as f64;
+                    self.regie.reise = Some((Box::new(self.leute.remove(i)), bis));
+                }
+            }
             _ => {}
         }
     }
@@ -53,7 +62,37 @@ impl Welt {
                     && !self.vorfall.as_ref().is_some_and(|v| v.was == crate::vorfall::Sache::Hochzeit && dabei(v.mensch, v.zweiter.unwrap_or(0)))
             }
             68 => !self.erlass_gilt(crate::erlass::Erlass::KleineRationen),
+            70 => self.reisekind(a).is_some(),
             _ => true,
         }
+    }
+}
+
+impl Welt {
+    fn reisekind(&self, eltern: u32) -> Option<u32> {
+        if self.regie.reise.is_some() {
+            return None;
+        }
+        let haus = self.wer(eltern)?.haushalt;
+        self.dorf().find(|m| m.haushalt == haus && m.wer == crate::Wer::Kind && !m.krank && !m.buendel && m.wund == 0 && Self::rufbar(m) && self.nichts_vor(m)).map(|m| m.id)
+    }
+    pub(crate) fn heimkehr(&mut self) {
+        let Some((kind, bis)) = &self.regie.reise else { return };
+        // Be home before the family packs up.
+        if self.zeit < *bis && self.haushalt(kind.haushalt).is_some_and(|h| !h.koffer) {
+            return;
+        }
+        let (mut m, _) = self.regie.reise.take().unwrap();
+        if self.haushalt(m.haushalt).is_none()
+            && let Some(h) = self.haushalte.first()
+        {
+            m.haushalt = h.id;
+        }
+        m.ort = self.eingang();
+        m.drin = None;
+        m.haltung = crate::Haltung::Stehen;
+        m.buendel = true;
+        let i = self.leute.iter().position(|x| x.id > m.id).unwrap_or(self.leute.len());
+        self.leute.insert(i, *m);
     }
 }
