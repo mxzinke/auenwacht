@@ -208,7 +208,7 @@ pub const FAELLE: &[Wort] = &[
         "Die beiden haben ihre Stände so dicht nebeneinandergestellt, dass keiner mehr durchkam."),
     // 50
     ("{n} kann die Axt nicht mehr heben", "Meine Arme wollen nicht mehr so wie früher. Darf ich mich öfter ein Weilchen ans Feuer setzen?", "",
-        &[("Ruh dich aus", "Wenn {n} am Feuer Geschichten erzählt, rücken jeden Tag ein paar Kinder mehr heran."), ("Mach leichte Arbeit", "Beim Körbeflechten und Reisigbinden fühlt sich {n} so nützlich wie lange nicht mehr."), ("Wir brauchen jede Hand", "{n} arbeitet weiter und muss sich nach jedem Baum lange hinsetzen.")],
+        &[("Ruh dich aus", "Wenn {n} am Feuer Geschichten erzählt, rücken jeden Tag ein paar Kinder mehr heran."), ("Mach leichte Arbeit", "Bei der Arbeit in Haus und Hof fühlt sich {n} so nützlich wie lange nicht mehr."), ("Wir brauchen jede Hand", "{n} arbeitet weiter und muss sich nach jedem Baum lange hinsetzen.")],
         "{n} hat sich einfach hingesetzt, und keiner hat etwas gesagt."),
     // 51
     ("Heute Abend tanzen?", "Es ist so ein schöner Abend! Dürfen wir ein großes Feuer machen und ein bisschen tanzen?", "Morgen müssen wir früh aus den Federn. Wie soll denn einer schlafen, wenn alle singen?",

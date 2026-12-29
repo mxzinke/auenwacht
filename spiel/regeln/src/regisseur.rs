@@ -46,6 +46,9 @@ pub struct Regie {
     pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
     #[serde(default)]
     pub(crate) geschont: Vec<crate::Ort>,
+    /// Retired axe hands and those who still help at home.
+    #[serde(default)]
+    pub(crate) ruhestand: Vec<(u32, bool)>,
     /// The child is away with the rafters, with all belongings and its date of return.
     #[serde(default)]
     pub(crate) reise: Option<(Box<Mensch>, f64)>,

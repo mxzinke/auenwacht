@@ -21,6 +21,14 @@ impl Welt {
                     self.in_die_arme(b, g.mensch);
                 }
             }
+            50 if k != 2 => {
+                if let Some((bau, nachfolger)) = self.abloesung(g.mensch) {
+                    let _ = self.befehl(crate::Befehl::Umsetzen { mensch: g.mensch, bau: None });
+                    let _ = self.befehl(crate::Befehl::Umsetzen { mensch: nachfolger, bau: Some(bau) });
+                    self.regie.ruhestand.retain(|&(id, _)| id != g.mensch);
+                    self.regie.ruhestand.push((g.mensch, k == 1));
+                }
+            }
             68 => {
                 let ration = if k == 0 { Ration::Not } else { Ration::Voll };
                 self.winter_ordnen(Ordnung { ration, ..self.winterordnung() });
@@ -48,7 +56,7 @@ impl Welt {
             let Fall::Dorf(nr) = g.was else { return true };
             match nr {
                 9 | 10 | 29 | 30 | 32 | 69 | WIEGE | 117 => return false,
-                7 | MITGIFT | 68 => {
+                7 | MITGIFT | 50 | 68 => {
                     let f = &FAELLE[nr as usize];
                     g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
                 }
@@ -69,6 +77,7 @@ impl Welt {
                 !self.feier.as_ref().and_then(|f| f.paar).is_some_and(|(x, y)| dabei(x, y))
                     && !self.vorfall.as_ref().is_some_and(|v| v.was == crate::vorfall::Sache::Hochzeit && dabei(v.mensch, v.zweiter.unwrap_or(0)))
             }
+            50 => self.abloesung(a).is_some(),
             68 => !self.erlass_gilt(crate::erlass::Erlass::KleineRationen),
             70 => self.reisekind(a).is_some(),
             _ => true,
@@ -165,5 +174,15 @@ impl Welt {
             }
         }
         None
+    }
+}
+
+impl Welt {
+    fn abloesung(&self, alt: u32) -> Option<(u32, u32)> {
+        let b = self.bau(self.wer(alt)?.arbeit?)?;
+        if b.abriss || b.art != crate::Art::Holzfaeller || !b.fertig() {
+            return None;
+        }
+        self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer)).map(|m| (b.id, m.id))
     }
 }

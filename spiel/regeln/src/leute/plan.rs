@@ -345,6 +345,17 @@ impl Welt {
                 return p;
             }
         }
+        if !nacht
+            && m.fest
+            && m.arbeit.is_none()
+            && m.fuhre == Fuhre::Hand
+            && let Some(&(_, leicht)) = self.regie.ruhestand.iter().find(|&&(id, _)| id == m.id)
+        {
+            if !(leicht && self.arbeitszeit() && (self.hoftag(m, &mut p) || self.stubentag(m, &mut p))) {
+                self.musse(m, &mut p);
+            }
+            return p;
+        }
         // As long as one sees the nail, those without a workshop go on after supper. And nobody goes to bed before the first roof of all is on.
         let abends = m.arbeit.is_none() && m.tagwerk.abend && self.bauhell() && self.baustelle();
         let dach = self.haus_am_abend().is_some() && m.fuhre == Fuhre::Hand && !m.krank;

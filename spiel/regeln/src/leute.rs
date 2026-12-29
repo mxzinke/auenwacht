@@ -636,7 +636,7 @@ fn griffweite(w: Ware) -> [f32; 2] {
     }
 }
 impl Mensch {
-    fn frei(&self) -> bool {
+    pub(crate) fn frei(&self) -> bool {
         self.tauglich() && self.arbeit.is_none() && !self.fest && !self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
     }
     /// A way was looked for from here. Again and again from the same spot means that each one found leads straight back to it.

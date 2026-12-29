@@ -804,7 +804,7 @@ pub const FAELLE: &[Klage] = &[
         mit: Mit::Keiner,
         wo: Wo::Tuer,
         wenn: &[Ab(2), Alt],
-        wege: &[gibt(Brennholz, 2, w(&[er(0.35), Alle(0.05), R(Mild)])), w(&[er(0.15), G(Brennholz, 1), R(Gerecht)]), w(&[er(-0.35), G(Brennholz, 3), R(Streng)])],
+        wege: &[gibt(Brennholz, 2, w(&[er(0.35), Alle(0.05), R(Mild)])), w(&[er(0.15), R(Gerecht)]), w(&[er(-0.35), R(Streng)])],
         ..K
     },
     // 51 Dance tonight, or sleep?
