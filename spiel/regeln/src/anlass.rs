@@ -94,10 +94,13 @@ pub struct Handel {
     pub teuerung: Option<Teuerung>,
     /// The day the last one began.
     zuletzt: u32,
+    /// Once in a market day a dealer clears his wagon. This lot stays at the stall.
+    #[serde(default)]
+    restposten: Option<(u32, u32)>,
 }
 impl Default for Handel {
     fn default() -> Self {
-        Self { partner: nachbarn(), offen: vec![], teuerung: None, zuletzt: 0 }
+        Self { partner: nachbarn(), offen: vec![], teuerung: None, zuletzt: 0, restposten: None }
     }
 }
 /// A lot costs so many hundredths of what its loads are worth, and has so many of them.
@@ -309,6 +312,47 @@ impl Welt {
             self.anbieten(Geschaeft::Posten { haendler: id, ware, menge, preis }, ort, 0.25);
         }
     }
+    /// Only on the market sheet. Nobody leaves the stall to put this before the lord.
+    pub fn restposten(&self, id: u32) -> bool {
+        self.handel.restposten.is_some_and(|(nr, _)| nr == id)
+    }
+    /// On his way home he would rather have thalers than a full wagon. Only what is actually left,
+    /// never something ordered, borrowed, or bought off our people. No second lot from the morning.
+    pub(crate) fn raeumt_aus(&mut self) {
+        use crate::leute::{Haltung, Rolle, Tun, Wirkung};
+        let tag = self.tag();
+        if !(13. ..15.5).contains(&self.stunde()) || self.handel.restposten.is_some_and(|(_, t)| t == tag) || self.haendler.is_empty() || self.jahrmarkt() {
+            return;
+        }
+        for h in &self.haendler {
+            if !h.da || h.geschlafen || self.leiht(h) || self.tageslos(tag, 60 + h.gast as u32).is_multiple_of(MIT_POSTEN) {
+                continue;
+            }
+            let Some(i) = self.leute.iter().position(|m| m.rolle == Rolle::Haendler(h.id) && m.tauglich() && m.drin.is_none() && m.haltung == Haltung::Verkaufen) else { continue };
+            let rest = h
+                .gast
+                .bringt()
+                .iter()
+                .filter_map(|&(w, _)| {
+                    let n = h.wagen[w];
+                    if n < 4 || h.auftrag[w as usize] > 0 || h.gehandelt[w as usize] != 0 || h.gast.will().contains(&w) || matches!(w, Waffen | Glas | Brennholz) {
+                        return None;
+                    }
+                    let preis = (n as i32 * w.wert() * NACHLASS / 100).max(2);
+                    (preis <= self.taler && preis < n as i32 * self.kaufpreis(h, w)).then_some((w, n, preis))
+                })
+                .min_by_key(|&(w, _, _)| self.bestand(w));
+            let Some((ware, menge, preis)) = rest else { continue };
+            let (haendler, ort) = (h.id, h.platz);
+            let tu = |h| Tun::Tu(h, crate::schritte::dauer(h), Wirkung::Nichts);
+            let m = &mut self.leute[i];
+            m.plan.extend([tu(Haltung::Rufen), tu(Haltung::Zeigen), tu(Haltung::Verkaufen), tu(Haltung::Rufen)]);
+            let rest = 17. / 24. - (self.uhr() / crate::TAG as f64).fract();
+            self.anbieten(Geschaeft::Posten { haendler, ware, menge, preis }, ort, rest);
+            self.handel.restposten = Some((self.naechste, tag));
+            return;
+        }
+    }
     fn anbieten(&mut self, was: Geschaeft, ort: Ort, tage: f64) {
         self.naechste += 1;
         self.handel.offen.push(Anlass { id: self.naechste, was, ort, seit: self.zeit, bis: self.zeit + tage * crate::TAG as f64 });
@@ -324,3 +368,42 @@ pub(crate) const LAUNE: f32 = 0.06;
 const SCHULDFRIST: f64 = STEUERTAGE as f64 * crate::TAG as f64;
 /// There is only one of these at a time.
 pub const SCHULD: u32 = u32::MAX;
+
+#[test]
+fn restposten_nur_am_stand_und_nur_bis_feierabend() {
+    use crate::leute::{Haltung, Rolle};
+    let mut w = Welt::neu(1);
+    let gast = Gast::Kraemer;
+    let tag = (4..40)
+        .find(|&t| {
+            w.zeit = (t as f64 + 14. / 24.) * crate::TAG as f64;
+            !w.jahrmarkt() && !w.tageslos(t, 60 + gast as u32).is_multiple_of(MIT_POSTEN)
+        })
+        .unwrap();
+    w.anreise = vec![(gast, w.zeit)];
+    w.markt_vorbereiten(10);
+    let h = &mut w.haendler[0];
+    h.da = true;
+    h.wagen = crate::Vorrat::von(&[(Kohl, 8), (Eisen, 10)]);
+    h.auftrag[Eisen as usize] = 10;
+    let m = w.leute.iter_mut().find(|m| m.rolle == Rolle::Haendler(h.id)).unwrap();
+    (m.ort, m.haltung) = (h.platz, Haltung::Verkaufen);
+    w.taler = 100;
+    w.geld_zaehlen();
+    w.raeumt_aus();
+    let angebot = w.anlaesse().pop().unwrap();
+    let Geschaeft::Posten { ware: Kohl, menge: 8, preis, .. } = angebot.was else { panic!("{angebot:?}") };
+    let mut laesst = w.clone();
+    laesst.takt += 10000;
+    laesst.regie_sekunde();
+    assert!(laesst.gelegenheiten().iter().all(|g| g.quelle != Some(angebot.id)));
+    assert!(laesst.regie.wartet.iter().all(|g| g.quelle != Some(angebot.id)));
+    laesst.zeit = (tag as f64 + 17. / 24.) * crate::TAG as f64;
+    laesst.anlass_stunde(17);
+    assert!(laesst.befehl(crate::Befehl::Anlass(angebot.id, 0)).is_err());
+    assert_eq!(laesst.haendler[0].wagen[Kohl], 8);
+    w.befehl(crate::Befehl::Anlass(angebot.id, 0)).unwrap();
+    assert_eq!((w.taler, w.haendler[0].wagen[Kohl]), (100 - preis, 0));
+    assert!(w.dinge.iter().any(|d| d.ware == Kohl && d.menge == 8));
+    w.geldbilanz().unwrap();
+}

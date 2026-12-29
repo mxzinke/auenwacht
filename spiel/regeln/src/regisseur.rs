@@ -18,10 +18,8 @@ pub const MIT_FRIST: usize = 1;
 pub const ATEM: (f32, f32) = (210., 330.);
 /// By day anything may come. By night only what keeps somebody awake, and that once.
 const TAGS: std::ops::Range<f32> = 5.6..22.4;
-/// Even what hurries leaves time to look up.
-const LUFT: f32 = 15.;
-/// A departing dealer may still come before the regular pause is up.
-const HAENDLERPAUSE: f32 = 180.;
+/// Even a departing dealer leaves three minutes after the last question.
+const LUFT: f32 = 180.;
 /// Nobody asks the lord anything before he has seen his valley. The steps are counted from midnight, and he comes in the morning.
 const ANKUNFT: f64 = 150.;
 /// And nobody quarrels before him in the first ten minutes, except the two families over the one house.
@@ -83,6 +81,9 @@ pub struct Regie {
     /// And how long it stays quiet this time.
     #[serde(default)]
     pause: f32,
+    /// Two houses that have already taken their old quarrel into the street.
+    #[serde(default)]
+    strassenzank: Option<(u32, u32, u32)>,
     /// What verdicts have left behind, see nachspiel.rs.
     #[serde(default)]
     pub nachspiele: Vec<crate::nachspiel::Nachspiel>,
@@ -164,6 +165,7 @@ impl Welt {
             || self.baut
             || self.alarm()
             || self.bauten.iter().any(|b| b.brand > 0.)
+            || self.dorf().any(|m| m.gegner.is_some())
             || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb && !b.haust())
     }
     /// Time to bring something new. Whoever makes the days go by faster is not asked more often for it.
@@ -182,21 +184,42 @@ impl Welt {
         (self.regie.letzte, self.regie.ruhe) = (self.takt, 0.);
         self.regie.pause = self.zufall.zwischen(ATEM.0, ATEM.1);
     }
-    fn regie_seit(&self) -> f32 {
-        self.takt.saturating_sub(self.regie.letzte) as f32 * SCHRITT
+    pub(crate) fn frage_hat_luft(&self) -> bool {
+        self.regie.letzte == 0 || self.regie.ruhe >= LUFT
+    }
+    /// What holds up a question. The shorter rest after any command in vorfall_wartet only concerns incidental stories.
+    pub fn regie_wartet(&self) -> &'static str {
+        if self.regie_ruht() {
+            "Gefahr oder Bauen"
+        } else if self.offene_fragen() > 0 {
+            "Frage offen"
+        } else if !self.frage_passt(false) {
+            "Fragender unterwegs"
+        } else if self.schonfrist() || self.besuch_hat_vorrang() {
+            "Anfang"
+        } else if !self.herr_hat_ruhe() {
+            "Fragenpause"
+        } else if !TAGS.contains(&self.stunde()) {
+            "Nacht"
+        } else {
+            "Fall, Besetzung oder nächster Versuch"
+        }
     }
     /// Once a second.
     pub(crate) fn regie_sekunde(&mut self) {
         self.heimkehr();
         self.regie_abgang();
         self.handel_fragt();
-        // What others have asked counts like his own.
-        let neu = [self.vorfall_fragt().map_or(self.regie.gesehen[0], |v| v.id), self.bitten.iter().rev().find(|b| !b.still).map_or(0, |b| b.id)];
+        self.regie.ruhe += 1. / self.eile.max(1.);
+        // Only a new question restarts the clock, never an old petition falling off the list.
+        let neu = [
+            self.vorfall_fragt().map_or(self.regie.gesehen[0], |v| v.id),
+            self.bitten.iter().find(|b| !b.still && b.stand == Stand::Offen).map_or(self.regie.gesehen[1], |b| b.id),
+        ];
         if neu != self.regie.gesehen {
             self.regie.gesehen = neu;
             self.regie_atmet();
         }
-        self.regie.ruhe += 1. / self.eile.max(1.);
         if self.regie_ruht() {
             return;
         }
@@ -205,14 +228,22 @@ impl Welt {
         if self.ohne_vorfaelle || self.besuch_hat_vorrang() || self.nur_kinder_da() || self.spielzeit() < crate::welt::BEGINN + ANKUNFT || self.takt < self.regie.versuch {
             return;
         }
-        let seit = self.regie_seit();
         let tags = TAGS.contains(&self.stunde());
         // One number from noon to noon.
         let nacht = (self.zeit / TAG as f64 + 0.5) as u32;
-        if seit < LUFT {
-            return;
-        }
         self.regie.versuch = self.takt + 50;
+        // Continue the visits and the theft at the cart. Villages starting with a built castle
+        // have their own balance of merchants, quarrels and raids from the first day.
+        let vom_wagen = self.gruendung.is_some();
+        if vom_wagen && self.regie.ruhe >= 150. && self.frage_passt(false) && !self.schonfrist() {
+            if self.regie.ruhe >= 240. {
+                self.dieb_am_waldrand();
+            }
+            if !self.herr_hat_ruhe() && self.vorfall.is_none() {
+                self.alter_streit();
+                self.raeumt_aus();
+            }
+        }
         if !tags {
             if self.herr_hat_ruhe() && self.regie.nacht != nacht && self.frage_passt(false) {
                 if let Some(g) = self.regie_sucht() {
@@ -230,8 +261,7 @@ impl Welt {
             .filter(|&i| {
                 self.regie.wartet[i].ab <= zeit
                     && !matches!(self.regie.wartet[i].was, Fall::Dorf(k) if UNTER_SICH.contains(&k))
-                    && (self.herr_hat_ruhe() || self.regie.wartet[i].drang == Drang::Jetzt)
-                    && (self.regie.wartet[i].was != crate::handelsfrage::POSTEN || self.regie.ruhe >= HAENDLERPAUSE)
+                    && (self.herr_hat_ruhe() || self.regie.wartet[i].drang == Drang::Jetzt && self.frage_hat_luft())
             })
             .collect();
         dran.sort_by(|&a, &b| {
@@ -248,8 +278,92 @@ impl Welt {
         if self.herr_hat_ruhe() && self.frage_passt(false) {
             if let Some(g) = self.regie_sucht() {
                 self.regie_zeigt(g);
+            } else if vom_wagen {
+                // In a village where the suitable cases have all been heard, people still meet in the street.
+                self.raeumt_aus();
+                self.alter_streit();
             }
         }
+    }
+    /// An unwatched store in the dark. Use the usual approach through the woods at eleven.
+    /// The roll is the same all evening, however often the director looks.
+    fn dieb_am_waldrand(&mut self) {
+        let tag = self.tag();
+        if !(20. ..23.).contains(&self.stunde())
+            || tag < 4
+            || self.vorhaben.is_some()
+            || tag < self.geschichte.letzter_dieb + 3
+            || tag < self.geschichte.letzter_ueberfall + 2
+            || self.fehde().is_some()
+            || self.herr_kommt()
+            || self.raub_vor_ort()
+            || self.ring.zu
+            || self.banden.iter().any(|b| b.lager.is_none())
+            || self.verlockung() <= 60.
+        {
+            return;
+        }
+        let los = self.tageslos(tag, 94) as f32 / 65536.;
+        if los >= self.diebesgefahr() || !self.diebesgut(&|_| true).is_some_and(|(_, id, ..)| self.diebstahlgruende(id).is_some_and(|g| g.unbewacht && g.dunkel)) {
+            return;
+        }
+        let start = self.versteck_nach(los);
+        self.vorhaben = Some(crate::nacht::Vorhaben { start, koepfe: 0, frueh: false });
+    }
+    /// Two people who remember a bad verdict run into each other. If there is no suitable case left,
+    /// neighbours may also have an ordinary quarrel in the street. Friends have no reason to fall out.
+    fn alter_streit(&mut self) {
+        let tag = self.tag();
+        let lang = self.herr_hat_ruhe();
+        if tag < 2
+            || self.regie.strassenzank.is_some_and(|(_, _, t)| tag < t + if lang { 1 } else { 3 })
+            || !lang && self.regie.bande.is_empty()
+            || self.nacht()
+            || !(7. ..19.).contains(&self.stunde())
+            || self.fest > 0.
+            || self.geruecht.as_ref().is_some_and(|g| g.tag == tag)
+            || self.gehoertes().is_some()
+            || !lang && self.haushalte.iter().any(|h| h.zank > 0.)
+        {
+            return;
+        }
+        let frei = |m: &Mensch| {
+            m.drin.is_none()
+                && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer && h.trauer <= 0. && h.zank <= 0.)
+                && !m.fest
+                && m.rotte.is_none()
+                && m.bote.is_none()
+                && !self.ist_wache(m)
+                && self.ansprechbar(m)
+                && m.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts)))
+        };
+        let leute: Vec<_> = self.dorf().filter(|m| frei(m)).collect();
+        let paar = leute
+            .iter()
+            .flat_map(|m| leute.iter().map(move |n| (*m, *n)))
+            .filter_map(|(m, n)| {
+                let (a, b) = (m.haushalt, n.haushalt);
+                if a >= b || self.regie.strassenzank.is_some_and(|(x, y, _)| (a, b) == (x, y)) || crate::abstand(m.ort, n.ort) >= 6. || !self.karte.sieht(m.ort, n.ort) {
+                    return None;
+                }
+                let bund = self.bund(a, b);
+                (bund < 0. || lang && bund == 0.).then_some((bund, m, n))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0));
+        let Some((bund, m, n)) = paar else { return };
+        let (a, b, er, sie, name, hier, dort) = (m.haushalt, n.haushalt, m.id, n.id, m.name.clone(), m.ort, n.ort);
+        let grund = if bund < 0. { 6 } else { (self.tageslos(tag, 95) % 6) as u8 };
+        let da = self.gegenueber(hier, dort);
+        let tu = |h| Tun::Tu(h, crate::schritte::dauer(h), Wirkung::Nichts);
+        use Haltung::{Reden, Rufen, Staunen, Zeigen};
+        self.rufe(er, vec![Tun::Schau(da), tu(Rufen), tu(Zeigen), tu(Reden), tu(Staunen), tu(Rufen), tu(Zeigen)]);
+        self.rufe(sie, vec![Tun::Geh(da), Tun::Schau(hier), tu(Staunen), tu(Rufen), tu(Zeigen), tu(Reden), tu(Rufen)]);
+        self.regie.strassenzank = Some((a, b, tag));
+        self.geruecht = Some(crate::nacht::Geruecht { mensch: er, name, was: crate::nacht::Klatsch::Zank(a, b, grund), gehoert: true, tag });
+        for h in self.haushalte.iter_mut().filter(|h| h.id == a || h.id == b) {
+            h.zank = 3.;
+        }
+        self.launen();
     }
     /// What is owed is paid back without a word from the lord: nobody has to nod to that.
     fn regie_erledigt(&mut self) {
@@ -466,4 +580,91 @@ impl Welt {
 }
 fn faelle(was: Fall) -> Option<&'static Klage> {
     if let Fall::Dorf(k) = was { FAELLE.get(k as usize) } else { None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wunsch::{Anliegen, Bitte};
+
+    #[test]
+    fn ein_dieb_am_dunklen_lager_laesst_sich_verscheuchen() {
+        let mut w = Welt::neu(1);
+        let tag = (8..24).find(|&t| (w.tageslos(t, 94) as f32) < 65536. * w.diebesgefahr()).unwrap();
+        w.zeit = (tag as f64 + 21. / 24.) * TAG as f64;
+        let lager = w.stelle_hin(crate::Art::Lager, [25., 22.], 0.);
+        w.bau_mut(lager).unwrap().lager[crate::Ware::Wein] = 24;
+        w.taler = 120;
+        w.ring.zu = true;
+        w.dieb_am_waldrand();
+        assert!(w.vorhaben.is_none());
+        w.ring.zu = false;
+        w.dieb_am_waldrand();
+        assert!(w.vorhaben.as_ref().is_some_and(|v| v.koepfe == 0));
+        w.zeit = (tag as f64 + 23. / 24.) * TAG as f64;
+        w.nacht_stunde(23);
+        let dieb = w.leute.iter().find(|m| w.ist_dieb(m)).unwrap().id;
+        w.befehl(crate::Befehl::Haltet(dieb)).unwrap();
+        assert!(w.banden.iter().any(|b| b.dieb && b.flieht));
+        assert_eq!(w.offene_fragen(), 0);
+    }
+
+    #[test]
+    fn alter_streit_ist_zu_hoeren_aber_keine_frage() {
+        let mut w = Welt::neu(2);
+        w.zeit = 4.5 * TAG as f64;
+        let (a, b) = (w.haushalte[0].id, w.haushalte[1].id);
+        let ort = w.im_freien(w.bauten[0].tuer(), 2.);
+        let daneben = w.gegenueber(ort, w.bauten[0].ort);
+        for (haus, platz) in [(a, ort), (b, daneben)] {
+            let m = w.leute.iter_mut().find(|m| m.haushalt == haus && m.tauglich() && m.id != 0).unwrap();
+            (m.drin, m.ort, m.haltung) = (None, platz, Haltung::Stehen);
+            m.plan.clear();
+        }
+        w.alter_streit();
+        assert!(w.gehoertes().is_none());
+        w.verbinde(a, b, -0.3);
+        w.alter_streit();
+        let g = w.gehoertes().unwrap();
+        assert!(w.wer(g.mensch).unwrap().plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Rufen, ..))));
+        assert!(w.getuschel().is_none() && w.offene_fragen() == 0);
+        assert!(w.haushalt(a).unwrap().zank > 0. && w.haushalt(b).unwrap().zank > 0.);
+        w.befehl(crate::Befehl::Schlichten(crate::nacht::Urteil::Recht(a))).unwrap();
+        assert!(w.haushalt(a).unwrap().zank == 0. && w.haushalt(b).unwrap().zank > 0.);
+        assert!(w.gehoertes().is_none());
+    }
+
+    #[test]
+    fn eine_vergessene_bitte_beginnt_keine_neue_pause() {
+        let mut w = Welt::neu(1);
+        let m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+        w.bitten.push(Bitte {
+            id: 123,
+            mensch: m.id,
+            haushalt: m.haushalt,
+            name: m.name,
+            was: Anliegen::Fest,
+            stand: Stand::Offen,
+            bis: w.zeit + 300.,
+            lohn: 0,
+            dank: false,
+            trotz: 0.,
+            mal: 0,
+            besorgt: false,
+            seit: w.zeit,
+            still: false,
+        });
+        w.regie_sekunde();
+        assert_eq!(w.regie.ruhe, 0.);
+        w.bitten.clear();
+        w.eile = 4.;
+        for _ in 0..719 {
+            w.takt += 10;
+            w.regie_sekunde();
+        }
+        assert!(!w.frage_hat_luft());
+        w.takt += 10;
+        w.regie_sekunde();
+        assert!(w.frage_hat_luft());
+    }
 }

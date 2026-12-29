@@ -15,6 +15,10 @@ pub struct Sache {
 }
 /// What they put down in their book, by the number behind `Folge::Eigen`.
 const TATEN: [(Tat, f32); 6] = [(Tat::Hilfe, 1.), (Tat::Handel, 1.), (Tat::Geschenk, 1.), (Tat::Drohung, 1.), (Tat::Unrecht, 0.6), (Tat::Wort, 1.)];
+/// What this entry in the neighbour's book weighs today, before old memories and the limit on favour.
+pub fn gewicht(n: u16) -> f32 {
+    TATEN.get(n as usize).map_or(0., |(tat, mass)| tat.gewicht().0 * mass)
+}
 const HILFE: Folge = Eigen(0);
 const HANDEL: Folge = Eigen(1);
 const GESCHENK: Folge = Eigen(2);

@@ -102,6 +102,7 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
                 2 => format!("{a} behauptet, {bs} Gockel kräht nur so früh, um die Leute zu ärgern."),
                 3 => format!("{b} meint, mit {as_} Suppe könnt man die Ritzen im Dach zuschmieren."),
                 4 => format!("{a} und {b} streiten sich um einen Zaun, der auf keinem ihrer Grundstücke steht."),
+                6 => format!("Kaum begegnen sich {a} und {b}, da geht der alte Streit wieder los."),
                 _ => format!("{as_} Kind hat {bs} Hund blau angemalt, und der hat sich das auch noch gefallen lassen!"),
             }
         }

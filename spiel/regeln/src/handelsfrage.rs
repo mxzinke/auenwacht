@@ -27,6 +27,9 @@ impl Welt {
             }
         }
         for a in &da {
+            if self.restposten(a.id) {
+                continue;
+            }
             if let Geschaeft::Schuld { taler, .. } = a.was {
                 // Both the debt and the family's purse can change while they wait for a verdict.
                 let wege = self.anlass_wege(a);

@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn regisseur_laesst_den_besucher_bei_feuer_und_im_kampf_warten() {
+    let mut w = Welt::neu(1);
+    w.zeit = 9.5 * TAG as f64;
+    assert!(w.beginne(Sache::Nachbar));
+    let v = w.vorfall.as_ref().unwrap();
+    let (id, ziel) = (v.mensch, v.ort);
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().ort = ziel;
+    w.bauten[0].brand = 1.;
+    w.vorfall_sekunde();
+    assert!(w.vorfall_fragt().is_none());
+    w.bauten[0].brand = 0.;
+    let dorf = w.leute.iter().position(|m| m.rolle == crate::leute::Rolle::Dorf).unwrap();
+    w.leute[dorf].gegner = Some(id);
+    w.vorfall_sekunde();
+    assert!(w.vorfall_fragt().is_none());
+    w.leute[dorf].gegner = None;
+    w.vorfall_sekunde();
+    assert_eq!(w.vorfall_fragt().unwrap().mensch, id);
+}
+
+#[test]
 fn nichts_kommt_zweimal_in_kurzer_zeit() {
     let mut w = Welt::neu(1);
     w.zeit = 2. * TAG as f64 + 14. * TAG as f64 / 24.;
