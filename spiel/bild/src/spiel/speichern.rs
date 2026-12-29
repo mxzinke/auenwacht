@@ -123,6 +123,8 @@ impl Spiel {
     pub(crate) fn fenster_zu(&mut self) -> bool {
         // Behind a curtain the sheet waits until it lifts.
         let gut = self.verlasse(Anlass::Beenden, &Wunsch::Ende);
+        // The game is gone before the photograph would come back.
+        landschaft::linse::foto(None);
         godot_print!("Fenster zu, gesichert: {gut}");
         gut
     }

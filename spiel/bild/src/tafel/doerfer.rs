@@ -30,10 +30,10 @@ impl Werk {
                 Some(k) => foto(k).or_else(|| bild("rang", &k.rang)),
                 None => bild("grund", "trauer"),
             },
-            76.,
+            95.,
             "",
         );
-        bildchen.set_custom_minimum_size(Vector2::new(122., 76.));
+        bildchen.set_custom_minimum_size(Vector2::new(152., 95.));
         z.add_child(&bildchen);
         z.add_child(&n);
         if let Some(k) = k {
@@ -59,11 +59,9 @@ impl Werk {
         }
         let mut zeit = self.stapel(0);
         zeit.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-        for (wort, px) in [(if frueher { "Gesichert" } else { "Zuletzt gespielt" }.into(), 16), (crate::wann(i), 19)] {
-            let mut l = self.text(&wort, px, !an);
-            l.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-            zeit.add_child(&l);
-        }
+        let mut l = self.text(&crate::wann(i), 19, !an);
+        l.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+        zeit.add_child(&l);
         z.add_child(&zeit);
         stumm(&z.clone().upcast());
         let mut b = self.zeilenknopf(&mut z, 892., w);
@@ -98,7 +96,7 @@ impl Werk {
         };
         let waehle = |i| Wunsch::Blatt(Some(frueher.map_or(Blatt::Laden(Some(i)), |d| Blatt::Frueher(d, i))));
         let nr = liste.iter().position(|d| Some(d.platz) == wahl).unwrap_or(0);
-        let je = if SCHRIFT.get() > 1.2 { 4 } else { 5 };
+        let je = 4;
         let seite = nr / je;
         for (j, d) in liste.iter().enumerate().skip(seite * je).take(je) {
             v.add_child(&self.dorfzeile(d.platz, d.kopf.as_ref(), nr == j, frueher.is_some(), waehle(d.platz)));
