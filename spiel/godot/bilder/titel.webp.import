@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/titel.webp-38bcb3c6590a11fdd089b5c8c2f06dc7.c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.95
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
