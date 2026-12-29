@@ -205,3 +205,16 @@ fn widerruf_am_anbau_hebt_auch_den_spaeteren_auftrag_auf() {
     lauf(&mut w, BEDENKZEIT);
     assert!([haus, saege].into_iter().all(|id| !w.bau(id).unwrap().abriss));
 }
+
+#[test]
+fn widerruf_besetzt_keine_stelle_mit_einem_toten() {
+    let (mut w, _, hof) = dorf();
+    let wer = w.leute[1].id;
+    w.befehl(Befehl::Abriss(hof)).unwrap();
+    lauf(&mut w, BEDENKZEIT + 0.5);
+    assert_eq!(w.wer(wer).unwrap().arbeit, None);
+    w.sterben(wer, welt::Tod::Kampf);
+    w.befehl(Befehl::Abriss(hof)).unwrap();
+    assert_eq!(w.wer(wer).unwrap().arbeit, None);
+    w.bilanz().unwrap();
+}
