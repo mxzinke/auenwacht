@@ -576,10 +576,20 @@ fn eine_antwort_kann_nicht_mit_mehl_aus_der_backstube_bezahlt_werden() {
     w.bilanz().unwrap();
 }
 
+fn vor_dem_regen(w: &mut Welt) {
+    for h in 240..24 * 100 {
+        w.zeit = h as f64 * TAG as f64 / 24.;
+        if w.jahreszeit() == 2 && !w.himmel().schuettet(w.uhr()) && w.himmel().schuettet(w.uhr() + TAG as f64 / 24.) {
+            return;
+        }
+    }
+    panic!("Kein Herbstregen");
+}
+
 #[test]
 fn ein_sturm_kostet_genau_das_angezeigte_korn() {
     let mut w = Welt::neu(1);
-    w.zeit = 12.5 * TAG as f64;
+    vor_dem_regen(&mut w);
     let id = zeige(&mut w, 31);
     assert!(!w.richte(id, 0));
     w.bauten[0].lager[Korn] = 2;
@@ -884,7 +894,7 @@ fn nur_ein_alter_holzfaeller_muss_die_axt_abgeben() {
 fn ohne_ernte_und_baustelle_kein_wettlauf_um_das_korn() {
     let mut w = dorf();
     let a = w.stelle_hin(Acker, [40., 20.], 0.);
-    w.zeit = 12.5 * TAG as f64;
+    vor_dem_regen(&mut w);
     let [id, _] = paar(&w);
     w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
     assert!(!(w.fall_passt(&FAELLE[56]) && w.fall_besetzt(56).is_some()));
@@ -922,7 +932,7 @@ fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
     let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
     w.bau_mut(b).unwrap().fortschritt = 0.6;
     w.bau_mut(a).unwrap().reif = 5;
-    w.zeit = 12.5 * TAG as f64;
+    vor_dem_regen(&mut w);
     let [id, _] = paar(&w);
     w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
     let g = zeige(&mut w, 56);
@@ -1073,4 +1083,7 @@ fn kein_sturm_und_keine_nassen_bretter_bei_trockenem_wetter() {
     assert_eq!(w.jahreszeit(), 2);
     assert!(!w.fall_passt(&FAELLE[31]));
     assert!(!w.fall_passt(&FAELLE[56]));
+    vor_dem_regen(&mut w);
+    assert!(w.fall_passt(&FAELLE[31]));
+    assert!(w.fall_passt(&FAELLE[56]));
 }
