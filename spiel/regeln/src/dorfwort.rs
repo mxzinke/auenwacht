@@ -22,6 +22,7 @@ impl Welt {
                     self.in_die_arme(b, g.mensch);
                 }
             }
+            crate::faelle::MEHR_STEUER if k == 0 => self.steuersatz(15),
             36 => self.regie.andacht = k != 1,
             107 => self.regie.ruhetag = (k != 1).then_some((self.tag() + 1, (k == 2).then_some(g.mensch))),
             50 if k != 2 => {

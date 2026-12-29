@@ -23,6 +23,8 @@ pub fn woran(w: Woran) -> ((&'static str, String), String, String) {
         Haende => (("lage", "keinehand".into()), "Es gibt zu viel Arbeit".into(), "Nicht jeder Arbeitsplatz ist besetzt. Neue Familien helfen.".into()),
         Zwist => g("zank", "Die zwei mögen sich nicht", "Ein Fest oder ein guter Ausgleich bringt sie zusammen."),
         Freunde => g("wort", "Die zwei sind gute Freunde", ""),
+        Abgabe => g("steuer", "Auf den Lohn fällt Steuer an", "Die Familie hat seit der letzten Runde etwas verdient."),
+        Ruecklage => g("steuer", "Die Rücklage ist angebrochen", "In der Truhe liegt weniger als die gewählte Rücklage."),
         Steuer => g("steuer", "Die Steuer drückt", "Bei höchstens zehn Prozent murrt keiner."),
         Unmut => g("groll", "Im Dorf ist man unzufrieden", "Je beliebter du bist, desto seltener kommt das vor."),
         Krank => g("krank", "Jemand ist krank", ""),

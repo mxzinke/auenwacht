@@ -33,6 +33,7 @@ pub struct Ereignis {
     /// Comes back later, or changes something that lasts.
     pub folge: bool,
     pub geschichte: bool,
+    pub frage: bool,
     /// What it is about, whoever has it: the same twice within the hour is a repetition.
     pub was: String,
     pub wieder: bool,
@@ -254,6 +255,7 @@ impl Fluss {
                     lohnt: o.lohnt,
                     folge: o.folge,
                     geschichte: o.name.starts_with("Geschichte"),
+                    frage: o.name.starts_with("Geschichte ") || o.name.starts_with("Frage ") || o.name.starts_with("Bitte ") || o.name == "Fehdebrief",
                     gross: o.gross,
                     was: o.was,
                     wieder,

@@ -49,6 +49,9 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    Einwohner(usize),
+    Zehnt,
+    Ausschank,
     Ernte,
     Regen,
     Alt,
@@ -111,6 +114,10 @@ pub enum Woran {
     Zwist,
     Freunde,
     Steuer,
+    /// A levy on earnings is due at the next collection.
+    Abgabe,
+    /// Less in the chest than the lord wants to keep back.
+    Ruecklage,
     /// The village is out of humour with the lord.
     Unmut,
     Krank,
@@ -209,6 +216,14 @@ pub const KRAEHEN: u8 = 84;
 pub const WOLFSNACHT: u8 = 95;
 pub const HAUS: u8 = 77;
 pub const ERNTEHILFE: u8 = 56;
+
+pub const STEUERHILFE: u8 = 143;
+pub const ESSE: u8 = 144;
+pub const NACHTSOLD: u8 = 145;
+pub const RUNDE: u8 = 148;
+pub const MEHR_STEUER: u8 = 150;
+pub const LESESTEINE: u8 = 151;
+pub const ERBAXT: u8 = 152;
 
 pub const FAELLE: &[Klage] = &[
     // 0 Both want their tent by the fire.
@@ -1761,6 +1776,126 @@ pub const FAELLE: &[Klage] = &[
         sonst: &[Bund(-0.05)],
         ..K
     },
+    // 143 A family with taxable wages asks for help with the levy.
+    Klage {
+        thema: Thema::Schuld,
+        wo: Wo::Burg,
+        wenn: &[Einwohner(30), Ab(5), Kind, Taler(2)],
+        woran: &[Woran::Abgabe],
+        wege: &[kostet(2, w(&[er(0.35), sie(-0.2), Bund(-0.2), R(Parteiisch)])), w(&[er(-0.25), sie(0.2), R(Streng)])],
+        ..K
+    },
+    // 144 One bar at the anvil. The guard wants a spear, the smith wants tools.
+    Klage {
+        thema: Thema::Arbeit,
+        wer: Wer::In(Schmiede),
+        mit: Mit::In(Wachturm),
+        wo: Wo::Arbeit,
+        wenn: &[Hat(Schmiede), Hat(Wachturm), Da(Eisen, 1), Da(Brennholz, 1)],
+        woran: &[Woran::Knapp(Waffen, 4)],
+        wege: &[
+            gibt(Eisen, 1, w(&[G(Brennholz, -1), G(Waffen, 1), er(-0.2), sie(0.3), R(Streng)])),
+            gibt(Eisen, 1, w(&[G(Brennholz, -1), G(Werkzeug, 2), er(0.25), sie(-0.25), R(Mild)])),
+            w(&[er(-0.2), sie(-0.2), Bund(0.2), R(Geizig)]),
+        ],
+        ..K
+    },
+    // 145 Two households, one tower. Who bears the cost of the night watch?
+    Klage {
+        thema: Thema::Ehre,
+        wer: Wer::In(Wachturm),
+        wo: Wo::Arbeit,
+        wenn: &[Hat(Wachturm), Ab(6), NACHTS, Taler(3)],
+        woran: &[Woran::NurEins(Wachturm)],
+        wege: &[kostet(3, w(&[er(0.35), sie(-0.2), R(Freigebig)])), w(&[er(-0.3), sie(0.2), R(Geizig)])],
+        ..K
+    },
+    // 146 Two trunks for the hearths or the saw.
+    Klage {
+        thema: Thema::Wald,
+        wer: Wer::In(Holzfaeller),
+        mit: Mit::In(Saege),
+        wo: Wo::Arbeit,
+        wenn: &[Einwohner(30), Ab(4), Da(Stamm, 2)],
+        woran: &[Woran::Knapp(Brennholz, 36)],
+        wege: &[gibt(Stamm, 2, w(&[G(Brennholz, 8), er(0.3), sie(-0.2), R(Mild)])), w(&[er(-0.2), sie(0.25), R(Streng)])],
+        ..K
+    },
+    // 147 In a lean village, sell the fish or keep the catch?
+    Klage {
+        thema: Thema::Handel,
+        wer: Wer::In(Fischer),
+        wo: Wo::Arbeit,
+        wenn: &[Hat(Marktplatz), Uhr(8., 17.), Da(Fisch, 4)],
+        woran: &[Woran::Hunger],
+        wege: &[gibt(Fisch, 4, w(&[T(10), er(0.25), sie(-0.3), Alle(-0.06), R(Geizig)])), w(&[er(-0.2), sie(0.25), R(Mild)])],
+        ..K
+    },
+    // 148 The only inn. Who pays for a round?
+    Klage {
+        thema: Thema::Fest,
+        wer: Wer::In(Taverne),
+        wo: Wo::Arbeit,
+        wenn: &[Hat(Taverne), Ausschank, Da(Bier, 1)],
+        woran: &[Woran::NurEins(Taverne)],
+        wege: &[
+            gibt(Bier, 1, w(&[er(-0.35), sie(0.3), Alle(0.12), R(Freigebig)])),
+            kostet(5, gibt(Bier, 1, w(&[er(0.25), sie(0.25), Alle(0.12), Bund(0.2), R(Gerecht)]))),
+            w(&[er(0.15), sie(-0.25), R(Geizig)]),
+        ],
+        ..K
+    },
+    // 149 Grind flour or save the grain for the next brew.
+    Klage {
+        thema: Thema::Land,
+        wer: Wer::In(Muehle),
+        mit: Mit::In(Braukeller),
+        wo: Wo::Arbeit,
+        wenn: &[Einwohner(30), Hat(Braukeller), Da(Korn, 4)],
+        woran: &[Woran::Knapp(Mehl, 5)],
+        wege: &[
+            gibt(Korn, 4, w(&[G(Mehl, 4), er(0.3), sie(-0.3), R(Streng)])),
+            gibt(Korn, 2, w(&[G(Mehl, 2), er(0.2), sie(0.2), Bund(0.2), R(Gerecht)])),
+            w(&[er(-0.2), sie(0.3), R(Mild)]),
+        ],
+        ..K
+    },
+    // 150 The chest has dipped below the reserve. Raise the tithe?
+    Klage {
+        thema: Thema::Schuld,
+        wo: Wo::Burg,
+        wenn: &[Einwohner(35), Ab(6), Zehnt],
+        woran: &[Woran::Ruecklage],
+        wege: &[w(&[er(0.25), sie(-0.25), Alle(-0.12), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)])],
+        ..K
+    },
+    // 151 Loose stones in the quarry. Pay for extra hands, demand them, or leave the stones.
+    Klage {
+        thema: Thema::Arbeit,
+        wer: Wer::In(Steinbruch),
+        wo: Wo::Arbeit,
+        wenn: &[Einwohner(35), Ab(6), Hat(Steinbruch)],
+        woran: &[Woran::Knapp(Stein, 14), Woran::NurEins(Steinbruch)],
+        wege: &[
+            kostet(5, w(&[G(Stein, 3), er(0.25), sie(0.25), Bund(0.2), R(Gerecht)])),
+            w(&[G(Stein, 3), er(0.15), sie(-0.35), Bund(-0.3), R(Streng)]),
+            w(&[er(-0.2), sie(0.2), R(Mild)]),
+        ],
+        ..K
+    },
+    // 152 A private axe for the common store.
+    Klage {
+        thema: Thema::Erbe,
+        wo: Wo::Tuer,
+        wenn: &[Einwohner(40), Ab(8), Haeuser],
+        woran: &[Woran::Knapp(Werkzeug, 8)],
+        wege: &[
+            kostet(6, w(&[G(Werkzeug, 1), er(0.25), sie(0.2), Bund(0.2), R(Gerecht)])),
+            w(&[G(Werkzeug, 1), er(-0.4), sie(0.2), Bund(-0.4), R(Parteiisch)]),
+            w(&[er(0.25), sie(-0.25), R(Mild)]),
+        ],
+        ..K
+    },
 ];
 
 impl Welt {
@@ -1773,6 +1908,9 @@ impl Welt {
             // Once asked, having fewer goods rules out an answer, not the whole question.
             Da(..) | Taler(_) if offen => true,
             Hat(a) => self.hat(a),
+            Einwohner(n) => self.einwohner() >= n,
+            Zehnt => self.steuer.satz == crate::steuer::ZEHNT,
+            Ausschank => !self.schankpause() && (17. ..crate::not::SPERRSTUNDE).contains(&self.stunde()),
             Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
             // The rain they see coming must reach the village within three hours.
             Regen => (0..=6).any(|i| self.himmel().schuettet(self.uhr() + i as f64 * crate::TAG as f64 / 48.)),
@@ -1845,6 +1983,8 @@ impl Welt {
                 self.bund(a, b) <= -ZWIST || zank(a) && zank(b) || (dank(a) - dank(b)).abs() > NEID
             }),
             Woran::Freunde => b.is_some_and(|b| self.bund(a, b) >= crate::gelegenheit::FREUNDE),
+            Woran::Abgabe => self.haushalt(a).is_some_and(|h| h.verdient as i64 * self.steuer.satz as i64 >= 100 * crate::steuer::PFENNIG as i64),
+            Woran::Ruecklage => self.taler < self.steuer.ruecklage,
             Woran::Steuer => self.steuer.satz > crate::steuer::ZEHNT,
             Woran::Unmut => self.beliebtheit() < 50.,
             Woran::Krank => self.dorf().any(|m| m.krank && m.tot.is_none()),
@@ -1866,6 +2006,10 @@ impl Welt {
         let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer));
         let Some(a) = da(g.mensch) else { return false };
         let b = g.zweiter.and_then(da);
+        // A collection or a change at the tax slider can settle these before the lord answers.
+        if matches!(k, STEUERHILFE | MEHR_STEUER) && self.fall_grund(f, a, b).is_none() {
+            return false;
+        }
         if !self.umstaende(f, true) || !self.paar_passt(f, a, b, g.acker) {
             return false;
         }

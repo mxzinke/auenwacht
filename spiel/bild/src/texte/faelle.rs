@@ -578,4 +578,44 @@ pub const FAELLE: &[Wort] = &[
     ("Wohin kommt das stille Örtchen?", "{a} will das stille Örtchen gleich neben unser Zelt bauen! Wär hinter den Bäumen nicht ein guter Platz dafür?", "Soll ich nachts im Stockdunkeln bis hinter die Bäume laufen? Da trau ich mich doch nie hin!",
         &[("Hinter die Bäume damit", "Das Häuschen steht hinter den Bäumen. {a} nimmt immer jemanden mit und singt den ganzen Weg über laut."), ("Gleich neben die Zelte", "Es steht gleich neben den Zelten. {n} schläft seitdem mit dem Kopf am anderen Ende."), ("Auf halbem Weg, mit Licht", "Mit dem Platz auf halbem Weg sind {n} und {a} zufrieden, seit dort eine Laterne hängt.")],
         "Weil {n} und {a} beide heimlich gegraben haben, gibt’s gleich zwei stille Örtchen."),
+    // 143
+    ("{n} bittet um Hilfe bei der Steuer", "Von unserm Lohn geht noch die Steuer ab. Könnt Ihr uns zwei Taler für mein Kind dazugeben?", "Ich gönn dem Kind jeden Pfennig. Nur wer hilft uns andern dann?",
+        &[("Zwei Taler für das Kind", "Bei {n} sind zwei Taler mehr im Beutel. {a} ärgert sich über die Ausnahme."), ("Keine Ausnahme", "{a} findet den Spruch gerecht. {n} hätte sich für das Kind mehr erhofft.")],
+        "{n} hat die Bitte zurückgenommen. An der Steuer hat sich nichts geändert."),
+    // 144
+    ("Ein Speer oder Werkzeug?", "Wir haben kaum Waffen, ich weiß. Doch aus dem Eisen für einen Speer kann ich zwei gute Werkzeuge schmieden.", "Kommt ein Räuber, ist mir ein Speer lieber als eine Zange!",
+        &[("Schmiede den Speer", "Vor der Schmiede liegt ein neuer Speer. {a} ist froh darüber."), ("Mach Werkzeug daraus", "{n} hat zwei Werkzeuge geschmiedet. {a} wartet weiter auf den Speer."), ("Hebt das Eisen auf", "Das Eisen bleibt im Vorrat. {n} und {a} ärgern sich beide über den Spruch.")],
+        "{n} und {a} konnten sich nicht einigen. Das Eisen haben sie liegen lassen."),
+    // 145
+    ("Drei Taler für die Nachtwache?", "Wir haben nur den einen Turm und sollen von da aus das ganze Dorf im Auge behalten. Ist Euch das drei Taler extra wert?", "Und wer gibt mir drei Taler, wenn ich vor allen andern aufstehe?",
+        &[("Drei Taler für die Wache", "{n} hat drei Taler mehr im Beutel. {a} nimmt dir das übel."), ("Kein Zuschlag", "{a} ist zufrieden. {n} findet, dass du die Nachtwache zu gering schätzt.")],
+        "{n} hat die Frage nach dem Sold auf sich beruhen lassen."),
+    // 146
+    ("Brennholz oder Bauholz?", "Bei so vielen Leuten sind die paar Scheite bald weg. Darf ich zwei Stämme klein machen?", "So gerade Stämme hätte ich gern an der Säge. Zum Verheizen sind sie doch zu schade!",
+        &[("Hack die Stämme klein", "{n} hat acht Bündel Brennholz gehackt. {a} trauert den geraden Stämmen nach."), ("Die Stämme bleiben ganz", "{a} ist froh um das Holz. {n} macht sich Sorgen, ob die Scheite reichen.")],
+        "Die beiden Stämme sind vorerst ganz geblieben."),
+    // 147
+    ("Zehn Taler für vier Körbe Fisch", "Für vier Körbe Fisch bietet man uns auf dem Markt zehn Taler. Soll ich einschlagen?", "Und was kommt bei uns auf den Tisch? Wir haben ohnehin wenig zu essen.",
+        &[("Verkauf die vier Körbe", "Die zehn Taler liegen in der Truhe. {a} ist der Appetit vergangen."), ("Der Fisch bleibt hier", "{a} ist froh, dass der Fisch im Dorf bleibt. {n} trauert den zehn Talern nach.")],
+        "{n} hat den Fisch behalten."),
+    // 148
+    ("Wer zahlt die Runde in der Taverne?", "Wir haben nur die eine Schankstube. Geb ich jedem, der darum bittet, einen Becher umsonst, bin ich bald arm.", "Nur ein Fass für uns alle! Die Herrschaft kann doch die Runde zahlen.",
+        &[("Das Fass geht aufs Haus", "{a} hat mit den andern angestoßen. {n} ärgert sich über das verschenkte Fass."), ("Ich zahle die Runde", "{n} hat für das Fass fünf Taler bekommen und mit {a} angestoßen."), ("Kein Freibier", "{n} ist froh, dass das Fass geschlossen bleibt. {a} hätte gern mit den andern angestoßen.")],
+        "Das Fass ist geschlossen geblieben."),
+    // 149
+    ("Wie viel Korn darf in die Mühle?", "Bei so vielen Leuten geht uns das Mehl aus. Soll ich gleich vier Säcke Korn mahlen?", "Lasst mir etwas davon zum Brauen. Mit Mehl hab ich noch kein gutes Bier zustande gebracht.",
+        &[("Mahl alle vier Säcke", "Vor der Mühle stehen vier Säcke Mehl. {a} macht sich Sorgen um das nächste Bier."), ("Mahl nur die Hälfte", "{n} hat zwei Säcke Mehl gemahlen. {a} ist mit der Teilung einverstanden."), ("Lasst das Korn im Lager", "{a} ist froh ums Korn. {n} hätte lieber Mehl im Vorrat.")],
+        "Das Korn ist vorerst im Lager geblieben."),
+    // 150
+    ("Die Rücklage ist angebrochen", "Wir geben Euch von zehn Talern einen und doch müsst Ihr schon an die Rücklage. Sollen wir von zwanzig Talern lieber drei geben?", "Für Euch ist das nur ein Taler mehr. Davon kauf ich Brennholz für daheim.",
+        &[("Auf 15 Prozent erhöhen", "Die Steuer ist auf 15 Prozent gestiegen. {a} und viele andere murren darüber."), ("Beim Zehnten bleiben", "Die Steuer bleibt bei zehn Prozent. {a} ist erleichtert, doch {n} sorgt sich um die Truhe.")],
+        "Es ist beim Zehnten geblieben."),
+    // 151
+    ("Wer holt die losen Steine?", "Wir könnten noch drei Steine aus dem Bruch holen. Darf ich {a} zum Auflesen mitnehmen?", "Ich hab selber genug zu tun. Soll ich die Steine umsonst auflesen?",
+        &[("Fünf Taler für die Hilfe", "Die drei Steine liegen bereit. {a} hat fünf Taler für die Hilfe bekommen."), ("{a} hilft ohne Lohn", "{a} hat die drei Steine aufgelesen und ist auf {n} gar nicht gut zu sprechen."), ("Lasst die Steine liegen", "{a} ist froh, dass die eigene Arbeit vorgeht. {n} hätte die Steine gern geholt.")],
+        "Die drei Steine sind im Bruch geblieben."),
+    // 152
+    ("Darf das Dorf die Axt von {n} nehmen?", "Mein Vater hat mir seine Axt hinterlassen. Nun will {a} sie für alle haben. Darf ich sie denn nicht behalten?", "Werkzeug ist knapp, und die schöne Axt liegt bei euch daheim!",
+        &[("Kauft die Axt für sechs Taler", "{n} hat sechs Taler bekommen. Die Axt liegt zum Abholen vor der Tür."), ("Die Axt gehört dem Dorf", "{n} hat die Axt vor die Tür gelegt und will mit {a} nichts mehr zu tun haben."), ("Die Axt bleibt bei {n}", "{n} darf die Axt behalten. {a} findet das ungerecht.")],
+        "Die Axt ist bei {n} geblieben."),
 ];

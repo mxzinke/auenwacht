@@ -72,6 +72,9 @@ fn pruefe_wege(w: &Welt) -> usize {
             }
         }
         assert!(nach.richte(g.id, k), "{:?}/{k} gesperrt", g.was);
+        if let Fall::Dorf(nr @ STEUERHILFE..=ERBAXT) = g.was {
+            spaetes_urteil(w, &nach, nr, k);
+        }
         while let Some(v) = nach.regie.vollzug.pop() {
             nach.vollbracht(&v);
         }
@@ -97,6 +100,98 @@ fn pruefe_wege(w: &Welt) -> usize {
         }
     }
     g.wege.len()
+}
+
+/// The late cases: the right people really receive the money and remember the choice.
+/// Save again while they are on the way, and let them finish by themselves.
+fn spaetes_urteil(vor: &Welt, nach: &Welt, nr: u8, k: u8) {
+    let g = &vor.gelegenheiten()[0];
+    let mut neu = Welt::laden(&nach.speichern()).unwrap();
+    let beutel = match (nr, k) {
+        (STEUERHILFE, 0) => [2, 0],
+        (NACHTSOLD, 0) => [3, 0],
+        (RUNDE, 1) => [5, 0],
+        (LESESTEINE, 0) => [0, 5],
+        (ERBAXT, 0) => [6, 0],
+        _ => [0, 0],
+    };
+    let froh = match (nr, k) {
+        (STEUERHILFE | NACHTSOLD | 146 | 147 | MEHR_STEUER, 0) | (ESSE, 1) | (RUNDE | ERBAXT, 2) | (LESESTEINE, 1) | (149, 0) => [true, false],
+        (ESSE, 2) => [false, false],
+        (RUNDE | 149, 1) | (LESESTEINE | ERBAXT, 0) => [true, true],
+        _ => [false, true],
+    };
+    for (i, id) in [g.mensch, g.zweiter.unwrap()].into_iter().enumerate() {
+        let haus = vor.wer(id).unwrap().haushalt;
+        let h = neu.haushalt(haus).unwrap();
+        assert_eq!(h.beutel - vor.haushalt(haus).unwrap().beutel, beutel[i] * crate::steuer::PFENNIG, "{nr}/{k}");
+        let dank = h.dank - vor.haushalt(haus).unwrap().dank;
+        let ansage = vor.weg_nachhall(g, k as usize).into_iter().find(|r| r.wer == crate::wirkt::Wen::Mensch(id)).unwrap();
+        assert_eq!(ansage.wie, [dank; 2], "{nr}/{k}");
+        assert_eq!(dank > 0., froh[i], "{nr}/{k}");
+        assert!(neu.regungen().any(|r| r.mensch == id && r.froh == froh[i]), "{nr}/{k}");
+        assert_eq!(neu.nachspiel(haus).unwrap().froh, froh[i], "{nr}/{k}");
+    }
+    assert_eq!(neu.steuer.satz, if (nr, k) == (MEHR_STEUER, 0) { 15 } else { vor.steuer.satz });
+    assert_eq!(neu.im_gang(), nach.im_gang());
+    let ware = match (nr, k) {
+        (ESSE, 0) => Some((Waffen, 1)),
+        (ESSE, 1) => Some((Werkzeug, 2)),
+        (146, 0) => Some((Brennholz, 8)),
+        (149, 0) => Some((Mehl, 4)),
+        (149, 1) => Some((Mehl, 2)),
+        (LESESTEINE, 0 | 1) => Some((Stein, 3)),
+        (ERBAXT, 0 | 1) => Some((Werkzeug, 1)),
+        _ => None,
+    };
+    if let Some((x, _)) = ware {
+        assert_eq!(neu.alles()[x as usize], vor.alles()[x as usize], "{nr}/{k} schon vor der Arbeit da");
+    }
+    neu.ohne_vorfaelle = true;
+    let ab = neu.spielzeit();
+    let mut arbeit = neu.im_gang().is_empty();
+    while let Some(v) = neu.im_gang().first() {
+        arbeit |= v.getan >= 8.;
+        neu.schritt();
+        assert!(neu.spielzeit() - ab < 300., "{nr}/{k} kommt nicht ans Ziel");
+    }
+    assert!(arbeit, "{nr}/{k} ohne Arbeit abgeschlossen");
+    assert!(neu.sprueche().any(|s| s.was == g.was && s.weg == Some(k) && s.sagt == crate::vollzug::Sagt::Ausgang), "{nr}/{k}");
+    if let Some((x, n)) = ware {
+        let neu = Welt::laden(&neu.speichern()).unwrap();
+        assert!(neu.dinge.iter().any(|d| d.ware == x && d.menge >= n && crate::abstand(d.ort, g.ort) < 5.), "{nr}/{k} fehlt {x:?}");
+    }
+}
+
+#[test]
+fn eine_neue_steuerentscheidung_ueberholt_die_frage() {
+    let mut w = dorf();
+    w.zeit = 10.5 * TAG as f64;
+    assert!(!w.fall_passt(&FAELLE[MEHR_STEUER as usize]));
+    while w.einwohner() < 35 {
+        w.familie(4, None, None);
+    }
+    assert!(w.fall_passt(&FAELLE[MEHR_STEUER as usize]));
+    assert!(w.fall_besetzt(MEHR_STEUER).is_none());
+    w.steuer.ruecklage = w.taler + 1;
+    let id = zeige(&mut w, MEHR_STEUER);
+    assert!(w.weg_moeglich(w.gelegenheit(id).unwrap(), 0));
+    w.steuersatz(7);
+    assert!(!w.richte(id, 0));
+    assert_eq!(w.steuer.satz, 7);
+    w.regie_sekunde();
+    assert!(w.gelegenheit(id).is_none());
+
+    for h in &mut w.haushalte {
+        h.verdient = 1500;
+    }
+    let g = w.fall_besetzt(STEUERHILFE).unwrap();
+    let haus = w.wer(g.mensch).unwrap().haushalt;
+    w.regie_zeigt(g);
+    let id = w.gelegenheiten()[0].id;
+    assert!(w.weg_moeglich(w.gelegenheit(id).unwrap(), 0));
+    w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().verdient = 0;
+    assert!(!w.richte(id, 0));
 }
 
 #[test]
@@ -133,6 +228,8 @@ fn alle_dorffragen_mit_jeder_antwort() {
                         rest -= b.lager[x];
                     }
                 }
+                Woran::Abgabe => w.haushalte.iter_mut().for_each(|h| h.verdient = 1500),
+                Woran::Ruecklage => w.steuer.ruecklage = w.taler + 1,
                 Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.zank = 0.4),
                 Woran::Voll => {
                     let h = w.haushalte[0].id;
@@ -162,6 +259,16 @@ fn alle_dorffragen_mit_jeder_antwort() {
         let mut paar_folge = paar(&w);
         for bedingung in f.wenn {
             match *bedingung {
+                Wenn::Einwohner(n) => {
+                    while w.einwohner() < n {
+                        w.familie(4, None, None);
+                    }
+                }
+                Wenn::Da(x, n) if w.lieferbar(x) < n => {
+                    let fehlt = (n - w.lieferbar(x)) as u16;
+                    w.bauten[0].lager[x] += fehlt;
+                    w.mache(x, fehlt);
+                }
                 Wenn::Ledig => {
                     for (i, wer) in [crate::leute::Wer::Frau, crate::leute::Wer::Mann].into_iter().enumerate() {
                         let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, crate::leute::Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
