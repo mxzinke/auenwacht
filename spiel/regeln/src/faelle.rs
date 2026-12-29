@@ -155,6 +155,7 @@ pub const SPOTT: u8 = 71;
 pub const WIEGE: u8 = 72;
 /// The third answer puts up a scarecrow, and with one on the field nobody asks any more.
 pub const KRAEHEN: u8 = 84;
+pub const WOLFSNACHT: u8 = 95;
 pub const HAUS: u8 = 77;
 pub const ERNTEHILFE: u8 = 56;
 

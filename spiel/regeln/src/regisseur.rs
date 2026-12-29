@@ -37,6 +37,8 @@ pub struct Regie {
     /// How two houses stand to each other, the smaller number first.
     pub bande: Vec<(u32, u32, f32)>,
     pub leumund: Leumund,
+    #[serde(default)]
+    pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
     /// The family promised the next vacant house.
     #[serde(default)]
     pub(crate) naechstes_haus: Option<u32>,
@@ -64,6 +66,10 @@ impl Welt {
     /// then everything would be due at once.
     pub fn spielzeit(&self) -> f64 {
         self.takt as f64 * SCHRITT as f64
+    }
+    /// The fire against wolves burns at the edge of the forest until sunrise.
+    pub fn waldfeuer(&self) -> Option<crate::Ort> {
+        self.regie.waldfeuer.filter(|&(_, bis)| self.uhr() < bis).map(|(o, _)| o)
     }
     /// Registers something to decide. The director shows it when there is room, at the earliest at `ab`. False if that is known already.
     pub fn anmelden(&mut self, mut g: Gelegenheit) -> bool {

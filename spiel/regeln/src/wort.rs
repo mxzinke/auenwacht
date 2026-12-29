@@ -852,3 +852,17 @@ fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
         d.bilanz().unwrap();
     }
 }
+
+#[test]
+fn das_feuer_gegen_die_woelfe_brennt_am_waldrand_weiter() {
+    let mut w = dorf();
+    w.zeit = TAG as f64 * 2.99;
+    let id = zeige(&mut w, 95);
+    let ort = w.gelegenheit(id).unwrap().ort;
+    assert!(w.richte(id, 0));
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    w.zeit += TAG as f64 / 12.;
+    assert_eq!(w.waldfeuer(), Some(ort));
+    w.zeit += TAG as f64 / 3.;
+    assert_eq!(w.waldfeuer(), None);
+}

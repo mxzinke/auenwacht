@@ -364,6 +364,11 @@ impl Welt {
             let wer = if los == 0 { Some(g.mensch) } else { g.zweiter };
             self.regie.naechstes_haus = wer.and_then(|id| self.wer(id)).map(|m| m.haushalt);
         }
+        if g.was == Fall::Dorf(crate::faelle::WOLFSNACHT) && k == 0 {
+            let tag = self.tag() + u32::from(self.stunde() > 12.);
+            let bis = (tag as f64 + self.sonne().0 as f64 / 24.) * crate::TAG as f64;
+            self.regie.waldfeuer = Some((g.ort, bis));
+        }
         self.beschlossen(&g, Some(k));
         true
     }
