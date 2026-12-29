@@ -1593,7 +1593,12 @@ pub const FAELLE: &[Klage] = &[
 impl Welt {
     /// Whether day, weather, stores and name allow it. What depends on the two people is asked with them.
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
+        self.umstaende(f, false)
+    }
+    fn umstaende(&self, f: &Klage, offen: bool) -> bool {
         f.wenn.iter().all(|w| match *w {
+            // Once asked, having fewer goods rules out an answer, not the whole question.
+            Da(..) | Taler(_) if offen => true,
             Hat(a) => self.hat(a),
             Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
             Alt => true,
@@ -1642,6 +1647,34 @@ impl Welt {
             Freunde => bund >= crate::gelegenheit::FREUNDE,
             _ => true,
         })
+    }
+    /// Recheck the people and the setting at the last possible moment, also for delayed questions.
+    pub(crate) fn frage_gilt(&self, g: &Gelegenheit) -> bool {
+        let Fall::Dorf(k) = g.was else { return true };
+        let Some(f) = FAELLE.get(k as usize) else { return false };
+        if UNTER_SICH.contains(&k) {
+            return true;
+        }
+        let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer));
+        let Some(a) = da(g.mensch) else { return false };
+        let b = g.zweiter.and_then(da);
+        if !self.umstaende(f, true) || !self.paar_passt(f, a, b) {
+            return false;
+        }
+        if let Some(id) = g.acker {
+            if self.bau(id).is_none_or(|b| b.art != Acker || !b.fertig() || b.scheuche) {
+                return false;
+            }
+        } else if let Wer::In(art) = f.wer
+            && !self.arbeitet_in(a, art)
+        {
+            return false;
+        }
+        match f.mit {
+            Mit::Keiner => true,
+            Mit::Nachbar => b.is_some_and(|m| m.haushalt != a.haushalt),
+            Mit::In(art) => b.is_some_and(|m| m.haushalt != a.haushalt && self.arbeitet_in(m, art)),
+        }
     }
     fn arbeitet_in(&self, m: &Mensch, a: Art) -> bool {
         m.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == a && b.fertig())

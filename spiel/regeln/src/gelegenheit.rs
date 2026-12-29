@@ -302,7 +302,7 @@ impl Welt {
     }
     /// Whether the purse and the stores are up to this way.
     pub fn weg_moeglich(&self, g: &Gelegenheit, k: u8) -> bool {
-        if g.acker.is_some_and(|id| self.bau(id).is_none_or(|b| !b.fertig() || b.art != crate::Art::Acker || b.scheuche)) {
+        if !self.frage_gilt(g) {
             return false;
         }
         if let Some(q) = g.quelle {

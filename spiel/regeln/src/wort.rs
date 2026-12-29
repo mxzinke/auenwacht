@@ -808,3 +808,28 @@ fn ohne_ernte_und_baustelle_kein_wettlauf_um_das_korn() {
     w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
     assert!(!(w.fall_passt(&FAELLE[56]) && w.fall_besetzt(56).is_some()));
 }
+
+#[test]
+fn bei_tageslicht_klopft_niemand_mehr_um_mitternacht() {
+    let mut w = Welt::neu(1);
+    w.zeit = TAG as f64 * 23. / 24.;
+    let id = zeige(&mut w, 134);
+    w.zeit = TAG as f64 * 1.5;
+    let mut spaet = w.clone();
+    w.regie_sekunde();
+    assert!(w.gelegenheit(id).is_none());
+    assert!(!spaet.richte(id, 0));
+}
+
+#[test]
+fn wenn_der_mueller_geht_gibt_es_nichts_mehr_zu_entscheiden() {
+    let mut w = dorf();
+    let m = w.stelle_hin(Muehle, [40., 20.], 0.);
+    let [_, id] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(m);
+    let g = w.fall_besetzt(40).unwrap();
+    w.regie_zeigt(g);
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = None;
+    w.regie_sekunde();
+    assert!(w.gelegenheiten().is_empty());
+}
