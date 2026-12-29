@@ -601,6 +601,9 @@ pub struct Welt {
     /// What has already come by itself or by hand, see `folgt`: nobody puts it up a second time.
     #[serde(default)]
     pub gefolgt: Vec<crate::Art>,
+    /// Wendelin has pointed out the missing quarry, even after reloading.
+    #[serde(default)]
+    pub(crate) fels_gemeldet: bool,
     /// The winter would be too long for the wood that is here: until spring none of it is sold.
     #[serde(default)]
     pub holz_bleibt: bool,

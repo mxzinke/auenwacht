@@ -12,6 +12,7 @@ pub fn bildname(miene: &str) -> String {
 /// Advice follows the village. A remark about one particular event keeps its words.
 pub enum Spruch {
     Rat,
+    Fels,
     Neu(Art),
     Baustelle(Art, String),
     Abriss(String),
@@ -35,7 +36,7 @@ pub fn miene(spruch: Option<&Spruch>, r: &Rat, nacht: bool, winter: bool) -> &'s
         _ if grund == "raeuber" || grund == "angst" && matches!(r.tu, Wunsch::Hin(_)) => "erschrocken",
         _ if r.eilt => "besorgt",
         Spruch::Freude(_) => "froh",
-        Spruch::Abriss(_) => "ernst",
+        Spruch::Fels | Spruch::Abriss(_) => "ernst",
         Spruch::Baustelle(..) => alltag,
         Spruch::Rat | Spruch::Neu(_) => match &r.tu {
             Wunsch::Luecke => "beleidigt",

@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
 type Hand = Option<(Art, Ort, f32)>;
-type Fund = (u64, Hand, Vec<Platz>);
+type Fund = (u64, Hand, Vec<Platz>, bool);
 #[derive(Default)]
 pub(crate) struct Umrisse {
     suche: Option<Suche>,
@@ -15,6 +15,7 @@ pub(crate) struct Umrisse {
     fund: Option<Fund>,
     sichtbar: Vec<Marke>,
     vorschau: bool,
+    fels: bool,
 }
 struct Suche {
     hin: Sender<(u64, Hand, Option<Box<Abstecken>>)>,
@@ -34,7 +35,8 @@ impl Suche {
                     kopie = neu;
                 }
                 let Some(w) = kopie.as_mut() else { continue };
-                if fund.send((stand, hand, w.plaetze(hand))).is_err() {
+                let (plaetze, fels) = w.vorschau(hand);
+                if fund.send((stand, hand, plaetze, fels)).is_err() {
                     break;
                 }
             }
@@ -104,7 +106,11 @@ impl Umrisse {
         }
         None
     }
+    pub fn fels(&self, hand: Hand) -> bool {
+        self.fels && self.fund.as_ref().is_some_and(|f| f.1 == hand)
+    }
     pub fn zeichne(&mut self, w: &Welt, t: &mut Teile, modus: Modus, hand: Hand, maus: Vector2) {
+        self.fels = false;
         self.sichtbar.clear();
         self.kein_platz.clear();
         self.vorschau = hand.is_some();
@@ -112,11 +118,12 @@ impl Umrisse {
             return;
         }
         match (modus, hand) {
-            (Modus::Bau(a), Some(_)) if !daneben(a).is_empty() => (),
+            (Modus::Bau(a), Some(_)) if !daneben(a).is_empty() || w.bauten.iter().any(|b| b.art == Art::Berghuette) => (),
             (Modus::Schau, None) if w.bauten.iter().any(|b| !daneben(b.art).is_empty()) => (),
             _ => return,
         }
         let Some(plaetze) = self.suche(w, hand).map(<[Platz]>::to_vec) else { return };
+        self.fels = self.fund.as_ref().is_some_and(|f| f.3);
         let k = &t.kamera.knoten;
         if let Some((a, o, _)) = hand {
             let mitte = Vector3::new(o[0], w.boden_hoehe(o) + 4., o[1]);

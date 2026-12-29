@@ -148,6 +148,10 @@ impl Spiel {
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
         }
+        if !r.eilt && self.welt.mahne_fels() {
+            t.tafel.vogt_sagt = Some((Spruch::Fels, 30.));
+            return;
+        }
         // The village teaches. Only what has lain there for minutes he remarks on, once, and is silent again.
         let bemerkt = self.welt.wendelin_bemerkt();
         if bemerkt != self.gelehrt {
@@ -360,11 +364,13 @@ impl Spiel {
                     let (n, schuld) = s.nein.as_ref().map_or((regeln::bauen::Nein::Belegt, None), |h| (h.nein, h.bau));
                     (texte::grundzeichen(n, a, art(schuld)), texte::einwand(&self.welt, n, a))
                 });
+                let fels = self.anbauten.fels(hand.filter(|h| h.2).map(|h| (a, h.0, h.1)));
+                let nein = nein.or_else(|| fels.then(|| (rat::warenbild(Ware::Stein), "Kein Platz für den Steinbruch".into())));
                 // What the village will live on: here it is about when, not only about how much.
                 let nein = nein.or_else(|| texte::erstes_essen(&self.welt, a).map(|t| (("grund", "satt".into()), t)));
                 let ernte = hand.filter(|h| a == Art::Acker && h.2).map(|h| self.welt.garben(h.0).round() as u16);
                 let haus = sagt.as_ref().and_then(|s| s.weg.as_ref()).and_then(|(id, z)| Some((art(Some(*id))?, regeln::strasse::laenge(z).round() as u32)));
-                if let Some((haus, weit)) = haus {
+                if let Some((haus, weit)) = haus.filter(|_| !fels) {
                     tafel::Hand::Anbau(a.name(), self.preis(a, 1), haus, weit, ernte)
                 } else {
                     tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)

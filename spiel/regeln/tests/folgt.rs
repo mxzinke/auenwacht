@@ -159,3 +159,88 @@ fn zwei_foerster_belegen_mit_axt_und_saege_keinen_vierten_platz() {
     assert_eq!(w.bauten.iter().filter(|b| b.an == Some(haus)).count(), bauen::ANBAUTEN);
     w.bilanz().unwrap();
 }
+
+/// Build on real ground at the edge of a rock face, then crowd it with legal houses.
+/// Count independently of the preview, including valleys in which several sites survive.
+#[test]
+fn fels_nie_unbemerkt_zugebaut() {
+    use regeln::bauen::anbauten::Abstecken;
+    let zahl = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let von = zahl("VON", 0);
+    let n = zahl("ZAHL", 4);
+    let (mut eng, mut haus, mut still) = (0, 0, vec![]);
+    for saat in von..von + n {
+        let mut w = Welt::neu(saat);
+        w.offen = wunsch::REIHE.len() - 1;
+        let mut probe = Abstecken::neu(&w);
+        let mut frei = None;
+        let mut zu = None;
+        for k in (0..6000).step_by(7) {
+            let (a, r) = (k as f32 * 2.399, (k as f32).sqrt() * 1.4);
+            let ort = [r * a.sin(), r * a.cos() - 10.];
+            if w.pruefe(Berghuette, ort, 0.).is_err() {
+                continue;
+            }
+            if w.taugt(Berghuette, ort, 0., Steinbruch) {
+                frei.get_or_insert(ort);
+            } else {
+                zu = Some(ort);
+            }
+            if frei.is_some() && zu.is_some() {
+                break;
+            }
+        }
+        if let Some(ort) = zu {
+            let mut tal = w.clone();
+            let warnung = probe.vorschau(Some((Berghuette, ort, 0.))).1;
+            tal.befehl(Befehl::Bau { art: Berghuette, ort, dreh: 0. }).unwrap();
+            let b = tal.bauten.last_mut().unwrap();
+            b.fortschritt = 1.;
+            let id = b.id;
+            assert!(tal.anbauplaetze(Steinbruch).is_empty());
+            eng += 1;
+            if !warnung || !tal.fels_verbaut(id) || !tal.mahne_fels() {
+                still.push(saat)
+            }
+            assert!(!tal.mahne_fels());
+            if eng == 1 {
+                let mut neu = Welt::laden(&tal.speichern()).unwrap();
+                assert!(neu.fels_verbaut(id) && !neu.mahne_fels());
+            }
+        }
+        let ort = frei.unwrap_or_else(|| platz(&w, Berghuette).0);
+        let id = w.stelle_hin(Berghuette, ort, 0.);
+        if w.anbauplaetze(Steinbruch).is_empty() {
+            continue;
+        }
+        assert!(!w.mahne_fels());
+        for _ in 0..8 {
+            let plaetze = w.anbauplaetze(Steinbruch);
+            let Some(ort) = plaetze.iter().find_map(|&(p, _)| {
+                (0..120).find_map(|k| {
+                    let (a, r) = (k as f32 * 2.399, (k as f32).sqrt() * 0.72);
+                    let o = [p[0] + r * a.sin(), p[1] + r * a.cos()];
+                    w.pruefe(Wohnhaus, o, 0.).is_ok().then_some(o)
+                })
+            }) else {
+                break;
+            };
+            let warnung = Abstecken::neu(&w).vorschau(Some((Wohnhaus, ort, 0.))).1;
+            w.befehl(Befehl::Bau { art: Wohnhaus, ort, dreh: 0. }).unwrap();
+            if w.anbauplaetze(Steinbruch).is_empty() {
+                haus += 1;
+                if !warnung || !w.fels_verbaut(id) || !w.mahne_fels() {
+                    still.push(saat)
+                }
+                assert!(!w.mahne_fels());
+                break;
+            }
+            assert!(!warnung, "{saat}: Es ist noch Platz");
+        }
+    }
+    println!("{n} Täler, {eng} Hütten ohne Platz, {haus} durch Häuser zugebaut, ohne Hinweis: {still:?}");
+    assert!(still.is_empty());
+    if n >= 64 {
+        assert!(eng > 0 && haus > 0)
+    }
+}

@@ -90,6 +90,40 @@ impl Abstecken {
         Self(welt.clone())
     }
 
+    /// The stakes and the warning for the exact same position of the mouse.
+    pub fn vorschau(&mut self, hand: Option<(Art, Ort, f32)>) -> (Vec<Platz>, bool) {
+        let plaetze = self.plaetze(hand);
+        let fels = hand.is_some_and(|(a, o, d)| a == Berghuette && !plaetze.iter().any(|p| p.art == Steinbruch) || self.verbaut_fels(a, o, d));
+        (plaetze, fels)
+    }
+
+    /// Only the last place matters. Try the actual order on a copy: a garden may switch sides
+    /// and a quarry staked out by the village may have to move. A hut under construction counts too.
+    fn verbaut_fels(&self, art: Art, ort: Ort, dreh: f32) -> bool {
+        let w = &self.0;
+        if art == Steinbruch || art.reihe() {
+            return false;
+        }
+        let mut huetten: Vec<_> = w
+            .bauten
+            .iter()
+            .filter(|b| b.art == Berghuette && !b.abriss && !w.wird_abgerissen(b.id) && !w.bauten.iter().any(|x| x.an == Some(b.id) && x.art == Steinbruch && !x.weicht()))
+            .map(|b| b.id)
+            .collect();
+        if huetten.is_empty() {
+            return false;
+        }
+        let mut probe = w.clone();
+        let an = probe.grund_passt(art, ort, dreh).ok().flatten();
+        for &id in &huetten {
+            probe.bau_mut(id).unwrap().fortschritt = 1.;
+        }
+        huetten.retain(|&id| probe.hat_daneben(id, Steinbruch) || probe.bester_anbau(Steinbruch, Some(id)).is_some());
+        let neu = probe.setze(art, ort, dreh, an, false);
+        probe.ausweichen(neu);
+        huetten.into_iter().any(|id| probe.fels_verbaut(id))
+    }
+
     pub fn plaetze(&mut self, hand: Option<(Art, Ort, f32)>) -> Vec<Platz> {
         let w = &mut self.0;
         let vorher = w.bauten.len();

@@ -161,6 +161,17 @@ fn gute(welt: &Welt, a: Art, immer: bool, frei: &dyn Fn(Ort, f32) -> bool) -> Ve
             alle = ganz;
         }
     }
+    // A mine alone will not help a village still waiting for its quarry. With two huts
+    // the site must also belong to the new one, exactly as shown in the preview.
+    let bruch = a == Art::Berghuette && !da(Art::Steinbruch);
+    let mut probe = (bruch && da(a)).then(|| regeln::bauen::anbauten::Abstecken::neu(welt));
+    let mut passt = |p, d| {
+        if bruch {
+            welt.taugt(a, p, d, folgt) && probe.as_mut().is_none_or(|w| w.plaetze(Some((a, p, d))).iter().any(|x| x.art == folgt))
+        } else {
+            alle.iter().any(|&x| welt.taugt(a, p, d, x))
+        }
+    };
     let mut versuche = 0;
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
@@ -179,7 +190,7 @@ fn gute(welt: &Welt, a: Art, immer: bool, frei: &dyn Fn(Ort, f32) -> bool) -> Ve
             continue;
         }
         let d = blickrichtung(welt, p);
-        if welt.pruefe(a, p, d).is_ok() && frei(p, d) && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
+        if welt.pruefe(a, p, d).is_ok() && frei(p, d) && (!fels || passt(p, d)) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
             if (matches!(a, Art::Forsthuette | Art::Muehle | Art::Handwerkerhaus) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
@@ -220,4 +231,33 @@ pub(crate) fn felder(welt: &Welt) -> Vec<(Ort, f32)> {
         }
     }
     if gut.is_empty() { welt.anbauplaetze(Art::Acker) } else { gut }
+}
+
+#[test]
+fn am_anderen_fels_passen_huette_und_bruch() {
+    use Art::*;
+    let mut geprueft = 0;
+    for saat in 0..8 {
+        let mut w = Welt::neu(saat);
+        w.offen = regeln::wunsch::REIHE.len() - 1;
+        let ort = (0..6000)
+            .step_by(7)
+            .map(|k| {
+                let (a, r) = (k as f32 * 2.399, (k as f32).sqrt() * 1.4);
+                [r * a.sin(), r * a.cos() - 10.]
+            })
+            .find(|&p| w.pruefe(Berghuette, p, 0.).is_ok() && !w.taugt(Berghuette, p, 0., Steinbruch));
+        let Some(ort) = ort else { continue };
+        let id = w.stelle_hin(Berghuette, ort, 0.);
+        if !w.fels_verbaut(id) {
+            continue;
+        }
+        let gut = empfohlen(&w, Berghuette);
+        assert!(!gut.is_empty(), "Tal {saat}");
+        for (p, d) in gut {
+            assert!(w.abstecken(Some((Berghuette, p, d))).iter().any(|x| x.art == Steinbruch));
+        }
+        geprueft += 1;
+    }
+    assert!(geprueft > 0);
 }
