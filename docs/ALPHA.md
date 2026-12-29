@@ -35,7 +35,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachmi
 - [ ] **Berechnete Zwischenbilder auf dem Mac**: abgeschaltet, bis ihre Shader vorgebacken sind (Gruppe ADVANCED, eigenes Godot und Backen auf dem Mac). Vorher stand der Startbildschirm auf Akku eine Minute still. Danach „Strom sparen“ prüfen.
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Intro und Ladebild.** Wald und Weiher im Mondlicht werden zum Zeichen von Unclutter, der Nachtwächter geht wirklich, morgens kräht der Hahn. Beim ersten Start wird dahinter alles vorbereitet, danach ruckelt nichts mehr. Auf dem Mac zu prüfen.
-- [ ] **Weniger Arbeitsspeicher,** mindestens ein Drittel, ohne sichtbaren Unterschied.
+- [ ] **Arbeitsspeicher auf dem Mac gemessen.** Unter Linux sind es rund 40 % weniger, etwa 1,5 statt 2,7 GB in der Stadt. Auf dem Mac fehlt die Zahl.
 - [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün. Was gesagt oder entschieden wird, geschieht auch so in der Welt.
 - [ ] **Code und Dokumente aufgeräumt,** danach einmal von außen geprüft.
 
