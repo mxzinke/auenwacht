@@ -212,6 +212,9 @@ impl Ablage {
     }
     /// One writer for the entire shelf. Another game may still read it and try again later.
     fn schreibrecht(&self) -> Result<MutexGuard<'_, Option<fs::File>>, Fehler> {
+        self.schreibrecht_mit(fs::File::try_lock)
+    }
+    fn schreibrecht_mit(&self, sperre: impl FnOnce(&fs::File) -> Result<(), fs::TryLockError>) -> Result<MutexGuard<'_, Option<fs::File>>, Fehler> {
         let mut schloss = match self.schloss.try_lock() {
             Ok(g) => g,
             Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
@@ -219,10 +222,10 @@ impl Ablage {
         };
         if schloss.is_none() {
             let f = fs::File::options().write(true).create(true).truncate(false).open(self.ordner.join("dorf.lock"))?;
-            f.try_lock().map_err(|e| match e {
-                fs::TryLockError::WouldBlock => Fehler::Besetzt,
-                fs::TryLockError::Error(e) => e.into(),
-            })?;
+            // Some filesystems cannot lock at all. Only a competing writer should prevent saving there.
+            if let Err(fs::TryLockError::WouldBlock) = sperre(&f) {
+                return Err(Fehler::Besetzt);
+            }
             *schloss = Some(f);
         }
         Ok(schloss)

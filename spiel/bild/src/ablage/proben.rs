@@ -465,3 +465,12 @@ fn gleich_grosse_doerfer_mit_gleichem_datum_bleiben_beim_tausch_erhalten() {
     assert_eq!((a.kopf(0).unwrap().kennung, a.kopf(4).unwrap().kennung), (1, 2));
     assert_eq!((liegt(&a, 0), liegt(&a, 4)), (Some((1, 5)), Some((2, 5))));
 }
+
+#[test]
+fn auch_auf_einem_laufwerk_ohne_dateisperren_kann_man_sichern() {
+    let (_r, a) = Regal::neu("ohnesperre");
+    assert!(matches!(a.schreibrecht_mit(|_| Err(fs::TryLockError::WouldBlock)), Err(Fehler::Besetzt)));
+    drop(a.schreibrecht_mit(|_| Err(fs::TryLockError::Error(ErrorKind::Unsupported.into()))).unwrap());
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    assert_eq!(liegt(&a, 0), Some((7, 5)));
+}
