@@ -232,3 +232,14 @@ fn auch_der_landsturm_legt_die_waffen_nieder() {
     let w = Welt::laden(&w.speichern()).unwrap();
     assert!(w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0)).all(|m| !m.waffe && m.rotte.is_none()));
 }
+
+#[test]
+fn die_eigene_vogtei_ist_kein_angriffsziel() {
+    let (mut w, r) = besiegt(1);
+    let burg = w.herrschaften.liste[0].dorf.bauten[0].id;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
+    assert!(matches!(w.rotte(r).unwrap().auftrag, regeln::herrschaft::rotte::Auftrag::Halten(_)));
+    let mensch = w.leute.iter().find(|m| m.rolle == leute::Rolle::Nachbar(0) && m.tauglich()).unwrap().id;
+    assert!(w.rottenziel(r, Klick::Mensch(mensch)).is_err());
+}

@@ -23,12 +23,15 @@ impl Welt {
                 let m = self.wer(m).filter(|m| m.tot.is_none() && !m.fort).ok_or(Nein::Gesperrt)?;
                 match m.rolle {
                     Rolle::Raeuber(_) if !self.ist_dieb(m) => Ok(Auftrag::Angreifen(m.id)),
-                    Rolle::Nachbar(_) if m.wer != Wer::Kind => Ok(Auftrag::Angreifen(m.id)),
+                    Rolle::Nachbar(nr) if m.wer != Wer::Kind && self.angreifbar(nr) => Ok(Auftrag::Angreifen(m.id)),
                     _ => Err(Nein::Gesperrt),
                 }
             }
             Klick::Bau(b) => {
-                if let Some((_, b)) = self.fremder_bau(b) {
+                if let Some((nr, b)) = self.fremder_bau(b) {
+                    if !self.angreifbar(nr) {
+                        return self.postenplatz(b.tuer()).map(Auftrag::Halten);
+                    }
                     return Ok(match b.art {
                         Tor | Mauer | Eckturm | Burg => Auftrag::Belagern(b.id),
                         Wachturm => Auftrag::Angreifen(b.id),
@@ -44,6 +47,9 @@ impl Welt {
             }
             Klick::Boden(o) => self.postenplatz(o).map(Auftrag::Halten),
         }
+    }
+    pub(super) fn angreifbar(&self, nr: u8) -> bool {
+        self.herrschaft(nr).is_some_and(|h| h.vogtei.is_none() && !h.besiegt)
     }
     /// Weapons that lie in a store and are not promised to a tower.
     pub fn freie_waffen(&self) -> u16 {
