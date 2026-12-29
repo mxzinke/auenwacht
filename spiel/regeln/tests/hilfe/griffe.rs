@@ -60,6 +60,18 @@ fn von_selbst(w: &Welt, g: Ware, weniger: bool) -> bool {
     let voll = w.stunde().fract() < 0.01;
     weniger && voll && (g.essbar() && w.stunde() as u32 == 23 || matches!(g, Ware::Brennholz | Ware::Kohle) || matches!(g, Ware::Fisch | Ware::Brot) && w.stunde() < 0.5)
 }
+/// Mice in the granary or frost in the cabbage: both messages give the door of this very store.
+fn winterschaden(w: &Welt, id: u32, ware: Ware, n: u16) -> bool {
+    use winterlage::Lage;
+    let lage = match ware {
+        Ware::Korn => Lage::Maeuse,
+        Ware::Kohl => Lage::Frostkohl,
+        _ => return false,
+    };
+    let Some(b) = w.bau(id) else { return false };
+    let hier = || w.meldungen.iter().rev().take_while(|m| m.zeit == w.zeit).filter(|m| m.ort == b.tuer());
+    hier().any(|m| matches!(m.was, welt::Was::Verdorben(x, k) if x == ware && k == n)) && hier().any(|m| matches!(m.was, welt::Was::Winter(l, None) if l == lage))
+}
 /// Bands that are still at it.
 fn kaempft(w: &Welt) -> usize {
     w.banden.iter().filter(|b| !b.rast).count()
@@ -116,6 +128,13 @@ impl Griffe {
             }
             for g in 0..WAREN {
                 if a.1[g] == n.1[g] || von_selbst(w, Ware::ALLE[g], a.1[g] > n.1[g]) || a.1[g] > n.1[g] && vorbei(Ware::ALLE[g]) {
+                    continue;
+                }
+                if let Some(b) = n.2
+                    && let Some(weg) = a.1[g].checked_sub(n.1[g])
+                    && w.buch.raus[g] == self.raus[g] + i64::from(weg)
+                    && winterschaden(w, b, Ware::ALLE[g], weg)
+                {
                     continue;
                 }
                 if gast

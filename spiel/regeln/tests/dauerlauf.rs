@@ -105,3 +105,22 @@ fn der_aeussere_korb_vor_der_haustuer() {
     w.bauten[i].lager[Ware::Salzfisch] += 1;
     assert_eq!(g.schritt(&w).len(), 1);
 }
+
+#[test]
+fn maeuse_fressen_nur_das_gemeldete_korn_in_diesem_lager() {
+    let mut w = Welt::neu(12);
+    let id = w.stelle_hin(Art::Lager, [81., 47.], 0.);
+    let b = w.bauten.iter().position(|b| b.id == id).unwrap();
+    w.bauten[b].lager[Ware::Korn] = 14;
+    let mut g = griffe::Griffe::neu(&w);
+    let tuer = w.bauten[b].tuer();
+    for (ort, n, fehler) in [(tuer, 2, 0), (tuer, 3, 1), ([0.; 2], 2, 1)] {
+        w.zeit += 0.1;
+        for was in [Was::Verdorben(Ware::Korn, 2), Was::Winter(winterlage::Lage::Maeuse, None)] {
+            w.meldungen.push_back(Meldung { zeit: w.zeit, was, ort, nr: 0 });
+        }
+        w.buch.raus[Ware::Korn as usize] += i64::from(n);
+        w.bauten[b].lager[Ware::Korn] -= n;
+        assert_eq!(g.schritt(&w).len(), fehler);
+    }
+}
