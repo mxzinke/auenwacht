@@ -555,6 +555,29 @@ impl Welt {
                     self.trage_weiter(t);
                     return true;
                 };
+                // The path can end a step short of the head or feet, especially off the road.
+                // Take that last step together before reaching down.
+                if t.seit <= dt {
+                    let m = &self.leute[i];
+                    let mitte = m.bahre.as_deref().filter(|b| w == Wohin::Toter && m.ort == b.ursprung).map_or(m.ort, Bahre::mitte);
+                    let mut bereit = true;
+                    for (i, s) in [(a, HOLM), (z, -HOLM)] {
+                        let x = &mut self.leute[i];
+                        let o = vor(mitte, t.blick, s);
+                        let d = abstand(o, x.ort);
+                        if d > TEMPO * dt {
+                            let k = TEMPO * dt / d;
+                            x.ort = [0, 1].map(|j| x.ort[j] + (o[j] - x.ort[j]) * k);
+                            x.tempo = TEMPO;
+                            x.haltung = Haltung::Gehen;
+                            bereit = false;
+                        }
+                    }
+                    if !bereit {
+                        t.seit = 0.;
+                        return true;
+                    }
+                }
                 let ab = weich((t.seit - 1.2) / 1.2) * SEITE;
                 let m = &mut self.leute[i];
                 let b = m.bahre.as_mut().unwrap();
@@ -630,4 +653,49 @@ impl Welt {
             m.bahre.as_mut().unwrap().hub = t.hoehe() / TRAEGT;
         }
     }
+}
+
+#[test]
+fn dauerlauf_traeger_gehen_den_letzten_meter() {
+    let mut w = Welt::neu(1);
+    let mut leute = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(3).collect::<Vec<_>>();
+    let wen = leute.pop().unwrap();
+    let ids = [leute[0], leute[1]];
+    let mut t = Trage {
+        id: 4488,
+        haus: w.bauten[0].id,
+        ort: [0., 0.],
+        blick: 0.,
+        um: false,
+        hub: 0.,
+        da: true,
+        wen: Some(wen),
+        auf: false,
+        helfer: Some(ids),
+        pfad: vec![],
+        ziel: ([0.; 2], 0.),
+        stufe: Stufe::Umbetten(Wohin::Toter),
+        seit: 0.,
+        quer: [1., 0.],
+    };
+    let m = w.leute.iter_mut().find(|m| m.id == wen).unwrap();
+    m.ort = [0., Bahre::MITTE];
+    m.bahre = Some(Box::new(Bahre { wache: false, ursprung: m.ort, blick: 0., weg: vec![], hub: 0., grab: [0.; 2] }));
+    for (id, s) in ids.into_iter().zip([HOLM, -HOLM]) {
+        let x = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        x.ort = [1., s];
+        x.plan = [Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(t.id))].into();
+    }
+    for _ in 0..20 {
+        let vorher = ids.map(|id| w.wer(id).unwrap().ort);
+        assert!(w.trage_schritt(&mut t));
+        for (id, o) in ids.into_iter().zip(vorher) {
+            assert!(abstand(o, w.wer(id).unwrap().ort) < 0.2);
+        }
+        if t.seit > 0. {
+            assert_eq!(w.wer(ids[0]).unwrap().ort, [0., HOLM]);
+            return;
+        }
+    }
+    panic!("still waiting");
 }
