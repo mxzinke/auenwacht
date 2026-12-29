@@ -1603,11 +1603,8 @@ impl Welt {
             Da(..) | Taler(_) if offen => true,
             Hat(a) => self.hat(a),
             Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
-            Alt => true,
             Hell => !self.nacht(),
             AmBach => !self.land.laeufe.is_empty() && !self.himmel().schuettet(self.uhr()),
-            Tochter2 => true,
-            Ledig => true,
             Da(w, n) => self.lieferbar(w) >= n,
             Taler(n) => self.taler >= n,
             Jahr(j) => self.jahreszeit() == j,
@@ -1619,10 +1616,10 @@ impl Welt {
             Ruf(r) => self.regie.leumund.gilt(r),
             ImLager => self.lagerplatz(),
             ImDorf => !self.lagerplatz(),
-            Haeuser | Zelt | Zelt2 | Kind | Kind2 | OhneScheuche | Feinde | Freunde => true,
+            Haeuser | Zelt | Zelt2 | Kind | Kind2 | Tochter2 | Ledig | Alt | OhneScheuche | Feinde | Freunde => true,
         })
     }
-    fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>) -> bool {
+    fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>, acker: Option<u32>) -> bool {
         if f.wenn.contains(&Zelt) && f.wenn.contains(&Zelt2) {
             let wartet = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.sucht_dach() && !self.wartet_auf_haus(h.id));
             if self.regie.naechstes_haus.is_some() || !wartet(a) || !b.is_some_and(wartet) {
@@ -1638,13 +1635,13 @@ impl Welt {
         f.wenn.iter().all(|w| match *w {
             Ledig => self.erwachsenes_kind(a) && b.is_some_and(|b| b.wer != a.wer && self.erwachsenes_kind(b)),
             Alt => a.alt(),
-            Ernte => a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.reif >= 4),
+            Ernte => acker.is_none_or(|id| Some(id) == a.arbeit) && a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.fertig() && b.reif >= 4),
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
             Zelt2 => b.is_some_and(|b| !haus(b)),
             Kind => kind(a, false),
             Kind2 | Tochter2 => b.is_some_and(|m| kind(m, *w == Tochter2)),
-            OhneScheuche => !a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.scheuche),
+            OhneScheuche => acker.or(a.arbeit).and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.fertig() && !b.scheuche),
             Feinde => bund <= -crate::gelegenheit::FREUNDE,
             Freunde => bund >= crate::gelegenheit::FREUNDE,
             _ => true,
@@ -1660,14 +1657,11 @@ impl Welt {
         let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer));
         let Some(a) = da(g.mensch) else { return false };
         let b = g.zweiter.and_then(da);
-        if !self.umstaende(f, true) || !self.paar_passt(f, a, b) {
+        if !self.umstaende(f, true) || !self.paar_passt(f, a, b, g.acker) {
             return false;
         }
-        if let Some(id) = g.acker {
-            if self.bau(id).is_none_or(|b| b.art != Acker || !b.fertig() || k == KRAEHEN && b.scheuche || k == ERNTEHILFE && (a.arbeit != Some(id) || b.reif < 4)) {
-                return false;
-            }
-        } else if let Wer::In(art) = f.wer
+        if g.acker.is_none()
+            && let Wer::In(art) = f.wer
             && !self.arbeitet_in(a, art)
         {
             return false;
@@ -1697,7 +1691,7 @@ impl Welt {
         v.sort_by_key(|m| (eben(m), (m.id as usize ^ los).wrapping_mul(2654435761) >> 7 & 1023));
         let (a, b) = v.into_iter().take(8).find_map(|m| {
             if f.mit == Mit::Keiner {
-                return self.paar_passt(f, m, None).then_some((m.id, None));
+                return self.paar_passt(f, m, None, None).then_some((m.id, None));
             }
             let andere = self.dorf().filter(|x| {
                 x.haushalt != m.haushalt
@@ -1707,7 +1701,7 @@ impl Welt {
                         Mit::In(a) => self.arbeitet_in(x, a),
                         _ => !self.ist_wache(x),
                     }
-                    && self.paar_passt(f, m, Some(x))
+                    && self.paar_passt(f, m, Some(x), None)
             });
             let z = andere.min_by(|x, y| (eben(x), abstand(m.ort, x.ort)).partial_cmp(&(eben(y), abstand(m.ort, y.ort))).unwrap())?;
             Some((m.id, Some(z.id)))

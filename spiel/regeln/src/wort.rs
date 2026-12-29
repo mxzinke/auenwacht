@@ -675,6 +675,10 @@ fn der_feldwechsel_versetzt_keine_vogelscheuche() {
     let id = zeige(&mut w, KRAEHEN);
     let mut w = Welt::laden(&w.speichern()).unwrap();
     w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(b);
+    let mut mit = w.clone();
+    mit.bau_mut(b).unwrap().scheuche = true;
+    assert!(mit.richte(id, 2));
+    assert!(mit.bau(a).unwrap().scheuche);
     assert!(w.richte(id, 2));
     assert!(w.bau(a).unwrap().scheuche && !w.bau(b).unwrap().scheuche);
 }
