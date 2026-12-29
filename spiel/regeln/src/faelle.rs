@@ -48,6 +48,7 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    Ernte,
     Alt,
     Hell,
     AmBach,
@@ -773,7 +774,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Arbeit,
         wer: Wer::In(Acker),
         wo: Wo::Arbeit,
-        wenn: &[Hat(Acker), Jahr(2)],
+        wenn: &[Hat(Acker), Jahr(2), Ernte],
         frist: 200.,
         wege: &[
             w(&[er(0.35), sie(-0.25), G(Korn, 4), G(Bretter, -2)]),
@@ -1594,6 +1595,7 @@ impl Welt {
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
         f.wenn.iter().all(|w| match *w {
             Hat(a) => self.hat(a),
+            Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
             Alt => true,
             Hell => !self.nacht(),
             AmBach => !self.land.laeufe.is_empty() && !self.himmel().schuettet(self.uhr()),
@@ -1629,6 +1631,7 @@ impl Welt {
         f.wenn.iter().all(|w| match *w {
             Ledig => self.erwachsenes_kind(a) && b.is_some_and(|b| b.wer != a.wer && self.erwachsenes_kind(b)),
             Alt => a.alt(),
+            Ernte => a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.reif > 0),
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
             Zelt2 => b.is_some_and(|b| !haus(b)),

@@ -129,6 +129,11 @@ fn alle_dorffragen_mit_jeder_antwort() {
                     let a = paar(&w)[0];
                     w.leute.iter_mut().find(|m| m.id == a).unwrap().gesicht = 7;
                 }
+                Wenn::Ernte => {
+                    let id = w.stelle_hin(Wohnhaus, [42., -20.], 0.);
+                    w.bau_mut(id).unwrap().fortschritt = 0.45;
+                    w.bauten.iter_mut().find(|b| b.art == Acker).unwrap().reif = 8;
+                }
                 Wenn::ImLager => w.bauten[0].zeltlager = true,
                 Wenn::Ruf(r) => {
                     w.regie.leumund.zieh(r);
@@ -792,4 +797,14 @@ fn nur_ein_alter_holzfaeller_muss_die_axt_abgeben() {
     m.gesicht = 0;
     m.arbeit = Some(b);
     assert!(w.fall_besetzt(50).is_none());
+}
+
+#[test]
+fn ohne_ernte_und_baustelle_kein_wettlauf_um_das_korn() {
+    let mut w = dorf();
+    let a = w.stelle_hin(Acker, [40., 20.], 0.);
+    w.zeit = 12.5 * TAG as f64;
+    let [id, _] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
+    assert!(!(w.fall_passt(&FAELLE[56]) && w.fall_besetzt(56).is_some()));
 }
