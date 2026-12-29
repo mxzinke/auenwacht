@@ -492,6 +492,10 @@ impl Bau {
     pub fn umbruch(&self) -> f32 {
         MAHD * ((self.wuchs - 0.02) / (GEGRABEN - 0.02)).clamp(0., 1.)
     }
+    /// Digging ends at 0.12 on stubble or 0.15 on a new field. Only a pass with seed takes it further.
+    pub fn besaet(&self) -> bool {
+        self.wuchs > 0.15
+    }
     pub fn frei(&self) -> u16 {
         self.raum().saturating_sub(self.lager.summe())
     }

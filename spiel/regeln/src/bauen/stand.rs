@@ -195,7 +195,7 @@ impl Welt {
             Weise::Wald if !genug(Brennholz) && (b.lager[Stamm] > 0 || self.quelle(b.ort, Stamm, 1, Some(b.id)).is_some()) => None,
             Weise::Wald => self.naechster_baum(b.revier, b.ort).is_none().then_some(Lage::KeinBaum),
             Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
-            Weise::Acker if !self.acker_ruft(b) => Some(if b.wuchs < 0.05 { Lage::Winterruhe } else { Lage::Waechst }),
+            Weise::Acker if !self.acker_ruft(b) => Some(if b.besaet() { Lage::Waechst } else { Lage::Winterruhe }),
             Weise::Bruch if genug(Stein) => Some(Lage::Genug),
             // Nobody digs where nothing is left.
             Weise::Stollen if self.ader_bei(b.ort).is_none() => Some(Lage::Leer),

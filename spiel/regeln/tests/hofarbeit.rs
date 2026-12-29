@@ -358,3 +358,28 @@ fn feldarbeit_geht_ueber_den_acker() {
         w.bilanz().unwrap();
     }
 }
+
+/// Only the second field got seed. A few turns of the spade on the first must not give grain.
+#[test]
+fn ohne_saat_keine_ernte() {
+    let (mut w, _, [leer, bestellt]) = hof(0, 7., 0);
+    w.bau_mut(leer).unwrap().wuchs = 0.;
+    for _ in 0..6000 {
+        w.schritt();
+        if w.bau(leer).unwrap().wuchs > 0. {
+            break;
+        }
+    }
+    let gegraben = w.bau(leer).unwrap().wuchs;
+    assert!(gegraben > 0. && gegraben < bauen::GEGRABEN);
+    for id in [leer, bestellt] {
+        w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht)).unwrap();
+    }
+    for tag in 1..=kalender::naechster(0, kalender::ERNTE) {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+    }
+    assert!(w.bau(bestellt).unwrap().reif > 0);
+    let b = w.bau(leer).unwrap();
+    assert_eq!((b.reif, b.wuchs), (0, gegraben));
+}
