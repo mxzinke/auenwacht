@@ -1,5 +1,8 @@
 //! The first hour, played by somebody who only looks at what waves and glows in the village: when does each step really come,
 //! in real minutes at the plain pace, and does all of it happen as well when nobody teaches anything?
+#[path = "hilfe/spieler.rs"]
+#[allow(dead_code)]
+mod spieler;
 use regeln::{
     einleitung::{Lehre, geduld},
     gruendung::Aufbruch,
@@ -973,4 +976,25 @@ fn zwei_fertige_haeuser_freuen_beide_familien() {
         assert!(w.haushalt(h).unwrap().laune >= laune[i]);
     }
     w.bilanz().unwrap();
+}
+
+#[test]
+fn der_bauhinweis_bleibt_auch_beim_ausbau_frei() {
+    for (saat, bis) in [(2, 680), (3, 440), (9, 165)] {
+        let mut w = Welt::gross_gegruendet(saat, &Aufbruch::vorschlag(saat));
+        w.sitze_beziehen(false);
+        let mut s = spieler::Suche::default();
+        for t in 0..bis {
+            for _ in 0..10 {
+                w.schritt();
+            }
+            for g in w.gemeint() {
+                let Some(a) = g.art.filter(|&a| a != Art::Burg && a != Art::Acker) else { continue };
+                assert!((0..4).any(|k| w.pruefe(a, g.ort, k as f32 * std::f32::consts::FRAC_PI_4).is_ok()), "Saat {saat}, Sekunde {t}, {a:?}, {:?}", w.pruefe(a, g.ort, 0.));
+            }
+            if t % 10 == 0 {
+                spieler::regiere(&mut w, &mut s);
+            }
+        }
+    }
 }

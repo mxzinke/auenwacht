@@ -315,12 +315,23 @@ impl Welt {
         if self.getan(l) {
             self.lehre_gelernt(l);
         } else if neu_gebaut && !g.lehren.orte.is_empty() {
-            // Keep the time already spent on this step. Nobody should wave at a site now taken.
-            let orte = self.lehrorte(l);
-            let lehren = &mut self.gruendung.as_mut().unwrap().lehren;
-            lehren.winkt.retain(|(_, _, ziel)| orte.iter().any(|(_, o)| o == ziel));
-            lehren.orte = orte;
+            self.lehrorte_pruefen(l);
         }
+    }
+    /// An automatic workshop can take a place later, when the first load arrives.
+    fn lehrorte_pruefen(&mut self, l: Lehre) {
+        let Some(g) = &self.gruendung else { return };
+        let frei = |&(a, o): &(Art, Ort)| {
+            if a == Acker { self.anbauplaetze(a).iter().any(|p| p.0 == o) } else { (0..4).any(|k| self.grund_passt(a, o, k as f32 * std::f32::consts::FRAC_PI_4).is_ok()) }
+        };
+        if g.lehren.orte.iter().all(frei) {
+            return;
+        }
+        // Keep the time already spent on this step. Nobody should wave at a site now taken.
+        let orte = self.lehrorte(l);
+        let lehren = &mut self.gruendung.as_mut().unwrap().lehren;
+        lehren.winkt.retain(|(_, _, ziel)| orte.iter().any(|(_, o)| o == ziel));
+        lehren.orte = orte;
     }
     /// Once a second: what has happened is learned, and the next thing gets its turn.
     pub(crate) fn einleitung_sekunde(&mut self) {
@@ -339,6 +350,9 @@ impl Welt {
         let g = self.gruendung.as_mut().unwrap();
         neu.into_iter().for_each(|l| g.lehren.gelernt(l));
         if !wechsel {
+            if let Some(l) = dran {
+                self.lehrorte_pruefen(l);
+            }
             return self.wendelin_wartet();
         }
         (g.lehren.dran, g.lehren.offen, g.lehren.bemerkt) = (dran, zeit, false);
