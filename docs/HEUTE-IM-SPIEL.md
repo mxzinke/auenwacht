@@ -8,7 +8,7 @@ Du bestimmst, wo das Dorf wachsen soll, wer im Streit recht bekommt und wie viel
 
 Am Karren entzündest du das Feuer. Die Balken für das erste Wohnhaus liegen bereit. Wollen beide Familien dort einziehen, entscheidest du, wer den Schlüssel bekommt. Wer auf das nächste Haus vertröstet wird, hat dort Vorrang. Sind schon beide Häuser frei, können beide Familien einziehen.
 
-Der erste Krämer kauft etwas aus dem Vorrat. Ein Reiter bringt den Gruß eines Nachbarn. Deine Antwort prägt das Ansehen bei dessen Haus. Mit Platz, Essen und zufriedenen Familien lockst du neue Leute an.
+Der erste Krämer kauft etwas aus dem Vorrat. Ein Reiter bringt den Gruß des nächsten Nachbarn. Deine Antwort prägt das Ansehen bei dessen Haus und steht in der Chronik. Von da an ist sein Sitz auf der Karte eingezeichnet. Mit Platz, Essen und zufriedenen Familien lockst du neue Leute an.
 
 Einmal erworbene Baurechte bleiben dem Dorf auch nach einem Wegzug oder Todesfall. Der Rang des Orts ist eine Auszeichnung. Die einzelnen Stufen stehen in [freischalten.rs](../spiel/regeln/src/freischalten.rs). Ein freigeschaltetes Gebäude braucht weiterhin Platz und Material. Für eine Werkstatt muss es ein passendes Haupthaus geben. Auch den Platz für die Burg suchst du dir selbst aus. Ein Tal hat nur eine.
 
