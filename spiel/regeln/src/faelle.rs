@@ -48,6 +48,7 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    Ledig,
     /// So many loads in the stores.
     Da(Ware, u32),
     Taler(i32),
@@ -280,7 +281,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Liebe,
         wo: Wo::Ufer,
-        wenn: &[Uhr(9., 21.)],
+        wenn: &[Uhr(9., 21.), Ledig],
         wege: &[
             w(&[er(0.35), sie(0.2), Alle(-0.06), Bund(0.2), R(Mild), dann(MITGIFT, 1.8)]),
             w(&[er(-0.1), sie(0.1), R(Gerecht), Bund(0.05)]),
@@ -293,6 +294,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Liebe,
         wo: Wo::Tuer,
+        wenn: &[Ledig],
         danach: true,
         wege: &[
             kostet(6, w(&[er(0.5), sie(0.5), Bund(0.6), R(Freigebig), dann(WIEGE, 3.)])),
@@ -1585,6 +1587,7 @@ impl Welt {
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
         f.wenn.iter().all(|w| match *w {
             Hat(a) => self.hat(a),
+            Ledig => true,
             Da(w, n) => self.lieferbar(w) >= n,
             Taler(n) => self.taler >= n,
             Jahr(j) => self.jahreszeit() == j,
@@ -1604,6 +1607,7 @@ impl Welt {
         let kind = |m: &Mensch| self.dorf().any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none());
         let bund = b.map_or(0., |b| self.bund(a.haushalt, b.haushalt));
         f.wenn.iter().all(|w| match *w {
+            Ledig => self.erwachsenes_kind(a) && b.is_some_and(|b| b.wer != a.wer && self.erwachsenes_kind(b)),
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
             Zelt2 => b.is_some_and(|b| !haus(b)),

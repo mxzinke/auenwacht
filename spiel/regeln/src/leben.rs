@@ -124,6 +124,10 @@ impl Welt {
         let eltern = |w: Wer| self.dorf().filter(|m| m.haushalt == h && m.wer == w && m.gross == 0 && m.tot.is_none()).min_by_key(|m| m.id);
         Some((eltern(Wer::Mann)?, eltern(Wer::Frau)?))
     }
+    /// The two parents are not themselves looking for a spouse.
+    pub(crate) fn erwachsenes_kind(&self, m: &Mensch) -> bool {
+        m.tauglich() && self.paar(m.haushalt).is_some_and(|(v, a)| !v.fort && !a.fort && v.id != m.id && a.id != m.id)
+    }
     /// A glad pair with a bed to spare: he looks for his hammer.
     fn kinderwunsch(&mut self) {
         let tag = self.tag();

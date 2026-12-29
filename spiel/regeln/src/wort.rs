@@ -113,6 +113,12 @@ fn alle_dorffragen_mit_jeder_antwort() {
         let mut w = basis.clone();
         for bedingung in f.wenn {
             match *bedingung {
+                Wenn::Ledig => {
+                    for (i, wer) in [crate::leute::Wer::Frau, crate::leute::Wer::Mann].into_iter().enumerate() {
+                        let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, crate::leute::Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
+                        w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
+                    }
+                }
                 Wenn::ImLager => w.bauten[0].zeltlager = true,
                 Wenn::Ruf(r) => {
                     w.regie.leumund.zieh(r);
@@ -580,4 +586,31 @@ fn ohne_schnee_und_acker_keine_winterarbeit_auf_dem_hof() {
     w.winter.zuletzt = crate::winterlage::ANLAESSE.iter().filter(|a| a.lage != crate::winterlage::Lage::Winterarbeit).map(|a| (a.lage, w.tag() + 2)).collect();
     w.winterlage_stunde(12);
     assert!(!w.winterlagen().iter().any(|o| o.lage == crate::winterlage::Lage::Winterarbeit));
+}
+
+#[test]
+fn wer_schon_kinder_hat_heiratet_nicht_statt_des_nachwuchses() {
+    use crate::leute::{Rolle, Wer as Person};
+    let mut w = dorf();
+
+    for (i, wer) in [Person::Frau, Person::Mann].into_iter().enumerate() {
+        let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
+        w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
+    }
+    assert!(w.beginne(crate::vorfall::Sache::Hochzeit));
+    let v = w.vorfall.as_ref().unwrap();
+    for id in [v.mensch, v.zweiter.unwrap()] {
+        let m = w.wer(id).unwrap();
+        let erste = w.dorf().find(|p| p.haushalt == m.haushalt && p.wer == m.wer).unwrap();
+        assert_ne!(id, erste.id, "{} ist bereits Vater oder Mutter", m.name);
+    }
+}
+
+#[test]
+fn zwei_elternpaare_warten_nicht_auf_die_erlaubnis_ihrer_eltern() {
+    let mut w = Welt::neu(1);
+    w.zeit = TAG as f64 * 2.5;
+    let eltern: [u32; 2] = paar(&w);
+    w.leute.retain(|m| eltern.iter().any(|id| m.id == *id || m.id == id + 1));
+    assert!(w.fall_besetzt(11).is_none());
 }
