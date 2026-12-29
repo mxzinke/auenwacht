@@ -341,7 +341,7 @@ impl Ablage {
             return Err(Fehler::Anders);
         }
         if i == LAUFENDES {
-            return self.an_den_tisch(text.as_bytes(), &k, Kommt::VomTisch, schont);
+            return self.an_den_tisch(text.as_bytes(), &k, Kommt::VomTisch, schont).map(|_| ());
         }
         if i == VORIGES {
             self.unlesbares_beiseite(i)?;
@@ -359,9 +359,9 @@ impl Ablage {
         let k = Kopf::von(w, &self.kopf(i).map_or(String::new(), |k| k.blick));
         let text = fs::read(self.pfad(i))?;
         let vorher = stempel(&self.pfad(i));
-        self.an_den_tisch(&text, &k, Kommt::VomBrett, None)?;
+        let belegt = self.an_den_tisch(&text, &k, Kommt::VomBrett, None)?;
         // It has moved. Where the other one has not taken its place already, an empty place is left.
-        if i >= VORIGES && stempel(&self.pfad(i)) == vorher && self.kopf(LAUFENDES).is_some_and(|da| da.derselbe_stand(&k)) {
+        if i >= VORIGES && belegt != Some(i) && stempel(&self.pfad(i)) == vorher {
             let _ = self.schritt(|| fs::remove_file(self.pfad(i)));
             let _ = self.schritt(|| fs::remove_file(self.zettel(i)));
         }
@@ -396,10 +396,10 @@ impl Ablage {
         // The crash lost the request that told us which village was about to be fetched.
         // Only displace the previous one if an exact copy of it is waiting in TAUSCH.
         let schont = (self.gibt_es(VORIGES) && !fs::read(self.pfad(VORIGES)).is_ok_and(|da| da == text)).then_some(VORIGES);
-        self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, schont).map_err(|(f, _)| f)
+        self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, schont).map(|_| ()).map_err(|(f, _)| f)
     }
 
-    fn an_den_tisch(&self, text: &[u8], k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), Fehler> {
+    fn an_den_tisch(&self, text: &[u8], k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<Option<u32>, Fehler> {
         // Somebody may still be waiting there from the last time.
         self.tausch_beenden()?;
         self.schreibe(&self.tausch(), text)?;
@@ -411,23 +411,23 @@ impl Ablage {
             f
         })
     }
-    /// Who waits in `TAUSCH` takes the first place, after whoever sits there has moved. On failure: whether he had moved already.
-    fn ruecke_nach(&self, k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), (Fehler, bool)> {
+    /// Who waits in `TAUSCH` takes the first place, after whoever sits there has moved. Returns the place he moved to, or on failure whether he had moved already.
+    fn ruecke_nach(&self, k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<Option<u32>, (Fehler, bool)> {
         let vorher = self.kopf(LAUFENDES);
         let weicht = match &vorher {
-            None if self.gibt_es(LAUFENDES) => Some(None),
-            Some(alt) if self.weicht(alt, k, kommt) => Some(Some(VORIGES).filter(|v| schont != Some(*v))),
+            None if self.gibt_es(LAUFENDES) => Some(self.freier_platz().map_err(|f| (f, false))?),
+            Some(alt) if self.weicht(alt, k, kommt) => Some(if schont == Some(VORIGES) { self.freier_platz().map_err(|f| (f, false))? } else { VORIGES }),
             _ => None,
         };
         if let Some(hin) = weicht {
-            hin.map_or_else(|| self.freier_platz(), Ok).and_then(|j| self.schiebe(j)).map_err(|f| (f, !self.gibt_es(LAUFENDES)))?;
+            self.schiebe(hin).map_err(|f| (f, !self.gibt_es(LAUFENDES)))?;
         } else if vorher.is_some_and(|alt| alt.dieselbe_partie(k)) && kommt == Kommt::VomTisch {
             self.behalte_gestern().map_err(|f| (f, false))?;
         }
         self.schritt(|| fs::rename(self.tausch(), self.pfad(LAUFENDES))).map_err(|e| (e.into(), weicht.is_some()))?;
         self.ordner_sichern().map_err(|f| (f, true))?;
         self.beschrifte(LAUFENDES, k);
-        Ok(())
+        Ok(weicht)
     }
     /// One extra name for the old file, no second write of the world. The next rename leaves it alone.
     fn behalte_gestern(&self) -> Result<(), Fehler> {
@@ -464,6 +464,8 @@ impl Ablage {
     }
     fn verlege(&self, von: u32, nach: u32) -> Result<(), Fehler> {
         self.schritt(|| fs::rename(self.pfad(von), self.pfad(nach)))?;
+        // Two files can have identical timestamps and lengths, but different contents.
+        self.gemerkt().retain(|&i, _| i != von && i != nach);
         let _ = self.schritt(|| fs::rename(self.zettel(von), self.zettel(nach)));
         self.ordner_sichern()
     }

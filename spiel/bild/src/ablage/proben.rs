@@ -450,3 +450,18 @@ fn der_naechste_tag_im_grossen_land_bleibt_gleich() {
     }
     assert!(w.speichern() == geladen.speichern(), "nach einem Tag unterscheiden sich die Dörfer");
 }
+
+#[test]
+fn gleich_grosse_doerfer_mit_gleichem_datum_bleiben_beim_tausch_erhalten() {
+    let (_r, a) = Regal::neu("gleich");
+    a.sichere(4, &dorf(1, 5), "", None).unwrap();
+    a.sichere(0, &dorf(2, 5), "", None).unwrap();
+    for i in [0, 4] {
+        fs::File::open(a.pfad(i)).unwrap().set_modified(UNIX_EPOCH + std::time::Duration::from_secs(60)).unwrap();
+    }
+    assert_eq!(stempel(&a.pfad(0)), stempel(&a.pfad(4)));
+    let w = a.lies(4).unwrap();
+    a.hole_an_den_tisch(4, &w).unwrap();
+    assert_eq!((a.kopf(0).unwrap().kennung, a.kopf(4).unwrap().kennung), (1, 2));
+    assert_eq!((liegt(&a, 0), liegt(&a, 4)), (Some((1, 5)), Some((2, 5))));
+}
