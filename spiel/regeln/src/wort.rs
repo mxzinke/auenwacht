@@ -43,6 +43,7 @@ fn dorf() -> Welt {
     let mut w = Welt::neu(2);
     w.ohne_vorfaelle = true;
     w.taler = 80;
+    w.geld_zaehlen();
     for ware in Ware::ALLE {
         w.bauten[0].lager[ware] += 5;
         w.mache(ware, 5);
@@ -73,6 +74,7 @@ fn pruefe_wege(w: &Welt) -> usize {
         assert_eq!(nach.taler, taler, "{:?}/{k}", g.was);
         assert_eq!(nach.alles(), waren, "{:?}/{k}", g.was);
         nach.bilanz().unwrap();
+        nach.geldbilanz().unwrap();
         assert_eq!(nach.urteil(g.was).unwrap().weg, Some(k));
         assert!(!nach.richte(g.id, k));
         for f in &weg.folgen {
@@ -274,6 +276,7 @@ fn nachbar() -> Welt {
     h.gedaechtnis.merke(Seite::Wir, Tat::Hilfe, 2., tag, h.wesen.gedaechtnis);
     h.buch.taler = 95.;
     w.taler = 90;
+    w.geld_zaehlen();
     w.familie(4, None, None);
     w
 }
@@ -650,4 +653,47 @@ fn der_feldwechsel_versetzt_keine_vogelscheuche() {
     w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(b);
     assert!(w.richte(id, 2));
     assert!(w.bau(a).unwrap().scheuche && !w.bau(b).unwrap().scheuche);
+}
+
+#[test]
+fn das_geld_fuer_das_wunderoel_wechselt_wirklich_den_beutel() {
+    let mut w = dorf();
+    w.zeit = TAG as f64 * 2.5;
+    let id = zeige(&mut w, 54);
+    let geld = |w: &Welt| [0, 1].map(|i| w.haushalte[i].beutel);
+    let [a, b] = geld(&w);
+    assert!(w.richte(id, 0));
+    assert_eq!(geld(&w), [a + 200, b - 200]);
+}
+
+#[test]
+fn die_strafe_kommt_aus_dem_beutel_des_nachbarn() {
+    for (fall, n) in [(4, 3), (13, 2), (46, 2), (47, 2), (48, 3)] {
+        let mut w = dorf();
+        let f = &FAELLE[fall as usize];
+        if f.wenn.contains(&NACHTS) {
+            w.zeit = TAG as f64 * 2.99;
+        }
+        if fall == 47 {
+            w.zeit = 6.5 * TAG as f64;
+        }
+        if fall == 13 {
+            let h = w.haushalte[1].id;
+            w.leute.iter_mut().find(|m| m.wer == crate::leute::Wer::Kind && m.haushalt == h).unwrap().name = "Agnes".into();
+        }
+        let [a, b] = paar(&w);
+        for (wer, art) in [(a, if let Wer::In(art) = f.wer { Some(art) } else { None }), (b, if let Mit::In(art) = f.mit { Some(art) } else { None })] {
+            if let Some(art) = art {
+                let id = w.stelle_hin(art, [40., 20.], 0.);
+                w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(id);
+            }
+        }
+        let id = zeige(&mut w, fall);
+        let b = w.haushalte[1].beutel;
+        let k = w.taler;
+        w.geld_zaehlen();
+        assert!(w.richte(id, 0));
+        assert_eq!(w.taler, k + n);
+        assert_eq!(w.haushalte[1].beutel, b - 100 * n);
+    }
 }

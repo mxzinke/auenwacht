@@ -141,6 +141,17 @@ pub struct Gelegenheit {
     pub acker: Option<u32>,
 }
 impl Gelegenheit {
+    /// Thalers changing hands within the village. Positive means this household receives them.
+    fn beutel(&self, k: u8) -> Option<[i32; 2]> {
+        match (self.was, k) {
+            (Fall::Dorf(4 | 48), 0) => Some([0, -3]),       // fence, watch
+            (Fall::Dorf(13 | 46 | 47), 0) => Some([0, -2]), // firewood, fishing, young trees
+            (Fall::Dorf(49), 2) => Some([-2, -2]),          // market stalls
+            (Fall::Dorf(54), 0) => Some([2, -2]),           // refund for the oil
+            (Fall::Dorf(54), 2) => Some([2, 0]),
+            _ => None,
+        }
+    }
     pub fn neu(was: Fall, mensch: u32) -> Self {
         Self {
             id: 0,
@@ -297,6 +308,12 @@ impl Welt {
         if let Some(q) = g.quelle {
             return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
         }
+        if let Some([a, b]) = g.beutel(k) {
+            let reicht = |id, n| self.wer(id).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
+            if !reicht(g.mensch, a) || !g.zweiter.is_some_and(|id| reicht(id, b)) {
+                return false;
+            }
+        }
         g.wege.get(k as usize).is_some_and(|w| {
             // Some losses are part of the outcome, e.g. the grain left out in the storm.
             // Count only what nimm_irgendwo can take, including for these losses.
@@ -317,7 +334,16 @@ impl Welt {
         }
         let g = self.regie.offen.remove(i);
         let w = g.wege[k as usize].clone();
-        if w.taler != 0 {
+        if let Some([a, b]) = g.beutel(k) {
+            for (id, n) in [(Some(g.mensch), a), (g.zweiter, b)] {
+                if let Some(h) = id.and_then(|id| self.wer(id)).map(|m| m.haushalt)
+                    && let Some(h) = self.haushalte.iter_mut().find(|x| x.id == h)
+                {
+                    h.beutel += n * crate::steuer::PFENNIG;
+                }
+            }
+            self.bucht_innen(crate::kasse::Posten::Dank, -a - b);
+        } else if w.taler != 0 {
             self.bucht(crate::kasse::Posten::Dank, -w.taler);
         }
         if let Some((w, n)) = w.ware {
@@ -341,6 +367,7 @@ impl Welt {
         let (er, sie) = (haus(self, Seite::Er), haus(self, Seite::Sie));
         for f in folgen {
             match *f {
+                Folge::Taler(_) if weg.and_then(|k| g.beutel(k)).is_some() => {}
                 Folge::Taler(n) => self.bucht(crate::kasse::Posten::Dank, n),
                 Folge::Ware(w, n) if n < 0 => self.nimm_irgendwo(w, n.unsigned_abs() as u16),
                 Folge::Ware(w, n) => {
