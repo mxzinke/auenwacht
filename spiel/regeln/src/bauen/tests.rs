@@ -163,3 +163,252 @@ fn am_bau_kommt_alles_auf_seinen_stapel() {
         }
     }
 }
+
+fn mit_zelten(saat: u64) -> Welt {
+    let mut w = Welt::gegruendet(saat, &crate::gruendung::Aufbruch::vorschlag(saat));
+    w.ohne_vorfaelle = true;
+    w.rang = crate::wunsch::Rang::Hofdorf;
+    w.familie_kommt(4);
+    w.familie_kommt(4);
+    w.bauten[0].lager[Stein] += 18;
+    w.buch.rein[Stein as usize] += 18;
+    w
+}
+
+fn anderer_burgplatz(w: &Welt) -> (Ort, f32) {
+    // A sloping site well away from the crown. Prefer the side of the village with the least to clear.
+    let mut frei = None;
+    for r in 12..=48 {
+        for x in -r..=r {
+            for [i, j] in [[x, r], [x, -r], [r, x], [-r, x]] {
+                let ort = [2. * i as f32, 2. * j as f32];
+                if abstand(ort, crate::land::BURG) < 33. {
+                    continue;
+                }
+                let zum_dorf = (-ort[0]).atan2(-ort[1]);
+                for dreh in [zum_dorf, std::f32::consts::FRAC_PI_4, 0., -std::f32::consts::FRAC_PI_4] {
+                    if w.pruefe(Burg, ort, dreh).is_err() {
+                        continue;
+                    }
+                    let probe = Bau { ort, dreh, ..w.leer(Burg) };
+                    frei.get_or_insert((ort, dreh));
+                    if w.gefaelle(&probe) > 0.4 && w.zu_roden(&probe).count() <= 8 {
+                        return (ort, dreh);
+                    }
+                }
+            }
+        }
+    }
+    frei.expect("Kein anderer Platz im Tal")
+}
+
+#[test]
+fn burgplatz_auf_der_kuppe_und_daneben() {
+    for saat in 0..24 {
+        let mut w = mit_zelten(saat);
+        let (ort, dreh) = (w.bauten[0].ort, w.bauten[0].dreh);
+        assert_eq!(w.pruefe(Burg, ort, dreh), Ok(None), "{saat}: Kuppe");
+        assert!(w.pruefe(Wohnhaus, ort, dreh).is_ok(), "{saat}: Haus auf der Kuppe");
+        assert_eq!(w.pruefe(Burg, w.feuerstelle().unwrap().ort, 0.), Err(Nein::Lager));
+        let haus = w.stelle_hin(Wohnhaus, ort, dreh);
+        assert_eq!(w.pruefe(Burg, ort, dreh), Err(Nein::Haus));
+        w.befehl(crate::Befehl::Burg).unwrap();
+        let baustelle = w.burgbaustelle().unwrap();
+        assert!(!baustelle.drin(w.bau(haus).unwrap().ort, 0.));
+        assert_eq!(w.pruefe(Burg, ort, dreh), Err(Nein::Gesperrt));
+    }
+}
+
+#[test]
+fn burgplatz_nur_auf_eigenem_trockenem_grund() {
+    let mut w = mit_zelten(1);
+    let (ort, dreh) = (w.bauten[0].ort, w.bauten[0].dreh);
+    let geht_nicht = |w: &mut Welt, nein| {
+        assert_eq!(w.hindernis_bei(Burg, ort, dreh).unwrap().nein, nein);
+        assert_eq!(w.befehl(crate::Befehl::Bau { art: Burg, ort, dreh }), Err(nein));
+        assert!(w.burgbaustelle().is_none());
+    };
+    let g = w.land.gebiet(ort);
+    w.land.gebiete[g].eigen = false;
+    geht_nicht(&mut w, Nein::Fremd);
+    w.land.gebiete[g].eigen = true;
+    let f = w.land.feld(ort).unwrap();
+    w.land.fels[f] = true;
+    geht_nicht(&mut w, Nein::Fels);
+    w.land.fels[f] = false;
+    let k = (0..w.land.hoehe.len()).find(|&k| w.land.raster.eckpunkt(k) == ort).unwrap();
+    w.land.hoehe[k] = -1.;
+    geht_nicht(&mut w, Nein::Wasser);
+    w.land.hoehe[k] = 60.;
+    geht_nicht(&mut w, Nein::Hang);
+}
+
+#[test]
+fn burgplatz_einzug_und_wege() {
+    use crate::Befehl;
+    let mut gerodet = 0;
+    for saat in 0..8 {
+        let mut w = mit_zelten(saat);
+        let id = w.bauten[0].id;
+        let (ort, dreh) = anderer_burgplatz(&w);
+        let stand = |name: &str, w: &Welt| {
+            if let Ok(dir) = std::env::var("BURG_FOTOS") {
+                std::fs::write(format!("{dir}/{saat}-{name}.json"), w.speichern()).unwrap();
+            }
+        };
+        // One trunk deep inside, another in front of the gate. Both have to be reached before the walls rise.
+        if saat == 0 {
+            let probe = Bau { ort, dreh, ..w.leer(Burg) };
+            for p in [ort, probe.welt([0., 16.])] {
+                w.land.baeume.push(crate::Baum::neu(p, 0, 0., 1.));
+            }
+        }
+        stand("vor", &w);
+        w.befehl(Befehl::Bau { art: Burg, ort, dreh }).unwrap();
+        let b = w.burgbaustelle().unwrap();
+        assert_eq!((b.ort, b.dreh), (ort, dreh));
+        let gefaelle = w.gefaelle(b);
+        gerodet += w.zu_roden(b).count();
+        println!("Tal {saat}: {ort:?}, {dreh}, Höhe {gefaelle}");
+        let alle: Vec<_> = w.dorf().map(|m| m.id).collect();
+        let mut halb = false;
+        for i in 0..100_000 {
+            if i % 600 == 0 {
+                for h in &mut w.haushalte {
+                    (h.hunger, h.kalt) = (0., 0.);
+                }
+                w.bilanz().unwrap();
+            }
+            w.schritt();
+            if !w.lagerplatz() {
+                break;
+            }
+            if !halb && w.burgbaustelle().unwrap().fortschritt >= 0.45 {
+                halb = true;
+                assert!(w.zu_roden(w.burgbaustelle().unwrap()).next().is_none());
+                assert!(!w.zelte().is_empty() && w.karren().is_some());
+                stand("bau", &w);
+                w = Welt::laden(&w.speichern()).unwrap();
+                let b = w.burgbaustelle().unwrap();
+                assert_eq!((b.ort, b.dreh), (ort, dreh));
+            }
+        }
+        assert!(halb && !w.lagerplatz(), "{saat} {ort:?}: {:?}", w.burgstand());
+        w.bilanz().unwrap();
+        assert!(w.karren().is_none() && w.zelte().is_empty() && w.burgbaustelle().is_none());
+        stand("fertig", &w);
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        let b = &w.bauten[0];
+        let tor = b.tuer();
+        assert_eq!((b.id, b.ort, b.dreh), (id, ort, dreh));
+        assert!(w.gefaelle(b) < 0.1, "{saat}: Die Burg steht schief");
+        assert!(w.zu_roden(b).next().is_none());
+        assert_eq!(w.befehl(Befehl::Bau { art: Burg, ort: crate::land::BURG, dreh: 0. }), Err(Nein::Gesperrt));
+        assert_eq!(w.befehl(Befehl::Abriss(id)), Err(Nein::Gesperrt));
+        assert!(alle.iter().all(|&id| w.wer(id).is_some_and(|m| m.tot.is_none() && w.karte.suche(m.ort, tor).is_some())));
+        assert!(w.karte.suche(tor, w.eingang()).is_some() && w.karte.suche(tor, crate::hof::PLATZ).is_some());
+        let markt = w.stelle_hin(Marktplatz, crate::land::BURG, 0.12);
+        w.karte_pruefen();
+        assert!(w.karte.suche(tor, w.bau(markt).unwrap().tuer()).is_some());
+        w.hauptweg_neu();
+        assert!(w.hauptstrasse().iter().flatten().any(|&p| abstand(p, tor) < 2.5), "{saat}: Hauptstraße endet nicht am Tor");
+        w.bilanz().unwrap();
+    }
+    assert!(gerodet >= 2);
+}
+
+#[test]
+fn burgplatz_ausbau_mauer_und_ueberfall() {
+    let mut w = mit_zelten(2);
+    let (ort, dreh) = anderer_burgplatz(&w);
+    w.befehl(crate::Befehl::Bau { art: Burg, ort, dreh }).unwrap();
+    let id = w.burgbaustelle().unwrap().id;
+    w.ebne(id, 1.);
+    w.burg_steht(id);
+    w.stuempfe_weg();
+    w.karte_pruefen();
+    let tor = w.bauten[0].tuer();
+    let mut ausbau = w.clone();
+    for _ in 0..4 {
+        ausbau.familie_kommt(4);
+    }
+    assert_eq!(ausbau.burg_naechstes(), Some(Bergfried));
+    ausbau.befehl(crate::Befehl::Burg).unwrap();
+    let hof = ausbau.bauten.iter().find(|b| b.art == Bergfried).unwrap();
+    assert_eq!((hof.an, hof.dreh), (Some(w.bauten[0].id), dreh));
+    assert!(abstand(hof.ort, ort) < 34.);
+    let ring = w.ring_vorschlag().unwrap();
+    let zug = w.zug_hin(&ring, true, 1);
+    assert!(zug.zu && zug.nein.is_none(), "{:?}", zug.nein);
+    assert!(w.drinnen(tor) && !w.drinnen(w.eingang()));
+    assert!(w.karte.suche(tor, w.eingang()).is_some());
+    assert!(w.raeuberkarte().unwrap().suche(tor, w.eingang()).is_none());
+    w.zeit = crate::TAG as f64 * 0.9;
+    let start = w.versteck();
+    w.ueberfall(start, 4);
+    for _ in 0..3000 {
+        w.schritt();
+        if w.banden.is_empty() {
+            break;
+        }
+    }
+    assert!(w.meldungen.iter().any(|m| matches!(m.was, crate::welt::Was::Raeuber(4))));
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn burgplatz_heimweg_im_grossen_tal() {
+    use crate::welt::Stelle;
+    let mut w = Welt::gross_gegruendet(1, &crate::gruendung::Aufbruch::vorschlag(1));
+    w.sitze_beziehen(false);
+    w.rang = crate::wunsch::Rang::Hofdorf;
+    w.familie_kommt(4);
+    w.familie_kommt(4);
+    let id = w.bauten[0].id;
+    let (ort, dreh) = anderer_burgplatz(&w);
+    let nachbarn: Vec<_> = w.herrschaften.liste.iter().map(|h| (h.nr, h.dorf.bauten[0].ort)).collect();
+    assert!(!nachbarn.is_empty());
+    let alt = w.weg_zu(nachbarn[0].0).unwrap();
+    w.herrschaften.wege = vec![alt; nachbarn.len()];
+    w.befehl(crate::Befehl::Bau { art: Burg, ort, dreh }).unwrap();
+    let platz = w.burgbaustelle().unwrap().id;
+    w.ebne(platz, 1.);
+    let leute: Vec<_> = w.dorf().take(3).map(|m| m.id).collect();
+    let mut last = Default::default();
+    w.hole(&mut last, Stelle::Bau(id), w.griff(&w.bauten[0], Stamm).0, Stamm, 1);
+    w.bringe(&mut last, id, Stamm, 1);
+    let mut heim = Default::default();
+    let hier = w.wer(leute[1]).unwrap();
+    w.heimwaerts(hier, &mut heim);
+    w.ins_zelt(hier, &mut heim);
+    for m in &mut w.leute {
+        if m.id == leute[0] {
+            m.plan = last.clone();
+        }
+        if m.id == leute[1] {
+            m.plan = heim.clone();
+        }
+        if m.id == leute[2] {
+            m.drin = Some(id);
+        }
+    }
+    use crate::herrschaft::rotte::{Auftrag, Rotte, Truppenart};
+    let wacht = Rotte { seite: crate::herrschaft::Seite::Wir, art: Truppenart::Wache, auftrag: Auftrag::Zurueck, sammelplatz: w.bauten[0].tuer(), ..Default::default() };
+    w.herrschaften.rotten.push(wacht);
+    let vorher = w.bauten[0].lager;
+    w.burg_steht(platz);
+    w.karte_pruefen();
+    let tor = w.bauten[0].tuer();
+    let wacht = w.herrschaften.rotten.last().unwrap();
+    assert_eq!((wacht.platz, wacht.sammelplatz), (tor, tor));
+    for (i, n) in [(0, 2), (1, 1)] {
+        assert_eq!(w.wer(leute[i]).unwrap().plan.iter().filter(|t| matches!(t, Tun::Geh(z) if *z == tor)).count(), n);
+    }
+    assert_eq!(w.wer(leute[2]).unwrap().ort, tor);
+    assert!(Ware::ALLE.into_iter().all(|x| w.bauten[0].lager[x] == vorher[x]));
+    for (nr, burg) in nachbarn {
+        assert_eq!(w.herrschaft(nr).unwrap().dorf.bauten[0].ort, burg);
+        assert_eq!(w.weg_zu(nr).unwrap()[0], tor);
+    }
+    w.bilanz().unwrap();
+}

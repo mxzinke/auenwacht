@@ -548,7 +548,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Näher", vec![Bild(z("knopf", "suche"), String::new(), "Mausrad"), wort("Mausrad")]),
                 reihe("Zwei Finger", vec![wort("ziehen verschiebt, spreizen holt heran, drücken und ziehen dreht")]),
                 reihe("Mitgehen", vec![Bild(z("knopf", "leute"), String::new(), "Jemanden anklicken"), wort("jemanden anklicken, Verschieben löst dich wieder")]),
-                reihe("Zurück", vec![Bild(z("bau", "burg"), String::new(), "Zur Burg, neben der Karte"), wort("Knopf „Zur Burg“ neben der Karte")]),
+                reihe("Zurück", vec![Bild(z("bau", "burg"), String::new(), "Zurück ins Dorf"), wort("„Zu den Zelten“, später „Zur Burg“ neben der Karte")]),
             ],
             "Du holst die Stelle unter dem Mauszeiger näher heran. Klick auf die kleine Karte, um dorthin zu springen.".into(),
             "Ihr erkennt mich auch von oben an meiner Mütze, sonst sehen wir ja alle gleich aus.",

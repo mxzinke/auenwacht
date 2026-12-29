@@ -14,13 +14,14 @@ impl Welt {
                 || a.burgteil()
         };
         let alle: Vec<&Bau> = self.bauten.iter().filter(|b| !draussen(b.art) && !b.abriss && self.land.gebiete[self.land.gebiet(b.ort)].eigen).collect();
-        let mut drin = vec![0usize];
+        let mitte = |b: &Bau| if b.zeltlager { self.beim_herrn() } else { b.ort };
+        let mut drin = vec![alle.iter().position(|b| b.art == Burg && !b.zeltlager).unwrap_or(0)];
         let mut k = 0;
         while k < drin.len() {
             let b = alle[drin[k]];
             let weit = nah + if b.art == Burg { 12. } else { 0. };
             for (i, x) in alle.iter().enumerate() {
-                if !drin.contains(&i) && abstand(x.ort, b.ort) < weit {
+                if !drin.contains(&i) && abstand(mitte(x), mitte(b)) < weit {
                     drin.push(i);
                 }
             }
@@ -138,6 +139,16 @@ impl Welt {
     fn ring_um(&self, kern: &[&Bau], dorn: &[f32], grund: &[Grund], wege: &[Vec<Ort>]) -> Option<(f32, Vec<Ort>, Vec<Ort>)> {
         let mut ecken: Vec<Ort> = vec![];
         for b in kern {
+            if b.zeltlager
+                && let Some(g) = self.lager_da()
+            {
+                ecken.push(g.feuer);
+                for (ort, dreh, mass) in g.kaesten() {
+                    let [x, z] = mass.map(|m| m / 2. + 4.);
+                    ecken.extend([[-x, -z], [x, -z], [x, z], [-x, z]].map(|p| crate::lagerstapel::von((ort, dreh), p)));
+                }
+                continue;
+            }
             let [x, z] = b.mass().map(|m| m / 2. + if b.art == Burg { 3.5 } else { 5. });
             for i in -1..=1 {
                 for j in -1..=1 {

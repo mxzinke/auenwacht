@@ -212,7 +212,7 @@ mod tests {
                     for (j, b) in g[..i].iter().enumerate().filter(|(_, b)| !getrennt(*a, **b, 0.)) {
                         fehler.push(format!("{saat}/{voll}: {i} {a:.1?} steht in {j} {b:.1?}"));
                     }
-                    if w.bauten[0].drin(a.0, a.2[0].min(a.2[1]) / 2. + 0.5) || w.land.y(a.0) < 0.3 {
+                    if drin((w.bauten[0].ort, w.bauten[0].dreh, crate::Art::Burg.plan().mass), a.0, a.2[0].min(a.2[1]) / 2. + 0.5) || w.land.y(a.0) < 0.3 {
                         fehler.push(format!("{saat}/{voll}: {i} {a:.1?} steht in der Burg oder im Nassen"));
                     }
                 }

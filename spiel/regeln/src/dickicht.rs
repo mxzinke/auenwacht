@@ -332,8 +332,8 @@ impl Welt {
         let grund = |s: u64, b: &crate::Bau| {
             [b.id as u64, b.art as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64, b.saat].into_iter().fold(s, misch)
         };
-        let hoefe = self.bauten.iter().fold(self.adern.len() as u64, grund);
-        let stand = self.bauten.iter().fold(misch(hoefe, baeume), |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt > 0.07) as u64));
+        let hoefe = self.bauten.iter().filter(|b| !b.zeltlager).fold(self.adern.len() as u64, grund);
+        let stand = self.bauten.iter().fold(misch(hoefe, baeume), |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt > 0.07 && !b.burg_ohne_mauer()) as u64));
         let mut d = std::mem::take(&mut self.land.dickicht);
         let neu = d.busch.anfang.is_empty() || !d.alle.dasselbe(&self.land.buesche);
         if d.stand == stand && !neu {
@@ -369,13 +369,13 @@ impl Welt {
         let kasten = |ort: Ort, w: f32, m: Ort, was: fn(Ort, Ort) -> Was| Klotz { ort, weit: m[0].hypot(m[1]) / 2., was: was([w.sin(), w.cos()], m.map(|l| l / 2.)) };
         let mut kloetze = vec![];
         d.beiwerk.clear();
-        for b in &self.bauten {
+        for b in self.bauten.iter().filter(|b| !b.zeltlager) {
             for &[l, r, h, v] in if b.fertig() { b.beiwerk() } else { &[] } {
                 let k = (b.welt([(l + r) / 2., (h + v) / 2.]), b.dreh, [r - l, v - h]);
                 kloetze.push(kasten(k.0, k.1, k.2, Was::Hof));
                 d.beiwerk.push(k);
             }
-            if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 {
+            if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 && !b.burg_ohne_mauer() {
                 kloetze.push(kasten(b.ort, b.dreh, b.mass(), Was::Haus));
             }
             for s in self.hof(b).into_iter().filter(|s| {
@@ -396,6 +396,7 @@ impl Welt {
         let hoefe: Vec<(Ort, f32, Ort)> = self
             .bauten
             .iter()
+            .filter(|b| !b.zeltlager)
             .flat_map(|b| {
                 let m = match b.art {
                     // Inside its round wall nothing grows wild.

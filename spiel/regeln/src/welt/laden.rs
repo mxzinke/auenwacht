@@ -8,7 +8,7 @@ impl Welt {
     /// The village has stood for years: its ways are worn already.
     pub(crate) fn austreten(&mut self) {
         let mitte = crate::hof::PLATZ;
-        let mut wege: Vec<(Ort, Ort, f32)> = self.bauten.iter().map(|b| (b.tuer(), mitte, if b.art == Wohnhaus { 0.8 } else { 1.25 })).collect();
+        let mut wege: Vec<(Ort, Ort, f32)> = self.bauten.iter().filter(|b| !b.zeltlager).map(|b| (b.tuer(), mitte, if b.art == Wohnhaus { 0.8 } else { 1.25 })).collect();
         if let Some(b) = self.bauten.get(1) {
             wege.push((self.bauten[0].tuer(), b.tuer(), 1.));
         }
@@ -149,7 +149,9 @@ impl Welt {
         w.alte_schmiede();
         w.daecher_planen();
         // Castles, squares and stores from before anybody thought of levelling them.
-        w.land.burgplatz();
+        if !w.lagerplatz() && w.bauten[0].ort == crate::land::BURG {
+            w.land.burgplatz();
+        }
         w.burgen_ausrichten();
         for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);

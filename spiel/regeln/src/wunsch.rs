@@ -187,6 +187,9 @@ impl Haushalt {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
+        if art == Burg {
+            return self.burg_naechstes() == Some(Burg);
+        }
         if self.baustufe().is_some() {
             return self.eingefuehrt(art);
         }

@@ -31,6 +31,13 @@ const GLEICH: f32 = 3.;
 /// as at the lit place under the mouse, else to the road, else however it fits.
 /// Whoever points into a lit place gets a house in any case: if it does not go just there, then as it is shown.
 pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort, leuchtet: &[(Ort, f32)]) -> (Ort, f32, bool) {
+    // A castle never moves to a nearby suggestion. At the camp, try facing the lane between the tents.
+    if art == Art::Burg {
+        let b = &welt.bauten[0];
+        if abstand(b.ort, o) < 3. && welt.platz_in_der_hand(art, o, b.dreh) {
+            return (o, b.dreh, true);
+        }
+    }
     let y = |x: f32, z: f32| welt.land.y([o[0] + x, o[1] + z]);
     let hang = || (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
     let nah = leuchtet.iter().map(|p| (abstand(p.0, o), p.1)).filter(|p| p.0 < GLEICH).min_by(|a, b| a.0.total_cmp(&b.0)).map(|p| p.1);
@@ -45,7 +52,7 @@ pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort, leuchtet: &[(Ort, f32)]) 
         _ => blickrichtung(welt, o),
     });
     let gut = (0..16).map(|k| d + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 16.).find(|&d| welt.platz_in_der_hand(art, o, d));
-    if gut.is_none() {
+    if gut.is_none() && art != Art::Burg {
         let reicht = art.plan().mass.into_iter().fold(0., f32::max) / 2. + 1.;
         let platz = leuchtet.iter().filter(|p| abstand(p.0, o) < reicht).min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
         if let Some(&(p, d)) = platz.filter(|p| welt.platz_in_der_hand(art, p.0, p.1)) {

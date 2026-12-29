@@ -180,7 +180,7 @@ impl Spiel {
         let n = (self.welt.gemeldet - self.gemeldet).min(self.welt.meldungen.len() as u64) as usize;
         self.gemeldet = self.welt.gemeldet;
         // Once the thing stands there as a site he talks of the site.
-        if let Some(a) = self.auftrag.filter(|a| self.welt.bauten.iter().any(|b| b.art == *a)) {
+        if let Some(a) = self.auftrag.filter(|a| self.welt.bauten.iter().any(|b| !b.zeltlager && b.art == *a)) {
             self.auftrag = None;
             t.tafel.vogt_sagt = texte::baustelle(&self.welt, Some(a)).filter(|_| self.vogt).map(|t| (Spruch::Baustelle(a, t), 14.));
             if let Some(b) = self.welt.bauten.iter().rev().find(|b| b.art == a).filter(|b| t.tafel.vogt_sagt.is_some() && !frei_im_bild(t, &self.welt, b.ort)) {
@@ -454,7 +454,7 @@ impl Spiel {
         if self.plaetze_fuer.0 != art {
             (self.plaetze_fuer, self.plaetze) = ((art, 0), vec![]);
         }
-        if let Some((neu, stand)) = art.and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
+        if let Some((neu, stand)) = art.filter(|&a| a != Art::Burg).and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
             let erst = std::mem::replace(&mut self.plaetze_fuer.1, stand) == 0;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
@@ -474,6 +474,7 @@ impl Spiel {
         t.zeichen.vermessen(welt);
         t.zeichen.grenze(welt, self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau);
         let mut halten = None;
+        let mut burg_rot = None;
         match self.modus {
             Modus::Bau(a) => {
                 let mass = a.plan().mass;
@@ -516,6 +517,9 @@ impl Spiel {
                         t.zeichen.ring(welt, o, WEITE, 0.2, REVIER);
                     }
                     halten = gut.then_some((a, o, d));
+                    if a == Art::Burg && !gut {
+                        burg_rot = Some((a, o, d));
+                    }
                 }
             }
             Modus::Reihe(a) if a != Art::Weg => {
@@ -585,7 +589,7 @@ impl Spiel {
             }
         }
         let p = profil::teil("Zeichen Halten");
-        t.haeuser.halte(welt, halten);
+        t.haeuser.halte(welt, halten.or(burg_rot), burg_rot.is_some());
         drop(p);
         // Here they strike: send the guard here.
         for o in welt
@@ -721,7 +725,8 @@ impl Spiel {
         // What stands behind the eye or far off has no sign to show, and to ask how it goes there costs the most.
         let vorn = -k.get_global_transform().basis.col_c();
         for b in &self.welt.bauten {
-            let hin = Vector3::new(b.ort[0] - auge.x, 0., b.ort[1] - auge.z);
+            let ort = if b.zeltlager { self.welt.beim_herrn() } else { b.ort };
+            let hin = Vector3::new(ort[0] - auge.x, 0., ort[1] - auge.z);
             if hin.length_squared() > weit * weit || hin.x * vorn.x + hin.z * vorn.z < auge.y.max(0.) * vorn.y - 30. {
                 continue;
             }
@@ -729,7 +734,7 @@ impl Spiel {
             use regeln::bauen::Lage as L;
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
             let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt.max(0.3));
-            let mut p = Vector3::new(b.ort[0], self.welt.land.y(b.ort) + h + 0.6, b.ort[1]);
+            let mut p = Vector3::new(ort[0], self.welt.land.y(ort) + h + 0.6, ort[1]);
             if self.frage.is_some_and(|f| f.0 == b.id) || self.welt.wird_abgerissen(b.id) {
                 setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
                 continue;
@@ -842,7 +847,6 @@ impl Spiel {
         for g in gemeint.iter().filter(|g| g.mensch.is_none() && self.modus == Modus::Schau) {
             use regeln::einleitung::Lehre;
             let (bild, tu) = match (self.welt.lehre(), g.art) {
-                (Some(Lehre::Burgplatz), _) => (("bau", "burg".to_string()), Wunsch::Tu(Befehl::Burg)),
                 (_, Some(a)) => (("bau", tafel::schluessel(a.name())), Wunsch::Modus(Modus::Bau(a))),
                 (Some(Lehre::Turm), _) => (("knopf", "suche".to_string()), Wunsch::Ausblick(g.ort, self.welt.fremder_rauch().unwrap_or(g.ort))),
                 (Some(Lehre::Feuer), _) => (("grund", "warm".to_string()), Wunsch::Tu(Befehl::Anzuenden)),

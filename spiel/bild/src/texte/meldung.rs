@@ -138,7 +138,7 @@ fn raubbilanz(tot: u16, fort: u16, am_tag: bool, (stueck, taler): (u16, i32)) ->
 pub fn meldung_hier(m: &regeln::welt::Meldung, welt: &regeln::Welt) -> Option<(&'static str, String, String, bool)> {
     let mut x = meldung(m, welt.ortsname())?;
     if welt.lagerplatz() {
-        x.2 = x.2.replace("am Burgtor", "am Feuer").replace("wartet vor der Burg.", "wartet beim Lager.");
+        x.2 = x.2.replace("am Burgtor", "am Feuer").replace("wartet vor der Burg.", "wartet bei den Zelten.");
     }
     if matches!(m.was, Was::Fest) {
         let tag = (m.zeit / regeln::TAG as f64) as u32;
@@ -505,7 +505,7 @@ mod tests {
         assert!(bitte.contains("am Feuer") && fremd(&bitte).is_none(), "{bitte}");
         let was = Was::Herrschaft(0, "Geiersthal".into(), regeln::herrschaft::Kunde::Bote(regeln::herrschaft::vertrag::Angebot::Bund));
         let bote = meldung_hier(&regeln::welt::Meldung { zeit: 0., was, ort: [0.; 2], nr: 0 }, &w).unwrap().2;
-        assert!(bote.contains("beim Lager") && fremd(&bote).is_none(), "{bote}");
+        assert!(bote.contains("bei den Zelten") && fremd(&bote).is_none(), "{bote}");
         // Nobody moves in where there is no house.
         w.familie_kommt(4);
         let kommt = meldung_hier(w.meldungen.iter().rev().find(|m| matches!(m.was, Was::Zuzug(..))).unwrap(), &w).unwrap().2;

@@ -144,7 +144,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
     }
     let viertel = |x: f32| prozent(1. - x);
     let text = match a {
-        Burg => format!("Sobald die erste Familie ein Dach hat, kannst du die Burg abstecken. Mit Holz steht bald ihr erster Turm, für die Mauern brauchst du Stein. Familien ohne Haus schlafen dann in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
+        Burg => format!("Wähle die Burg in der Leiste und setze sie auf freien, trockenen Boden. Die Zelte am Feuer bleiben, bis die Burg steht. Mit Holz steht bald ihr erster Turm, für die Mauern brauchst du Stein. Familien ohne Haus schlafen dann in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
         Lager => "Hierhin kommt, was übrig ist, und hier holt jeder, was er braucht. Kurze Wege zählen: Bau das Lager neben die Werkstätten. Ist es übervoll, lockt das Diebe.".into(),
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),

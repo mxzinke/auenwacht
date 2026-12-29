@@ -382,9 +382,9 @@ impl Werk {
                 }
                 t.add_child(&z);
             } else if welt.burg_naechstes().is_some() {
-                t.add_child(&self.titel(&if b.zeltlager { "Hier kommt unsere Burg hin".to_string() } else { format!("Ausbau: {}", art.name()) }, 20, false));
+                t.add_child(&self.titel(&if b.zeltlager { "Platz für die Burg wählen".to_string() } else { format!("Ausbau: {}", art.name()) }, 20, false));
                 let mut z = self.zeile(9);
-                z.add_child(&self.bauknopf(welt, art, 52., s.will == Some(Vorsatz::Burg), Wunsch::Tu(Befehl::Burg)));
+                z.add_child(&self.bauknopf(welt, art, 52., s.will == Some(Vorsatz::Burg), if b.zeltlager { Wunsch::Modus(Modus::Bau(art)) } else { Wunsch::Tu(Befehl::Burg) }));
                 self.preisposten(&z, welt, art.plan().preis.iter().copied());
                 t.add_child(&z);
                 t.add_child(&self.wirkt(&if b.zeltlager { burgfolgen() } else { burgwirkung(welt) }));

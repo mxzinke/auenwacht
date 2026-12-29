@@ -170,7 +170,7 @@ impl Welt {
             return z;
         }
         // Outside is always on the same hand.
-        let burg = self.bauten[0].ort;
+        let burg = if self.lagerplatz() { self.beim_herrn() } else { self.bauten[0].ort };
         let flaeche: f32 = if zu {
             (0..punkte.len()).map(|i| (punkte[i], punkte[(i + 1) % punkte.len()])).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum()
         } else {
@@ -493,13 +493,20 @@ impl Welt {
             let r = b.mass()[0].hypot(b.mass()[1]) / 2. + 9.;
             let n = r.ceil() as i32;
             let tuer = b.tuer();
+            let ort = if b.zeltlager { self.beim_herrn() } else { b.ort };
             for i in -n..=n {
                 for j in -n..=n {
-                    let p = [b.ort[0] + i as f32, b.ort[1] + j as f32];
+                    let p = [ort[0] + i as f32, ort[1] + j as f32];
                     let Some(f) = self.land.feld(p) else { continue };
                     let p = self.land.ort(f);
                     // Nobody walls up a door.
-                    if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.geweiht(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
+                    if b.zeltlager && self.im_lager(p)
+                        || b.drin(p, 0.55)
+                        || b.im_fluegel(p, 1.)
+                        || self.geweiht(p, 0.8)
+                        || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3
+                        || b.im_garten(p, 0.4)
+                    {
                         g[f] = Grund::Voll;
                     }
                 }

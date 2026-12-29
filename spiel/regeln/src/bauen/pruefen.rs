@@ -58,7 +58,8 @@ impl Welt {
             stellen.push(wo);
         }
         let schuld = matches!(nein, Nein::Haus | Nein::Dach | Nein::Garten | Nein::Fluegel | Nein::Tuer | Nein::Steg);
-        let bau = self.bauten.iter().filter(|b| schuld && !b.art.reihe()).min_by(|a, b| abstand(a.am_rand(wo), wo).total_cmp(&abstand(b.am_rand(wo), wo))).map(|b| b.id);
+        let bau =
+            self.bauten.iter().filter(|b| schuld && !b.zeltlager && !b.art.reihe()).min_by(|a, b| abstand(a.am_rand(wo), wo).total_cmp(&abstand(b.am_rand(wo), wo))).map(|b| b.id);
         Some(Hindernis { nein, stellen, bau })
     }
     /// The way from here to the house it belongs to, as somebody would walk it.
@@ -76,7 +77,7 @@ impl Welt {
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
         let weite = |m: [f32; 2]| crate::laenge(m[0], m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
-        let nahe: Vec<&Bau> = self.bauten.iter().chain(dazu).filter(|b| !b.weicht() && abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
+        let nahe: Vec<&Bau> = self.bauten.iter().chain(dazu).filter(|b| !b.zeltlager && !b.weicht() && abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
         // Wall to wall, as far as the roofs allow it.
         const ZUSATZ: f32 = 0.1;
         // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
@@ -100,12 +101,7 @@ impl Welt {
             return Err((if probe.drin(p, ZUSATZ) || b.drin(probe.am_rand(b.ort), ZUSATZ) { Nein::Haus } else { Nein::Dach }, p));
         }
         // Carts turn before the castle gate.
-        let vor_dem_tor = |p: Ort| {
-            let b = &self.bauten[0];
-            let (s, c) = b.dreh.sin_cos();
-            let (x, z) = (p[0] - b.ort[0], p[1] - b.ort[1]);
-            (x * c - z * s).abs() < 3.2 && (0. ..b.mass()[1] / 2. + 8.).contains(&(x * s + z * c))
-        };
+        let burg = nahe.iter().find(|b| b.art == Burg);
         let fuss = |p: Ort| -> Result<f32, Stoss> {
             let nein = |n: Nein| Err((n, p));
             if self.land.feld(p).is_none() {
@@ -127,7 +123,7 @@ impl Welt {
                 if self.im_lager(p) {
                     return nein(Nein::Lager);
                 }
-                if vor_dem_tor(p) {
+                if burg.is_some_and(|b| b.vor_dem_burgtor(p)) {
                     return nein(Nein::Burgtor);
                 }
             }
@@ -166,6 +162,26 @@ impl Welt {
             let ecken = [[-w, -t], [w, -t], [-w, t], [w, t], [-w, 0.], [w, 0.], [0., -t]];
             if let Some(p) = schwelle.chain(ecken).map(|p| probe.welt(p)).find(|&p| self.land.y(p) < 0.2 || self.land.am_bach(p, 0.35)) {
                 return Err((Nein::Wasser, p));
+            }
+        }
+        // The gate needs an approach outside the walls. A road may run right up to it.
+        if art == Burg {
+            for z in 1..=4 {
+                for x in [-1.5, 0., 1.5] {
+                    let p = probe.welt([x, t + z as f32]);
+                    if self.land.feld(p).is_none() || !self.land.gebiete[self.land.gebiet(p)].eigen {
+                        return Err((Nein::Fremd, p));
+                    }
+                    if self.land.nass(p) || self.land.am_bach(p, 0.35) {
+                        return Err((Nein::Wasser, p));
+                    }
+                    if self.land.ist_fels(p) {
+                        return Err((Nein::Fels, p));
+                    }
+                    if nahe.iter().any(|b| b.art != Weg && (b.drin(p, 0.4) || b.im_garten(p, 0.4))) || self.im_lager(p) || self.im_weg(art, p, &nahe).is_some() {
+                        return Err((Nein::Tuer, p));
+                    }
+                }
             }
         }
         self.tueren_frei(&probe, &nahe)?;
@@ -216,6 +232,7 @@ impl Welt {
             Steinbruch | Stollen => {}
             // A boulder under a corner goes into the foundation.
             Stadtkirche if fels * 2 <= n => {}
+            Burg if fels > 0 => return Err((Nein::Fels, ort)),
             _ if fels * 12 > n => return Err((Nein::Fels, ort)),
             _ => {}
         }
@@ -230,7 +247,7 @@ impl Welt {
             Acker | Weide => 4.2,
             Steinbruch | Stollen | Fischer => 9.,
             // Dug level, or given a terrace.
-            Marktplatz | Lager => HANG,
+            Burg | Marktplatz | Lager => HANG,
             // Its sails pass low over the ground beside the terrace.
             Muehle => 1.9,
             _ if art.am_hang() => HANG,

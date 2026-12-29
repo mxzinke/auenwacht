@@ -742,7 +742,7 @@ fn zum_rang(welt: &Welt) -> Rat {
                 rang(r),
                 hausbild(Art::Burg),
                 None,
-                if welt.burg_naechstes().is_some() { Wunsch::Tu(Befehl::Burg) } else { Wunsch::Wahl(Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id))) },
+                if welt.burg_naechstes() == Some(Art::Burg) { baue(Art::Burg) } else { Wunsch::Wahl(Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id))) },
             ),
             "dach" if welt.lagerplatz() => (
                 heute(welt, &["Erst wenn jeder ein Haus hat, sind wir ein Hofdorf.", "Noch schlafen einige im Zelt. Baut ihnen bitte Wohnhäuser!"]),

@@ -1,5 +1,5 @@
 //! The founding: two families, a cart and a fire before a hill without a castle. The first building of the village is this
-//! camp until the lord has his castle built on the spot, see `burg_ausbauen`.
+//! camp until the first castle is finished. Its stock and household keep the same building id.
 use crate::bauen::{Art::*, Bau};
 use crate::lagerstapel::{HERRENZELT, Kasten, ZELT, auf_dem_karren, drin, getrennt, ladeplatz, von};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
@@ -243,12 +243,51 @@ impl Welt {
         true
     }
     /// The castle stands: tents and cart are gone, and what lay on the cart lies in its cellar.
-    pub(crate) fn burg_steht(&mut self) {
+    pub(crate) fn burg_steht(&mut self, baustelle: u32) {
+        let Some(b) = self.bau(baustelle) else { return };
+        let (ort, dreh) = (b.ort, b.dreh);
+        self.bauten_fort(&[baustelle]);
         let burg = &mut self.bauten[0];
+        (burg.ort, burg.revier, burg.dreh) = (ort, ort, dreh);
         burg.zeltlager = false;
         burg.verbaut = burg.preis();
+        let (id, tor) = (burg.id, burg.tuer());
+        for m in &mut self.leute {
+            if m.drin == Some(id) {
+                m.ort = tor;
+            }
+            // Loads already promised stay promised. Change just the last steps to the cart or tent,
+            // even if someone has already reached it and is about to put the load down.
+            for i in (0..m.plan.len()).rev() {
+                use crate::welt::Stelle;
+                let Tun::Tu(_, _, Wirkung::Rein(z) | Wirkung::Gib(Stelle::Bau(z), ..) | Wirkung::Nimm(Stelle::Bau(z), ..)) = m.plan[i] else { continue };
+                if z != id {
+                    continue;
+                }
+                let mut j = i;
+                if j > 0 && matches!(m.plan[j - 1], Tun::Schau(_)) {
+                    j -= 1;
+                    m.plan[j] = Tun::Schau(ort);
+                }
+                if j > 0 && matches!(m.plan[j - 1], Tun::Geh(_) | Tun::Renn(_)) {
+                    j -= 1;
+                    m.plan[j] = Tun::Geh(tor);
+                } else {
+                    m.plan.insert(j, Tun::Geh(tor));
+                }
+                if j == 0 {
+                    m.pfad.clear();
+                    m.umweg = None;
+                    m.seit = 0.;
+                }
+            }
+        }
+        self.herrschaften.wege.clear();
+        self.sammelplaetze_verlegen();
+        self.raub.take();
         self.gestelle_pruefen();
         self.hof_geaendert();
+        self.hauptweg_planen();
     }
     /// A place before the gate that is dry, level and wide enough for all tents. Three are tried, beginning with the one of this group.
     fn lager_waehlen(&self, zuerst: usize) -> Gruendung {

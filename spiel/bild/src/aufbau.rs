@@ -496,7 +496,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(15 << 40 | 1, Was::Zier(Zier::Zahltruhe), 0, tisch, dreh, 0.1, 1.);
         }
     }
-    for (k, x) in [-5.2f32, 7.4, -8.6].into_iter().enumerate().take(welt.kasse.bruechig as usize) {
+    for (k, x) in [-5.2f32, 7.4, -8.6].into_iter().enumerate().take(if welt.lagerplatz() { 0 } else { welt.kasse.bruechig as usize }) {
         let b = &welt.bauten[0];
         let o = b.welt([x, b.art.plan().mass[1] / 2. + 0.9]);
         if welt.karte_frei(o) {
@@ -510,7 +510,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     // Whoever thinks well of us hangs his pennants before our gate.
     let burg = &welt.bauten[0];
     let l = burg.art.plan().mass[1] / 2.;
-    for (k, x) in [-11.5f32, 11.5, -15.].into_iter().enumerate().filter(|(k, _)| welt.herrengunst(regeln::herren::Herr::ALLE[*k]) > 0) {
+    for (k, x) in [-11.5f32, 11.5, -15.].into_iter().enumerate().filter(|(k, _)| !burg.zeltlager && welt.herrengunst(regeln::herren::Herr::ALLE[*k]) > 0) {
         let o = burg.welt([x, l + 3.]);
         if welt.karte_frei(o) {
             her(8 << 40 | k as u64, Was::Zier(Zier::Marktfaehnchen), k as u64, o, burg.dreh + 0.3 * k as f32, 6., 1.);

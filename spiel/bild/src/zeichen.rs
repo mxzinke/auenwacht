@@ -292,7 +292,9 @@ impl Zeichen {
     /// The line around a house, `luft` metres wider than its plot. The castle stands in a round.
     pub fn umriss(&mut self, welt: &Welt, b: &Bau, luft: f32, farbe: Color) {
         let mass = b.art.plan().mass;
-        if b.art == Art::Burg {
+        if b.zeltlager {
+            self.ring(welt, welt.beim_herrn(), 3.6, 0.16, farbe);
+        } else if b.art == Art::Burg {
             // Round the wall, and out round every tower that stands in it.
             let tuerme = zimmerei::burgtuerme(b.stufe);
             let r = |w: f32| {
