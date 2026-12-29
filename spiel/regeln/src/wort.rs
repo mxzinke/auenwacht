@@ -697,3 +697,25 @@ fn die_strafe_kommt_aus_dem_beutel_des_nachbarn() {
         assert_eq!(w.haushalte[1].beutel, b - 100 * n);
     }
 }
+
+#[test]
+fn schulden_beim_klick_zeigen_den_wirklich_pfaendbaren_betrag() {
+    let mut w = dorf();
+    let h = &mut w.haushalte[0];
+    h.schuldet = 500;
+    h.beutel = 300;
+    w.steuer.fall = Some(h.id);
+    w.steuer.fall_seit = w.zeit;
+    w.geld_zaehlen();
+    w.handel_fragt();
+    let g = w.regie.wartet.pop().unwrap();
+    let id = g.id;
+    w.regie_zeigt(g);
+    w.haushalte[0].beutel = 100;
+    w.geld_zaehlen();
+    w.regie_sekunde();
+    let vorher = w.taler;
+    let preis = w.gelegenheit(id).unwrap().wege[2].zuege();
+    assert!(w.richte(id, 2));
+    assert_eq!(preis, [Zug::Taler(w.taler - vorher)]);
+}

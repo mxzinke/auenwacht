@@ -12,6 +12,10 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
         (x.id, x.besorgt, welt.bitte_menge(x)).hash(h);
     }
     for g in welt.gelegenheiten() {
+        if g.was == regeln::handelsfrage::SCHULD {
+            g.namen.hash(h);
+            welt.steuer.fall.map(|id| welt.pfaendbar(id)).hash(h);
+        }
         (g.id, (0..g.wege.len() as u8).map(|k| welt.weg_moeglich(g, k)).collect::<Vec<_>>(), g.rest().map(|r| (12. * r.0 / r.1) as u8)).hash(h);
     }
     botentafel::stempel(welt, h);

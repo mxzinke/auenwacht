@@ -306,7 +306,13 @@ impl Welt {
             return false;
         }
         if let Some(q) = g.quelle {
-            return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
+            return self.anlaesse().iter().any(|a| {
+                a.id == q
+                    && self
+                        .anlass_wege(a)
+                        .get(k as usize)
+                        .is_some_and(|w| w.geht && (g.was != crate::handelsfrage::SCHULD || k != 2 || g.wege.get(2).is_some_and(|weg| weg.zuege() == w.preis)))
+            });
         }
         if let Some([a, b]) = g.beutel(k) {
             let reicht = |id, n| self.wer(id).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
