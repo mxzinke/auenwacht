@@ -48,6 +48,7 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    AmBach,
     Tochter2,
     Ledig,
     /// So many loads in the stores.
@@ -524,7 +525,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wasser,
         wo: Wo::Brunnen,
-        wenn: &[Jahr(1)],
+        wenn: &[Jahr(1), AmBach],
         wege: &[w(&[er(0.25), sie(-0.25), G(Kohl, 3), Bund(-0.2)]), w(&[er(-0.25), sie(0.25), Alle(0.04), Bund(-0.2)]), w(&[er(-0.05), sie(-0.05), Bund(0.2), R(Gerecht)])],
         sonst: &[G(Kohl, -2), Bund(-0.2)],
         ..K
@@ -1590,6 +1591,7 @@ impl Welt {
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
         f.wenn.iter().all(|w| match *w {
             Hat(a) => self.hat(a),
+            AmBach => !self.land.laeufe.is_empty() && !self.himmel().schuettet(self.uhr()),
             Tochter2 => true,
             Ledig => true,
             Da(w, n) => self.lieferbar(w) >= n,

@@ -741,3 +741,12 @@ fn wer_von_seiner_kleinen_erzaehlt_hat_eine_tochter() {
     }
     assert!(w.fall_besetzt(13).is_none());
 }
+
+#[test]
+fn ohne_bach_kein_streit_ums_bachwasser() {
+    let mut w = Welt::neu(1);
+    w.zeit = 6.5 * TAG as f64;
+    assert_eq!(w.jahreszeit(), 1);
+    w.land.laeufe.clear();
+    assert!(!w.fall_passt(&FAELLE[33]));
+}
