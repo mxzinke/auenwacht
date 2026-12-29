@@ -118,12 +118,52 @@ fn alle_dorffragen_mit_jeder_antwort() {
             continue;
         }
         let mut w = basis.clone();
+        // The tellers of a new dispute need a reason, the follow-up keeps the original faces.
+        for grund in f.woran {
+            match *grund {
+                Woran::Knapp(x, n) => {
+                    let mut rest = (n - 1) as u16;
+                    for b in &mut w.bauten {
+                        let weg = b.lager[x].saturating_sub(rest);
+                        b.lager[x] -= weg;
+                        w.buch.raus[x as usize] += weg as i64;
+                        rest -= b.lager[x];
+                    }
+                }
+                Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.zank = 0.4),
+                Woran::Voll => {
+                    let h = w.haushalte[0].id;
+                    for name in ["Ida", "Hugo"] {
+                        w.mensch(name, crate::leute::Wer::Kind, h, crate::leute::Rolle::Dorf, w.bauten[2].tuer(), 1);
+                    }
+                }
+                Woran::Genug => {
+                    w.bauten[1].lager[Kohl] += 300;
+                    w.mache(Kohl, 300);
+                }
+                Woran::Hunger => {
+                    for b in &mut w.bauten {
+                        for x in Ware::ESSEN {
+                            let weg = b.lager[x].saturating_sub(2);
+                            b.lager[x] -= weg;
+                            w.buch.raus[x as usize] += weg as i64;
+                        }
+                    }
+                }
+                Woran::Haende => {
+                    w.stelle_hin(Saege, [-30., 20.], 0.);
+                }
+                _ => {}
+            }
+        }
+        let mut paar_folge = paar(&w);
         for bedingung in f.wenn {
             match *bedingung {
                 Wenn::Ledig => {
                     for (i, wer) in [crate::leute::Wer::Frau, crate::leute::Wer::Mann].into_iter().enumerate() {
                         let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, crate::leute::Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
                         w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
+                        paar_folge[i] = id;
                     }
                 }
                 Wenn::Tochter2 => {
@@ -175,7 +215,8 @@ fn alle_dorffragen_mit_jeder_antwort() {
             }),
             "Keine Zeit für Fall {k}"
         );
-        let g = (0..50).find_map(|_| w.fall_besetzt(k)).unwrap_or_else(|| panic!("Niemand für Fall {k}"));
+        let g = if f.woran.is_empty() { w.fall_mit(k, paar_folge[0], Some(paar_folge[1])) } else { (0..50).find_map(|_| w.fall_besetzt(k)) }
+            .unwrap_or_else(|| panic!("Niemand für Fall {k}"));
         w.regie_zeigt(g);
         n += pruefe_wege(&w);
         fragen += 1;
