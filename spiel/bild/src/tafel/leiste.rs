@@ -30,6 +30,34 @@ fn bau_grau(a: Art) -> Option<Gd<Texture2D>> {
 /// How tall the pictures in the bar are, and the whole button with its word below.
 const THEMA: [f32; 2] = [44., 68.];
 
+/// A unique building can be unavailable long before it stands.
+fn bauzeichen(welt: &Welt, art: Art) -> Option<(&'static str, &'static str, &'static str)> {
+    if !welt.bau_frei(art) {
+        return None;
+    }
+    let bau = if art == Art::Burg {
+        if welt.burg_naechstes().is_some() {
+            return None;
+        }
+        if welt.lagerplatz() && welt.burgbaustelle().is_none() {
+            return Some(("bau", "wohnhaus", "Zuerst braucht eine Familie ein Dach."));
+        }
+        welt.burgbaustelle().or_else(|| welt.bauten.iter().find(|b| b.art.burgteil())).unwrap_or(&welt.bauten[0])
+    } else {
+        if welt.erlaubt(art) {
+            return None;
+        }
+        welt.bauten.iter().find(|b| b.art == art)?
+    };
+    Some(if bau.abriss || welt.wird_abgerissen(bau.id) {
+        ("knopf", "abriss", "Zum Abriss bestimmt")
+    } else if bau.fertig() {
+        ("knopf", "ja", "Steht schon")
+    } else {
+        ("lage", "bau", "Im Bau")
+    })
+}
+
 impl Werk {
     /// One theme of the bar: picture above, word below, the whole tile answers.
     fn themenknopf(&self, zeichen: Option<Gd<Texture2D>>, name: &str, breit: f32, an: bool, matt: bool, hinweis: &str, tu: Wunsch) -> Gd<Button> {
@@ -68,8 +96,6 @@ impl Werk {
         let a = if burg { welt.burg_naechstes().unwrap_or(art) } else { art };
         let px = breit.min(96.);
         let frei = welt.bau_frei(art);
-        // Of some things a village has only one.
-        let steht = frei && if burg { welt.burg_naechstes().is_none() } else { !welt.erlaubt(a) };
         let burgwahl = Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id));
         let an = if burg { s.wahl == burgwahl } else { s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug };
         let tu = if burg { Wunsch::Wahl(burgwahl) } else { Wunsch::Modus(if an { Modus::Schau } else { werkzeug(a) }) };
@@ -97,12 +123,12 @@ impl Werk {
         if !frei {
             l.set_modulate(Color::from_rgba(1., 1., 1., 0.6));
             p.add_child(&self.ab_leuten(art.ab_einwohnern(), 24.));
-        } else if steht {
+        } else if let Some((ordner, zeichen, hinweis)) = bauzeichen(welt, art) {
             if !burg {
                 b.set_disabled(true);
                 self.matt(&mut b);
             }
-            p.add_child(&self.bild(bild("knopf", "ja"), 24., "Steht schon"));
+            p.add_child(&self.bild(bild(ordner, zeichen), 24., hinweis));
         } else if let Some((n, haus)) = erst {
             self.matt(&mut b);
             b.set_disabled(true);
@@ -650,6 +676,7 @@ impl Tafel {
                 format!("{:?}", s.wahl).hash(h);
                 for &a in GRUPPEN[g] {
                     // The cards colour what is missing, and say which house still has to come first.
+                    bauzeichen(welt, a).hash(h);
                     baupreis(welt, a).iter().for_each(|p| (p.1, p.2).hash(h));
                     welt.haupthaus_fehlt(a).map(|n| crate::texte::einwand(welt, n, a)).hash(h);
                 }
