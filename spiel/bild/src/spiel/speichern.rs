@@ -37,7 +37,7 @@ impl Spiel {
         Tisch { partie: self.partie, leer: ausgestorben(&self.welt), zerbrochen: self.welt.zerbrochen(), unterwegs }
     }
     fn blickzettel(&self) -> String {
-        self.teile.as_ref().map_or(self.merkzettel.clone(), |t| t.kamera.merkzettel())
+        self.teile.as_ref().map_or_else(|| self.merkzettel.clone(), |t| t.kamera.merkzettel())
     }
     /// Saves, if there is something to save. True: it lies on the shelf now.
     pub(crate) fn sichere(&mut self, warum: Anlass) -> Result<bool, Fehler> {
@@ -123,10 +123,14 @@ impl Spiel {
     }
     /// The save of every new day is written beside the game, so that midnight does not jerk.
     pub(crate) fn sichere_nebenbei(&mut self) {
-        self.warte_auf_sicherung();
         let Some(i) = self.tisch().wohin(Anlass::NeuerTag) else { return };
-        let (welt, blick) = (self.welt.clone(), self.blickzettel());
-        self.schreibt = Some(std::thread::spawn(move || ablage().sichere(i, &welt, &blick, None)));
+        if self.schreibt.is_some() {
+            // `wuensche` collects the writer once it has finished. Let `umblaettern` retry next frame.
+            self.sicherung = self.welt.tag().wrapping_sub(1);
+            return;
+        }
+        let (welt, blick, regal) = (self.welt.clone(), self.blickzettel(), ablage());
+        self.schreibt = Some(std::thread::spawn(move || regal.sichere(i, &welt, &blick, None)));
     }
     /// Nobody touches the saves while one is being written.
     pub(crate) fn warte_auf_sicherung(&mut self) {

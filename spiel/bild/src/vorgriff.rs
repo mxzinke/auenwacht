@@ -9,8 +9,20 @@ pub struct Hinueber<T>(pub T);
 // Godot counts who holds a resource across threads, and a node belongs to nobody until it hangs in the tree.
 unsafe impl<T> Send for Hinueber<T> {}
 
-type Rest = Box<dyn FnOnce() + Send>;
-static REST: Mutex<Vec<Rest>> = Mutex::new(vec![]);
+trait Rest: Send {
+    fn fertig(&self) -> bool;
+    fn hole(self: Box<Self>);
+}
+impl<T> Rest for JoinHandle<Hinueber<T>> {
+    fn fertig(&self) -> bool {
+        self.is_finished()
+    }
+    fn hole(self: Box<Self>) {
+        landschaft::atem::warte(|| self.is_finished());
+        drop(self.join());
+    }
+}
+static REST: Mutex<Vec<Box<dyn Rest>>> = Mutex::new(vec![]);
 
 pub struct Vorgriff<T: 'static> {
     faden: Option<JoinHandle<Hinueber<T>>>,
@@ -41,17 +53,19 @@ impl<T> Drop for Vorgriff<T> {
         self.ab.store(true, Relaxed);
         let Some(f) = self.faden.take() else { return };
         if let Ok(mut r) = REST.lock() {
-            r.push(Box::new(move || {
-                landschaft::atem::warte(|| f.is_finished());
-                drop(f.join());
-            }));
+            r.push(Box::new(f));
         }
     }
 }
-/// When the game ends: waits for whoever was given up halfway.
-pub fn ruhe() {
-    let rest = REST.lock().map(|mut r| std::mem::take(&mut *r)).unwrap_or_default();
-    rest.into_iter().for_each(|r| r());
+/// An abandoned builder can still be carrying an entire village. Drop its result on the main
+/// thread, outside the lock. Only on shutdown do we also wait for builders still at work.
+pub fn aufraeumen(alle: bool) {
+    let Ok(mut rest) = REST.lock() else { return };
+    let fertig: Vec<_> = rest.extract_if(.., |r| alle || r.fertig()).collect();
+    drop(rest);
+    for f in fertig {
+        f.hole();
+    }
 }
 
 #[cfg(test)]
@@ -59,6 +73,15 @@ mod proben {
     use super::*;
     #[test]
     fn wer_aufgegeben_wird_hoert_auf() {
+        let ergebnis = Arc::new(());
+        let kopie = ergebnis.clone();
+        let v = Vorgriff::neu(move |_| kopie);
+        while !v.faden.as_ref().unwrap().is_finished() {
+            std::thread::yield_now();
+        }
+        drop(v);
+        aufraeumen(false);
+        assert_eq!(Arc::strong_count(&ergebnis), 1);
         assert_eq!(Vorgriff::neu(|_| 7).hole(), Some(7));
         assert_eq!(Vorgriff::<i32>::neu(|_| panic!("broken off on purpose")).hole(), None);
         let (hin, her) = std::sync::mpsc::channel();
@@ -68,7 +91,7 @@ mod proben {
             }
             let _ = hin.send(());
         }));
-        ruhe();
+        aufraeumen(true);
         assert!(her.try_recv().is_ok(), "after that nobody is at work");
     }
 }

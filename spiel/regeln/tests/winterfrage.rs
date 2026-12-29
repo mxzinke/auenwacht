@@ -15,12 +15,13 @@ fn nummer(f: Frage) -> u8 {
 /// A village in its first winter, played by the simple player.
 fn winterdorf() -> &'static Welt {
     static DORF: std::sync::OnceLock<Welt> = std::sync::OnceLock::new();
-    DORF.get_or_init(|| {
-        let mut w = Welt::neu(4);
-        let mut s = spieler::Suche::default();
-        spielen(&mut w, &mut s, WINTER as f64 + 0.3, |_| ());
-        w
-    })
+    DORF.get_or_init(|| gewintert(4))
+}
+fn gewintert(saat: u64) -> Welt {
+    let mut w = Welt::neu(saat);
+    let mut s = spieler::Suche::default();
+    spielen(&mut w, &mut s, WINTER as f64 + 0.3, |_| ());
+    w
 }
 fn spielen(w: &mut Welt, s: &mut spieler::Suche, bis: f64, mut sieh: impl FnMut(&Welt)) {
     while w.zeit < bis * TAG as f64 {
@@ -32,7 +33,9 @@ fn spielen(w: &mut Welt, s: &mut spieler::Suche, bis: f64, mut sieh: impl FnMut(
     }
 }
 fn versorgt() -> Welt {
-    let mut w = winterdorf().clone();
+    satt(winterdorf().clone())
+}
+fn satt(mut w: Welt) -> Welt {
     // Logs for eight of the coldest days at every hearth.
     let holz = (8. * not::HEIZT[3] * w.haushalte.len() as f32) as u16;
     for (x, n) in [(Ware::Brennholz, holz), (Ware::Kohl, 60)] {
@@ -63,25 +66,38 @@ fn frage(w: &mut Welt, f: Frage, k: u8) {
 }
 
 /// Even who has everything gets something to decide, but never two within two days, and only in winter.
+/// Six valleys: in a single one other questions may take every turn of the winter.
 #[test]
 fn der_winter_fragt_hoechstens_jeden_zweiten_tag() {
-    let mut w = versorgt();
+    let je_tal: Vec<Vec<(u32, Sache)>> = std::thread::scope(|s| {
+        let dran: Vec<_> = (1..=6).map(|saat| s.spawn(move || gefragt(saat))).collect();
+        dran.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    println!("{je_tal:?}");
+    for tage in &je_tal {
+        assert!(tage.len() <= 3, "{tage:?}");
+        assert!(tage.windows(2).all(|t| t[1].0 >= t[0].0 + winterfrage::TAGE && t[0].1 != t[1].1), "{tage:?}");
+        assert!(tage.iter().all(|t| (WINTER..WINTER + JAHRESZEIT).contains(&t.0)), "{tage:?}");
+    }
+    assert!(je_tal.iter().filter(|t| !t.is_empty()).count() >= 4, "{je_tal:?}");
+}
+fn gefragt(saat: u64) -> Vec<(u32, Sache)> {
+    let mut w = satt(gewintert(saat));
     w.ohne_vorfaelle = false;
     let mut s = spieler::Suche::default();
-    let mut tage = vec![];
-    let mut zuletzt = 0;
+    let (mut tage, mut andere, mut zuletzt) = (vec![], vec![], 0);
     spielen(&mut w, &mut s, (WINTER + JAHRESZEIT) as f64 + 2., |w| {
         if let Some(v) = w.vorfall_offen().filter(|v| v.id != zuletzt) {
             zuletzt = v.id;
             if matches!(v.was, Sache::Klein(k) if KLEIN[k as usize].frage.is_some()) {
                 tage.push((w.tag(), v.was));
+            } else {
+                andere.push((w.tag(), v.was));
             }
         }
     });
-    println!("{tage:?}");
-    assert!(!tage.is_empty() && tage.len() <= 3, "{tage:?}");
-    assert!(tage.windows(2).all(|t| t[1].0 >= t[0].0 + winterfrage::TAGE && t[0].1 != t[1].1), "{tage:?}");
-    assert!(tage.iter().all(|t| (WINTER..WINTER + JAHRESZEIT).contains(&t.0)), "{tage:?}");
+    println!("Tal {saat}: {tage:?}, sonst {andere:?}");
+    tage
 }
 /// Stuffed ovens eat more, counted logs less, and both as much as was said before.
 #[test]

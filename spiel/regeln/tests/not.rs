@@ -271,6 +271,8 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
     w.zeit += 20. * TAG as f64;
     w.geschichte.befohlen = w.tag() + 1 - (not::VERLASSEN - 1);
     let n = w.einwohner();
+    let familien: Vec<u32> = w.haushalte.iter().map(|h| h.id).collect();
+    let bleiben = |w: &Welt| familien.iter().filter(|&&f| w.haushalte.iter().any(|h| h.id == f)).count();
     let packt = |w: &Welt| w.haushalte.iter().filter(|h| h.koffer).count();
     while packt(&w) == 0 {
         assert!(w.tag() < 24, "nach {} Tagen packt keiner", w.allein());
@@ -284,8 +286,9 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
         da.schritt();
         assert!(packt(&w) <= 1);
     }
-    assert!(w.einwohner() < n, "{} von {n}", w.einwohner());
-    assert!(da.einwohner() >= n && packt(&da) == 0, "{} von {n}", da.einwohner());
+    // A child may be born meanwhile: the families count, not the heads.
+    assert!(bleiben(&w) < familien.len(), "keiner von {} ist gegangen", familien.len());
+    assert!(da.einwohner() >= n && packt(&da) == 0 && bleiben(&da) == familien.len(), "{} von {n}", da.einwohner());
 }
 /// Everybody lies in bed. Eight fish lie in the houses of two families that have gone, and the people next door starved.
 #[test]

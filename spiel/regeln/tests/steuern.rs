@@ -216,8 +216,8 @@ fn haendler_kommen_wie_es_ihnen_passt() {
 /// He who never touches a lever sells what is left over, and never what was blocked.
 #[test]
 fn der_markt_laeuft_von_allein() {
-    let laeuft = |sperre: bool| {
-        let mut w = Welt::neu(2);
+    let laeuft = |saat: u64, sperre: bool| {
+        let mut w = Welt::neu(saat);
         let mut s = spieler::Suche::default();
         // Give both villages a surplus before the first wagon. The day of the first shearing depends on the workers' mood.
         hinein(&mut w, Ware::Wolle, 12);
@@ -236,9 +236,13 @@ fn der_markt_laeuft_von_allein() {
         }
         verkauft
     };
-    let von_allein = laeuft(false);
-    assert!(von_allein > 15, "nur für {von_allein} Taler verkauft");
-    assert_eq!(laeuft(true), 0);
+    // Three valleys: in a single one the first wagon may come late.
+    let von_allein: Vec<i32> = std::thread::scope(|s| {
+        let dran: Vec<_> = (1..=3).map(|saat| s.spawn(move || laeuft(saat, false))).collect();
+        dran.into_iter().map(|x| x.join().unwrap()).collect()
+    });
+    assert!(von_allein.iter().sum::<i32>() > 45, "nur für {von_allein:?} Taler verkauft");
+    assert_eq!(laeuft(2, true), 0);
 }
 /// The chest pays for spears down to the reserve and no further. For bread it goes to the bottom when people are hungry and have nothing.
 #[test]

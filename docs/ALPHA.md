@@ -1,6 +1,6 @@
 # Was für die Alpha noch sitzen muss
 
-Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, vormittags. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
+Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachmittags. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
@@ -13,11 +13,10 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, vormit
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Streits und Vergehen haben Folgen, vom geklauten Käse bis zur Bande. Offen ist die Abstimmung im Spiel.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
-- [ ] **Zugebauter Fels meldet sich.** Selten bauen Häuser den einzigen Platz für den Steinbruch neben der Berghütte zu. Dann kommt nie ein Steinbruch, und niemand sagt es.
 - [ ] **Neue Spiele beginnen im großen Land** mit zwei bis vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
 - [ ] **Freigaben fühlen sich richtig an.** Gebäude hängen nur noch an der Zahl der Einwohner, nie mehr an einem Rang. Ob die Stufen passen, zeigt das Spielen.
 - [ ] **Neue Musik angehört.** 15 Stücke sind dazugekommen, kein Stück kommt vor den anderen derselben Lage wieder. Ob sie gefallen, sagt der Auftraggeber.
-- [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
+- [ ] **Der erste Zahltag tut nicht weh.** Zwischen Tag 22 und 29 ist die Truhe oft leer, weil die Hilfe für arme Haushalte im ersten Jahr das meiste Geld frisst. Ein Überschuss ohne Ziel kam in zwei Jahren nicht vor. Siehe [Messung](messungen/2026-12-29-truhe.md).
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Wer fleißig Häuser baut, hat nach zwei Jahren über hundert Leute. Wer den Winter nicht vorbereitet, kann das halbe Dorf verlieren. Ob das so hart bleiben soll, zeigt das Spielen.
@@ -35,8 +34,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, vormit
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
 - [ ] **Berechnete Zwischenbilder auf dem Mac**: abgeschaltet, bis ihre Shader vorgebacken sind (Gruppe ADVANCED, eigenes Godot und Backen auf dem Mac). Vorher stand der Startbildschirm auf Akku eine Minute still. Danach „Strom sparen“ prüfen.
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
-- [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Ab Build.9 liegen die fertigen Shader für den Mac bei, zu prüfen ist der erste Start.
-- [ ] **Alte Spielstände laden** auch nach den großen Änderungen am Anfang.
+- [ ] **Intro und Ladebild.** Wald und Weiher im Mondlicht werden zum Zeichen von Unclutter, der Nachtwächter geht wirklich, morgens kräht der Hahn. Beim ersten Start wird dahinter alles vorbereitet, danach ruckelt nichts mehr. Auf dem Mac zu prüfen.
+- [ ] **Weniger Arbeitsspeicher,** mindestens ein Drittel, ohne sichtbaren Unterschied.
 - [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün. Was gesagt oder entschieden wird, geschieht auch so in der Welt.
 - [ ] **Code und Dokumente aufgeräumt,** danach einmal von außen geprüft.
 

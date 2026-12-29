@@ -644,8 +644,12 @@ impl INode3D for Spiel {
         }
     }
     fn process(&mut self, dt: f64) {
+        if Engine::singleton().get_process_frames().is_multiple_of(60) {
+            vorgriff::aufraeumen(false);
+        }
         leute::vorarbeit_los();
         self.naechstes_bild(dt);
+        messung::spitzen();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
         // Outside the window the mouse no longer pushes the picture.
@@ -670,7 +674,7 @@ impl INode3D for Spiel {
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
         (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
-        vorgriff::ruhe();
+        vorgriff::aufraeumen(true);
         formen::speicher_lassen();
         formen::vergiss();
         wappen::vergiss();

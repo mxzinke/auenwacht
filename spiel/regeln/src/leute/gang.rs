@@ -376,6 +376,9 @@ impl Welt {
                 [0, 1].map(|i| m.ort[i] + (q[i] - m.ort[i]) * k)
             });
             let p = weg.am_ufer(m, p, z);
+            // Wagon, bush, shoulder and shore each may shove a little. Together they shove no further than the legs carry.
+            let k = (schritt.max(0.35) / abstand(p, m.ort).max(0.01)).min(1.);
+            let p = if k < 1. { [0, 1].map(|i| m.ort[i] + (p[i] - m.ort[i]) * k) } else { p };
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.

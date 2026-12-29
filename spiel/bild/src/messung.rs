@@ -627,3 +627,39 @@ impl Stufen {
         }
     }
 }
+
+thread_local!(static SPITZE: std::cell::Cell<[f32; 4]> = const { std::cell::Cell::new([0.; 4]) });
+/// Only for the memory trace. Record each counter separately, including the pictures behind the curtain.
+pub fn spitzen() {
+    static MISST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*MISST.get_or_init(|| std::env::var_os("AUENWACHT_BEDARF").is_some()) {
+        return;
+    }
+    use rendering_server::RenderingInfo as R;
+    let r = RenderingServer::singleton();
+    let [grafik, texturen, puffer] = [R::VIDEO_MEM_USED, R::TEXTURE_MEM_USED, R::BUFFER_MEM_USED].map(|i| r.get_rendering_info(i) as f32 / 1048576.);
+    let jetzt = [speicher(), grafik, texturen, puffer];
+    let alt = SPITZE.get();
+    SPITZE.set(std::array::from_fn(|i| alt[i].max(jetzt[i])));
+}
+/// A mark in a trace. Textures include render targets. Driver memory also includes the transfer buffers.
+pub fn bedarf(name: &str, w: &Welt) {
+    use performance::Monitor as M;
+    let [prozess, grafik, objekte, knoten, ressourcen] = bestand();
+    let p = Performance::singleton();
+    let [texturen, puffer, godot] = [M::RENDER_TEXTURE_MEM_USED, M::RENDER_BUFFER_MEM_USED, M::MEMORY_STATIC].map(|m| p.get_monitor(m) / 1048576.);
+    let spitze = SPITZE.take();
+    let jetzt = [prozess, grafik, texturen as f32, puffer as f32];
+    let [a, b, c, d] = std::array::from_fn(|i| spitze[i].max(jetzt[i]));
+    godot_print!(
+        "SPUR BEDARF {name} {prozess:.1} {grafik:.1} {texturen:.1} {puffer:.1} {a:.1} {b:.1} {c:.1} {d:.1} {godot:.1} {objekte} {knoten} {ressourcen} {} {} {} {} {:.1} {} {} {}",
+        p.get_monitor(M::OBJECT_ORPHAN_NODE_COUNT),
+        w.saat,
+        w.bauten.len(),
+        w.leute.len(),
+        w.zeit,
+        Time::singleton().get_ticks_msec(),
+        Engine::singleton().get_process_frames(),
+        std::process::id()
+    );
+}

@@ -104,10 +104,27 @@ fn traufen(netze: &[zimmerei::Netz]) -> Vec<Vector3> {
     }
     orte
 }
+/// Once packed, only the board on its bracket and the obstacles for the travelling master need
+/// the near vertices. Picking, mill wings and snow use the far triangles and their building order.
+fn plan(mut bau: zimmerei::Bau) -> zimmerei::Bau {
+    bau.dreht = vec![];
+    if bau.form.is_none() && bau.schild().is_none() {
+        bau.nah = vec![];
+    }
+    for n in &mut bau.nah {
+        n.folge = vec![];
+    }
+    for n in bau.nah.iter_mut().chain(&mut bau.fern) {
+        n.normale = vec![];
+        n.uv = vec![];
+        n.farbe = vec![];
+    }
+    bau
+}
 impl Rohform {
     /// Everything that takes time, for a thread beside the game.
     fn packe(mut self) -> Self {
-        self.gepackt = Some(Hinueber([&self.nah, &self.fern, &self.schatten].map(|f| packen(f))));
+        self.gepackt = Some(Hinueber([&mut self.nah, &mut self.fern, &mut self.schatten].map(|f| packen(f))));
         self
     }
     pub(super) fn neu(art: Art, saat: u64) -> Self {
@@ -215,7 +232,7 @@ impl Rohform {
             dreht,
             weg: weg.map(|w| rohnetz(&w)),
             geruest: None,
-            bau,
+            bau: plan(bau),
             hoehen: Default::default(),
             gepackt: None,
         }
@@ -437,6 +454,19 @@ pub(super) fn schnitt(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>, gemeinsa
 #[cfg(test)]
 mod proben {
     use super::*;
+    #[test]
+    fn der_plan_reicht_fuer_schild_dachschmuck_und_schnee() {
+        for art in [Art::Wohnhaus, Art::Backstube, Art::Bauernhof, Art::Wachturm, Art::Muehle] {
+            let bau = zimmerei::baue(zart(art).unwrap(), 17);
+            let plan = plan(bau.clone());
+            assert_eq!(bau.schild(), plan.schild());
+            assert_eq!(bau.hoehen(), plan.hoehen());
+            assert_eq!(zimmerei::schnee::saum(&bau.fern), zimmerei::schnee::saum(&plan.fern));
+            for wer in 0..zimmerei::schmuck::ARTEN {
+                assert_eq!(zimmerei::schmuck::schmuck(&bau, wer), zimmerei::schmuck::schmuck(&plan, wer));
+            }
+        }
+    }
     /// The rules send the roofer up without having seen the house. Where they think the ladder stands it has to be drawn.
     #[test]
     fn das_dach_steht_wie_gezeichnet() {

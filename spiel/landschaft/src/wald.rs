@@ -360,6 +360,46 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
 
 /// As many as `form::baum` knows.
 const FORMEN_JE: usize = LAND + 3;
+/// Keep the finished meshes on the viewport, which outlives the village but goes away with Godot.
+/// The next valley has its own light, so give the meshes its materials. No raw vertices survive the upload.
+fn baumformen(eltern: &Gd<Node3D>, blatt: &Gd<ShaderMaterial>, laubschatten: &Gd<ShaderMaterial>, schatten: &Gd<ShaderMaterial>) -> Vec<Vec<Gd<ArrayMesh>>> {
+    const NAME: &str = "_auenwacht_baumformen";
+    // Conifers have no bare forms. The fir of the feast is made separately.
+    let stufe = |i: usize, s: usize| if s == FEST || !laub(i) && ((4..8).contains(&s) || s >= HERBST && s != WEIT && s != LAND) { WEIT } else { s };
+    let stoff = |s| match s {
+        3 => laubschatten,
+        4 => schatten,
+        _ => blatt,
+    };
+    let arten: Vec<_> = (0..TOT).flat_map(|i| (0..FORMEN_JE).filter(move |&s| stufe(i, s) == s).map(move |s| (i, s))).collect();
+    let fenster = eltern.get_viewport();
+    let da = fenster.as_ref().filter(|v| v.has_meta(NAME)).and_then(|v| v.get_meta(NAME).try_to::<Array<Gd<ArrayMesh>>>().ok());
+    let netze = if let Some(da) = da.filter(|d| d.len() == arten.len()) {
+        for (mut m, &(_, s)) in da.iter_shared().zip(&arten) {
+            m.surface_set_material(0, stoff(s));
+        }
+        da
+    } else {
+        let roh = crate::atem::viele(&arten, |&(i, s)| baum(i / 3, i % 3, s));
+        let netze: Array<Gd<ArrayMesh>> = roh
+            .into_iter()
+            .zip(&arten)
+            .map(|(n, &(_, s))| {
+                crate::atem::atme();
+                n.fertig(stoff(s))
+            })
+            .collect();
+        if let Some(mut v) = fenster {
+            v.set_meta(NAME, &netze.to_variant());
+        }
+        netze
+    };
+    let mut nummer = [[0; FORMEN_JE]; TOT];
+    for (k, &(i, s)) in arten.iter().enumerate() {
+        nummer[i][s] = k;
+    }
+    (0..TOT).map(|i| (0..FORMEN_JE).map(|s| netze.at(nummer[i][stufe(i, s)])).collect()).collect()
+}
 impl Wald {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &regeln::Welt) -> Self {
         let land = &welt.land;
@@ -370,28 +410,7 @@ impl Wald {
         crate::atem::atme();
         let schatten = ShaderMaterial::new_gd();
         let laubschatten = stoff("schatten", &bilder);
-        // Conifers have no bare forms.
-        static FORMEN: std::sync::OnceLock<Vec<crate::netz::Netz>> = std::sync::OnceLock::new();
-        // Nor is one of the feast among them.
-        let stufe = |i: usize, s: usize| if s == FEST || !laub(i) && ((4..8).contains(&s) || s >= HERBST && s != WEIT && s != LAND) { WEIT } else { s };
-        if FORMEN.get().is_none() {
-            let alle: Vec<_> = (0..18).flat_map(|i| (0..FORMEN_JE).map(move |s| (i, stufe(i, s)))).collect();
-            let _ = FORMEN.set(crate::atem::viele(&alle, |&(i, s)| baum(i / 3, i % 3, s)));
-        }
-        let mut holz: Vec<Vec<_>> = (0..18)
-            .map(|i| {
-                (0..FORMEN_JE)
-                    .map(|s| {
-                        crate::atem::atme();
-                        FORMEN.get().unwrap()[i * FORMEN_JE + s].fertig(match stufe(i, s) {
-                            3 => &laubschatten,
-                            4 => &schatten,
-                            _ => &m,
-                        })
-                    })
-                    .collect()
-            })
-            .collect();
+        let mut holz = baumformen(eltern, &m, &laubschatten, &schatten);
         holz.extend_from_within(6..9);
         let mut n = Netz::default();
         wurzelfuss(&mut n, 0.29, 0, Color::from_rgb(0.32, 0.21, 0.13), 0.7, 5, true);

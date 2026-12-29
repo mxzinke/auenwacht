@@ -59,3 +59,48 @@ fn drei_stunden_ohne_leere_minute() {
     assert!(stille.iter().all(|&s| s < HOECHSTENS), "einmal viel zu lange still: {stille:.0?}");
     assert!(laeufe.iter().all(|l| l.2 == 0), "jemand schickt den Herrn etwas holen: {laeufe:.2?}");
 }
+
+/// Somebody who has understood that people come where a roof waits for them, and that planks come from a saw.
+fn baut_haeuser(w: &mut Welt) {
+    if !w.hat(Art::Saege) {
+        return;
+    }
+    let offen = w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && !b.fertig()).count();
+    let ohne = w.haushalte.iter().filter(|h| h.haus.is_none()).count();
+    if w.leere_haeuser() + offen > ohne || offen > 1 {
+        return;
+    }
+    let um = w.bauten[0].welt([0., 22.]);
+    let ort =
+        (0..2600).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.8)).map(|(a, r)| [um[0] + r * a.sin(), um[1] + r * a.cos()]).find(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok());
+    if let Some(ort) = ort {
+        let _ = w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. });
+    }
+}
+/// How a game really begins: two families, a cart, a wide land and lords around it.
+#[test]
+fn drei_stunden_im_grossen_land() {
+    let laeufe: Vec<(usize, f64, f64)> = std::thread::scope(|s| {
+        let h: Vec<_> = (100..106)
+            .map(|saat| {
+                s.spawn(move || {
+                    let mut w = Welt::gross_gegruendet(saat, &gruendung::Aufbruch::vorschlag(saat));
+                    w.sitze_beziehen(false);
+                    let (w, f) = fluss::spiele_und(w, STUNDEN * 3600., false, baut_haeuser);
+                    // The first minutes are staged, one thing after the other.
+                    let fragen: Vec<_> = f.ereignisse.iter().filter(|e| e.frage && !e.was.starts_with("Einleitung")).collect();
+                    let dicht = fragen.windows(2).map(|p| p[1].zeit - p[0].zeit).fold(f64::INFINITY, f64::min);
+                    let still = f.luecken.iter().map(|l| l.dauer).fold(0., f64::max);
+                    println!("Land {saat}: {} Leute, {} Fragen, dichteste {dicht:.0} s, längste Stille {still:.0} s", w.einwohner(), fragen.len());
+                    f.luecken.iter().filter(|l| l.dauer > 420.).for_each(|l| println!("  still ab {:.0} min, {:.0} s, {}", l.ab / 60., l.dauer, l.warum));
+                    println!("  {:?}", fragen.iter().map(|e| ((e.zeit / 60.).round() as u32, &e.was)).collect::<Vec<_>>());
+                    (w.einwohner(), dicht, still)
+                })
+            })
+            .collect();
+        h.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    assert!(laeufe.iter().all(|l| l.1 >= 180.), "zu dicht beieinander: {laeufe:.0?}");
+    assert!(laeufe.iter().all(|l| l.2 < STILLE), "zu lange still: {laeufe:.0?}");
+    assert!(laeufe.iter().all(|l| l.0 >= 30), "wer Häuser baut, bekommt Leute: {laeufe:.0?}");
+}

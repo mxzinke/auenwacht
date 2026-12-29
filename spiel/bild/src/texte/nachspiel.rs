@@ -51,7 +51,7 @@ pub fn nachspiel(was: Fall, wo: Wo, namen: &str, froh: bool) -> String {
         (Wo::Tuer, false) => format!("Bei {n} lagen leider nur drei Pfennige im Topf."),
         (Wo::Aufgebot, true) => format!("Aus dem Haus von {n} kam gleich jemand mit."),
         (Wo::Aufgebot, false) => format!("Aus dem Haus von {n} wollte keiner mitkommen."),
-        (Wo::Arbeit, true) => format!("{n} hat dir einen Arm voll Brennholz vor die Tür gelegt."),
+        (Wo::Arbeit, true) => format!("{n} bringt dir einen Arm voll Brennholz vor die Tür."),
         (Wo::Arbeit, false) => format!("{n} hat sich hingesetzt und will heut nicht arbeiten."),
         (Wo::Familien, true) => format!("{n} ist den Nachbarn vor aller Augen um den Hals gefallen."),
         (Wo::Familien, false) => format!("{n} hat sich mit den Nachbarn schon wieder in den Haaren."),
