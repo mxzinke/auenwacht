@@ -435,7 +435,7 @@ impl Welt {
             self.umlenken(vorher);
         }
         // Every village has its market before Christmas, once last night's feast is cleared away.
-        let advent = festzeit(self.tag()) == Festzeit::Weihnacht && (8..=11).contains(&h) && self.dorf().count() >= 16;
+        let advent = festzeit(self.tag()) == Festzeit::Weihnacht && (8..=11).contains(&h) && self.feiert_mit();
         if advent && self.feier.is_none() && !self.alarm() && self.weihnacht < self.jahr() + 1 {
             self.weihnacht = self.jahr() + 1;
             self.feste_feiern(crate::fest::Anlass::Markt);

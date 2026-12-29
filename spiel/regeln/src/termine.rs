@@ -53,8 +53,8 @@ impl Termin {
     }
 }
 impl Welt {
-    fn feiert_mit(&self) -> bool {
-        self.dorf().count() >= FEIERT
+    pub(crate) fn feiert_mit(&self) -> bool {
+        self.einwohner() >= FEIERT
     }
     /// What comes within a year, each with its day, the next one first. What is today still counts.
     pub fn termine(&self) -> Vec<(u32, Termin)> {
