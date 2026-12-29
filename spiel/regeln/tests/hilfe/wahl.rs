@@ -84,13 +84,13 @@ impl Wahl {
         if w.burg_naechstes().is_some_and(|a| kann(w, a)) {
             return true;
         }
-        REIHE[1..=w.offen].iter().any(|&a| self.fehlt(w, a))
+        gewerke(w).any(|a| self.fehlt(w, a))
     }
     /// Everything that is missing, can be paid for and finds a place. The castle too.
     #[allow(dead_code)]
     pub fn baubar(&mut self, w: &Welt) -> Vec<Art> {
         let burg = w.burg_naechstes().filter(|&a| kann(w, a));
-        burg.into_iter().chain(REIHE[1..=w.offen].iter().copied().filter(|&a| self.fehlt(w, a))).collect()
+        burg.into_iter().chain(gewerke(w).filter(|&a| self.fehlt(w, a))).collect()
     }
     fn fehlt(&mut self, w: &Welt, a: Art) -> bool {
         gebraucht(w, a) && kann(w, a) && self.platz(w, a)
@@ -98,8 +98,11 @@ impl Wahl {
     /// Why nothing at all can be built right now.
     #[allow(dead_code)]
     pub fn sperre(&mut self, w: &Welt) -> String {
-        let fehlt: Vec<Art> = w.burg_naechstes().into_iter().chain(REIHE[1..=w.offen].iter().copied().filter(|&a| gebraucht(w, a))).collect();
+        let fehlt: Vec<Art> = w.burg_naechstes().into_iter().chain(gewerke(w).filter(|&a| gebraucht(w, a))).collect();
         let Some(&erstes) = fehlt.first() else {
+            if w.baustufe().is_some() {
+                return w.naechste_baustufe().map_or_else(|| "alles steht".into(), |n| format!("die nächste Baustufe braucht {n} Einwohner"));
+            }
             return if w.offen + 1 == REIHE.len() {
                 "alles steht"
             } else if w.offen + 1 >= w.rang.reicht() {
@@ -180,6 +183,13 @@ impl Wahl {
         }
         self.ab.get_or_insert(echt(w));
     }
+}
+/// A newly founded village learns by population. Only the old succession
+/// of masters advances the index into REIHE.
+fn gewerke(w: &Welt) -> impl Iterator<Item = Art> + '_ {
+    let stufen = w.baustufe().is_some();
+    let bis = if stufen { REIHE.len() - 1 } else { w.offen };
+    REIHE[1..=bis].iter().copied().filter(move |&a| !stufen || w.erlaubt(a))
 }
 /// Deduct outstanding construction costs before offering a second site.
 fn frei(w: &Welt, x: Ware) -> u32 {

@@ -47,6 +47,14 @@ fn nie_lange_ohne_entscheidung_und_neues_einzeln() {
     // a house on the first day. The longest wait was 255 seconds.
     assert!(warten <= 1, "{warten} von 8 Dörfern warten länger als drei Minuten");
 }
+/// In a new camp the first building stage already includes a home.
+#[test]
+fn die_baustufe_gilt_auch_ohne_meister() {
+    let w = Welt::gegruendet(1, &gruendung::Aufbruch::vorschlag(1));
+    let bauen = wahl::Wahl::neu(&w).baubar(&w);
+    assert!(bauen.contains(&Art::Wohnhaus), "{bauen:?}");
+    assert!(bauen.iter().all(|&a| w.erlaubt(a)));
+}
 /// The second saw needs a whole new hut when all three plots are taken.
 /// Count that choice only if both can be paid for and boards are short.
 #[test]
