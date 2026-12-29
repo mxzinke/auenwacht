@@ -264,6 +264,7 @@ impl Welt {
                         | Wirkung::Unterhalt
                         | Wirkung::Zahltisch
                         | Wirkung::Zahltruhe(_)
+                        | Wirkung::Steuerbeutel
                 )
             )
         })

@@ -765,7 +765,9 @@ impl Welt {
     pub(crate) fn zuege_ziehen(&mut self, dt: f32) {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.fuhre == Fuhre::Karre && m.tempo > 0. && !self.faehrt_ein(m) {
+            // An old save can still have a carter on the gallery. Let him follow the stairs:
+            // turning away from the wall here would undo each turn towards the next step.
+            if m.fuhre == Fuhre::Karre && m.tempo > 0. && m.hoch <= 0. && !matches!(m.plan.front(), Some(Tun::Gang(_))) && !self.faehrt_ein(m) {
                 // The wall turns the cart aside before it goes in; straight on, towards where the way goes next.
                 let (s, c) = m.blick.sin_cos();
                 let vorn = [m.ort[0] + 1.2 * s, m.ort[1] + 1.2 * c];
