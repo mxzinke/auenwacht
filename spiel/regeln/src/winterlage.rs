@@ -593,7 +593,8 @@ impl Welt {
         let Some(w) = anlass(o.lage).wege.get(k as usize) else { return false };
         let da = w.ware.is_none_or(|(x, n)| self.greifbar_im_lager(x) >= n as u32) && self.taler >= w.taler;
         let platz = !w.folgen.contains(&Rueckt) || o.haus.is_some_and(|h| self.obdach(h).is_some());
-        da && platz && self.winterhelfer(o.ort, w).len() >= (w.haende as usize).min(1)
+        let wagen = !w.folgen.contains(&Borgt) || self.schuld == 0 && self.nachbarfuhre.da.is_none();
+        da && platz && wagen && self.winterhelfer(o.ort, w).len() >= (w.haende as usize).min(1)
     }
     /// What the stores can give at once.
     fn greifbar_im_lager(&self, w: Ware) -> u32 {

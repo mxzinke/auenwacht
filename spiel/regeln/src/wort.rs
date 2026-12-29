@@ -539,3 +539,18 @@ fn der_bund_einer_hochzeit_wird_nicht_vom_boten_verkuerzt() {
     let _ = w.boten_antwort(id, true);
     assert_eq!(w.herrschaften.vertraege.last().unwrap().bis, bis);
 }
+
+#[test]
+fn kein_zweiter_kohlkarren_statt_der_eigenen_bestellung() {
+    let mut w = dorf();
+    let mut o = winterfall(&w, crate::winterlage::Lage::Nachbar);
+    o.haus = None;
+    w.winter.lagen.push(o.clone());
+    w.rang = crate::wunsch::Rang::Dorf;
+    w.taler = 500;
+    let mut vorher = w.clone();
+    w.fuhre_bestellen(Korn).unwrap();
+    assert!(!w.winter_entscheide(o.id, 0));
+    assert!(vorher.winter_entscheide(o.id, 0));
+    assert!(vorher.fuhre_bestellen(Korn).is_err());
+}
