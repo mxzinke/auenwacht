@@ -237,6 +237,39 @@ pub fn hopfenstangen() -> &'static [([f32; 3], [f32; 3], usize)] {
     });
     &STANGEN
 }
+/// Heaped with the spade round pole `i` at `m`: three low humps that run into each other, no two heaps alike, and a few crumbs beside them.
+fn erdhaufen(w: &mut Werk, m: V, i: usize) {
+    let kuppen: [(V, f32, f32); 3] = std::array::from_fn(|j| {
+        let weg = kreis(2.1 * j as f32 + i as f32 * 1.7) * w.los.zw(0.03, 0.17);
+        (weg, w.los.zw(0.15, 0.23), w.los.zw(0.07, 0.13))
+    });
+    let hoch = |p: V| kuppen.iter().map(|&(o, r, h)| h * (-(p - o).punkt(p - o) / (r * r)).exp()).sum::<f32>() - 0.035;
+    let boden = |p: V| V(p.0, hoch(p), p.2);
+    let normal = |p: V| {
+        let e = 0.02;
+        V(hoch(p - X * e) - hoch(p + X * e), 2. * e, hoch(p - Z * e) - hoch(p + Z * e)).eins()
+    };
+    let (n, ringe): (usize, &[f32]) = if w.nah { (14, &[0., 0.12, 0.23, 0.34, 0.50]) } else { (5, &[0., 0.22, 0.48]) };
+    let c = V(0.185, 0.130, 0.084) * w.los.zw(0.9, 1.1);
+    for j in 0..n {
+        let [a, b] = [j, j + 1].map(|j| kreis(TAU * j as f32 / n as f32));
+        for r in ringe.windows(2) {
+            let mut e = vec![a * r[1], b * r[1], b * r[0]];
+            if r[0] > 0. {
+                e.push(a * r[0]);
+            }
+            let (ort, weich): (Vec<V>, Vec<V>) = e.into_iter().map(|p| (m + boden(p), normal(p))).unzip();
+            w.gebogen(0.06, Erde, c, &ort, if w.nah { &weich } else { &[] }, 0.);
+            // One piece of ground: the picture runs across it without a seam.
+            w.bild(Erde, &ort.iter().map(|p| [p.0, -p.2]).collect::<Vec<_>>());
+        }
+    }
+    for j in 0..if w.nah { 3 } else { 0 } {
+        let r = w.los.zw(0.03, 0.06);
+        let p = m + kreis(2.4 * j as f32 + i as f32) * w.los.zw(0.36, 0.5);
+        w.kranz(0.06, Erde, c, p, &[(r, -0.01), (r * 0.6, r * 0.30), (0., r * 0.42)], 7);
+    }
+}
 /// The poles of a hop garden, each in its heap of earth, tied to each other with string. All that grows there comes from landschaft::hopfen.
 pub fn garten(w: &mut Werk, bau: &mut Bau) {
     bau.stufen = vec![(0.05, "Beete"), (0.25, "Stangen"), (0.8, "Schnüre")];
@@ -246,32 +279,30 @@ pub fn garten(w: &mut Werk, bau: &mut Bau) {
     for (i, &(unten, oben, _)) in stangen.iter().enumerate() {
         let (m, oben) = (v(unten), v(oben));
         let weg = |t: f32| m + (oben - m) * t;
-        // Heaped with the spade: low humps that run into each other, no two alike, and a few crumbs beside them.
-        for j in 0..if w.nah { 8 } else { 3 } {
-            let r = if j < 3 { w.los.zw(0.19, 0.31) } else { w.los.zw(0.035, 0.075) };
-            let hoch = if j < 3 { w.los.zw(0.07, 0.15) } else { r * 0.7 };
-            let p = m + kreis(2.4 * j as f32 + i as f32 * 1.7) * if j < 3 { w.los.zw(0.04, 0.17) } else { w.los.zw(0.24, 0.42) };
-            let c = V(0.255, 0.165, 0.092) * w.los.zw(0.85, 1.12);
-            w.kranz(0.06, Erde, c, p, &[(r, -0.08), (r * 0.86, hoch * 0.35), (r * 0.62, hoch * 0.75), (r * 0.3, hoch * 0.96), (0., hoch)], if j < 3 { 10 } else { 7 });
-        }
+        erdhaufen(w, m, i);
         let f = 0.2 + i as f32 * 0.04;
         let c = V(0.36, 0.215, 0.125) * w.los.zw(0.85, 1.3);
         // Young spruce: it tapers, and it is not quite straight.
         let knick = weg(0.55) + V(w.los.zw(-0.03, 0.03), 0., w.los.zw(-0.03, 0.03));
-        w.rund(f, Balken, c, m - Y * 0.5, knick, 0.047);
-        w.rund(f, Balken, c, knick - Y * 0.02, oben, 0.038);
+        if w.nah {
+            w.rund(f, Balken, c, m - Y * 0.5, knick, 0.047);
+            w.rund(f, Balken, c, knick - Y * 0.02, oben, 0.038);
+        } else {
+            w.rund(f, Balken, c, m - Y * 0.5, oben, 0.045);
+        }
         let y = (3.42 - m.1) / (oben.1 - m.1);
         if w.nah {
             for j in 0..2 {
-                w.kranz(0.87, Brett, STROH, weg(y), &[(0.040, j as f32 * 0.026 - 0.012), (0.054, j as f32 * 0.026), (0.040, j as f32 * 0.026 + 0.012)], 8);
+                w.kranz(1., Brett, STROH, weg(y), &[(0.040, j as f32 * 0.026 - 0.012), (0.054, j as f32 * 0.026), (0.040, j as f32 * 0.026 + 0.012)], 8);
             }
         }
-        if i % 5 < 4 {
+        // From afar nobody sees a string.
+        if w.nah && i % 5 < 4 {
             let (a, b) = (weg(y), v(stangen[i + 1].0));
             let b = b + (v(stangen[i + 1].1) - b) * y;
             let mitte = (a + b) * 0.5 - Y * w.los.zw(0.03, 0.08);
             for (a, b) in [(a, mitte), (mitte, b)] {
-                w.rund(0.84, Balken, HOLZ, a, b, 0.009);
+                w.brett(0.84, HOLZ, a, b, 0.016);
             }
         }
     }
@@ -298,7 +329,7 @@ fn dolde(w: &mut Werk, p: V, d: V, l: f32, c: V) {
     let y = d.kreuz(x);
     // From the tip to the stalk: where a row begins, how far out it is there, at its broadest and at its points, and where these end.
     for (reihe, (t, r, m, q, s)) in
-        [(0.56, 0.17, 0.21, 0.02, 1.02), (0.36, 0.22, 0.30, 0.20, 0.80), (0.17, 0.20, 0.33, 0.29, 0.61), (0., 0.03, 0.27, 0.32, 0.42)].into_iter().enumerate()
+        [(0.56, 0.14, 0.17, 0.02, 1.02), (0.36, 0.18, 0.25, 0.17, 0.80), (0.17, 0.17, 0.28, 0.25, 0.61), (0., 0.03, 0.23, 0.28, 0.42)].into_iter().enumerate()
     {
         for i in 0..4 {
             let a = (i as f32 + 0.5 * reihe as f32) * TAU / 4.;
@@ -307,10 +338,11 @@ fn dolde(w: &mut Werk, p: V, d: V, l: f32, c: V) {
             let mitte = t * 0.5 + s * 0.5;
             let e = [ab(t, r, 0.), ab(mitte, m * 0.86, m * 0.86), ab(s, q, 0.), ab(mitte, m * 0.86, -m * 0.86)];
             let e = if (e[1] - e[0]).kreuz(e[2] - e[0]).punkt(n) < 0. { [e[3], e[2], e[1], e[0]] } else { e };
-            // Each its own light: the scales stand off a little.
-            let hell = 0.78 + 0.13 * reihe as f32 + 0.10 * (i % 2) as f32;
+            let hell = 0.90 + 0.06 * reihe as f32 + 0.08 * (i % 2) as f32;
             let weich = e.map(|k| (n + (k - p) * (0.35 / l) - d * 0.2).eins());
             w.gebogen(1., Putz, c * hell, &e, &weich, 0.);
+            // Dark where it slips under the next one, pale at its point.
+            w.toene(Putz, &e.map(|k| c * hell * (0.34 + 0.74 * (((k - p).punkt(d) / l - t) / (s - t)).clamp(0., 1.))));
         }
     }
 }
@@ -319,14 +351,14 @@ pub fn hopfenhaufen(r: f32, y: f32) -> Vec<Netz> {
     let mut w = Werk::neu(true, Los(21));
     let gruen = V(0.42, 0.50, 0.155);
     // Under the topmost ones it is green and dark.
-    w.kranz(1., Putz, gruen * 0.30, Y * y, &[(r * 0.98, -0.03), (r * 0.80, 0.03), (r * 0.45, 0.068), (0., 0.08)], 9);
+    w.kranz(1., Putz, gruen * 0.13, Y * y, &[(r * 0.98, -0.04), (r * 0.80, 0.018), (r * 0.45, 0.056), (0., 0.07)], 9);
     let hoch = |a: f32| y + 0.085 * (1. - (a / r).powi(2));
-    for j in 0..40 {
-        let a = r * 0.93 * ((j as f32 + 0.4) / 40.).sqrt();
+    for j in 0..76 {
+        let a = r * 0.97 * ((j as f32 + 0.4) / 76.).sqrt();
         let p = kreis(2.4 * j as f32) * a + Y * (hoch(a) + w.los.zw(0.002, 0.016));
         // They lie as they fell, but none stands on its head.
         let d = (kreis(w.los.zw(0., TAU)) + Y * w.los.zw(-0.25, 0.25)).eins();
-        let l = w.los.zw(0.054, 0.072);
+        let l = w.los.zw(0.046, 0.058);
         let c = V(gruen.0 * w.los.zw(0.88, 1.12), gruen.1, gruen.2) * w.los.zw(0.8, 1.15);
         dolde(&mut w, p - d * (l * 0.5), d, l, c);
     }

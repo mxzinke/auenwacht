@@ -214,6 +214,7 @@ fn hopfenkorb() -> Option<Gd<ArrayMesh>> {
     let (um, k) = (korb.get_aabb(), Vector3::new(1.1, 1.06, 1.1));
     let unten = Vector3::new(um.center().x, um.position.y, um.center().z);
     let mut t = SurfaceTool::new_gd();
+    t.begin(mesh::PrimitiveType::TRIANGLES);
     t.append_from(&korb, 0, Transform3D::new(Basis::from_scale(k), -unten * k));
     t.set_material(korb.surface_get_material(0).as_ref());
     let mut ab = korb.surface_get_arrays(0).get(mesh::ArrayType::VERTEX.ord() as usize)?.to::<PackedVector3Array>().len() as i32;
