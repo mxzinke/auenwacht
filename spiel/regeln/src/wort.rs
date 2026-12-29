@@ -84,7 +84,8 @@ fn pruefe_wege(w: &Welt) -> usize {
                 if was == Fall::Dorf(DOPPELBODEN) && k == 1 {
                     assert_eq!((Some(neu.mensch), neu.zweiter), (g.zweiter, Some(g.mensch)));
                 } else {
-                    assert_eq!((neu.mensch, neu.zweiter), (g.mensch, g.zweiter));
+                    let allein = matches!(was, Fall::Dorf(k) if FAELLE[k as usize].mit == Mit::Keiner);
+                    assert_eq!((neu.mensch, neu.zweiter), (g.mensch, g.zweiter.filter(|_| !allein)), "{was:?}");
                 }
             }
         }
@@ -133,6 +134,10 @@ fn alle_dorffragen_mit_jeder_antwort() {
                     let id = w.stelle_hin(Wohnhaus, [42., -20.], 0.);
                     w.bau_mut(id).unwrap().fortschritt = 0.45;
                     w.bauten.iter_mut().find(|b| b.art == Acker).unwrap().reif = 8;
+                }
+                Wenn::AmBach if w.land.laeufe.is_empty() => {
+                    // The tiny test valley can lack a brook. Supply a short one beside the spring.
+                    w.land.laeufe.push(vec![[31., 40., 1., 1.], [31., 44., 1., 1.]]);
                 }
                 Wenn::ImLager => w.bauten[0].zeltlager = true,
                 Wenn::Ruf(r) => {
@@ -668,6 +673,7 @@ fn der_feldwechsel_versetzt_keine_vogelscheuche() {
     let [wer, _] = paar(&w);
     w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(a);
     let id = zeige(&mut w, KRAEHEN);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
     w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(b);
     assert!(w.richte(id, 2));
     assert!(w.bau(a).unwrap().scheuche && !w.bau(b).unwrap().scheuche);
@@ -888,4 +894,68 @@ fn frisch_aufgehacktes_eis_braucht_keinen_zweiten_helfer() {
     w.winter_sekunde();
     assert!(w.winterlagen().is_empty());
     assert!(!w.winterweg_geht(&o, 1));
+}
+
+#[test]
+fn alle_geschaefte_bis_zum_schuldspruch() {
+    use crate::{
+        anlass::{Anlass, Geschaeft::*},
+        leute::{Rolle, Wer},
+        markt::{Gast, Haendler},
+    };
+    let mut basis = dorf();
+    let ort = basis.bauten[0].tuer();
+    let id = 677;
+    basis.mensch("Knut", Wer::Mann, 0, Rolle::Haendler(id), ort, 1);
+    basis.haendler.push(Haendler {
+        id,
+        gast: Gast::Kornhaendler,
+        wagen: crate::Vorrat::von(&[(Korn, 8)]),
+        taler: 50,
+        gehandelt: [0; crate::WAREN],
+        platz: ort,
+        blick: ort,
+        da: true,
+        geschlafen: false,
+        ausgeruht: false,
+        umsatz: 0,
+        auftrag: [0; crate::WAREN],
+        gesehen: true,
+        gefragt: true,
+    });
+    let schuld = basis.haushalte[0].id;
+    let fragen = [Posten { haendler: id, ware: Korn, menge: 8, preis: 8 }, Nachfrage { partner: 0, feind: 1, ware: Korn, mehr: 2 }, Schuld { haushalt: schuld, taler: 5 }];
+    for was in fragen {
+        let mut d = basis.clone();
+        if let Schuld { haushalt, .. } = was {
+            d.steuer.fall = Some(haushalt);
+            d.steuer.fall_seit = d.zeit;
+            d.haushalte[0].schuldet = 500;
+        } else {
+            let a = Anlass { id, was: was.clone(), ort, seit: d.zeit, bis: d.zeit + 300. };
+            d.handel = serde_json::from_value(serde_json::json!({"offen":[a]})).unwrap();
+        }
+        d.geld_zaehlen();
+        d.handel_fragt();
+        let g = d.regie.wartet.pop().unwrap();
+        let id = g.id;
+        d.regie_zeigt(g);
+        for k in 0..3 {
+            let mut w = d.clone();
+            let preis = w.gelegenheit(id).unwrap().wege[k as usize].zuege();
+            let vorher = (w.taler, w.alles());
+            assert!(w.richte(id, k), "{was:?}/{k}");
+            assert!(w.gelegenheit(id).is_none());
+            assert!(!w.richte(id, k));
+            for z in preis {
+                match z {
+                    Zug::Taler(n) => assert_eq!(w.taler - vorher.0, n),
+                    Zug::Ware(x, n) => assert_eq!(w.alles()[x as usize] - vorher.1[x as usize], n as i64),
+                    _ => unreachable!(),
+                }
+            }
+            w.bilanz().unwrap();
+            w.geldbilanz().unwrap();
+        }
+    }
 }
