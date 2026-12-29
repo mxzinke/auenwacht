@@ -35,7 +35,7 @@ impl Werk {
         for (t, w) in [
             ("Weiterspielen", Wunsch::Blatt(None)),
             ("Einstellungen", Wunsch::Blatt(Some(Blatt::Einstellungen))),
-            ("Laden", Wunsch::Blatt(Some(Blatt::Laden))),
+            ("Laden", Wunsch::Blatt(Some(Blatt::Laden(None)))),
             ("Mitwirkende", Wunsch::Blatt(Some(Blatt::Namen))),
             ("Zum Anfang", Wunsch::Blatt(Some(Blatt::Titel))),
         ] {

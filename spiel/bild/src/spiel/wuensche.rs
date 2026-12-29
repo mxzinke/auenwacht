@@ -47,9 +47,7 @@ impl Spiel {
                 return;
             }
             alle = vec![w];
-        } else if let Some(w) =
-            alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_) | Wunsch::Kanten(_))).cloned()
-        {
+        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_) | Wunsch::Kanten(_))).cloned() {
             // The village goes onto the shelf before anything falls over it: if that fails one is still in the middle of it.
             let warum = match w {
                 Wunsch::Laden(i) => Some(Anlass::Laden(i)),
@@ -64,7 +62,7 @@ impl Spiel {
             if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
                 self.umzug = None;
-                self.vorhang_zu(matches!(w, Wunsch::Laden(_) | Wunsch::Weiter));
+                self.vorhang_zu(matches!(w, Wunsch::Laden(_)));
                 self.lies_vor(&w);
             } else if let Some(t) = &mut self.teile {
                 t.tafel.moment(
@@ -93,7 +91,7 @@ impl Spiel {
                     w,
                     Laden(_)
                         | Neu(_)
-                        | Weiter
+                        | Loeschen(_)
                         | Messen(_)
                         | Blatt(_)
                         | Buch(_)
@@ -294,14 +292,20 @@ impl Spiel {
                         "tafelZu"
                     } else if b == Some(Blatt::Hausbuch) {
                         "buchAuf"
-                    } else if matches!(b, Some(Blatt::Karte | Blatt::Tal)) {
+                    } else if matches!(b, Some(Blatt::Karte | Blatt::Tal(..))) {
                         "entrollen"
                     } else if self.blatt.is_some() && b.is_some_and(Blatt::vorn) {
                         "knopf"
                     } else {
                         "tafelAuf"
                     };
-                    self.blatt_seit = self.uhr;
+                    // Choosing a different row must not swallow the second click.
+                    if !matches!(
+                        (self.blatt, b),
+                        (Some(Blatt::Laden(_)), Some(Blatt::Laden(_))) | (Some(Blatt::Frueher(..)), Some(Blatt::Frueher(..))) | (Some(Blatt::Tal(..)), Some(Blatt::Tal(..)))
+                    ) {
+                        self.blatt_seit = self.uhr;
+                    }
                     self.vor_dem_buch = None;
                     if let Some(t) = &mut self.teile {
                         t.tafel.ruf_weg();
@@ -312,6 +316,10 @@ impl Spiel {
                     if self.blatt == Some(Blatt::Ungesichert) {
                         self.ungesichert = None;
                     }
+                    let b = match (self.blatt, b) {
+                        (Some(Blatt::Frueher(i, _) | Blatt::Loeschen(i, _) | Blatt::Tal(_, Some(i))), None) => Some(Blatt::Laden(Some(i))),
+                        _ => b,
+                    };
                     // What opened from the pause goes back there.
                     let b = if b.is_none() && self.tempo >= 0. && self.blatt.is_some_and(|b| b.vorn() && b != Blatt::Ungesichert) { Some(Blatt::Menue) } else { b };
                     if b == Some(Blatt::Hausbuch) && self.blatt != b {
@@ -378,7 +386,7 @@ impl Spiel {
                     }
                 }
                 Wunsch::Speichern(i) => {
-                    // Only the second click writes over another village, or over one nobody can read.
+                    // Only the second click moves the old save aside.
                     let gewarnt = self.sicher.take().is_some_and(|s| s.0 == i && self.uhr - s.1 < 7.);
                     laut = "fehler";
                     match ablage().fremd(i, &self.welt).filter(|_| !gewarnt) {
@@ -386,9 +394,9 @@ impl Spiel {
                             self.sicher = Some((i, self.uhr));
                             self.rufe(&match fremd {
                                 Fremd::Dorf(k) => {
-                                    format!("„{}“ ({}), Einwohnerzahl {}. Mit dem nächsten Klick überschreibst du diesen Spielstand.", k.name, texte::datum(k.tag), k.leute)
+                                    format!("Auf Platz {i} liegt „{}“ ({}). Klick noch einmal, um den Stand beiseitezulegen.", k.name, texte::datum(k.tag))
                                 }
-                                Fremd::Unlesbar => "Dieser Spielstand lässt sich nicht lesen. Mit dem nächsten Klick überschreibst du ihn.".into(),
+                                Fremd::Unlesbar => "Dieser Spielstand lässt sich nicht lesen. Klick noch einmal, um ihn beiseitezulegen.".into(),
                             });
                         }
                         None => match self.sichere(Anlass::VonHand(i)) {
@@ -403,14 +411,17 @@ impl Spiel {
                     }
                 }
                 Wunsch::Laden(i) => self.laden(i),
-                Wunsch::Weiter => {
-                    // The latest that can still be read. What cannot is left alone.
-                    let da = ablage().zuletzt_gespielt();
-                    let gut = self.gelesen.stand.as_ref().map(|s| s.0);
-                    if let Some(i) = gut.or_else(|| da.iter().copied().find(|&i| ablage().lies(i).is_ok())).or(da.first().copied()) {
-                        self.laden(i);
-                    } else {
-                        self.doch_nicht();
+                Wunsch::Loeschen(dorf) => {
+                    if !matches!(self.blatt, Some(Blatt::Loeschen(_,d)) if d == dorf) || self.uhr - self.blatt_seit < 0.4 {
+                        continue;
+                    }
+                    match ablage().loesche(dorf) {
+                        Ok(()) if ablage().zuletzt_gespielt().is_empty() => {
+                            self.blatt = Some(Blatt::Titel);
+                            self.tempo = 1.;
+                        }
+                        Ok(()) => self.blatt = Some(Blatt::Laden(None)),
+                        Err(f) => self.rufe(f.wort()),
                     }
                 }
                 Wunsch::Neu(saat) => {
@@ -427,9 +438,18 @@ impl Spiel {
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // As it stood on the card, written or thrown.
                     welt.name = tafel::taufname(saat);
-                    self.beginne(welt, Partie::Eigene, |_| ());
+                    // Even the first morning belongs on the shelf once the new village stands.
+                    let sichern = !self.verzichtet;
+                    self.beginne(welt, Partie::Eigene, move |s| {
+                        if sichern {
+                            s.sichere_nebenbei();
+                        }
+                    });
                 }
                 Wunsch::Wuerfeln => {
+                    if let Some(Blatt::Tal(nr, _)) = &mut self.blatt {
+                        *nr = 0;
+                    }
                     // Seven steps on, still divisible: the gentle valley stays the first.
                     self.saat = (self.saat + 7 * ARTEN) % 3_000_000_000;
                     laut = "entrollen";

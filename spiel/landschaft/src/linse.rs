@@ -22,6 +22,40 @@ pub struct Weite {
     pub nah: f32,
     pub fern: f32,
 }
+/// One copy of the scene before Godot draws the panels. The GPU answers a few frames later.
+type Foto = Box<dyn Fn(&[u8], Vector2i) + Send + Sync>;
+static FOTO: Mutex<Option<Foto>> = Mutex::new(None);
+pub fn foto(f: Option<Foto>) {
+    *FOTO.lock().unwrap_or_else(|e| e.into_inner()) = f;
+}
+fn knipse(puffer: &mut Gd<RenderSceneBuffersRd>, chip: &mut Gd<RenderingDevice>, werk: &Werk, f: Foto) {
+    // The scene itself cannot be read back. With zero radius the lens's second pass
+    // is a linear resize. Only this small copy goes back across the bus.
+    let seite = puffer.get_internal_size();
+    let ratio = (seite.x as f32 / seite.y.max(1) as f32).clamp(0.75, 3.);
+    let gross = Vector2i::new((240. * ratio).round().max(384.) as i32, (384. / ratio).round().max(240.) as i32);
+    let wozu = TextureUsageBits::STORAGE_BIT | TextureUsageBits::CAN_COPY_FROM_BIT;
+    let bild = puffer.create_texture("linse", "dorfbild", DataFormat::R16G16B16A16_SFLOAT, wozu.ord() as u32, TextureSamples::SAMPLES_1, gross, 1, 1, true, false);
+    let (stoff, weg) = werk.schritte[2];
+    let was = array![&teil(UniformType::SAMPLER_WITH_TEXTURE, 0, &[werk.linse, puffer.get_color_texture()]), &teil(UniformType::IMAGE, 1, &[bild])];
+    let mut wie = PackedByteArray::new();
+    for z in [2 * gross.x, 2 * gross.y, 0, 0, 0, 0, 0, 0, 0] {
+        wie.extend(z.to_le_bytes());
+    }
+    let liste = chip.compute_list_begin();
+    chip.compute_list_bind_compute_pipeline(liste, weg);
+    chip.compute_list_bind_uniform_set(liste, UniformSetCacheRd::get_cache(stoff, 0, &was), 0);
+    chip.compute_list_set_push_constant(liste, &wie, wie.len() as u32);
+    chip.compute_list_dispatch(liste, (gross.x + 7) as u32 / 8, (gross.y + 7) as u32 / 8, 1);
+    chip.compute_list_end();
+    let da = Callable::from_sync_fn("Dorfbild", move |args| {
+        if let Some(d) = args.first().and_then(|a| a.try_to::<PackedByteArray>().ok()) {
+            f(d.as_slice(), gross);
+        }
+    });
+    chip.texture_get_data_async(bild, 0, &da);
+}
+
 /// The hook may run on another thread than the camera.
 static WEITE: Mutex<Option<Weite>> = Mutex::new(None);
 /// True when it has changed.
@@ -74,13 +108,21 @@ impl ICompositorEffect for Linse {
         Self { werk: None, base }
     }
     fn render_callback(&mut self, _wann: i32, was: Option<Gd<RenderData>>) {
-        let Some(w) = *WEITE.lock().unwrap() else { return };
+        let foto = FOTO.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let weite = *WEITE.lock().unwrap();
+        if foto.is_none() && weite.is_none() {
+            return;
+        }
         let Some(mut puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
         let Some(mut chip) = RenderingServer::singleton().get_rendering_device() else { return };
         if self.werk.is_none() {
             self.werk = werk(&mut chip);
         }
         let Some(werk) = &self.werk else { return };
+        if let Some(f) = foto {
+            knipse(&mut puffer, &mut chip, werk, f);
+        }
+        let Some(w) = weite else { return };
         let gross = puffer.get_internal_size();
         let glatt = puffer.get_msaa_3d() != ViewportMsaa::DISABLED;
         let halb = ["eins", "zwei"].map(|name| {

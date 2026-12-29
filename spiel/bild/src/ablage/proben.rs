@@ -486,3 +486,162 @@ fn nach_dem_umbenennen_ist_der_stand_auch_ohne_ordnersync_gesichert() {
     a.strom.store(i32::MAX, Relaxed);
     assert_eq!(liegt(&a, 1), Some((7, 5)));
 }
+
+#[test]
+fn zehn_doerfer_im_selben_tal_bleiben_erreichbar() {
+    let (r, a) = Regal::neu("zehn");
+    for id in 1..=10 {
+        a.raeume_tisch().unwrap();
+        for tag in [1, 2] {
+            a.sichere(0, &dorf(id, tag), "", None).unwrap();
+        }
+    }
+    drop(a);
+    let b = r.frisch();
+    let liste = b.doerfer();
+    assert_eq!(liste.len(), 10);
+    for id in 1..=10 {
+        let d = liste.iter().find(|d| d.kopf.as_ref().unwrap().kennung == id).unwrap();
+        assert_eq!(liegt(&b, d.platz), Some((id, 2)));
+        assert_eq!(d.frueher.len(), 1);
+        assert_eq!(liegt(&b, d.frueher[0]), Some((id, 1)));
+    }
+}
+
+#[test]
+fn die_volle_alte_ablage_hat_platz_fuer_alle_und_den_tausch() {
+    let (r, a) = Regal::neu("vollstaendig");
+    // All numbered files come from the old version, plus two independent villages.
+    for i in (0..100).chain([GESTERN]) {
+        let w = dorf(i as u64 + 1, 2);
+        fs::write(a.pfad(i), w.speichern()).unwrap();
+        a.beschrifte(i, &Kopf::von(&w, ""));
+    }
+    fs::write(a.tausch(), dorf(101, 4).speichern()).unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    let liste = b.doerfer();
+    assert_eq!(liste.len(), 102);
+    for i in (0..101).chain([GESTERN]) {
+        assert!(liste.iter().any(|d| d.kopf.as_ref().is_some_and(|k| k.kennung == i as u64 + 1)), "Platz {i}");
+    }
+    assert!(b.gibt_es(100));
+}
+
+#[test]
+fn die_liste_liest_nur_die_zettel_und_zeigt_das_neueste_dorf_zuerst() {
+    let (r, a) = Regal::neu("nurzettel");
+    // Each world is a single byte. Only the notes can supply the names.
+    for i in 1..=30 {
+        fs::write(a.pfad(i), b"{").unwrap();
+        fs::File::open(a.pfad(i)).unwrap().set_modified(UNIX_EPOCH + std::time::Duration::from_secs(i as u64)).unwrap();
+        a.beschrifte(i, &Kopf::von(&dorf(i as u64, 1), ""));
+    }
+    drop(a);
+    let b = r.frisch();
+    let liste = b.doerfer();
+    assert_eq!(liste.iter().map(|d| d.kopf.as_ref().unwrap().kennung).collect::<Vec<_>>(), (1..=30).rev().collect::<Vec<_>>());
+    assert!(!b.prueft.load(Relaxed));
+}
+
+#[test]
+fn loeschen_nimmt_nur_dieses_dorf_mit_all_seinen_staenden() {
+    let (r, a) = Regal::neu("loeschen");
+    for (i, id, tag) in [(0, 1, 1), (0, 1, 2), (1, 1, 3), (2, 2, 2), (4, 1, 4), (86, 1, 5)] {
+        a.sichere(i, &dorf(id, tag), "", None).unwrap();
+    }
+    let mut anderes_tal = dorf(1, 2);
+    anderes_tal.saat += 1;
+    a.sichere(6, &anderes_tal, "", None).unwrap();
+    fs::write(a.pfad(3), b"fremd").unwrap();
+    assert!(a.kopf(3).is_none());
+    let id = a.kopf(0).unwrap().dorf();
+    a.lege_foto_ab(id, b"foto");
+    assert!(a.foto(id).exists());
+    let vorher = a.doerfer();
+    assert_eq!(vorher.len(), 4);
+    assert_eq!(vorher.iter().find(|d| d.kopf.as_ref().is_some_and(|k| k.dorf() == id)).unwrap().frueher.len(), 4);
+    assert_eq!(r.frisch().loesche(id), Err(Fehler::Besetzt));
+    a.loesche(id).unwrap();
+    assert_eq!(a.belegt(), vec![2, 3, 6]);
+    assert!(!a.gibt_es(GESTERN) && !a.foto(id).exists());
+    assert_eq!(fs::read(a.pfad(3)).unwrap(), b"fremd");
+    assert_eq!(liegt(&a, 2), Some((2, 2)));
+    assert_eq!(a.kopf(6).unwrap().saat, anderes_tal.saat);
+}
+
+#[test]
+fn stromausfall_beim_wechsel_mit_vollem_brett() {
+    for strom in 0.. {
+        let (r, a) = Regal::neu("wechselvoll");
+        for (i, id) in [(0, 1), (4, 2), (5, 3), (6, 4)] {
+            a.sichere(i, &dorf(id, 3), "", None).unwrap();
+        }
+        let w = a.lies(6).unwrap();
+        a.strom.store(strom, Relaxed);
+        let gut = a.hole_an_den_tisch(6, &w).is_ok();
+        let fertig = gut && a.strom.load(Relaxed) > 0;
+        drop(a);
+        for neustart in [false, true] {
+            if neustart {
+                r.frisch().raeume_auf().unwrap();
+            }
+            let da = r.alle();
+            for id in 1..=4 {
+                assert!(da.contains(&(id, 3)), "Strom {strom}, Neustart {neustart}: {da:?}");
+            }
+        }
+        if fertig {
+            break;
+        }
+    }
+}
+
+#[test]
+fn ein_fremder_oder_zerrissener_stand_bleibt_auch_von_hand_erhalten() {
+    let (r, a) = Regal::neu("fremdvonhand");
+    fs::write(a.pfad(1), b"zerrissen").unwrap();
+    a.sichere(1, &dorf(1, 3), "", None).unwrap();
+    a.sichere(1, &dorf(2, 2), "", None).unwrap();
+    a.sichere(1, &dorf(2, 1), "", None).unwrap();
+    assert_eq!(fs::read(a.pfad(5)).unwrap(), b"zerrissen");
+    let da = r.alle();
+    assert!(da.contains(&(1, 3)) && da.contains(&(2, 2)) && da.contains(&(2, 1)));
+}
+
+#[test]
+fn stromausfall_beim_gruenden_schont_auch_das_dorf_davor() {
+    for strom in 0.. {
+        let (r, a) = Regal::neu("gruenden");
+        a.sichere(4, &dorf(1, 2), "", None).unwrap();
+        a.sichere(0, &dorf(2, 3), "", None).unwrap();
+        a.strom.store(strom, Relaxed);
+        let gut = a.raeume_tisch().and_then(|_| a.sichere(0, &dorf(3, 1), "", None)).is_ok();
+        let fertig = gut && a.strom.load(Relaxed) > 0;
+        drop(a);
+        for neustart in [false, true] {
+            if neustart {
+                r.frisch().raeume_auf().unwrap();
+            }
+            let da = r.alle();
+            assert!(da.contains(&(1, 2)) && da.contains(&(2, 3)) && (!gut || da.contains(&(3, 1))), "Strom {strom}, Neustart {neustart}: {da:?}");
+        }
+        if fertig {
+            break;
+        }
+    }
+}
+
+#[test]
+fn ein_passender_zettel_allein_erlaubt_kein_loeschen() {
+    let (_r, a) = Regal::neu("loeschschutz");
+    a.sichere(0, &dorf(9, 2), "", None).unwrap();
+    let k = a.kopf(0).unwrap();
+    fs::write(a.pfad(3), b"fremd").unwrap();
+    a.beschrifte(3, &k);
+    a.loesche(k.dorf()).unwrap();
+    assert!(!a.gibt_es(0));
+    assert_eq!(fs::read(a.pfad(3)).unwrap(), b"fremd");
+    assert!(a.kopf(3).is_none());
+}

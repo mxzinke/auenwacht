@@ -996,22 +996,9 @@ impl Spiel {
         }
         self.warte_auf_sicherung();
         self.vorgelesen = match *w {
-            Wunsch::Laden(_) | Wunsch::Weiter => {
-                let da = if let Wunsch::Laden(i) = *w { vec![i] } else { ablage().zuletzt_gespielt() };
+            Wunsch::Laden(i) => {
                 Some(std::thread::spawn(move || {
-                    let lies = |i| profil::nebenher("Stand lesen", || ablage().lies(i));
-                    // The latest that can be read, else what is wrong with the latest.
-                    let mut stand = None;
-                    for i in da {
-                        let w = lies(i);
-                        let gut = w.is_ok();
-                        if gut || stand.is_none() {
-                            stand = Some((i, w));
-                        }
-                        if gut {
-                            break;
-                        }
-                    }
+                    let stand = Some((i, profil::nebenher("Stand lesen", || ablage().lies(i))));
                     let karte = stand.as_ref().and_then(|s| s.1.as_ref().ok()).map_or(vec![], |w| profil::nebenher("Karte malen", || tafel::karte_von(w)));
                     // Who lies there now: asked here, so that nobody has to wait for it later.
                     let _ = [LAUFENDES, VORIGES].map(|i| ablage().kopf(i));

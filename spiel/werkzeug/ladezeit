@@ -18,7 +18,7 @@ PROJEKT = Path(os.environ["BAU"]) if os.environ.get("BAU") else FREI if os.envir
 WEGE = {
     # Der erste Klick überspringt den Auftritt.
     "titel": ["warte 60"],
-    "neu": ["klick 720 860", "warte 60", "knopf Neues Dorf", "warte 40", "klick 380 420", "warte 150"],
+    "neu": ["klick 720 860", "warte 60", "knopf Meine Dörfer", "warte 16", "knopf Neues Dorf", "warte 40", "knopf Dorf gründen", "warte 150"],
     "klein": ["warte 60", "stand laden 1", "warte 150"],
     "gross": ["warte 60", "stand laden 2", "warte 150"],
 }

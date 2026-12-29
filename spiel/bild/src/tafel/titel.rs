@@ -62,46 +62,6 @@ impl Werk {
         b.hinweis(&umbrich(&hinweis));
         b
     }
-    /// Every saved village: its rank, its name, how many live there, and when it was left.
-    pub(super) fn staende(&self) -> Gd<VBoxContainer> {
-        let mut v = self.stapel(10);
-        for i in crate::ablage().belegt() {
-            let platz = match i {
-                crate::ablage::LAUFENDES => "Zuletzt gespielt".to_string(),
-                crate::ablage::VORIGES => "Das Dorf davor".into(),
-                1..=3 => format!("Gesichert unter {i}"),
-                _ => "Zur Seite gelegt".into(),
-            };
-            let Some(k) = crate::ablage().kopf(i) else {
-                // Half a file is still a file: better a torn page than a village that is suddenly gone.
-                let mut z = self.zeile(12);
-                z.add_child(&self.bild(bild("grund", "trauer"), 54., ""));
-                z.add_child(&self.titel("Diese Seite ist zerrissen", 23, false));
-                z.add_child(&self.luft());
-                z.add_child(&self.text(&platz, 16, false));
-                v.add_child(&z);
-                continue;
-            };
-            let mut z = self.zeile(12);
-            z.add_child(&self.bild(bild("rang", &k.rang), 54., ""));
-            let mut n = self.stapel(0);
-            n.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-            n.set_custom_minimum_size(Vector2::new(230., 0.));
-            n.add_child(&self.titel(&k.name, 23, true));
-            n.add_child(&self.text(&platz, 16, true));
-            z.add_child(&n);
-            z.add_child(&self.bild(bild("knopf", "leute"), 28., ""));
-            let mut l = self.text(&k.leute.to_string(), 20, true);
-            l.set_custom_minimum_size(Vector2::new(36., 0.));
-            z.add_child(&l);
-            z.add_child(&self.text(&texte::datum(k.tag), 19, true));
-            z.add_child(&self.luft());
-            z.add_child(&self.text(&crate::wann(i), 17, true));
-            stumm(&z.clone().upcast());
-            v.add_child(&self.zeilenknopf(&mut z, BLATTBREITE, Wunsch::Laden(i)));
-        }
-        v
-    }
     /// The last page of a village.
     /// Four numbers, how many we are now, and what one laughed about most.
     pub(super) fn jahresblatt(&self, welt: &Welt, an: bool) -> Option<Gd<VBoxContainer>> {
@@ -259,8 +219,8 @@ impl Werk {
         }
         v.add_child(&z);
         let mut z = self.zeile(10);
-        z.add_child(&self.wortknopf("Neues Dorf", 250., Wunsch::Blatt(Some(Blatt::Tal))));
-        z.add_child(&self.wortknopf("Früherer Stand", 250., Wunsch::Blatt(Some(Blatt::Laden))));
+        z.add_child(&self.wortknopf("Neues Dorf", 250., Wunsch::Blatt(Some(Blatt::Tal(0, None)))));
+        z.add_child(&self.wortknopf("Früherer Stand", 250., Wunsch::Blatt(Some(Blatt::Laden(None)))));
         v.add_child(&z);
         v
     }
@@ -334,38 +294,65 @@ impl Werk {
         z
     }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.
-    pub(super) fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
-        let mut v = self.stapel(16);
-        let mut z = self.zeile(18);
-        for saat in regeln::tal::Talart::angebot(saat) {
-            let mut r = self.rahmen("sprechblase", 12.);
-            let mut s = self.stapel(10);
-            // Still being painted: an hourglass on the parchment.
+    pub(super) fn taeler(&self, saat: u64, nr: usize, zurueck: Option<u32>) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(12);
+        let mut z = self.zeile(16);
+        let angebot = regeln::tal::Talart::angebot(saat);
+        let gewaehlt = angebot[nr];
+        let breit = 302.;
+        for (i, saat) in angebot.into_iter().enumerate() {
+            let an = i == nr;
+            let w = Wunsch::Blatt(Some(Blatt::Tal(i, zurueck)));
+            let mut r = self.rahmen(if an { "knopf_an" } else { "knopf" }, 8.);
+            let mut papier = self.rahmen("sprechblase", 9.);
+            let mut s = self.stapel(7);
             let (karte, name, gaben) = fernes_tal(saat)
                 .map_or((None, "…".into(), [Ware::Korn, Ware::Stamm, Ware::Eisen, Ware::Fisch].map(|w| (w, 0.))), |t| (Some(als_bild(&t.karte)), t.name, t.gaben));
-            let mut k = self.knopf(karte.or_else(|| bild("lage", "wartet")), 290., false, "", Wunsch::Neu(saat));
+            let mut k = self.knopf(karte.or_else(|| bild("lage", "wartet")), breit, an, "", w.clone());
             k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+            if an {
+                eckzeichen(&k.clone().upcast(), bild("knopf", "ja"), 51., Vector2::new(breit - 56., 5.));
+            }
             s.add_child(&k);
-            s.add_child(&self.wortknopf(&name, 290., Wunsch::Neu(saat)));
-            s.add_child(&self.taufzeile(saat));
-            let mut g = self.raster(2, 14);
+            let mut name = self.schalter(&name, breit, an, "", w.clone());
+            name.set_custom_minimum_size(Vector2::new(breit, 42.));
+            s.add_child(&name);
+            let mut g = self.raster(2, 8);
             for (w, n) in gaben {
-                let mut p = self.zeile(8);
-                p.add_child(&self.bild(ware(w), 34., ""));
-                p.add_child(&self.balken(n, 90., 12., Color::from_rgb(1.15, 1., 0.55)));
-                self.sag(&p.clone().upcast(), &format!("{}: So viel gibt das Tal her.", w.name()));
+                let mut p = self.zeile(7);
+                p.add_child(&self.bild(ware(w), 32., ""));
+                p.add_child(&self.balken(n, 100., 12., Color::from_rgb(1.15, 1., 0.55)));
+                p.hinweis(&format!("{}: So viel gibt das Tal her.", w.name()));
+                p.set_mouse_filter(MouseFilter::PASS);
                 g.add_child(&p);
             }
             s.add_child(&g);
-            s.add_child(&self.satz(texte::talspruch(regeln::tal::Talart::aus_saat(saat)), 17, 290.));
-            r.add_child(&s);
+            s.add_child(&self.satz(texte::talspruch(regeln::tal::Talart::aus_saat(saat)), 17, breit / SCHRIFT.get()));
+            papier.add_child(&s);
+            papier.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
+            let post = self.post.clone();
+            papier.signals().gui_input().connect(move |e| {
+                if e.try_cast::<InputEventMouseButton>().is_ok_and(|e| e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT) {
+                    post.borrow_mut().push(w.clone());
+                }
+            });
+            r.add_child(&papier);
+            if !an {
+                r.set_modulate(Color::from_rgb(0.85, 0.84, 0.82));
+            }
             z.add_child(&r);
         }
         v.add_child(&z);
         v.add_child(&self.kistenwahl());
-        let mut b = self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln);
-        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-        v.add_child(&b);
+        let mut z = self.zeile(14);
+        z.add_child(&self.wortknopf("Andere Täler zeigen", 295., Wunsch::Wuerfeln));
+        z.add_child(&self.luft());
+        z.add_child(&self.titel("Dorfname", 21, false));
+        let mut feld = self.taufzeile(gewaehlt);
+        feld.set_custom_minimum_size(Vector2::new(305., 0.));
+        z.add_child(&feld);
+        z.add_child(&self.hauptknopf("Dorf gründen", 265., Wunsch::Neu(gewaehlt)));
+        v.add_child(&z);
         v
     }
     /// Who made it, and under which licence.
@@ -494,12 +481,11 @@ impl Werk {
             crate::auftritt::haenge(&b.clone().upcast(), ort);
             alles.add_child(&b);
         };
-        if !crate::ablage().belegt().is_empty() {
-            zeile("Weiterspielen", Wunsch::Weiter);
-            zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal)));
-            zeile("Laden", Wunsch::Blatt(Some(Blatt::Laden)));
+        // Start missing notes while the player is still looking at the title.
+        if !crate::ablage().doerfer().is_empty() {
+            zeile("Meine Dörfer", Wunsch::Blatt(Some(Blatt::Laden(None))));
         } else {
-            zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal)));
+            zeile("Neues Dorf", Wunsch::Blatt(Some(Blatt::Tal(0, None))));
         }
         zeile("Einstellungen", Wunsch::Blatt(Some(Blatt::Einstellungen)));
         zeile("Mitwirkende", Wunsch::Blatt(Some(Blatt::Namen)));
