@@ -17,6 +17,10 @@ pub const LUST: f32 = 0.15;
 /// Loads of cabbage a garden bears in a year, and of wool a pasture.
 pub const BEET: u16 = 10;
 pub const SCHUR: u16 = 5;
+/// Nine poles, one basket per pole. The cones are picked in September.
+pub const DOLDEN: u16 = 9 * Hopfen.last();
+const PFLUECKEN: u32 = kalender::am(9, 8);
+const RANKEN_AB: u32 = kalender::am(10, 10);
 /// How long the wool is by the calendar, 1 on the morning of the shearing.
 fn schurlang(tag: u32) -> f32 {
     match (kalender::im_jahr(tag) + JAHR - SCHURTAG) % JAHR {
@@ -788,6 +792,16 @@ impl Welt {
         let (im, tag, winter) = (self.im_jahr(), self.tag(), self.jahreszeit() == 3);
         for b in &mut self.bauten {
             match b.art {
+                Hopfengarten if b.fertig() => {
+                    if im < PFLUECKEN {
+                        b.wuchs = (b.wuchs + 0.1).min(1.);
+                    } else if im == PFLUECKEN {
+                        b.reif = (b.wuchs * DOLDEN as f32).round() as u16;
+                        b.garben = b.reif;
+                    } else if im >= RANKEN_AB {
+                        (b.wuchs, b.reif, b.garben) = (0., 0, 0);
+                    }
+                }
                 Acker if im < ERNTE && b.besaet() && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
                 Acker if winter && b.reif > 0 => (b.wuchs, b.reif, b.garben) = (0.02, 0, 0),
@@ -843,9 +857,71 @@ impl Welt {
             b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - n as f32 / (GARBEN + 2.)).max(0.02) };
         }
     }
+    /// The farm itself has no posts: its hands are on the field and the pasture.
+    pub(crate) fn hopfengang(&mut self, m: &Mensch, arbeit: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        let haus = match arbeit.art {
+            Braukeller => arbeit.id,
+            Acker | Weide if arbeit.reif == 0 => match arbeit.an {
+                Some(id) => id,
+                None => return false,
+            },
+            _ => return false,
+        };
+        let im = self.im_jahr();
+        let pflege = im < kalender::JAHRESZEIT;
+        if !pflege && !(PFLUECKEN..RANKEN_AB).contains(&im) {
+            return false;
+        }
+        let Some(g) = self.bauten.iter().find(|g| {
+            g.an == Some(haus)
+                && g.art == Hopfengarten
+                && g.fertig()
+                && g.heil()
+                && (if pflege { g.wuchs > 0. && g.wuchs < 0.25 } else { g.reif > 0 && g.frei() >= g.reif.min(Hopfen.last()) })
+                && !self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == g.id)))
+        }) else {
+            return false;
+        };
+        let id = g.id;
+        // Walk between the rows, reach into the bine at chest height.
+        let nr = g.garben.saturating_sub(g.reif) / Hopfen.last();
+        let x = (nr / 3) as f32 * 2. - 2.;
+        let z = 1.8 - (nr % 3) as f32 * 1.8;
+        let ort = g.welt([x + if x > 0. { -0.65 } else { 0.65 }, z]);
+        let ziel = g.welt([x, z]);
+        if !pflege && self.garten_plan(m, p) {
+            return true;
+        }
+        p.extend([Tun::Geh(ort), Tun::Schau(ziel), Tun::Tu(if pflege { Haltung::Jaeten } else { Haltung::Schirren }, 10.4, Wirkung::Feld(id))]);
+        true
+    }
+    fn hopfen_pfluecken(&mut self, m: &mut Mensch, id: u32) {
+        let im = self.im_jahr();
+        let Some(b) = self.bau_mut(id).filter(|b| b.fertig()) else { return };
+        if im < kalender::JAHRESZEIT {
+            b.wuchs = (b.wuchs + 0.2).min(1.);
+        } else if b.reif > 0 && (PFLUECKEN..RANKEN_AB).contains(&im) {
+            let n = Hopfen.last().min(b.reif);
+            b.reif -= n;
+            if let Some((lager, _)) = self.senke(m.ort, Hopfen, n) {
+                self.mache(Hopfen, n);
+                m.traegt = Some((Hopfen, n));
+                let mut p = VecDeque::new();
+                self.bringe(&mut p, lager, Hopfen, n);
+                self.reserviere(m, &mut p);
+                self.merke(&p, 1);
+                m.plan.extend(p);
+            } else {
+                self.ertrag(m, id, Hopfen, n);
+            }
+        }
+    }
     pub(crate) fn feldarbeit(&mut self, m: &mut Mensch, id: u32) {
         let waechst = self.im_jahr() < ERNTE;
         let Some(b) = self.bau_mut(id) else { return };
+        if b.art == Hopfengarten {
+            return self.hopfen_pfluecken(m, id);
+        }
         b.nutze_ab(1.);
         if b.reif > 0 {
             Self::garben_schneiden(b, 1);
@@ -1467,6 +1543,43 @@ fn nach_dem_schwatz_steht_er_wieder_vor_seiner_arbeit() {
     let mut p = VecDeque::from([Tun::Geh([17., 12.]), Tun::Schau([16., 12.]), Tun::Tu(Haltung::Brechen, 78., Wirkung::Brocken(id))]);
     w.arbeitspause(&m, w.bau(id).unwrap(), &mut p);
     assert!(matches!(p.make_contiguous(), [Tun::Geh(_), Tun::Tu(Haltung::Reden | Haltung::Stehen, _, Wirkung::Nichts), Tun::Schau(_), Tun::Tu(Haltung::Brechen, ..)]), "{p:?}");
+}
+
+#[test]
+fn hopfen_nach_korn_und_kohl() {
+    let mut w = Welt::neu(1);
+    w.offen = crate::wunsch::REIHE.len() - 1;
+    let hof = w.stelle_hin(Bauernhof, [25., 26.], 0.);
+    let (ort, dreh) = w.anbauplaetze(Hopfengarten)[0];
+    let g = w.stelle_hin(Hopfengarten, ort, dreh);
+    assert_eq!(w.bau(g).unwrap().an, Some(hof));
+    let a = w.stelle_hin(Acker, [40., 26.], 0.);
+    let mut feld = w.bau(a).unwrap().clone();
+    feld.an = Some(hof);
+    let mut m = w.leute[1].clone();
+    m.arbeit = Some(a);
+    let haus = w.haushalt(m.haushalt).unwrap().haus.unwrap();
+    w.bau_mut(haus).unwrap().gartenlos = false;
+    let mut p = VecDeque::new();
+    w.bau_mut(g).unwrap().wuchs = 0.1;
+    assert!(w.hopfengang(&m, &feld, &mut p));
+    assert!(matches!(p.back(), Some(Tun::Tu(Haltung::Jaeten, _, Wirkung::Feld(i))) if *i == g));
+    w.feldarbeit(&mut m, g);
+    assert!(w.bau(g).unwrap().wuchs > 0.25);
+    w.zeit = kalender::im_jahre(0, PFLUECKEN) as f64 * TAG as f64;
+    w.bau_mut(g).unwrap().reif = DOLDEN;
+    feld.reif = 1;
+    p.clear();
+    assert!(!w.hopfengang(&m, &feld, &mut p));
+    feld.reif = 0;
+    w.bau_mut(haus).unwrap().reif = 1;
+    assert!(w.hopfengang(&m, &feld, &mut p));
+    assert!(matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Feld(i))) if *i == haus));
+    p.clear();
+    w.bau_mut(haus).unwrap().reif = 0;
+    assert!(w.hopfengang(&m, &feld, &mut p));
+    assert!(matches!(p.back(), Some(Tun::Tu(Haltung::Schirren, _, Wirkung::Feld(i))) if *i == g));
+    w.bilanz().unwrap();
 }
 
 #[cfg(test)]

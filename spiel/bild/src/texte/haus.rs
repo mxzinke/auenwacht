@@ -42,7 +42,8 @@ pub fn wozu(a: Art) -> &'static str {
         Stollen => "Hier gewinnen die Bergleute Erz.",
         Backstube => "Die Backstube macht aus Mehl Brot.",
         Schmiede => "Die Schmiede stellt Werkzeug oder Waffen her.",
-        Braukeller => "Hier wird Bier aus Korn gebraut.",
+        Braukeller => "Aus Korn und Brennholz werden zwei Fass Bier. Mit Hopfen werden es drei.",
+        Hopfengarten => "Brauer oder Bauern pflücken im September den Hopfen fürs Bier.",
         Karrenschuppen => "Mit einem Karren tragen die Leute mehr auf einmal.",
         Keller => "Im kühlen Keller hält sich Essen länger.",
         Gaestekammer => "Händler bleiben über Nacht.",
@@ -100,6 +101,7 @@ pub fn vogt(a: Art) -> &'static str {
         Marktplatz => "Legt Ihr einen Marktplatz an, dann kommen mehr Händler. Da seh ich gleich, wer am wenigsten für seine Ware verlangt.",
         Karrenschuppen => "Baut einen Karrenschuppen bei der Burg oder beim Lager, damit die Leute weniger schleppen müssen.",
         Taverne => "Wann bekommen wir denn endlich eine Taverne? Nach getaner Arbeit tränk ich gar zu gern ein Bier mit den andern.",
+        Hopfengarten => "Mit Hopfen brauen wir aus demselben Korn ein Fass mehr.",
         Braukeller => "Baut Ihr das Brauhaus an die Taverne oder ans Handwerkerhaus, dann helf ich gern beim Kosten.",
         Vorposten => "Setzt einen Vorposten ins Nachbargebiet, dann gehört das Land uns.",
         Wachturm => "Mir wär wohler mit einem Wachturm. Dann sähen wir die Räuber beizeiten kommen.",
@@ -182,7 +184,7 @@ fn geschlecht(a: Art) -> char {
     use Art::*;
     match a {
         Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Karrenschuppen | Keller | Vorposten | Eckturm | Weg
-        | Bergfried | Palas | Glockenturm | Garten | Pranger | Festplatz => 'm',
+        | Bergfried | Palas | Glockenturm | Garten | Hopfengarten | Pranger | Festplatz => 'm',
         Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Braukeller | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
         Rundtuerme => 'p',
         _ => 'f',

@@ -36,8 +36,14 @@ pub fn herkunft(x: Ware) -> Vec<Stueck> {
 pub fn verbleib(x: Ware) -> Vec<Vec<Stueck>> {
     let mut wege = vec![];
     for a in x.wohin() {
+        // With and without hops, grain and firewood lead to the same beer.
+        let mut gesehen = vec![];
         for r in a.arbeiten().into_iter().filter(|r| r.1.iter().any(|y| y.0 == x)) {
             for &(aus, _) in r.2 {
+                if gesehen.contains(&aus) {
+                    continue;
+                }
+                gesehen.push(aus);
                 let mut weiter = verbleib(aus);
                 // Where the ways part, its own page goes on.
                 if weiter.len() > 1 {
@@ -146,6 +152,9 @@ pub(super) fn ware(x: Ware) -> Eintrag {
         Ware::Kohl => format!("Wächst in den Gärten der Wohnhäuser, bis {BEET} im Jahr und Haus. Er verdirbt nie und ist damit der einfachste Wintervorrat."),
         Ware::Fisch => "Gibt es das ganze Jahr, im Winter weniger. Was ihr nicht gleich esst, gehört in den Keller oder ins Salz.".into(),
         Ware::Salzfisch => "Verdirbt nie. Auf den Tisch kommt er zuletzt, denn gegessen wird zuerst, was schnell schlecht wird. Räuber mögen ihn auch.".into(),
+        Ware::Hopfen => {
+            "Ein Korb Hopfen bringt ein Fass Bier mehr. War der letzte Sud mit Hopfen, zahlen Händler einen Taler mehr pro Fass. Sie kaufen auch den Hopfen selbst.".into()
+        }
         Ware::Bier => "Bier gibt es nur in der Taverne. Es hebt die Laune für ein paar Tage. Ab dem Rang „Dorf“ drückt fehlendes Bier die Stimmung.".into(),
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
         Ware::Eisen => "Aus dem Stollen, wenn darunter eine Eisenader liegt, sonst vom Händler. Der Schmied macht daraus Werkzeug oder Waffen.".into(),
@@ -173,6 +182,7 @@ pub(super) fn ware(x: Ware) -> Eintrag {
         Ware::Fisch => "Ich mach beim Essen die Augen zu, weil mich der Fisch bis zum letzten Bissen anschaut.",
         Ware::Salzfisch => "Den Salzfisch von meinem Vorgänger hab ich schon so lang, dass wir einander morgens grüßen.",
         Ware::Kohl => "Zum Kohl sag ich nichts mehr, der meldet sich nach dem Essen schon von selber.",
+        Ware::Hopfen => "Wenn ich abends vom Pflücken heimkomme, riechen mir noch beim Essen die Hände nach Hopfen.",
         Ware::Bier => "Aus demselben Korn wie Brot, nur mit besserer Laune.",
         Ware::Wolle => "Kratzt. Das Schaf sagt nie, ob es das vorher wusste.",
         Ware::Eisen => "Beim Draufbeißen hab ich gemerkt, dass das Eisen echt ist. Habt Ihr meinen Zahn gesehen?",

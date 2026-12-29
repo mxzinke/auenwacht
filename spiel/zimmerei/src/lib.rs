@@ -57,7 +57,7 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
-pub use brauhaus::schaum;
+pub use brauhaus::{hopfenkorb, schaum};
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
 pub use brunnen::{
@@ -143,9 +143,10 @@ pub enum Art {
     Garten,
     Festplatz,
     Kapelle,
+    Hopfengarten,
 }
 impl Art {
-    pub const ALLE: [Art; 40] = [
+    pub const ALLE: [Art; 41] = [
         Pranger,
         Garten,
         Festplatz,
@@ -186,6 +187,7 @@ impl Art {
         Uferhaus,
         Fischer,
         Burg,
+        Hopfengarten,
     ];
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -299,6 +301,7 @@ fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch => bruch::bruch(w, bau),
             Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Hopfengarten => brauhaus::garten(w, bau),
             Kapelle => zier::kapelle(w, bau),
             Pranger | Garten | Festplatz => dorfplatz::baue(w, bau, art),
             Gaestehaus => gasthof::gasthof(w, bau),
@@ -316,6 +319,7 @@ fn mass(art: Art, zufall: &mut Los) -> (f32, f32) {
     match art {
         Pranger => (3.2, 2.8),
         Garten => (6., 5.),
+        Hopfengarten => (6., 6.),
         Festplatz => (7., 7.),
         Kapelle => (3.5, 4.9),
         Gaestehaus => gasthof::MASS.into(),
@@ -835,7 +839,7 @@ mod tests {
             for lod in [&bau.nah, &bau.fern] {
                 let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
                 if deckung.is_none() {
-                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer | Marktkreuz | Pranger | Garten | Festplatz));
+                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer | Marktkreuz | Pranger | Garten | Festplatz | Hopfengarten));
                     continue;
                 }
                 let tragwerk = lod.iter().filter(|n| matches!(n.stoff, Balken | Brett)).flat_map(|n| n.folge.iter().copied()).filter(|f| (0.44..0.57).contains(f)).reduce(f32::max);

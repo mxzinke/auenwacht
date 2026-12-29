@@ -253,6 +253,8 @@ impl Welt {
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
         let frei = eltern.iter().find(|(_, id)| self.anbau_frei(*id, art));
         match frei {
+            // The brewer or farmer has to reach every pole between two other jobs.
+            Some(&(d, _)) if art == Hopfengarten && d > plan.weit => Err((Nein::ZuWeit, ort)),
             Some(&(_, id)) => Ok(Some(id)),
             None => Err((if eltern.is_empty() { Nein::OhneHaus } else { Nein::Voll }, ort)),
         }

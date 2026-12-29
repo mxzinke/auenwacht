@@ -71,6 +71,11 @@ impl Welt {
             Brennholz => h * if kalt { 2 } else { 1 },
             Werkzeug => 5 + h / 8,
             Bier => 6 + h / 4,
+            // In trials with one tavern and thirty villagers, up to 38 brews between harvests.
+            Hopfen => {
+                let haeuser = self.bauten.iter().filter(|b| b.art == Braukeller && b.fertig() && b.betrieb != Betrieb::Steht).count() as u16;
+                haeuser * 38
+            }
             Kohle => 8,
             Salzfisch | Brot => 2 * h,
             Fisch => 3 * h / 2,

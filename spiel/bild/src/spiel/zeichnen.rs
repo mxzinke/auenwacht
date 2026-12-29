@@ -31,7 +31,7 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
-            Art::Acker if b.fortschritt >= 1. => Belag::Acker,
+            Art::Acker | Art::Hopfengarten if b.fortschritt >= 1. => Belag::Acker,
             Art::Weide if b.fortschritt >= 1. => Belag::Weide,
             Art::Marktplatz => Belag::Markt,
             Art::Steinbruch | Art::Stollen => Belag::Bruch,

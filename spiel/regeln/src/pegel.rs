@@ -33,6 +33,18 @@ impl Fach {
     }
 }
 impl Pegel {
+    /// The food total is always last. Make room before it for goods added since this save.
+    pub(crate) fn ergaenzen(&mut self) {
+        fn reihe<T: Default + Clone>(r: &mut Vec<T>) {
+            if !r.is_empty() && r.len() <= WAREN {
+                let essen = r.pop().unwrap();
+                r.resize(WAREN, T::default());
+                r.push(essen);
+            }
+        }
+        reihe(&mut self.pfeile);
+        self.stunden.iter_mut().for_each(reihe);
+    }
     fn zaehle(&mut self, da: Vec<u16>) {
         self.stunden.push_back(da);
         while self.stunden.len() > TAG + MITTEL {
@@ -93,6 +105,15 @@ impl Welt {
 #[cfg(test)]
 mod proben {
     use super::*;
+    #[test]
+    fn alte_essenskurve_ist_kein_hopfen() {
+        let mut p = Pegel { stunden: [vec![42; WAREN]].into(), pfeile: vec![-1; WAREN] };
+        p.ergaenzen();
+        p.ergaenzen();
+        assert_eq!(&p.stunden[0][WAREN - 1..], &[0, 42]);
+        assert_eq!(&p.pfeile[WAREN - 1..], &[0, -1]);
+    }
+
     fn lauf(stunden: usize, da: impl Fn(usize) -> f32) -> (Pegel, u32) {
         let (mut p, mut wechsel) = (Pegel::default(), 0);
         for h in 0..stunden {

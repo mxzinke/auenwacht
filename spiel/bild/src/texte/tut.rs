@@ -48,9 +48,11 @@ pub fn tut(welt: &Welt, m: &Mensch) -> Option<(Zeichen, String)> {
         Tat::Holt(w) => Some((warenbild(w), format!("Holt {}", w.name()))),
         Tat::Kauft(w) => Some((warenbild(w), format!("Kauft {}", w.name()))),
         Tat::Arbeitet(h) | Tat::Haus(h) => {
-            let feld = welt.zweck(m).haus.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Acker);
+            let art = welt.zweck(m).haus.and_then(|id| welt.bau(id)).map(|b| b.art);
             let (z, wort) = match h {
-                Haltung::Graben | Haltung::Jaeten if feld => (warenbild(Ware::Korn), "Bestellt das Feld"),
+                Haltung::Schirren if art == Some(Art::Hopfengarten) => (warenbild(Ware::Hopfen), "Pflückt Hopfen"),
+                Haltung::Jaeten if art == Some(Art::Hopfengarten) => (warenbild(Ware::Hopfen), "Pflegt den Hopfen"),
+                Haltung::Graben | Haltung::Jaeten if art == Some(Art::Acker) => (warenbild(Ware::Korn), "Bestellt das Feld"),
                 Haltung::Graben if matches!(tat, Tat::Arbeitet(_)) => griff(Haltung::Setzen),
                 Haltung::Graben => griff(Haltung::Jaeten),
                 h => griff(h),

@@ -33,6 +33,13 @@ impl Umstand {
 }
 /// How many of the plants in the flower boxes are out, 0 to 1. Below zero: nobody looks after them, not even in winter.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
+    if b.art == Art::Hopfengarten {
+        // Up to 0.6 the leaves climb the poles, above that the cones hang in rows.
+        if b.garben > 0 {
+            return 0.6 + 0.4 * b.reif as f32 / b.garben as f32;
+        }
+        return if welt.im_jahr() < regeln::kalender::ROGGEN { b.wuchs.min(0.6) } else { b.wuchs };
+    }
     if b.art == Art::Foerster {
         // The young trees in the nursery, with those of the forest.
         return kurve(&[0.15, 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 0.55, 0., 0., 0., 0.], welt.uhr());

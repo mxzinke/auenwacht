@@ -48,7 +48,13 @@ impl Art {
         if self == Stadtkirche {
             return Rang::Stadt;
         }
-        let art = if self.wehr() { Mauer } else { self };
+        let art = if self == Hopfengarten {
+            Braukeller
+        } else if self.wehr() {
+            Mauer
+        } else {
+            self
+        };
         let i = REIHE.iter().position(|&a| a == art).unwrap_or(0);
         Rang::ALLE.into_iter().find(|r| i < r.reicht()).unwrap_or(Rang::Weiler)
     }
@@ -58,6 +64,8 @@ impl Art {
         const FANG: f32 = ANGELN[0] + ANGELN[1] / 2.;
         match self.plan().weise {
             Weise::Werk(d, e, a) if self == Schmiede => vec![(d, e, a), WAFFENREZEPT],
+            Weise::Werk(d, e, a) if self == Braukeller => vec![(d, e, a), crate::bauen::HOPFENSUD],
+            Weise::Keine if self == Hopfengarten => vec![(0., &[], &[(Hopfen, crate::not::DOLDEN)])],
             Weise::Werk(d, e, a) => vec![(d, e, a)],
             Weise::Wald => vec![(0., &[], &[(Stamm, 1)]), (SPALTEN.0, &[(Stamm, 1)], &[(Brennholz, SPALTEN.1)])],
             Weise::Angeln => vec![(FANG, &[], &[(Fisch, KORBVOLL as u16)])],

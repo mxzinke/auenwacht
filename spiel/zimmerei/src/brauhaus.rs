@@ -38,6 +38,7 @@ pub fn brauhaus(w: &mut Werk, bau: &mut Bau) {
         geraet(w, V(0.08, 1.05, -2.44));
     }
     bau.platz("bottich", p, 0.);
+    bau.platz("hopfen", V(1.57, 0., 2.45), 0.);
     bau.platz("korn", V(1.57, 0., 1.55), 0.);
     bau.platz("bier", V(1.57, 0., 0.35), 0.);
     dorf::lampe(w, bau, V(2.218, 2.393, 2.886));
@@ -237,6 +238,84 @@ fn dolde(w: &mut Werk, p: V, r: f32) {
     let q = |a: f32, b: f32| (r * a, r * b);
     w.kranz(0.996, Pflanze, V(0.62, 0.78, 0.2), p, &[q(0., -1.5), q(0.5, -0.95), q(0.72, -0.35)], 6);
     w.kranz(0.996, Pflanze, V(0.75, 0.9, 0.26), p, &[q(0.55, -0.4), q(0.8, 0.25), q(0.35, 0.75), q(0., 0.85)], 6);
+}
+
+/// The gardener goes down one row after another. The flower-box parameter first
+/// reveals the bines from the ground up, then one pole's worth of cones at a time.
+pub fn garten(w: &mut Werk, bau: &mut Bau) {
+    bau.stufen = vec![(0.05, "Beete"), (0.25, "Stangen"), (0.8, "Schnüre")];
+    bau.platz("hopfen", V(1., 0., 2.61), 0.);
+    for i in 0..9 {
+        let x = (i / 3) as f32 * 2. - 2.;
+        let z = 1.8 - (i % 3) as f32 * 1.8;
+        let m = V(x, 0., z);
+        let h = 3.75 + 0.1 * (i / 3) as f32;
+        let f = 0.2 + i as f32 * 0.067;
+        w.kranz(0.06, Erde, V(0.35, 0.19, 0.08), m, &[(0.55, -0.15), (0.46, 0.07), (0.18, 0.16), (0., 0.16)], 9);
+        w.rund(f, Balken, EICHE, m - Y * 0.5, m + Y * (h + 0.14), 0.075);
+        if i % 3 != 0 {
+            let oben = m + Y * h;
+            let mitte = oben + Z * 0.9 - Y * 0.09;
+            for ende in [oben, oben + Z * 1.8] {
+                w.rund(if i == 8 { 1. } else { 0.84 }, Balken, HOLZ, ende, mitte, 0.019);
+            }
+        }
+        if w.nah {
+            for j in 0..3 {
+                let y = h + j as f32 * 0.032;
+                w.kranz(0.87, Brett, STROH, m, &[(0.075, y - 0.02), (0.1, y), (0.075, y + 0.02)], 9);
+            }
+        }
+        let n = if w.nah { 36 } else { 9 };
+        let punkt = |t: f32| {
+            let d = kreis(2.4 * i as f32 + 28. * t);
+            (m + Y * (0.16 + (h - 0.16) * t) + d * 0.16, d)
+        };
+        for j in 0..n {
+            let t = (j as f32 + 0.5) / n as f32;
+            let (p, d) = punkt(t);
+            let u = t * 0.56;
+            let c = V(0.22, 0.43, 0.055) * w.los.zw(0.68, 1.32);
+            let g = if w.nah { w.los.zw(0.28, 0.43) } else { 0.56 };
+            w.pflanze(reif(i + j, u, u + 0.024), |w| {
+                if w.nah {
+                    let a = punkt(j as f32 / n as f32).0;
+                    let b = punkt((j + 1) as f32 / n as f32).0;
+                    w.balken(0.97, Pflanze, c * 0.65, a, b, 0.035, 0.035);
+                }
+                blatt(w, p, d, 0.43, g, c);
+                blatt(w, p, (d + d.kreuz(Y)).eins(), 0.65, g * 0.87, c * 0.86);
+            });
+            if j % 3 == 1 && t > 0.18 {
+                let u = 0.6 + (8 - i) as f32 * 0.044;
+                w.pflanze(reif(j, u, u + 0.038), |w| {
+                    let q = p + d * 0.19 - Y * 0.15;
+                    dolde(w, q, if w.nah { 0.076 } else { 0.13 });
+                    if w.nah {
+                        dolde(w, q + d.kreuz(Y) * 0.105 - Y * 0.085, 0.066);
+                    }
+                });
+            }
+        }
+    }
+}
+
+/// A shallow wicker basket, carried and stacked with its base at zero.
+pub fn hopfenkorb() -> Vec<Netz> {
+    let mut w = Werk::neu(true, Los(21));
+    let m = Y * 0.;
+    let c = V(0.6, 0.33, 0.11);
+    w.kranz(1., Brett, c, m, &[(0., 0.), (0.16, 0.), (0.215, 0.22), (0., 0.215)], 12);
+    for j in 0..6 {
+        let y = j as f32 * 0.04 + 0.015;
+        let r = 0.169 + y * 0.25;
+        w.kranz(1., Brett, c * 1.25, m, &[(r - 0.01, y - 0.018), (r, y), (r - 0.01, y + 0.018)], 12);
+    }
+    for j in 0..14 {
+        let d = kreis(2.4 * j as f32);
+        dolde(&mut w, d * (0.048 * (j as f32).sqrt()) + Y * (0.31 - 0.005 * j as f32), 0.065);
+    }
+    w.netze
 }
 
 /// The froth on the wort: bubbles in two halves that turn against each other and heave in turn (bild::gewerk). They crowd at the

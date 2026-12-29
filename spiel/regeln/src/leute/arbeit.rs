@@ -22,6 +22,9 @@ impl Welt {
         if b.kirche.is_some() {
             return self.kirchentag(m, b, p);
         }
+        if self.hopfengang(m, b, p) {
+            return true;
+        }
         // A new tool when the old one is done. The smith makes his own as he goes: sent for one, he would do nothing else.
         let stumpf = self.stumpf(b);
         if stumpf {
@@ -98,6 +101,18 @@ impl Welt {
                     let n = da.min(w.last().max(n)).min(b.frei().max(1));
                     self.hole(p, s, ort, w, n);
                     self.bringe(p, id, w, n);
+                    return true;
+                }
+                // Optional: never wait for hops. The recipe is chosen again when the brew is finished.
+                if b.art == Braukeller
+                    && b.lager[Hopfen] == 0
+                    && self.kommt(id, Hopfen) == 0
+                    && b.frei() > self.kommt_alles(id)
+                    && let Some((s, ort, da)) = self.quelle(b.ort, Hopfen, 1, Some(id))
+                {
+                    let n = da.min(Hopfen.last()).min(b.frei() - self.kommt_alles(id));
+                    self.hole(p, s, ort, Hopfen, n);
+                    self.bringe(p, id, Hopfen, n);
                     return true;
                 }
                 // Good water at hand: dough and mash need no second start.

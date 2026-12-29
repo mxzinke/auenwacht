@@ -26,9 +26,21 @@ pub struct Folgen {
 impl Welt {
     /// The house and what leans on it. What only belongs to it and stands somewhere else stays.
     pub(crate) fn mit_anbauten(&self, id: u32) -> Vec<u32> {
-        let Some(ort) = self.bau(id).map(|b| b.ort) else { return vec![] };
-        let lehnt = |b: &&Bau| b.id == id || b.an == Some(id) && abstand(b.ort, ort) <= b.art.plan().weit + 3.;
-        self.bauten.iter().filter(lehnt).map(|b| b.id).collect()
+        if self.bau(id).is_none() {
+            return vec![];
+        }
+        let mut alle = vec![id];
+        let mut i = 0;
+        while i < alle.len() {
+            let haus = self.bau(alle[i]).unwrap();
+            for b in &self.bauten {
+                if b.an == Some(haus.id) && abstand(b.ort, haus.ort) <= b.art.plan().weit + 3. && !alle.contains(&b.id) {
+                    alle.push(b.id);
+                }
+            }
+            i += 1;
+        }
+        alle
     }
     /// A workshop whose house is gone belongs to the nearest other one with room, as soon as there is one. It works all the same meanwhile.
     pub(crate) fn anhaengen(&mut self) {
@@ -37,7 +49,12 @@ impl Welt {
             if !b.art.anbau() || b.abriss || b.an.is_some_and(|id| self.bau(id).is_some()) {
                 continue;
             }
-            let frei = |h: &&Bau| h.fertig() && b.art.plan().an.contains(&h.art) && self.bauten.iter().filter(|x| x.an == Some(h.id)).count() < bauen::ANBAUTEN;
+            let frei = |h: &&Bau| {
+                h.fertig()
+                    && b.art.plan().an.contains(&h.art)
+                    && (b.art != Hopfengarten || abstand(h.ort, b.ort) <= b.art.plan().weit)
+                    && self.bauten.iter().filter(|x| x.an == Some(h.id)).count() < bauen::ANBAUTEN
+            };
             let neu = self.bauten.iter().filter(frei).min_by(|x, y| abstand(x.ort, b.ort).total_cmp(&abstand(y.ort, b.ort))).map(|h| h.id);
             self.bauten[i].an = neu;
         }

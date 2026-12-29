@@ -19,6 +19,7 @@ use Gast::*;
 /// Why something costs more or less today.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Preisgrund {
+    Gehopft,
     Jahreszeit,
     /// Much of it has changed hands already.
     Handel,
@@ -45,9 +46,9 @@ impl Gast {
     pub fn will(self) -> &'static [Ware] {
         match self {
             Kraemer => &[Bretter, Brennholz, Fisch, Stamm],
-            Salzfuhrmann => &[Bretter, Bier, Brot, Kohle],
+            Salzfuhrmann => &[Bretter, Bier, Brot, Kohle, Hopfen],
             Tuchhaendlerin => &[Wolle, Salzfisch, Bretter],
-            Kornhaendler => &[Korn, Werkzeug, Bier, Fisch],
+            Kornhaendler => &[Korn, Werkzeug, Bier, Fisch, Hopfen],
         }
     }
 }
@@ -262,6 +263,7 @@ impl Welt {
             v.push((Preisgrund::Handel, -n.max(0) / self.stufe(h.gast, w)));
             v.push((Preisgrund::Gesucht, if self.gesucht == Some((h.gast, w, self.tag())) { crate::nacht::DRINGEND } else { 0 }));
             v.push((Preisgrund::Satt, satt));
+            v.push((Preisgrund::Gehopft, (w == Bier && self.gehopft) as i32));
         }
         v.retain(|x| x.1 != 0);
         v.sort_by_key(|x| -x.1.abs());
@@ -278,7 +280,7 @@ impl Welt {
     }
     /// What a load will probably bring on the next market day, as full as they are then.
     pub fn marktpreis(&self, w: Ware) -> i32 {
-        (w.wert() + self.saison(w) + self.teuerung(w) - self.druck(w)[1] as i32).max(0)
+        (w.wert() + self.saison(w) + self.teuerung(w) + (w == Bier && self.gehopft) as i32 - self.druck(w)[1] as i32).max(0)
     }
     /// Loads of one good until nobody around us wants to pay the full price for it.
     pub fn satt_ab(&self) -> f32 {
@@ -720,7 +722,7 @@ impl Welt {
         let (platz, blick) = self.standort(k);
         let mut wagen = Vorrat::von(gast.bringt());
         // No two wagons are the same. Glass travels in straw and to order.
-        for w in Ware::ALLE.into_iter().filter(|w| *w != Glas) {
+        for w in Ware::ALLE.into_iter().filter(|w| !matches!(w, Glas | Hopfen)) {
             wagen[w] = (wagen[w] as f32 * self.zufall.zwischen(0.6, 1.25)).round() as u16 * if self.jahrmarkt() { 2 } else { 1 };
         }
         // Whoever orders finds it on the wagon.

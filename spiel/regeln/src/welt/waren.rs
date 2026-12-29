@@ -112,6 +112,7 @@ impl Welt {
                             || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp())
                             || self.bestand(Brennholz) >= self.ziel(Brennholz))
             }
+            Braukeller if w == Hopfen => b.betrieb == crate::bauen::Betrieb::Steht,
             Schmiede => matches!(w, Werkzeug | Waffen),
             // The guests' supper.
             Gaestehaus => !crate::gasthaus::SPEISE.contains(&w),

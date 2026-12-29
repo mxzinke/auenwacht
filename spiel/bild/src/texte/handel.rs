@@ -72,7 +72,7 @@ pub fn stueck(n: u32, w: Ware) -> String {
         Brennholz => ("Bündel Brennholz", "Bündel Brennholz"),
         Korn | Mehl | Salz | Wolle | Kohle => ("Sack", "Säcke"),
         Brot => ("Laib Brot", "Laibe Brot"),
-        Kohl | Fisch => ("Korb", "Körbe"),
+        Kohl | Fisch | Hopfen => ("Korb", "Körbe"),
         Bier | Wein | Salzfisch => ("Fass", "Fässer"),
         Eisen => ("Barren Eisen", "Barren Eisen"),
         Glas => ("Scheibe Glas", "Scheiben Glas"),
@@ -81,7 +81,7 @@ pub fn stueck(n: u32, w: Ware) -> String {
     };
     let wort = if n == 1 { eins } else { viele };
     // Sacks, casks and baskets say what is in them.
-    if matches!(w, Korn | Mehl | Salz | Wolle | Kohle | Kohl | Fisch | Bier | Wein | Salzfisch | Werkzeug | Waffen) {
+    if matches!(w, Korn | Mehl | Salz | Wolle | Kohle | Kohl | Fisch | Hopfen | Bier | Wein | Salzfisch | Werkzeug | Waffen) {
         format!("{n} {wort} {}", w.name())
     } else {
         format!("{n} {wort}")
@@ -96,6 +96,7 @@ pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
         (Handel, false) => "Der Wagen ist schon gut gefüllt. Der Preis sinkt.",
         (Satt, _) => "Die Händler haben genug davon. Biete eine andere Ware an.",
         (Krieg, _) => "Zwei Nachbarn führen Krieg. Deshalb zahlt man jetzt mehr dafür.",
+        (Gehopft, _) => "Der letzte Sud war mit Hopfen. Dafür zahlt der Händler mehr.",
         (Gesucht, _) => "Diese Ware ist gerade besonders gefragt.",
         (Weg, true) => "Im Winter kostet der Transport mehr.",
         (Weg, false) => "Die feste Straße macht den Transport günstiger.",
@@ -144,6 +145,7 @@ pub fn woher(w: Ware) -> &'static str {
         Ware::Kohl => "In den Gärten wächst Kohl für die Familien.",
         Ware::Fisch => "Der Fischer liefert frischen Fisch. Er verdirbt schnell.",
         Ware::Salzfisch => "Die Salzerei macht Fisch mit Salz haltbar.",
+        Ware::Hopfen => "Mit Hopfen gibt es ein Fass Bier mehr pro Sud. Den Rest kannst du verkaufen.",
         Ware::Bier => "Im Brauhaus entsteht Bier für die Taverne.",
         Ware::Wolle => "Die Schafe auf der Weide liefern Wolle. Die Tuchhändlerin kauft sie.",
         Ware::Eisen => "Eisen aus dem Stollen oder vom Markt braucht die Schmiede für Werkzeug und Waffen.",

@@ -492,6 +492,9 @@ impl Welt {
                     self.verbrauche(w, n);
                 }
                 let &[(w, n)] = aus else { unreachable!() };
+                if w == Bier {
+                    self.gehopft = ein.iter().any(|x| x.0 == Hopfen);
+                }
                 self.ertrag(m, id, w, n);
             }
             Wirkung::Spalten(id) => {

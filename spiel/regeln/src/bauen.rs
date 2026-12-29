@@ -14,7 +14,7 @@ use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
 pub use geruest::{Geruest, LAGEN};
 use serde::{Deserialize, Serialize};
-pub use stand::{Rezept, WAFFENREZEPT, Warten};
+pub use stand::{HOPFENSUD, Rezept, WAFFENREZEPT, Warten};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bau {
@@ -153,6 +153,7 @@ impl Bau {
             Weise::Wald => matches!(w, Stamm | Brennholz),
             Weise::Angeln => w == Fisch,
             Weise::Acker => w == Korn,
+            Weise::Keine if self.art == Hopfengarten => w == Hopfen,
             Weise::Weide => w == Wolle,
             Weise::Bruch => w == Stein,
             Weise::Stollen => self.schatz == Some(w),
@@ -246,7 +247,7 @@ impl Bau {
         }
         // The long goods lie at the ends, and nothing that gets a sheet lies next to the boards. The ends are pulled out a little.
         const REIHE: [Ware; crate::WAREN] =
-            [Korn, Tuch, Bier, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas];
+            [Korn, Tuch, Bier, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas, Hopfen];
         let k = REIHE.iter().position(|x| *x == w)?;
         let (entlang, aussen) = (8.1 - [0., 1.7, 3.4, 5.4][k % 4], 9.75 + 1.7 * (k / 8) as f32);
         let (p, w) = if k / 4 % 2 == 0 { ([entlang, aussen], 0.) } else { ([aussen, entlang], std::f32::consts::FRAC_PI_2) };
@@ -402,7 +403,8 @@ impl Bau {
     }
     /// How far the walls could rise with what lies here. A hole in the ground needs nothing but spades, so they dig before the first trunk is there.
     pub fn deckel(&self) -> f32 {
-        let grube = self.stufe == 0 && self.kirche.is_none() && self.wehr.is_none() && !self.art.burgteil() && !matches!(self.art, Weg | Acker | Weide) && !self.abriss;
+        let grube =
+            self.stufe == 0 && self.kirche.is_none() && self.wehr.is_none() && !self.art.burgteil() && !matches!(self.art, Weg | Acker | Weide | Hopfengarten) && !self.abriss;
         self.gedeckt().max(if grube { GRABEN } else { 0. })
     }
     fn gedeckt(&self) -> f32 {

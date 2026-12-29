@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3fq30s21ts8s"
-path="res://.godot/imported/braukeller.png-557e5fe63cdf8de58f0a0b5e3d37475e.ctex"
+uid="uid://c0a8pnnd7rabb"
+path="res://.godot/imported/hopfengarten.png-e99b9c96e91cb8fecadbd688ce6d37f0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tafel/bau/braukeller.png"
-dest_files=["res://.godot/imported/braukeller.png-557e5fe63cdf8de58f0a0b5e3d37475e.ctex"]
+source_file="res://tafel/bau/hopfengarten.png"
+dest_files=["res://.godot/imported/hopfengarten.png-e99b9c96e91cb8fecadbd688ce6d37f0.ctex"]
 
 [params]
 

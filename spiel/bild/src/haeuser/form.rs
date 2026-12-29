@@ -190,6 +190,8 @@ impl Rohform {
                 ),
                 ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583])),
             ]
+        } else if b.art == Art::Hopfengarten {
+            vec![]
         } else {
             vec![([3.347, 2.473], [1.2, 1.2], y([3.347, 2.473]))]
         };
@@ -294,7 +296,7 @@ impl Plan {
         }
         let gelaende = (welt.land.gestalt, welt.bauten.len() + dort().count() * 1000);
         if self.haenge.0 != gelaende {
-            let zaeune = welt.bauten.iter().chain(dort().map(|b| b.1)).filter(|b| matches!(b.art, Art::Acker | Art::Weide));
+            let zaeune = welt.bauten.iter().chain(dort().map(|b| b.1)).filter(|b| matches!(b.art, Art::Acker | Art::Weide | Art::Hopfengarten));
             self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
         }
     }
@@ -408,6 +410,7 @@ pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Schmiede => Z::Schmiede,
         Art::Keller => Z::Keller,
         Art::Braukeller => Z::Braukeller,
+        Art::Hopfengarten => Z::Hopfengarten,
         Art::Gaestekammer => Z::Gaestekammer,
         Art::Karrenschuppen => Z::Karrenschuppen,
         Art::Mauer => Z::Mauer,

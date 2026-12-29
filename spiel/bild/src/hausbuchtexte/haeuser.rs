@@ -23,6 +23,9 @@ pub(super) fn bau(a: Art) -> Eintrag {
         if a == Weide {
             arbeit.push(Bild(z("zeit", "fruehling"), String::new(), "Einmal im Jahr, im Mai"));
         }
+        if a == Hopfengarten {
+            arbeit.push(Bild(z("zeit", "herbst"), String::new(), "Einmal im Jahr, im September"));
+        }
         if a == Wohnhaus {
             arbeit.push(Bild(z("zeit", "herbst"), String::new(), "Einmal im Jahr, im Herbst"));
         }
@@ -149,7 +152,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),
         Uferhaus => format!("Allein tut es nichts. Es muss nah am Wasser stehen und trägt bis zu {ANBAUTEN} Anbauten."),
-        Bauernhof => format!("Acker und Weide dürfen überall auf deinem Land liegen. Nah am Hof müssen deine Leute aber weniger laufen. Zusammen mit dem Stall gehören bis zu {ANBAUTEN} davon zu einem Hof."),
+        Bauernhof => format!("Acker und Weide dürfen überall auf deinem Land liegen. Nah am Hof müssen deine Leute aber weniger laufen. Zusammen mit Stall und Hopfengarten gehören bis zu {ANBAUTEN} davon zu einem Hof."),
         Berghuette => format!("Allein tut sie nichts. Sie muss nah an Fels oder an einer Ader stehen und trägt bis zu {ANBAUTEN} Anbauten."),
         Handwerkerhaus => format!("Allein tut es nichts. Bis zu {ANBAUTEN} Werkstätten lehnen sich daran."),
         Holzfaeller => format!("Fällt Bäume im Umkreis von {REVIER:.0} m und hackt Brennholz, je nachdem, was gerade fehlt. Den Kreis ziehst du mit der Maus in einen anderen Wald. Liegen {STAPEL} Stämme im Hof, wartet er, bis jemand abholt."),
@@ -165,7 +168,8 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Muehle => "Ein Müller mahlt Korn, eines nach dem anderen. Eine Backstube darf direkt an die Mühle gebaut werden. Das spart den Weg.".into(),
         Backstube => format!("Der Bäcker fängt schon um {BACKZEIT:.0} Uhr an und hört früher auf, wenn genug Brot da ist. Mit einem Brunnenhaus im Dorf ist er {} schneller.", viertel(AM_BRUNNEN)),
         Schmiede => "Werkzeug oder Waffen stellst du am Haus ein. Fehlt der Wache etwas und liegen mindestens zwei Werkzeuge bereit, macht der Schmied von selbst Waffen.".into(),
-        Braukeller => format!("Braut Bier für die Taverne. Mit einem Brunnenhaus im Dorf geht es {} schneller. Behalt das Korn im Auge.", viertel(AM_BRUNNEN)),
+        Hopfengarten => "Im Frühjahr rankt der Hopfen an den Stangen hoch. Im September pflücken der Brauer oder die Leute von Acker und Weide die Dolden. Du brauchst niemanden extra einzuteilen.".into(),
+        Braukeller => format!("Der Brauer nimmt Hopfen, sobald welcher da ist. Dann füllt er drei Fässer statt zwei. Mit einem Brunnenhaus geht es {} schneller.", viertel(AM_BRUNNEN)),
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
         Gaestekammer => "Händler schlafen hier und handeln am nächsten Tag noch bis Mittag. Sind Händler da, findet eine Familie mehr zu uns.".into(),
         Gaestehaus => "Reisende kommen am Nachmittag und zahlen am Morgen. Fürs Abendbrot holt der Wirt Brot, Fisch oder Bier, aber nur, wenn das Dorf genug davon hat. Auch der Baumeister auf Zeit schläft hier, und zwar umsonst.".into(),
@@ -219,6 +223,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Handwerkerhaus => "Drei Werkstätten an einem Haus. Dem in der Mitte ist immer warm.",
         Backstube => "Wenn der Bäcker morgens den schiefen Laib wegwirft, steh ich zufällig gerade da und fang ihn auf.",
         Schmiede => "Fass das nicht an, hat er gesagt. Danach hat er „siehst du“ gesagt.",
+        Hopfengarten => "Als ich die Stangen aufgestellt hab, war ich noch einen Kopf größer als der Hopfen.",
         Braukeller => "Weiß ich bei einem Fass nicht mehr, ob ich’s schon gekostet hab, kost ich’s lieber zweimal.",
         Marktplatz => "Ich wollt bloß einen Eimer kaufen und kam mit zweien heim, dafür barfuß.",
         Taverne => "Hier hört man alles zuerst. Am nächsten Morgen weiß man es nur nicht mehr.",
