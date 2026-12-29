@@ -117,6 +117,32 @@ impl Spiel {
     pub(crate) fn messbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
+        if l[0] == "bedarf" {
+            messung::bedarf(&rest, &self.welt);
+            // Count each mesh only once, including those outside the camera.
+            let mut netze = std::collections::HashSet::new();
+            for k in self.base().find_children_ex("*").type_("GeometryInstance3D").owned(false).done().iter_shared() {
+                let mesh = match k.try_cast::<MeshInstance3D>() {
+                    Ok(m) => m.get_mesh(),
+                    Err(k) => k.try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()?.get_mesh()),
+                };
+                if let Some(m) = mesh {
+                    netze.insert(m.instance_id());
+                }
+            }
+            let w = &self.welt;
+            godot_print!(
+                "SPUR BESTAND {rest} Netze {} Banden {} Dinge {}/{} Gräber {} Taten {} Meldungen {}",
+                netze.len(),
+                w.banden.len(),
+                w.dinge.len(),
+                w.dinge.capacity(),
+                w.graeber.len(),
+                w.taten.len(),
+                w.meldungen.len()
+            );
+            return true;
+        }
         // fenster WIDTH HEIGHT: as if somebody pulled at its corner.
         if let ("fenster", Some(mut f)) = (l[0].as_str(), self.base().get_window()) {
             f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));

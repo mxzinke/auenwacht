@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Speicher in MiB je Lage und höchste Werte seit der letzten Marke. Startet das Spiel in einem eigenen Datenordner.
+    werkzeug/bedarf [STAND]    über das Menü ins große Land, in die Stadt, in einen Kampf und fünfmal zurück in die Stadt
+    werkzeug/live 'bedarf Name'    eine Marke im laufenden Spiel (Spitzen nur mit AUENWACHT_BEDARF=1 beim Start)
+Linux zählt anonymen Speicher und Swap. Die Grafik enthält Texturen samt Bildflächen und Puffer, auch Platz zum Übertragen.
+Auf dem Mac zählt der Prozess auch geteilten Speicher. Prozess und Grafik daher nicht einfach zusammenzählen."""
+import os, shutil, subprocess, sys
+from pathlib import Path
+
+SPIEL = Path(__file__).resolve().parent.parent
+CACHE = Path.home() / ".cache"
+HEIM = CACHE / "auenwacht-werk/bedarf" / SPIEL.parent.name / "spiel"
+GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
+if "spiel" not in os.environ.get("SCHON_DRAN", "").split():
+    os.execv(SPIEL / "werkzeug/dran", ["dran", "spiel", sys.executable, *sys.argv])
+
+stand = Path(sys.argv[1]) if len(sys.argv) > 1 else CACHE / "auenwacht-ablage/briefe/staende/b4-tag60.json"
+daten = HEIM / "Auenwacht"
+daten.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(stand, daten / "dorf-2.json")
+(daten / "dorf-0.json").unlink(missing_ok=True)
+spur = HEIM / "spur.txt"
+befehle = ["klick 720 860", "warte 60", "bedarf Titel", "stand neu 5003", "warte 110", "bedarf Land",
+           "stand laden 2", "warte 110", "bedarf Stadt", "raub -20 -5 8 3", "blick -20 -5 20 14 .95", "warte 40", "bedarf Kampf"]
+for n in range(1, 6):
+    befehle.extend(["stand laden 2", "warte 110", f"bedarf Laden{n}"])
+spur.write_text("\n".join([*befehle, "ende"]) + "\n")
+env = dict(os.environ, XDG_DATA_HOME=str(HEIM), MESA_VK_WSI_DEBUG="sw", AUENWACHT_BEDARF="1")
+haken = SPIEL.parent / ".local/gpu/node.so"
+if haken.exists():
+    env["LD_PRELOAD"] = str(haken)
+cmd = ["xvfb-run", "-a", "-s", "-screen 0 2560x1664x24", GODOT, "--path", "godot", "--audio-driver", "Dummy",
+       "--disable-vsync", "--resolution", "1440x900", "--fixed-fps", "30", "--", "--titel", "--spur", str(spur)]
+print("Lage Prozess Grafik Texturen Puffer | Spitzen derselben vier | Godot Objekte Knoten Ressourcen Verwaist Saat Bauten Leute Zeit ms Bilder PID", flush=True)
+marken = []
+with (HEIM / "log").open("w") as log, subprocess.Popen(cmd, cwd=SPIEL, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as spiel:
+    for z in spiel.stdout:
+        log.write(z)
+        log.flush()
+        if z.startswith("SPUR BEDARF "):
+            marken.append(z.split()[2])
+            print(z[12:].strip(), flush=True)
+        elif z.startswith("SPUR BESTAND "):
+            print("  " + z[13:].strip(), flush=True)
+        elif "panic" in z or "ERROR:" in z:
+            print(z[:160].strip(), file=sys.stderr)
+    if spiel.wait() or marken != [b.split()[1] for b in befehle if b.startswith("bedarf ")]:
+        sys.exit(f"Messung unvollständig, siehe {HEIM / 'log'}")

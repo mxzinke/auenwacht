@@ -646,6 +646,7 @@ impl INode3D for Spiel {
     fn process(&mut self, dt: f64) {
         leute::vorarbeit_los();
         self.naechstes_bild(dt);
+        messung::spitzen();
     }
     fn on_notification(&mut self, was: Node3DNotification) {
         // Outside the window the mouse no longer pushes the picture.
