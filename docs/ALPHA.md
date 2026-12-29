@@ -12,7 +12,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, abends
 - [ ] **Immer etwas zu tun, aber wenige Fragen.** Fragen kommen alle drei bis fünf Minuten, dazwischen plant und baut man. Im frischen Lager gibt es noch Lücken. Im großen Land vergehen in elf von zwölf Ländern nie mehr als acht Minuten ohne etwas, das einen angeht, in einem sind es nachts neun.
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Streits und Vergehen haben Folgen, vom geklauten Käse bis zur Bande. Offen ist die Abstimmung im Spiel.
-- [ ] **Bauen fühlt sich flott an.** Ein Wohnhaus steht nach gut einer Minute statt nach fast drei, die erste Burg nach knapp zwei statt acht. Ob das Tempo so passt, zeigt das Spielen.
+- [ ] **Bauen fühlt sich flott an.** Ein Wohnhaus steht nach gut einer Minute statt nach fast drei, die erste Burg nach gut fünf statt acht, spätere Ausbauten nach vier bis neun. Ob das Tempo so passt, zeigt das Spielen.
 - [ ] **Wein am Hang.** Reben wachsen nur an Hängen mit Sonne, nie am Nordhang. Schnitt im Frühjahr, Lese im Oktober, Kelter und Weinfest gibt es, am Aussehen wird gearbeitet.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Neue Spiele beginnen im großen Land** mit zwei bis vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.

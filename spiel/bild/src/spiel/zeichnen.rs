@@ -298,12 +298,16 @@ impl Spiel {
         let frei =
             self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none()) && !t.tafel.auf_leiste(self.maus);
         let anbau = self.anbau_unter_maus();
+        let eben = self.unter.is_some_and(|u| self.eben_gesetzt([u.x, u.z]));
+        if self.unter.is_some() && !eben {
+            self.eben = None;
+        }
 
         let (name, x, y) = match self.modus {
             _ if zieht => ("greifen", 16., 16.),
             _ if !frei && self.gedrueckt.is_none() => ("hand", 3., 3.),
             Modus::Bau(a) => match self.gedrueckt.or(self.unter.map(|u| [u.x, u.z])) {
-                Some(o) if !self.hand(a, o).2 => ("nein", 16., 16.),
+                Some(o) if !eben && !self.hand(a, o).2 => ("nein", 16., 16.),
                 _ => ("bauen", 6., 11.),
             },
             Modus::Zug if self.unter.is_some_and(|u| self.entwurf.greifbar([u.x, u.z])) => ("greifen", 16., 16.),
@@ -360,6 +364,7 @@ impl Spiel {
             Modus::Schau if anbau.is_some() => self.anbau_preis(anbau.unwrap()),
             Modus::Heer => self.heerhand(),
 
+            Modus::Bau(_) if eben => tafel::Hand::Leer,
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let hand = ort.map(|o| self.hand(a, o));
@@ -492,7 +497,7 @@ impl Spiel {
                 }
                 // Over a panel the hand holds nothing, and where nothing can stand only the red ground says so: no roof before people's faces.
                 let frei = self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());
-                if let Some(o) = self.gedrueckt.or(unter.filter(|_| frei)) {
+                if let Some(o) = self.gedrueckt.or(unter.filter(|_| frei)).filter(|o| !self.eben_gesetzt(*o)) {
                     let p = profil::teil("Zeichen Hand");
                     let (o, d, gut) = self.hand(a, o);
                     let sagt = self.auskunft(a, (o, d, gut));

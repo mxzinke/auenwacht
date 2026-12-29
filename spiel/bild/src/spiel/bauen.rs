@@ -80,6 +80,7 @@ impl Spiel {
                     return self.klick("fehler");
                 }
                 self.klick("bauplatz");
+                self.eben = self.welt.bauten.last().map(|b| b.id);
                 // Of fields and houses one wants several: they stay in the hand until the right button. Not the very first one:
                 // whoever is still learning wants to see it being built.
                 let erstes = self.welt.wird_gelehrt() && self.welt.bauten.iter().filter(|b| b.art == art).count() < 2;
@@ -350,6 +351,11 @@ impl Spiel {
             t.tafel.aushang.zu();
         }
         if self.vogt { self.sagt(was, 9.) } else { self.rufe("Klick noch einmal, um den Abriss zu bestätigen.") }
+    }
+    /// The next house is in the hand already, but the mouse still rests on the one just placed. Red ground there would look as if
+    /// that one had been refused.
+    pub(crate) fn eben_gesetzt(&self, o: Ort) -> bool {
+        self.gedrueckt.is_none() && self.eben.and_then(|id| self.welt.bau(id)).is_some_and(|b| b.drin(o, 1.5))
     }
     /// Where the house in the hand would stand.
     pub(crate) fn hand(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
