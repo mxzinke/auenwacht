@@ -26,10 +26,10 @@ GODOT=/path/to/godot godot/einlesen.sh                          # imports pictur
 | `zimmerei` | Houses, castle, fences and carts, timber by timber, in the order they are built. |
 | `landschaft` | Ground, trees, water, light, weather. |
 | `bewegung` | Python that computes bodies and movements of people and animals. |
-| `klangwerk` | Python that cuts the sounds and plays the music. |
+| `klangwerk` | Python tools for preparing audio. |
 | `godot` | The Godot project: shaders, pictures, imported files. |
 
-[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) explains how they fit together, [docs/SPIELKONZEPT.md](docs/SPIELKONZEPT.md) what the game wants to be.
+[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) explains how they fit together, [docs/SPIELLOGIK.md](docs/SPIELLOGIK.md) what the game wants to be.
 
 ## Three rules that keep the game together
 
