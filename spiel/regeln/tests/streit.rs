@@ -62,7 +62,7 @@ fn entschieden() -> (Welt, u32, u32) {
     }
     let (a, b) = (v[0], v[1]);
     w.haushalte.iter_mut().for_each(|h| (h.dank, h.laune) = (0., 0.3));
-    let mut g = Gelegenheit::neu(Fall::Dorf(9), a.0)
+    let mut g = Gelegenheit::neu(Fall::Dorf(107), a.0)
         .mit(b.0)
         .drang(Drang::Jetzt)
         .weg(Weg::neu(&[Folge::Dank(Seite::Er, 0.3), Folge::Dank(Seite::Sie, -0.3), Folge::Bund(-0.3)]))
@@ -71,7 +71,7 @@ fn entschieden() -> (Welt, u32, u32) {
     w.ohne_vorfaelle = false;
     assert!(w.anmelden(g));
     // Whatever else comes up meanwhile is settled and out of the way.
-    while w.gelegenheiten().first().is_none_or(|g| g.was != Fall::Dorf(9)) {
+    while w.gelegenheiten().first().is_none_or(|g| g.was != Fall::Dorf(107)) {
         if let Some(g) = w.gelegenheiten().first() {
             let weg = (0..g.wege.len() as u8).find(|&k| w.weg_moeglich(g, k)).unwrap();
             w.befehl(Befehl::Urteil { frage: g.id, weg }).unwrap();
@@ -80,7 +80,7 @@ fn entschieden() -> (Welt, u32, u32) {
     }
     w.ohne_vorfaelle = true;
     let id = w.gelegenheiten()[0].id;
-    assert_eq!(w.gelegenheiten()[0].was, Fall::Dorf(9));
+    assert_eq!(w.gelegenheiten()[0].was, Fall::Dorf(107));
     let vorher = [a.1, b.1].map(|h| w.haushalt(h).unwrap().laune);
     w.befehl(Befehl::Urteil { frage: id, weg: 0 }).unwrap();
     // Here both of them come back to it, and as early as can be.
@@ -110,7 +110,7 @@ fn es_kommt_einmal_wieder() {
     println!("{da:?}");
     assert_eq!(da.iter().filter(|x| x.3).count(), 1, "{da:?}");
     assert_eq!(da.iter().filter(|x| !x.3).count(), 1, "{da:?}");
-    assert!(da.iter().all(|x| x.0 == Fall::Dorf(9) && x.2.split('|').count() == 3));
+    assert!(da.iter().all(|x| x.0 == Fall::Dorf(107) && x.2.split('|').count() == 3));
     // And then it is over.
     assert!(!tage(&mut w, 5).iter().any(|x| matches!(x, Was::Nachspiel(..))));
     assert!(w.regie.nachspiele.is_empty());

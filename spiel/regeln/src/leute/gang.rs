@@ -267,7 +267,8 @@ impl Welt {
         let mut wende = dt * if kind.is_some() { 1.6 } else { crate::platz::wendig(m) };
         if d <= schritt {
             m.rest = f32::MAX;
-            m.stau = 0;
+            // Pushing through goes on round the corner.
+            m.stau = if m.stau > crate::platz::DURCH { m.stau.saturating_sub(5) } else { 0 };
             // Even the last inch does not lead over the rim of the stage: here is near enough.
             m.ort = weg.an_den_brettern(m.ort, z);
             m.pfad.pop();

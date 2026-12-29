@@ -357,9 +357,11 @@ impl Welt {
                         let [u, v] = b.lokal(*z);
                         if y * v < 0. && x.abs() < b.halb[0] + 0.18 {
                             let e = (b.halb[0] + 0.29).copysign(x + 0.15 * u);
-                            let o = b.welt(e, (b.halb[1] + 0.25).copysign(y));
-                            if self.karte.frei(o) {
-                                m.pfad.push(o);
+                            // Round both corners of that end: straight from the first to a seat leads back into the wood.
+                            let [hier, dort] = [y, v].map(|s| b.welt(e, (b.halb[1] + 0.25).copysign(s)));
+                            if self.karte.frei(hier) {
+                                m.pfad.extend(Some(dort).filter(|&o| self.karte.frei(o)));
+                                m.pfad.push(hier);
                             }
                         }
                     }

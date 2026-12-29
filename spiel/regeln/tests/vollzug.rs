@@ -44,8 +44,8 @@ fn gesagt(w: &Welt, was: u8) -> usize {
 fn ein_wort_gilt_sofort() {
     let (mut w, wer) = ruhig();
     let kohl = w.vorrat(pegel::Fach::Ware(Ware::Kohl));
-    urteil(&mut w, wer, 9, 0);
-    assert_eq!((gesagt(&w, 9), w.im_gang().len()), (1, 0));
+    urteil(&mut w, wer, 107, 0);
+    assert_eq!((gesagt(&w, 107), w.im_gang().len()), (1, 0));
     assert!(w.regungen().any(|r| r.froh) && w.sprueche().count() == 1);
     assert!(w.vorrat(pegel::Fach::Ware(Ware::Kohl)) >= kohl);
 }
@@ -53,10 +53,10 @@ fn ein_wort_gilt_sofort() {
 #[test]
 fn gebaut_ist_es_erst_wenn_sie_fertig_sind() {
     let (mut w, wer) = ruhig();
-    urteil(&mut w, wer, 48, 2);
+    urteil(&mut w, wer, 16, 1);
     // At once: how they take it, what they say, and that they set off.
     assert!(w.regungen().any(|r| r.froh) && w.regungen().any(|r| !r.froh) && w.sprueche().count() == 1);
-    assert_eq!((gesagt(&w, 48), w.im_gang().len(), w.im_gang()[0].art), (0, 1, Weise::Bauen));
+    assert_eq!((gesagt(&w, 16), w.im_gang().len(), w.im_gang()[0].art), (0, 1, Weise::Bauen));
     for _ in 0..80 {
         w.schritt();
     }
@@ -66,7 +66,7 @@ fn gebaut_ist_es_erst_wenn_sie_fertig_sind() {
     for w in [&mut w, &mut x] {
         let (ort, wer) = (w.im_gang()[0].ort, w.im_gang()[0].wer[0]);
         let (mut haemmert, ab) = (0, w.spielzeit());
-        while gesagt(w, 48) == 0 {
+        while gesagt(w, 16) == 0 {
             w.schritt();
             let m = w.wer(wer).unwrap();
             haemmert += (m.haltung == leute::Haltung::Haemmern && abstand(m.ort, ort) < 3.) as u32;
@@ -77,27 +77,27 @@ fn gebaut_ist_es_erst_wenn_sie_fertig_sind() {
         for _ in 0..1000 {
             w.schritt();
         }
-        assert_eq!(gesagt(w, 48), 1, "zweimal erzählt");
+        assert_eq!(gesagt(w, 16), 1, "zweimal erzählt");
     }
 }
 /// It waits for a fire to be put out. And if nobody of them is left, nobody speaks of it.
 #[test]
 fn es_wartet_und_es_entfaellt() {
     let (mut w, wer) = ruhig();
-    urteil(&mut w, wer, 48, 2);
+    urteil(&mut w, wer, 16, 1);
     for _ in 0..1500 {
         w.bauten[0].brand = 0.3;
         w.schritt();
     }
-    assert_eq!((gesagt(&w, 48), w.im_gang().len()), (0, 1));
+    assert_eq!((gesagt(&w, 16), w.im_gang().len()), (0, 1));
     let (mut w, wer) = ruhig();
-    urteil(&mut w, wer, 48, 2);
+    urteil(&mut w, wer, 16, 1);
     let haeuser = wer.map(|i| w.wer(i).unwrap().haushalt);
     w.leute.iter_mut().filter(|m| haeuser.contains(&m.haushalt)).for_each(|m| m.fort = true);
     for _ in 0..100 {
         w.schritt();
     }
-    assert_eq!((gesagt(&w, 48), w.im_gang().len()), (0, 0));
+    assert_eq!((gesagt(&w, 16), w.im_gang().len()), (0, 0));
 }
 /// Days later at most one thing comes of it, not every time, and nobody can tell the day.
 #[test]
@@ -107,7 +107,7 @@ fn spaeter_kommt_hoechstens_eins() {
     for k in 0..40u64 {
         let mut w = Welt::laden(&w.speichern()).unwrap();
         w.zufall = Zufall((k + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        urteil(&mut w, wer, 9, 0);
+        urteil(&mut w, wer, 107, 0);
         let n: Vec<_> = w.regie.nachspiele.iter().filter(|n| !n.stumm).cloned().collect();
         assert!(n.len() <= 1 && w.regie.nachspiele.len() == 2);
         laut += n.len();

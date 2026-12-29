@@ -51,20 +51,24 @@ fn schnelle_tage_bringen_nicht_mehr_fragen() {
     for eile in [1f32, 4.] {
         let (mut w, mut s) = (Welt::neu(5001), spieler::Suche::default());
         (s.tuechtig, s.bedenkt, w.eile) = (true, 20., eile);
-        let (mut gefragt, mut gelesen) = (0, 0);
-        while w.takt < (eile * 3600. * 5.) as u64 {
+        let (mut gefragt, mut gelesen, mut andere) = (0, 0, HashSet::new());
+        while w.takt < (eile * 3600. / SCHRITT) as u64 {
             w.schritt();
             if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
+            // Whoever asks counts: the case in the lane and the wish as well.
+            andere.extend(w.vorfall_fragt().map(|v| (true, v.id)));
+            andere.extend(w.bitten.iter().filter(|b| !b.still).map(|b| (false, b.id)));
             if w.takt % 10 == 0 {
                 let neu = ((w.gemeldet - gelesen) as usize).min(w.meldungen.len());
                 gelesen = w.gemeldet;
                 gefragt += w.meldungen.iter().rev().take(neu).filter(|m| matches!(&m.was, Was::Frage(f, _) if !matches!(f, Fall::Markt(_)))).count();
             }
         }
-        println!("Tempo {eile}: {gefragt} Fragen in einer Stunde, {:?}", w.regie.urteile.iter().map(|u| (u.was, u.zeit as i32)).collect::<Vec<_>>());
-        assert!((4..=15).contains(&gefragt), "Tempo {eile}: {gefragt} Fragen in einer Stunde");
+        println!("Tempo {eile}: {gefragt} Fragen und {} von anderen in einer Stunde", andere.len());
+        let gefragt = gefragt + andere.len();
+        assert!((6..=17).contains(&gefragt), "Tempo {eile}: {gefragt} Fragen in einer Stunde");
     }
 }
 /// Benches, swings and grindstones: they see to that themselves, and what is owed is paid without a nod from the lord.

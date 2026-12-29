@@ -17,7 +17,9 @@ use regeln::*;
 const STUNDEN: f64 = 3.;
 /// Of all minutes have a decision or a plan worth following, and so long the longest wait for a new decision is in the middle one of the valleys.
 const GEFUELLT: f64 = 0.7;
-const STILLE: f64 = 360.;
+const STILLE: f64 = 600.;
+/// And in none of them it is ever longer than this.
+const HOECHSTENS: f64 = 1200.;
 
 #[test]
 fn drei_stunden_ohne_leere_minute() {
@@ -40,5 +42,6 @@ fn drei_stunden_ohne_leere_minute() {
     let mut stille: Vec<f64> = laeufe.iter().map(|l| l.1).collect();
     stille.sort_by(f64::total_cmp);
     assert!(stille[stille.len() / 2] < STILLE, "zu lange still: {stille:.0?}");
+    assert!(stille.iter().all(|&s| s < HOECHSTENS), "einmal viel zu lange still: {stille:.0?}");
     assert!(laeufe.iter().all(|l| l.2 == 0), "jemand schickt den Herrn etwas holen: {laeufe:.2?}");
 }

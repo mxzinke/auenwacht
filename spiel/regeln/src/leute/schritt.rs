@@ -237,10 +237,10 @@ impl Welt {
                                     m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
                                     Self::haltung(m, Haltung::Stehen);
                                 }
-                                let irrt = m.irrt(z);
+                                let irrt = m.irrt();
                                 (m.stau, m.rest) = match m.pfad.last() {
                                     // Every new way has led back here: once with the shoulder through, or he would tread this spot for ever.
-                                    Some(n) if irrt => (crate::platz::DURCH + 1, abstand(m.ort, *n)),
+                                    Some(n) if irrt => (crate::platz::DURCH + 20, abstand(m.ort, *n)),
                                     Some(n) if m.rest < 0. => (27, abstand(m.ort, *n)),
                                     _ => (0, f32::MAX),
                                 };

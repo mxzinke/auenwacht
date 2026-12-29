@@ -180,14 +180,15 @@ fn seitwaerts(saat: u64) -> [f32; 2] {
     }
     let (mut quer, mut frei, mut eng) = (0f32, 0f32, 0f32);
     for _ in 0..3000 {
-        let vor: Vec<_> = w.leute.iter().map(|m| (m.id, m.ort, m.drin)).collect();
+        let vor: Vec<_> = w.leute.iter().map(|m| (m.id, m.ort, m.drin, matches!(m.haltung, Haltung::Gehen | Haltung::Rennen))).collect();
         w.schritt();
         for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && !Welt::oben(m)) {
             let Some(v) = vor.iter().find(|v| v.0 == m.id && v.2.is_none()) else { continue };
             let d = abstand(v.1, m.ort);
             assert!(d < 0.48, "{} springt {d} m", m.name);
             if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
-                assert!(d < 0.16, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
+                // The last step of a run counts for the run.
+                assert!(d < 0.16 || v.3, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
             } else if m.stau >= GEDRAENGE {
                 eng += d;
             } else {
