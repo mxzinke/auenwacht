@@ -474,3 +474,15 @@ fn auch_auf_einem_laufwerk_ohne_dateisperren_kann_man_sichern() {
     a.sichere(0, &dorf(7, 5), "", None).unwrap();
     assert_eq!(liegt(&a, 0), Some((7, 5)));
 }
+
+#[test]
+#[cfg(unix)]
+fn nach_dem_umbenennen_ist_der_stand_auch_ohne_ordnersync_gesichert() {
+    let (_r, a) = Regal::neu("ordnersync");
+    // The file write and rename succeed, then even the directory sync and the note fail.
+    a.strom.store(2, Relaxed);
+    a.sichere(1, &dorf(7, 5), "", None).unwrap();
+    assert!(a.strom.load(Relaxed) < 0);
+    a.strom.store(i32::MAX, Relaxed);
+    assert_eq!(liegt(&a, 1), Some((7, 5)));
+}

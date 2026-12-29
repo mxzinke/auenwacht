@@ -394,7 +394,8 @@ impl Ablage {
         let Some(w) = std::str::from_utf8(&text).ok().and_then(|t| lies_text(t).ok()) else {
             let hin = self.freier_platz()?;
             self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?;
-            return self.ordner_sichern();
+            self.ordner_sichern();
+            return Ok(());
         };
         // The crash lost the request that told us which village was about to be fetched.
         // Only displace the previous one if an exact copy of it is waiting in TAUSCH.
@@ -423,12 +424,12 @@ impl Ablage {
             _ => None,
         };
         if let Some(hin) = weicht {
-            self.schiebe(hin).map_err(|f| (f, !self.gibt_es(LAUFENDES)))?;
+            self.schiebe(hin).map_err(|f| (f, false))?;
         } else if vorher.is_some_and(|alt| alt.dieselbe_partie(k)) && kommt == Kommt::VomTisch {
             self.behalte_gestern().map_err(|f| (f, false))?;
         }
         self.schritt(|| fs::rename(self.tausch(), self.pfad(LAUFENDES))).map_err(|e| (e.into(), weicht.is_some()))?;
-        self.ordner_sichern().map_err(|f| (f, true))?;
+        self.ordner_sichern();
         self.beschrifte(LAUFENDES, k);
         Ok(weicht)
     }
@@ -445,7 +446,8 @@ impl Ablage {
         }
         let _ = self.schritt(|| fs::remove_file(self.zettel(GESTERN)));
         let _ = self.schritt(|| fs::hard_link(self.zettel(LAUFENDES), self.zettel(GESTERN)));
-        self.ordner_sichern()
+        self.ordner_sichern();
+        Ok(())
     }
     /// Whether the village in the first place has to be kept when `neu` comes: not if it only is an earlier day of the same one.
     fn weicht(&self, alt: &Kopf, neu: &Kopf, kommt: Kommt) -> bool {
@@ -470,25 +472,22 @@ impl Ablage {
         // Two files can have identical timestamps and lengths, but different contents.
         self.gemerkt().retain(|&i, _| i != von && i != nach);
         let _ = self.schritt(|| fs::rename(self.zettel(von), self.zettel(nach)));
-        self.ordner_sichern()
+        self.ordner_sichern();
+        Ok(())
     }
     fn freier_platz(&self) -> Result<u32, Fehler> {
         ABSEITS.into_iter().find(|&i| !self.gibt_es(i)).ok_or(Fehler::Anders)
     }
-    /// A file sync covers its contents. The name that must survive a crash belongs to the directory.
-    fn ordner_sichern(&self) -> Result<(), Fehler> {
+    /// Persist the name too where possible. The file is already synced and in place, so never abort an exchange over this.
+    fn ordner_sichern(&self) {
         #[cfg(unix)]
-        self.schritt(|| match fs::File::open(&self.ordner)?.sync_all() {
-            Err(e) if matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::InvalidInput) => Ok(()),
-            r => r,
-        })?;
-        Ok(())
+        let _ = self.schritt(|| fs::File::open(&self.ordner)?.sync_all());
     }
     /// Beside it, onto the disk, and only then in place.
     fn schreibe(&self, ziel: &Path, inhalt: &[u8]) -> Result<(), Fehler> {
         schreibe_mit(ziel, inhalt.len(), |f| f.write_all(inhalt), |tu| self.schritt(tu))?;
         if ziel.extension().is_some_and(|e| e == "json") {
-            self.ordner_sichern()?;
+            self.ordner_sichern();
         }
         Ok(())
     }
