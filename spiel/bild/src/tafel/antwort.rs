@@ -64,14 +64,19 @@ fn staerke(w: f32) -> u8 {
     1 + (w.abs() >= 0.18) as u8 + (w.abs() >= 0.33) as u8
 }
 impl Werk {
-    fn nachklang(&self, n: &Nachklang) -> Gd<Control> {
+    fn nachklang(&self, n: &Nachklang, kurz: bool) -> Gd<Control> {
         let mut s = self.stapel(6);
         let mut z = self.zeile(6);
         for k in &n.koepfe {
-            z.add_child(&self.bild(k.clone(), 40., ""));
+            z.add_child(&self.bild(k.clone(), if kurz { 32. } else { 40. }, ""));
         }
         s.add_child(&z);
-        s.add_child(&self.titel(&n.name, 19, false));
+        let name = self.titel(&n.name, 19, false);
+        if kurz {
+            z.add_child(&name);
+        } else {
+            s.add_child(&name);
+        }
         for (i, &(froh, wie, bleibt)) in n.danach.iter().enumerate() {
             let mut z = self.zeile(5);
             if i > 0 {
@@ -126,6 +131,28 @@ impl Werk {
         let mut l = self.text(&zahl, 18, false);
         l.add_theme_color_override("font_color", if n > 0 { GUT } else { SCHLECHT });
         z.add_child(&l);
+    }
+    /// One slip for each of the six verdicts. The price stays on the button.
+    pub(super) fn urteilszettel(&self, welt: &Welt, g: &regeln::gelegenheit::Gelegenheit, k: usize) -> Zettel {
+        use regeln::gelegenheit::Folge;
+        let w = self.clone();
+        let folgen: Vec<_> = welt.weg_nachhall(g, k).iter().map(|n| Nachklang::neu(welt, n)).collect();
+        let ruf = g.wege[k].folgen.iter().find_map(|f| if let Folge::Ruf(r) = f { Some(*r) } else { None });
+        let wort = texte::wegwort(g, k);
+        Rc::new(move || {
+            let mut s = w.stapel(10);
+            s.add_child(&w.titel(&wort, 20, false));
+            for n in &folgen {
+                s.add_child(&w.nachklang(n, true));
+            }
+            if let Some(r) = ruf {
+                let mut z = w.zeile(6);
+                z.add_child(&w.bild(bild("knopf", "klatsch"), 30., ""));
+                z.add_child(&w.text(&format!("Du giltst als {}.", texte::ruf(r)), 17, false));
+                s.add_child(&z);
+            }
+            s.upcast()
+        })
     }
     /// How the two houses stand to each other afterwards, and what people will say of the lord.
     pub(super) fn bandzeichen(&self, w: &regeln::gelegenheit::Weg, z: &mut Gd<HBoxContainer>) {
@@ -191,7 +218,7 @@ impl Werk {
             let w = self.clone();
             // The same family beside another answer is another slip.
             let name = format!("{} {k}", klang.name);
-            p.zettel(&name, Rc::new(move || w.nachklang(&klang)));
+            p.zettel(&name, Rc::new(move || w.nachklang(&klang, false)));
             p.set_mouse_filter(MouseFilter::PASS);
             z.add_child(&p);
         }

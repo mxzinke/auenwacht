@@ -40,6 +40,8 @@ impl Sorte {
             _ if matches!(zu, "fliehen" | "geschoren_werden") => 0.25,
             Sorte::Huhn => 0.22,
             Sorte::Kraehe => 0.3,
+            // The first step has to take hold quickly. When slowing down the longer stride can finish.
+            Sorte::Hund if matches!((von, zu), ("stehen", "gehen") | ("gehen", "traben" | "rennen") | ("traben", "rennen")) => 0.18,
             _ if gang(von) && gang(zu) => 0.3,
             // So much weight goes down on its knees first, and gets up from behind.
             Sorte::Ochse if (von == "liegen") != (zu == "liegen") => AUFSTEHEN,

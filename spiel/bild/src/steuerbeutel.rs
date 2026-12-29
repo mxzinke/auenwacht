@@ -25,7 +25,7 @@ pub struct Steuerbeutel(HashMap<u32, Beutel>);
 fn dick(geld: i32) -> f32 {
     0.75 + 0.45 * (geld as f32 / VOLL).clamp(0., 1.).sqrt()
 }
-fn neu(wurzel: &mut Gd<Node3D>, geld: i32) -> Beutel {
+fn neu(wurzel: &mut Gd<Node3D>, geld: i32, hand: f32) -> Beutel {
     let mut knoten = Node3D::new_alloc();
     let teil = |name: &str| {
         let mut m = MeshInstance3D::new_alloc();
@@ -41,7 +41,7 @@ fn neu(wurzel: &mut Gd<Node3D>, geld: i32) -> Beutel {
     knoten.add_child(&muenze);
     knoten.hide();
     wurzel.add_child(&knoten);
-    Beutel { knoten, muenze, geld, hand: 0., faellt: None }
+    Beutel { knoten, muenze, geld, hand, faellt: None }
 }
 impl Steuerbeutel {
     pub fn zeige(&mut self, wurzel: &mut Gd<Node3D>, welt: &Welt, leute: &Leute, dt: f32) {
@@ -54,10 +54,15 @@ impl Steuerbeutel {
         });
         for s in &welt.steuer.sammler {
             let Some(m) = welt.leute.iter().find(|m| m.id == s.mensch) else { continue };
-            let b = self.0.entry(m.id).or_insert_with(|| neu(wurzel, s.geld));
-            let (Some(huefte), Some(hand)) = (leute.huefte(m.id), leute.knochen(m.id, "hand_l")) else {
+            let nimmt = matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Steuer(_) | Wirkung::Marktkasse | Wirkung::Steuerbeutel)));
+            // A save may open in the middle of collecting at a door.
+            let schon = if nimmt { (m.seit * 2.5).clamp(0., 1.) } else { 0. };
+            let b = self.0.entry(m.id).or_insert_with(|| neu(wurzel, s.geld, schon));
+            let (Some(huefte), Some(hand)) = (leute.huefte(m.id), leute.linke_faust(m.id)) else {
                 b.knoten.hide();
                 b.geld = s.geld;
+                b.hand = schon;
+                b.faellt = None;
                 continue;
             };
             if s.geld > b.geld {
@@ -65,12 +70,15 @@ impl Steuerbeutel {
             }
             b.geld = s.geld;
             // He takes it from the belt while they talk, and only puts it back once the coin is in.
-            let nimmt = b.faellt.is_some() || matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Steuer(_) | Wirkung::Marktkasse | Wirkung::Steuerbeutel)));
+            let nimmt = b.faellt.is_some() || nimmt;
             b.hand = (b.hand + if nimmt { dt } else { -dt } * 2.5).clamp(0., 1.);
             let t = b.hand * b.hand * (3. - 2. * b.hand);
             // It hangs down by its own weight, however he turns and bends.
-            let ort = huefte.lerp(hand.origin, t);
-            b.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, m.blick).scaled(Vector3::ONE * dick(b.geld)), ort));
+            // The rope around the mouth is 11 cm from the axis. Keep the fist at the rim, clear of the falling coin.
+            let dreh = Basis::from_axis_angle(Vector3::UP, leute.blick(m.id).unwrap_or(m.blick));
+            let rand = dreh * Vector3::new(0.10, -0.07, 0.) * dick(b.geld);
+            let ort = huefte.lerp(hand + rand, t);
+            b.knoten.set_transform(Transform3D::new(dreh.scaled(Vector3::ONE * dick(b.geld)), ort));
             b.knoten.show();
             b.faellt = b.faellt.map(|f| f + dt).filter(|f| *f < FALL);
             match b.faellt {

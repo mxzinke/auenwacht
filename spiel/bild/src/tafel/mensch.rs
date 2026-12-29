@@ -447,28 +447,30 @@ impl Werk {
         if let Some(w) = g.woran {
             t.add_child(&self.woran(w));
         }
-        // Many ways stand two and two, or else they would not all be seen at once.
-        let eng = g.wege.len() > 5;
-        let mut paar: Option<Gd<HBoxContainer>> = None;
-        for k in 0..g.wege.len() {
-            let mut b = self.wortknopf(&texte::wegwort(g, k), if eng { 164. } else { breit }, Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
+        // A verdict has two speakers and six choices. Keep all six together, with the effects under the mouse.
+        let urteil = matches!(g.was, regeln::gelegenheit::Fall::Vergehen(regeln::vergehen::URTEIL..=regeln::vergehen::ROCK));
+        let mut paare = urteil.then(|| self.raster(2, 8));
+        if let Some(z) = &paare {
+            t.add_child(z);
+        }
+        for (k, weg) in g.wege.iter().enumerate() {
+            let mut wort = texte::wegwort(g, k);
+            if urteil && weg.taler > 0 {
+                wort.push_str(&format!(" · {} Taler", weg.taler));
+            }
+            let mut b = self.wortknopf(&wort, if urteil { 169. } else { breit }, Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
             b.set_disabled(!welt.weg_moeglich(g, k as u8));
-            b.set_custom_minimum_size(Vector2::new(if eng { 164. } else { breit }, 40. * SCHRIFT.get().sqrt()));
+            if let Some(z) = &mut paare {
+                b.add_theme_font_size_override("font_size", (16. * SCHRIFT.get()) as i32);
+                b.zettel(&wort, self.urteilszettel(welt, g, k));
+                b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                z.add_child(&b);
+                continue;
+            }
+            b.set_custom_minimum_size(Vector2::new(breit, 40. * SCHRIFT.get().sqrt()));
             // A way and what it does belong together.
             let mut s = self.stapel(2);
-            if eng {
-                b.add_theme_font_size_override("font_size", (16. * SCHRIFT.get()) as i32);
-                if k % 2 == 0 {
-                    let z = self.zeile(8);
-                    t.add_child(&z);
-                    paar = Some(z);
-                }
-                if let Some(p) = &mut paar {
-                    p.add_child(&s);
-                }
-            } else {
-                t.add_child(&s);
-            }
+            t.add_child(&s);
             s.add_child(&b);
             let mut z = self.zeile(8);
             // Whom the lord could point at: a click goes there, for a look at how they behave.

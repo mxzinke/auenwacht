@@ -70,7 +70,6 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
         .hash(h);
     let w = x.wesen.mangel;
     (welt.bindung_an_uns(nr), welt.lieferbar(w).min(LAST as u32), x.buch.taler >= (w.wert() * LAST as i32) as f32).hash(h);
-    welt.herrschaften.anschluss.tage.hash(h);
     botentafel::stempel(welt, h);
     welt.siegwahlen(nr).iter().for_each(|w| format!("{w:?}").hash(h));
     (x.besiegt, x.vogtei.as_ref().map(|v| (v.gaerung * 20.) as u8), welt.besatzung(nr)).hash(h);
@@ -303,23 +302,39 @@ impl Werk {
     pub(super) fn nachbartafel(&self, welt: &Welt, id: u32) -> Option<Gd<VBoxContainer>> {
         let (nr, _) = welt.fremder_bau(id)?;
         let h: &Herrschaft = welt.herrschaft(nr)?;
-        let mut t = self.stapel(4);
-        // The arms, and the people behind them.
-        let mut z = self.zeile(12);
-        z.add_child(&self.bild(wappen::schild(wappen::von(&h.wappen), 88.), 88., &format!("Das Wappen von {}", h.name)));
-        let mut s = self.stapel(4);
-        let mut f = self.zeile(6);
-        let frau = h.haus.herr.wer == Wer::Frau;
-        f.add_child(&self.verwandter(&h.haus.herr, 58., if frau { "die Herrin" } else { "der Herr" }));
-        if let Some(g) = &h.haus.gatte {
-            f.add_child(&self.verwandter(g, 46., if frau { "ihr Mann" } else { "seine Frau" }));
-        }
-        for k in h.haus.kinder.iter().filter(|k| k.vergeben.is_none()) {
-            f.add_child(&self.verwandter(k, 36., if h.haus.erbe() == Some(k) { "erbt einmal das Haus" } else { "ein Kind des Hauses" }));
-        }
-        s.add_child(&f);
-        s.add_child(&self.text(&format!("{} von {}", h.haus.herr.name, h.name), 18, false));
-        z.add_child(&s);
+        let mut t = self.stapel(10);
+        // Keep the head of the house in view. The whole family fits on the slip by the arms.
+        let mut z = self.zeile(10);
+        let mut schild = self.bild(wappen::schild(wappen::von(&h.wappen), 72.), 72., &format!("Das Wappen von {}", h.name));
+        let (w, haus, name) = (self.clone(), h.haus.clone(), h.name.clone());
+        let frau = haus.herr.wer == Wer::Frau;
+        schild.zettel(
+            &h.name,
+            Rc::new(move || {
+                let mut s = w.stapel(6);
+                s.add_child(&w.titel(&name, 20, false));
+                let mut zeige = |p: &Person, rolle: &str| {
+                    let mut z = w.zeile(8);
+                    z.add_child(&w.verwandter(p, 40., rolle));
+                    z.add_child(&w.text(&format!("{}, {} Jahre, {rolle}", p.name, p.alter), 16, false));
+                    s.add_child(&z);
+                };
+                zeige(&haus.herr, if frau { "die Herrin" } else { "der Herr" });
+                if let Some(g) = &haus.gatte {
+                    zeige(g, if frau { "ihr Mann" } else { "seine Frau" });
+                }
+                for k in haus.kinder.iter().filter(|k| k.vergeben.is_none()) {
+                    zeige(k, if haus.erbe() == Some(k) { "erbt das Haus" } else { "Kind des Hauses" });
+                }
+                s.upcast()
+            }),
+        );
+        z.add_child(&schild);
+        z.add_child(&self.verwandter(&h.haus.herr, 58., if frau { "die Herrin" } else { "der Herr" }));
+        z.add_child(&self.titel(&h.haus.herr.name, 22, false));
+        z.add_child(&self.luft());
+        let (ordner, name, wort) = trachten(h.wesen.ziel);
+        z.add_child(&self.bild(bild(ordner, name), 40., wort));
         t.add_child(&z);
         if let Some(f) = self.forderungszeile(welt, nr) {
             let mut r = self.rahmen("sprechblase", 11.);
@@ -330,23 +345,6 @@ impl Werk {
             t.add_child(&self.text(&format!("{} gibt auf. Was verlangst du?", h.name), 18, false));
             t.add_child(&self.streifen(&z, false));
         }
-        // What they want, have and lack.
-        let mut z = self.zeile(12);
-        let (ordner, name, wort) = trachten(h.wesen.ziel);
-        z.add_child(&self.bild(bild(ordner, name), 44., wort));
-        z.add_child(&self.luft());
-        let (viel, fehlt) = (h.wesen.ueberfluss, h.wesen.mangel);
-        let wort = format!("{} haben sie mehr, als sie selbst brauchen.", viel.name());
-        let b = self.bild(ware(viel), 36., &wort);
-        pfeil(&b.clone().upcast(), 36., 1);
-        z.add_child(&b);
-        z.add_child(&self.zahl(viel.name(), 16, false, &wort));
-        let wort = format!("{} fehlt ihnen am meisten.", fehlt.name());
-        let b = self.bild(ware(fehlt), 36., &wort);
-        fehlzeichen(&b.clone().upcast(), 36.);
-        z.add_child(&b);
-        z.add_child(&self.zahl(fehlt.name(), 16, false, &wort));
-        t.add_child(&self.streifen(&z, false));
         // How they stand with us, and why.
         let (g, feind) = (welt.gunst_von(nr, Seite::Wir), welt.feindlich(nr));
         let mut z = self.zeile(10);
@@ -361,13 +359,25 @@ impl Werk {
         t.add_child(&self.streifen(&z, feind));
         if h.vogtei.is_none() && !h.besiegt {
             t.add_child(&self.hochzeitszeile(welt, nr));
+        }
+        let mut z = self.zeile(8);
+        let (viel, fehlt) = (h.wesen.ueberfluss, h.wesen.mangel);
+        let wort = format!("{} haben sie mehr, als sie selbst brauchen.", viel.name());
+        let b = self.bild(ware(viel), 36., &wort);
+        pfeil(&b.clone().upcast(), 36., 1);
+        z.add_child(&b);
+        z.add_child(&self.zahl(viel.name(), 16, false, &wort));
+        z.add_child(&self.luft());
+        let wort = format!("{} fehlt ihnen am meisten.", fehlt.name());
+        let b = self.bild(ware(fehlt), 36., &wort);
+        fehlzeichen(&b.clone().upcast(), 36.);
+        z.add_child(&b);
+        z.add_child(&self.zahl(fehlt.name(), 16, false, &wort));
+        t.add_child(&z);
+        if h.vogtei.is_none() && !h.besiegt {
             t.add_child(&self.handelszeile(welt, h));
         }
-        for k in 0..welt.land.orte.weiler.len() {
-            if let Some(z) = self.weilerzeile(welt, k) {
-                t.add_child(&z);
-            }
-        }
+        // Each hamlet already has its own progress on the sheet of its territory.
         // How strong, as far as one can see it from outside.
         let mut z = self.zeile(8);
         let heer = etwa(h.buch.heer());

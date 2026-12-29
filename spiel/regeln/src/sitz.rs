@@ -96,6 +96,21 @@ impl Bank {
         let hebt = druck * weich(q / 0.22) * (1. - auf);
         (self.welt(x, tiefe + vorwaerts * (self.halb[1] + 0.215 - tiefe)), y + (boden - y) * auf + hebt)
     }
+    /// Only for drawing. The walking path clears the whole bench. Above the knees the
+    /// guest has to keep to its front edge, under the overhang of the tavern table.
+    pub fn an_der_tischkante(&self, p: Ort) -> Ort {
+        if self.art != Holz::Tisch || !self.nah(p) {
+            return p;
+        }
+        let [x, z] = self.lokal(p);
+        // zimmerei/dorf: 80.2 cm from the bench to the middle of the table, 42.65 cm of board.
+        // Leave the guest almost 15 cm to the rim. Ease out past the end of the board.
+        if !(0.23..=0.802).contains(&z) {
+            return p;
+        }
+        let frei = ((x.abs() - 1.085) / 0.26).clamp(0., 1.);
+        self.welt(x, 0.23 + frei * (z - 0.23))
+    }
     pub fn ausweichen(&self, p: Ort, rand: f32) -> Ort {
         if !self.nah(p) {
             return p;
@@ -146,7 +161,7 @@ pub fn sitz_am_fest<'a>(holz: &'a [Bank], m: &Mensch, f: Option<&Feier>) -> Opti
 pub fn draussen(baenke: &[Bank], mut p: Ort, h: Haltung, f: Option<&Feier>) -> Ort {
     let rand = freiraum(h, f, p);
     for b in baenke {
-        p = b.ausweichen(p, rand);
+        p = b.an_der_tischkante(b.ausweichen(p, rand));
     }
     neben_dem_tisch(f, baenke, p).map_or(p, |x| x.0)
 }
@@ -154,8 +169,8 @@ pub fn phase(m: &Mensch, anteil: f32) -> f32 {
     let t = (m.seit - (1. - anteil) * crate::SCHRITT).max(0.);
     let dauer = match m.plan.front() {
         Some(Tun::Tu(h, d, _)) if *h == m.haltung => *d,
-        _ if m.haltung == Haltung::Hinsetzen => 1.85,
-        _ => 1.6,
+        // The last tick removes the action and resets its clock. The posture stays until the next tick.
+        _ => return 1.,
     };
     (t / dauer.max(0.01)).min(1.)
 }
@@ -417,5 +432,20 @@ impl Welt {
                 m.am_holz = gehalten.saturating_sub(1);
             }
         }
+    }
+}
+
+#[test]
+fn der_letzte_takt_an_der_bank_spult_nicht_zurueck() {
+    for h in [Haltung::Hinsetzen, Haltung::Aufstehen] {
+        let mut m = Mensch { haltung: h, ..Default::default() };
+        m.plan.push_back(Tun::Tu(h, 1.6, crate::leute::Wirkung::Nichts));
+        assert_eq!(phase(&m, 1.), 0.);
+        m.seit = 0.8;
+        assert_eq!(phase(&m, 1.), 0.5);
+        m.plan.pop_front();
+        m.seit = 0.;
+        assert_eq!(phase(&m, 0.), 1.);
+        assert_eq!(phase(&m, 1.), 1.);
     }
 }

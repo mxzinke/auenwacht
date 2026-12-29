@@ -514,7 +514,7 @@ impl Welt {
     }
     /// Sits with a table before the chest: nobody can lean forward there.
     pub fn am_tisch(&self, ort: Ort) -> bool {
-        self.bauten.iter().any(|b| b.tischbaenke().any(|t| abstand(t, ort) < 0.8))
+        self.feste_baenke().iter().any(|b| b.art == crate::sitz::Holz::Tisch && b.platz(ort).is_some())
     }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {

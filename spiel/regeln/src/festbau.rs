@@ -364,7 +364,13 @@ impl Welt {
     }
     /// Nobody takes a stage apart in the dark: whatever needs a ladder on the square waits for the morning.
     fn dran(&self, f: &Feier, a: &Aufbau) -> bool {
-        !f.baut_ab() || f.kalt(a, self.zeit) && (self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || matches!(a.was, Festding::Tisch | Festding::Bude))
+        // The last dancers lower the maypole together before June. It needs no ladder.
+        !f.baut_ab()
+            || f.kalt(a, self.zeit)
+                && (self.stunde() < 20.
+                    || f.dinge.iter().all(|x| x.was != Festding::Buehne)
+                    || matches!(a.was, Festding::Tisch | Festding::Bude)
+                    || a.was == Festding::Maibaum && festzeit(self.tag() + 1) != Festzeit::Mai)
     }
     /// Once a second, before and after a feast: enough hands, not more than needed.
     pub(crate) fn trupp_rufen(&mut self, f: &Feier) {
