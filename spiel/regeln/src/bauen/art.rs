@@ -183,7 +183,7 @@ impl Art {
             Schmiede => {
                 p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 110., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.)
             }
-            Hopfengarten => p("Hopfengarten", [6., 6.], &[(Stamm, 4)], 90., 0, W::Keine, &[Braukeller, Bauernhof], 14.),
+            Hopfengarten => p("Hopfengarten", [6., 6.], &[(Stamm, 4)], 90., 0, W::Keine, &[Braukeller, Bauernhof], 34.),
             Braukeller => p("Brauhaus", [5., 6.], &[(Stein, 6), (Bretter, 4)], 110., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.),
             Karrenschuppen => p("Karrenschuppen", [6., 6.], &[(Stamm, 3), (Bretter, 6)], 90., 2, W::Fuhre, &[Lager, Burg], 26.),
             Keller => p("Keller", [5., 5.], &[(Stein, 8), (Bretter, 2)], 100., 0, W::Keine, &[Lager, Taverne], 12.),
