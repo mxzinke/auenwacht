@@ -246,13 +246,17 @@ impl Welt {
         if self.herrschaften.zuege.is_empty() {
             return;
         }
-        let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
-        for z in zuege.iter_mut().filter(|z| z.im_gang()) {
-            if z.von == Seite::Wir { self.raub_sekunde(z) } else { self.herrenzug_sekunde(z) }
+        // Allies in camp must still see the army they came to fight.
+        for i in 0..self.herrschaften.zuege.len() {
+            if !self.herrschaften.zuege[i].im_gang() {
+                continue;
+            }
+            let mut z = self.herrschaften.zuege.remove(i);
+            if z.von == Seite::Wir { self.raub_sekunde(&mut z) } else { self.herrenzug_sekunde(&mut z) }
+            self.herrschaften.zuege.insert(i, z);
         }
         // For half a day one can still read how it ended.
-        zuege.retain(|z| z.stand != Zugstand::Daheim || self.zeit - z.seit < TAG as f64 / 2.);
-        self.herrschaften.zuege = zuege;
+        self.herrschaften.zuege.retain(|z| z.stand != Zugstand::Daheim || self.zeit - z.seit < TAG as f64 / 2.);
     }
     fn zugleute<'a>(&'a self, z: &'a Zug) -> impl Iterator<Item = &'a Mensch> {
         self.leute.iter().filter(|m| m.rotte.is_some_and(|r| z.rotten.contains(&r)) && m.tauglich() && m.drin.is_none())

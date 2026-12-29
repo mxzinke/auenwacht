@@ -53,6 +53,8 @@ fn helfer_kommen_vor_dem_feind() {
     assert!(n >= 2 && w.leute.iter().filter(|m| m.hilft.is_some()).all(|m| w.ist_freund(m)));
     w = Welt::laden(&w.speichern()).unwrap();
     assert!(bis(&mut w, 1., |w| kunde(w, |k| matches!(k, Kunde::Angriff(_)))));
+    assert_eq!(hilfe(&w), Some(Zugstand::Lagert), "die Helfer ziehen vor dem Angriff wieder ab");
+    assert_eq!(w.leute.iter().filter(|m| m.hilft.is_some() && !m.fort).count(), n);
     assert!(bis(&mut w, 1.5, |w| w.herrschaften.liste[1].buch.fort == 0), "sie gehen nicht heim: {:?}", hilfe(&w));
     assert!(!w.leute.iter().any(|m| m.hilft.is_some() && m.tot.is_none()));
     w.bilanz().unwrap();
