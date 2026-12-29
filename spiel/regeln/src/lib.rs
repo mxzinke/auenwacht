@@ -17,6 +17,7 @@ pub mod bulle;
 pub mod chronik;
 pub mod dank;
 pub mod dickicht;
+mod dorfwort;
 pub mod einleitung;
 pub mod eis;
 pub mod erlass;

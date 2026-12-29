@@ -149,6 +149,7 @@ impl Gelegenheit {
     /// Thalers changing hands within the village. Positive means this household receives them.
     fn beutel(&self, k: u8) -> Option<[i32; 2]> {
         match (self.was, k) {
+            (Fall::Dorf(crate::faelle::MITGIFT), 0) => Some([6, 0]),
             (Fall::Dorf(4 | 48), 0) => Some([0, -3]),       // fence, watch
             (Fall::Dorf(13 | 46 | 47), 0) => Some([0, -2]), // firewood, fishing, young trees
             (Fall::Dorf(15), 0) => Some([3, -3]),           // repayment to the creditor
@@ -388,6 +389,7 @@ impl Welt {
     }
     /// What two of the cases bring besides, once it is done.
     pub(crate) fn besonderes(&mut self, g: &Gelegenheit, k: u8) {
+        self.dorfwort(g, k);
         if g.was == Fall::Dorf(crate::faelle::HAUS) {
             let los = if k == 2 { self.zufall.unter(2) as u8 } else { k };
             let wer = if los == 0 { Some(g.mensch) } else { g.zweiter };
