@@ -827,6 +827,7 @@ fn die_strafe_kommt_aus_dem_beutel_des_nachbarn() {
             w.zeit = TAG as f64 * 2.99;
         }
         if fall == 47 {
+            wald_ins_revier(&mut w, fall);
             w.zeit = 6.5 * TAG as f64;
         }
         if fall == 13 {
