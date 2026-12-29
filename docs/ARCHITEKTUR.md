@@ -25,6 +25,15 @@ Der [Cargo-Arbeitsbereich](../spiel/Cargo.toml) enthält `regeln` und `bild`. Di
 5. Die Szene aktualisiert Landschaft, Häuser, Menschen, Tiere, Geräusche und Kamera. [zeichnen.rs](../spiel/bild/src/spiel/zeichnen.rs) ergänzt Vorschau, Markierungen und Auswahl. Godot zeichnet die Szene und die Oberfläche.
 6. [Nebenan](../spiel/bild/src/nebenan.rs) kann während des Zeichnens schon den nächsten Schritt rechnen. Nur ein Thread hat dabei Zugriff auf die Welt. Der nächste Zugriff wartet auf das Ergebnis. Nach einem abgebrochenen Schritt darf die beschädigte Welt weder weiterlaufen noch einen intakten Spielstand überschreiben.
 
+## Spielstände erweitern
+
+[Welt](../spiel/regeln/src/welt.rs) und ihre Teilstrukturen sind zugleich das JSON-Format. [Die Ablage](../spiel/bild/src/ablage.rs) verwaltet die Plätze und den kurzen Zettel für die Liste.
+
+* **Hinzufügen.** Gib einem gespeicherten Feld `#[serde(default)]` oder mit `#[serde(default = "startwert")]` einen passenden Wert für alte Dörfer. Initialisiere es auch bei der Gründung. Was sich eindeutig neu berechnen lässt, bekommt `#[serde(skip)]` und wird in [nach_dem_laden](../spiel/regeln/src/welt/laden.rs) aufgebaut.
+* **Umbenennen und streichen.** Mit `#[serde(rename = "alter_name")]` bleibt der Name in der Datei erhalten. Mit `alias` liest Serde zusätzlich den alten Namen. Das gilt auch für Varianten. Unbekannte Felder überliest Serde, unbekannte Varianten führen gewöhnlich zum Lesefehler. Entferne ein Feld erst, wenn keine Umstellung es mehr braucht. Behalte Nummern und die Reihenfolge gespeicherter Waren bei.
+* **Bedeutung ändern.** Könnte ein älteres Spiel den neuen Stand falsch lesen, erhöhe [pruefung::FASSUNG](../spiel/regeln/src/welt/pruefung.rs) unabhängig von der festen Kalendergrenze. Jüngere Stände lehnt `Welt::laden` ab. Wandle inkompatible JSON-Werte vor dem Einlesen als `Welt` um, wie beim [Kalender](../spiel/regeln/src/kalender/alt.rs). Führe typisierte Änderungen in `aufbauen` in Reihenfolge der Fassungen aus und prüfe dabei die ursprüngliche Fassung. Setze sie erst nach der Umstellung auf den aktuellen Wert.
+* **Nachweisen.** Ergänze [stand.rs](../spiel/regeln/tests/stand.rs) um einen alten Stand und prüfe einmaliges Umstellen, erneutes Speichern und den nächsten Tag mit denselben Befehlen. Dafür gibt es `werkzeug/proben stand::`.
+
 ## Der Regisseur
 
 [regisseur.rs](../spiel/regeln/src/regisseur.rs) verwaltet die Warteschlange. Die Fachmodule liefern Anlass und Folgen. Der Regisseur lässt eine offene Frage zu. Dabei zählen Bitten, Vorfälle und Fehden mit. Ein anreisender Fragesteller kann den Platz schon belegen. Für Fragen mit Frist zählen auch unerfüllte Zusagen.
