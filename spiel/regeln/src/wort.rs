@@ -447,9 +447,11 @@ fn vorfaelle_mit_jeder_antwort() {
                 if x.frage == Some(Frage::Holz) {
                     // Enough for the rest of the winter including the warmer parlours.
                     let [(Zug::Ware(Brennholz, mehr), _)] = d.fragezuege(Frage::Holz, 0)[..] else { unreachable!() };
-                    let n = (d.holz_fehlt() - mehr).max(0) as u16;
+                    // holz_fehlt truncates towards zero. Leave a whole load to cover the fraction.
+                    let n = (d.holz_fehlt() - mehr + 1).max(0) as u16;
                     d.bauten[1].lager[Brennholz] += n;
                     d.mache(Brennholz, n);
+                    assert!(d.frage_geht(Frage::Holz, 0), "Fehlende Scheite {}, Mehrbedarf {}", d.holz_fehlt(), -mehr);
                 }
                 if let crate::klein::Wer::In(art) = x.wer {
                     let ort = d.land.ort((0..d.land.felder()).find(|&f| d.land.nass(d.land.ort(f)) && crate::abstand(d.land.ort(f), [0., 0.]) < 65.).unwrap());
