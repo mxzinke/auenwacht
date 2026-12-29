@@ -451,3 +451,50 @@ fn vorfaelle_mit_jeder_antwort() {
         println!("{was:?}: {anzahl}");
     }
 }
+
+#[test]
+fn eine_antwort_kann_nicht_mit_mehl_aus_der_backstube_bezahlt_werden() {
+    let mut w = Welt::neu(1);
+    let haus = w.stelle_hin(Backstube, [35., 20.], 0.);
+    let [_, b] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == b).unwrap().arbeit = Some(haus);
+    w.bau_mut(haus).unwrap().lager[Mehl] = 2;
+    w.mache(Mehl, 2);
+    let id = zeige(&mut w, 41);
+    // Both weighing the loaves and giving flour cost two sacks.
+    for k in [0, 2] {
+        assert!(!w.richte(id, k), "Weg {k} trotz leerem Lager, noch {} Mehl", w.bestand(Mehl));
+    }
+    w.bauten[0].lager[Mehl] = 2;
+    w.mache(Mehl, 2);
+    assert!(w.richte(id, 2));
+    assert_eq!(w.bestand(Mehl), 2);
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn ein_sturm_kostet_genau_das_angezeigte_korn() {
+    let mut w = Welt::neu(1);
+    w.zeit = 12.5 * TAG as f64;
+    let id = zeige(&mut w, 31);
+    assert!(!w.richte(id, 0));
+    w.bauten[0].lager[Korn] = 2;
+    w.mache(Korn, 2);
+    assert!(w.richte(id, 0));
+    assert_eq!(w.bestand(Korn), 0);
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn das_essen_fuer_den_wintergast_muss_im_lager_sein() {
+    use crate::klein::Frage;
+    let mut w = Welt::neu(1);
+    for b in &mut w.bauten {
+        for x in Ware::ESSEN {
+            b.lager[x] = 0;
+        }
+    }
+    let id = w.stelle_hin(Fischer, [33., 20.], 0.);
+    w.bau_mut(id).unwrap().lager[Fisch] = 2;
+    assert!(!w.frage_geht(Frage::Quartier, 1));
+}

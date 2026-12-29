@@ -499,7 +499,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wetter,
         wo: Wo::Lager,
-        wenn: &[Haeuser, Jahr(2)],
+        wenn: &[Haeuser, Jahr(2), Da(Korn, 2), Da(Bretter, 2)],
         frist: 150.,
         wege: &[w(&[er(0.3), sie(-0.2), G(Korn, -2)]), w(&[er(-0.25), sie(0.3), G(Bretter, -2)]), kostet(4, w(&[er(0.2), sie(0.2), Alle(0.05), R(Freigebig)]))],
         sonst: &[G(Bretter, -2), G(Korn, -2)],
@@ -1585,7 +1585,7 @@ impl Welt {
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
         f.wenn.iter().all(|w| match *w {
             Hat(a) => self.hat(a),
-            Da(w, n) => self.bestand(w) >= n,
+            Da(w, n) => self.lieferbar(w) >= n,
             Taler(n) => self.taler >= n,
             Jahr(j) => self.jahreszeit() == j,
             NichtWinter => self.jahreszeit() != 3,

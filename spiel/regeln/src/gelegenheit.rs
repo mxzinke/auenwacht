@@ -291,7 +291,13 @@ impl Welt {
             return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
         }
         g.wege.get(k as usize).is_some_and(|w| {
-            w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| if g.was == crate::stunde::KRAEMER { self.verkaufbar(w, n) } else { self.bestand(w) >= n as u32 })
+            // Some losses are part of the outcome, e.g. the grain left out in the storm.
+            // Count only what nimm_irgendwo can take, including for these losses.
+            w.zuege().into_iter().all(|z| match z {
+                Zug::Ware(x, n) if n < 0 => self.lieferbar(x) >= n.unsigned_abs(),
+                Zug::Taler(n) if n < 0 => self.taler >= -n,
+                _ => true,
+            })
         })
     }
     pub(crate) fn richte(&mut self, id: u32, k: u8) -> bool {

@@ -139,7 +139,7 @@ impl Welt {
         let sicher = |z: &[Zug]| z.iter().map(|&z| (z, true)).collect::<Vec<_>>();
         let (w, n) = v.ware.unwrap_or((Bier, 3));
         match (v.was, k) {
-            (Sache::Fremder(_), 0) => sicher(&[Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1)]),
+            (Sache::Fremder(_), 0) => sicher(&[Last(Ware::ESSEN.into_iter().find(|&w| self.lieferbar(w) > 0).unwrap_or(Brot), -1)]),
             (Sache::Nachbar, 0) => sicher(&[Last(w, -(n as i32)), Taler(crate::vorfall::gegenwert(w, n))]),
             (Sache::Tausch, 0 | 1) => self.tauschware(v, k).map_or(vec![], |(g, m)| sicher(&[Last(w, -(n as i32)), Last(g, m as i32)])),
             (Sache::Hochzeit, 0) => sicher(&[Last(w, -(n as i32))]),
