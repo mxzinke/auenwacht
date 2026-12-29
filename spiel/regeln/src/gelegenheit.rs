@@ -316,14 +316,15 @@ impl Welt {
         if let Some((w, n)) = w.ware {
             self.nimm_irgendwo(w, n);
         }
-        self.folgen_tragen(&g, &w.folgen);
+        self.folgen_tragen(&g, Some(k));
         if matches!(g.was, crate::stunde::KRAEMER | crate::stunde::GRUSS) {
             self.gast_verabschieden(&g, k);
         }
         self.beschlossen(&g, Some(k));
         true
     }
-    pub(crate) fn folgen_tragen(&mut self, g: &Gelegenheit, folgen: &[Folge]) {
+    pub(crate) fn folgen_tragen(&mut self, g: &Gelegenheit, weg: Option<u8>) {
+        let folgen = weg.map_or(&g.sonst, |k| &g.wege[k as usize].folgen);
         let haus = |w: &Self, s: Seite| w.wer(if s == Seite::Er { Some(g.mensch) } else { g.zweiter }?).map(|m| m.haushalt);
         let (er, sie) = (haus(self, Seite::Er), haus(self, Seite::Sie));
         for f in folgen {
@@ -348,7 +349,7 @@ impl Welt {
                     }
                 }
                 Folge::Ruf(r) => self.regie.leumund.zieh(r),
-                Folge::Spaeter(was, tage) => self.spaeter_mehr(g, was, tage),
+                Folge::Spaeter(was, tage) => self.spaeter_mehr(g, weg, was, tage),
                 Folge::Eigen(n) => self.eigene_folge(g, n),
             }
         }

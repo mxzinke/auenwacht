@@ -323,7 +323,7 @@ impl Welt {
             let g = self.regie.offen.remove(i);
             match g.quelle {
                 Some(q) => self.anlass_vorbei(q),
-                None => self.folgen_tragen(&g, &g.sonst),
+                None => self.folgen_tragen(&g, None),
             }
             self.beschlossen(&g, None);
         }
@@ -354,10 +354,12 @@ impl Welt {
         }
     }
     /// What comes of it later waits in the queue with everything else.
-    pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, was: Fall, tage: f32) {
+    pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, weg: Option<u8>, was: Fall, tage: f32) {
         // A whole day takes as long either way.
         let ab = (tage * TAG) as f64;
         let neu = match was {
+            // The one who kept the chest finds its hidden compartment and asks first.
+            Fall::Dorf(k @ crate::faelle::DOPPELBODEN) if weg == Some(1) => g.zweiter.and_then(|z| self.fall_mit(k, z, Some(g.mensch))),
             Fall::Dorf(k) => self.fall_mit(k, g.mensch, g.zweiter),
             // Other modules register their own, see `eigene_folge`.
             _ => None,

@@ -79,9 +79,11 @@ fn pruefe_wege(w: &Welt) -> usize {
             if let Folge::Spaeter(was, tage) = *f {
                 let neu = nach.regie.wartet.iter().find(|f| f.was == was).unwrap();
                 assert!((neu.ab - w.spielzeit() - (tage * TAG) as f64).abs() < 0.01);
-                assert_eq!(neu.mensch, g.mensch);
-                let braucht_zweiten = !matches!(was, Fall::Dorf(k) if FAELLE[k as usize].mit == Mit::Keiner);
-                assert_eq!(neu.zweiter, g.zweiter.filter(|_| braucht_zweiten));
+                if was == Fall::Dorf(DOPPELBODEN) && k == 1 {
+                    assert_eq!((Some(neu.mensch), neu.zweiter), (g.zweiter, Some(g.mensch)));
+                } else {
+                    assert_eq!((neu.mensch, neu.zweiter), (g.mensch, g.zweiter));
+                }
             }
         }
     }
@@ -509,4 +511,21 @@ fn beim_fest_bittet_niemand_mehr_um_ein_fest() {
     assert_eq!(w.bitten[0].stand, Stand::Vorbei);
     spaet.versprich(1, false);
     assert_eq!(spaet.haushalte[0].abgewiesen, 0.);
+}
+
+#[test]
+fn wer_die_truhe_bekam_freut_sich_ueber_die_taler() {
+    for k in 0..2 {
+        let mut w = Welt::neu(1);
+        let id = zeige(&mut w, 18);
+        assert!(w.richte(id, k));
+        let g = w.regie.wartet.pop().unwrap();
+        assert_eq!(g.was, Fall::Dorf(DOPPELBODEN));
+        let id = g.id;
+        w.regie_zeigt(g);
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        let vorher = w.haushalte[k as usize].dank;
+        assert!(w.richte(id, 0));
+        assert!(w.haushalte[k as usize].dank > vorher, "Truhe an Seite {k}");
+    }
 }
