@@ -15,7 +15,7 @@ impl Art {
             // Five families find room around the fire. Whoever is slow with houses stays at twenty for days, and shall have something to do.
             Muehle | Backstube | Marktplatz | Handwerkerhaus | Kapelle => 20,
             // The well before forty, for from then on people fall ill without it.
-            Schmiede | Taverne | Braukeller | Brunnenhaus | Vorposten | Bergfried => 30,
+            Schmiede | Taverne | Braukeller | Hopfengarten | Brunnenhaus | Vorposten | Bergfried => 30,
             Salzerei | Keller | Karrenschuppen | Weide | Ochsenstall | Stollen | Palas => 40,
             Gaestekammer | Gaestehaus | Glockenturm | Rundtuerme => 55,
             Marktkreuz | Stadtkirche | Stadtburg => 80,

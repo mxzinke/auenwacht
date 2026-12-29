@@ -57,6 +57,7 @@ pub enum Art {
     Garten,
     Festplatz,
     Kapelle,
+    Hopfengarten,
 }
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
@@ -100,7 +101,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 46] = [
+    pub const ALLE: [Art; 47] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -147,6 +148,7 @@ impl Art {
         Garten,
         Festplatz,
         Kapelle,
+        Hopfengarten,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -181,6 +183,7 @@ impl Art {
             Schmiede => {
                 p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 110., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.)
             }
+            Hopfengarten => p("Hopfengarten", [6., 6.], &[(Stamm, 4)], 90., 0, W::Keine, &[Braukeller, Bauernhof], 14.),
             Braukeller => p("Brauhaus", [5., 6.], &[(Stein, 6), (Bretter, 4)], 110., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.),
             Karrenschuppen => p("Karrenschuppen", [6., 6.], &[(Stamm, 3), (Bretter, 6)], 90., 2, W::Fuhre, &[Lager, Burg], 26.),
             Keller => p("Keller", [5., 5.], &[(Stein, 8), (Bretter, 2)], 100., 0, W::Keine, &[Lager, Taverne], 12.),
@@ -261,7 +264,8 @@ impl Art {
     }
     /// Shelters one can walk under; the others are walls.
     pub fn offen(self) -> bool {
-        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Steinbruch | Marktplatz | Tor | Weg | Pranger | Garten | Festplatz) || self.burgteil()
+        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Hopfengarten | Steinbruch | Marktplatz | Tor | Weg | Pranger | Garten | Festplatz)
+            || self.burgteil()
     }
     pub fn burgteil(self) -> bool {
         Self::BURG.contains(&self)
@@ -297,6 +301,7 @@ impl Art {
             Lager => 160,
             Keller => 90,
             Marktplatz => 80,
+            Hopfengarten => crate::not::DOLDEN,
             Wohnhaus => 24,
             Taverne => 24,
             _ => 14,

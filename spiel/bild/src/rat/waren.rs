@@ -28,6 +28,7 @@ pub(super) fn macher(w: Ware) -> Option<Art> {
         Fisch => Art::Fischer,
         Salzfisch => Art::Salzerei,
         Bier => Art::Braukeller,
+        Hopfen => Art::Hopfengarten,
         Wolle => Art::Weide,
         Eisen | Kohle => Art::Stollen,
         Werkzeug | Waffen => Art::Schmiede,

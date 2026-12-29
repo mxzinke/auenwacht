@@ -80,6 +80,7 @@ impl Welt {
                 Fisch => 4 + h * 3 / 2,
                 Salzfisch => h * 4,
                 Bier => 4 + h,
+                Hopfen => 0,
                 Werkzeug => 4 + h / 3,
                 Waffen => self.dorf().filter(|m| self.ist_wache(m)).count().max(4) as u32,
                 Eisen | Kohle => 20,
@@ -227,8 +228,12 @@ pub enum Warten {
 pub type Rezept = (f32, &'static [(Ware, u16)], &'static [(Ware, u16)]);
 /// What the smith makes when the guards need it.
 pub const WAFFENREZEPT: Rezept = (140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen, 1)]);
+pub const HOPFENSUD: Rezept = (80., &[(Korn, 1), (Brennholz, 1), (Hopfen, 1)], &[(Bier, 3)]);
 impl Bau {
     pub fn rezept(&self) -> Option<Rezept> {
+        if self.art == Braukeller && self.lager[Hopfen] > 0 {
+            return Some(HOPFENSUD);
+        }
         if self.art == Schmiede && (self.waffen || self.eilig) {
             return Some(WAFFENREZEPT);
         }

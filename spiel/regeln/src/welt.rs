@@ -480,6 +480,9 @@ pub struct Welt {
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
     pub absatz: [f32; WAREN],
+    /// Whether the last completed brew included hops.
+    #[serde(default)]
+    pub gehopft: bool,
     #[serde(default)]
     pub taten: Vec<Tat>,
     /// Dealers of this market day and when each sets out.

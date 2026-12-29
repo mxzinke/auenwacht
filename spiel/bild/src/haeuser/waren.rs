@@ -43,6 +43,7 @@ pub fn warenbild(w: Ware) -> &'static str {
         Ware::Wein => "wein",
         Ware::Kohle => "kohle",
         Ware::Glas => "glaskiste",
+        Ware::Hopfen => "hopfen",
     }
 }
 thread_local!(static GERAETE: Merk<HashMap<String, Gd<Mesh>>> = Default::default());
@@ -201,7 +202,7 @@ impl Waren {
                 continue;
             }
             let mut stelle = 0;
-            let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz) || !b.fertig();
+            let offen = matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Hopfengarten | Art::Marktplatz) || !b.fertig();
             for (w, n) in lager.paare() {
                 if w == Ware::Brennholz && gestapelt.contains(&b.id) && b.fertig() {
                     continue;
@@ -491,7 +492,7 @@ pub(super) fn los(i: usize) -> f32 {
 pub(super) fn fachhoehe(w: Ware) -> usize {
     match w {
         Ware::Stein => 6,
-        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch | Ware::Glas => 3,
+        Ware::Brot | Ware::Kohl | Ware::Fisch | Ware::Werkzeug | Ware::Kohle | Ware::Wolle | Ware::Eisen | Ware::Tuch | Ware::Glas | Ware::Hopfen => 3,
         _ => 4,
     }
 }
@@ -606,7 +607,9 @@ pub fn auf_dem_wagen(w: Ware, kasten: Aabb, bett: Bett, n: usize) -> Vec<Transfo
 pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
     let schief = match w {
         // Round things stand as they were put down.
-        Ware::Korn | Ware::Mehl | Ware::Brot | Ware::Kohl | Ware::Kohle | Ware::Salz | Ware::Salzfisch | Ware::Bier | Ware::Fisch => i as f32 * 2.4 + w as i32 as f32,
+        Ware::Korn | Ware::Mehl | Ware::Brot | Ware::Kohl | Ware::Kohle | Ware::Salz | Ware::Salzfisch | Ware::Bier | Ware::Fisch | Ware::Hopfen => {
+            i as f32 * 2.4 + w as i32 as f32
+        }
         Ware::Stamm | Ware::Bretter | Ware::Brennholz => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12,
         Ware::Stein if matches!(i % 7, 4 | 5) => std::f32::consts::FRAC_PI_2 + 0.08 * los(i),
         _ => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.16 + (i % 2) as f32 * std::f32::consts::PI,

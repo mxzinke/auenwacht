@@ -51,7 +51,7 @@ fn je_stapel(w: Ware) -> u16 {
     }
 }
 /// The places of a good on the ground, seen from the cart: where, how it is turned, and its size.
-fn plaetze(w: Ware) -> Vec<Kasten> {
+fn plaetze(w: Ware, hopfen: bool) -> Vec<Kasten> {
     let r = 0..HAUFEN;
     let x = |k: usize| k as f32 - 4.5;
     match w {
@@ -61,8 +61,16 @@ fn plaetze(w: Ware) -> Vec<Kasten> {
         Stein => r.map(|r| ([0.75 + 1.2 * r as f32, -3.05], 0., [1.1, 0.8])).collect(),
         _ => {
             let schief = |k: usize| 0.05 * (k % 3) as f32;
-            let vorn = [0f32, 1.].into_iter().flat_map(|r| (0..10).filter(|&k| VORN[k] == w).map(move |k| (k, -4.3 - 1.05 * r)));
-            let hinten = (0..10).filter(|&k| HINTEN[k] == w).map(|k| (k, -6.7));
+            // The last of the six cabbage places can hold hops instead.
+            let mut mitte = VORN;
+            if hopfen {
+                mitte[5] = Hopfen;
+            }
+            let vorn = [VORN, mitte]
+                .into_iter()
+                .enumerate()
+                .flat_map(|(r, reihe)| reihe.into_iter().enumerate().filter_map(move |(k, ware)| (ware == w).then_some((k, -4.3 - 1.05 * r as f32))));
+            let hinten = (0..HINTEN.len()).filter(|&k| HINTEN[k] == w).map(|k| (k, -6.7));
             vorn.chain(hinten).map(|(k, z)| ([x(k), z], schief(k), [0.9, 0.9])).collect()
         }
     }
@@ -95,7 +103,7 @@ impl Welt {
             rest -= menge;
             Stapel { ware: w, menge, ort: von(k, o), dreh: k.1 + d, mass }
         };
-        plaetze(w).into_iter().map(lege).collect()
+        plaetze(w, self.bauten[0].lager[Hopfen] > 0).into_iter().map(lege).collect()
     }
     /// The ground on which the founders put down their load, however much of it is still there: middle, turn and size.
     pub fn ladehof(&self) -> Option<(Ort, f32, Ort)> {

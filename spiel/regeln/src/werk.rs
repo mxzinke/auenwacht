@@ -132,6 +132,7 @@ impl Bau {
             (Schmiede, Eisen) => ([1.55, 2.5], [1.55, 1.78]),
             // Between the heap and the trestle, the heap on the right.
             (Saege, Stamm) => ([0., -1.3], [-2., -1.3]),
+            (Braukeller, Hopfen) => ([0.85, 2.45], [1.57, 2.45]),
             (Braukeller, Korn) => ([0.85, 1.55], [1.57, 1.55]),
             (Muehle, Korn) => ([-1.565, 3.71], [-1.565, 2.981]),
             (Salzerei, Fisch) => ([0.55, 1.25], [1.27, 1.25]),

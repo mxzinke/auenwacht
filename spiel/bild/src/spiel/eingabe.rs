@@ -75,7 +75,7 @@ impl Spiel {
                 continue;
             }
             // Corn hides nobody.
-            if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide)) {
+            if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide | Art::Hopfengarten)) {
                 continue;
             }
             let h = form.map_or(1., |h| h.plan.bau.hoehe) + 1.;
@@ -150,7 +150,7 @@ impl Spiel {
                     durch(auge, formen::richtung(r, Vector3::UP), false).0 > r.length()
                 };
                 // In the corn half of somebody is hidden, there a near miss counts too.
-                let feld = || self.welt.bauten.iter().any(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(m.ort, 0.));
+                let feld = || self.welt.bauten.iter().any(|b| matches!(b.art, Art::Acker | Art::Weide | Art::Hopfengarten) && b.drin(m.ort, 0.));
                 (d < 1.6 && (kampf(m) || strahl.davor(p)) && (d < 1. || feld() || matches!(m.rolle, Rolle::Raeuber(_)) && kampf(m)) && (kampf(m) || frei())).then_some((d, m.id))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));

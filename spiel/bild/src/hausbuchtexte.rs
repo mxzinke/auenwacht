@@ -238,7 +238,7 @@ impl Kapitel {
                 ("Wasser", bau(&[Uferhaus, Fischer, Salzerei])),
                 ("Hof", bau(&[Bauernhof, Acker, Weide, Ochsenstall, Muehle])),
                 ("Berg", bau(&[Berghuette, Steinbruch, Stollen])),
-                ("Handwerk", bau(&[Handwerkerhaus, Backstube, Schmiede, Braukeller])),
+                ("Handwerk", bau(&[Handwerkerhaus, Backstube, Schmiede, Braukeller, Hopfengarten])),
                 ("Markt", bau(&[Marktplatz, Taverne, Gaestekammer])),
                 ("Land und Wehr", bau(&[Vorposten, Wachturm, Mauer, Tor, Eckturm, Weg])),
                 ("Große Vorhaben", bau(&[Brunnenhaus, Glockenturm, Marktkreuz, Gaestehaus, Stadtkirche])),
@@ -246,7 +246,7 @@ impl Kapitel {
             ],
             Kapitel::Waren => vec![
                 ("Essen", ware(&Ware::ESSEN)),
-                ("Vom Acker", ware(&[Ware::Korn, Ware::Mehl, Ware::Bier, Ware::Wolle])),
+                ("Vom Acker", ware(&[Ware::Korn, Ware::Mehl, Ware::Hopfen, Ware::Bier, Ware::Wolle])),
                 ("Zum Bauen", ware(&[Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Glas])),
                 ("Zum Heizen", ware(&[Ware::Brennholz, Ware::Kohle])),
                 ("Schmiede und Wache", ware(&[Ware::Eisen, Ware::Werkzeug, Ware::Waffen])),

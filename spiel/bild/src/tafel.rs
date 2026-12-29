@@ -315,7 +315,7 @@ pub const GRUPPEN: [&[Art]; 8] = [
     &[Art::Uferhaus, Art::Fischer, Art::Salzerei, Art::Bauernhof, Art::Acker, Art::Weide, Art::Ochsenstall, Art::Muehle, Art::Backstube],
     &[Art::Handwerkerhaus, Art::Schmiede],
     &[Art::Lager, Art::Karrenschuppen, Art::Keller, Art::Marktplatz, Art::Marktkreuz],
-    &[Art::Taverne, Art::Braukeller, Art::Gaestekammer, Art::Festplatz, Art::Garten, Art::Kapelle, Art::Pranger, Art::Glockenturm, Art::Stadtkirche],
+    &[Art::Taverne, Art::Braukeller, Art::Hopfengarten, Art::Gaestekammer, Art::Festplatz, Art::Garten, Art::Kapelle, Art::Pranger, Art::Glockenturm, Art::Stadtkirche],
     &[Art::Burg, Art::Wachturm, Art::Mauer, Art::Tor, Art::Vorposten],
 ];
 const GRUPPENNAMEN: [&str; 8] = ["Wege", "Wohnen", "Rohstoffe", "Nahrung", "Handwerk", "Handel", "Dorfleben", "Burg"];
@@ -348,6 +348,7 @@ fn gibt(a: Art) -> Option<(&'static str, &'static str)> {
         Art::Backstube => ("ware", "brot"),
         Art::Schmiede => ("ware", "werkzeug"),
         Art::Braukeller => ("ware", "bier"),
+        Art::Hopfengarten => ("ware", "hopfen"),
         Art::Marktplatz => ("ware", "taler"),
         Art::Taverne => ("grund", "dank"),
         Art::Vorposten => ("knopf", "karte"),

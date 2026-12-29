@@ -43,6 +43,7 @@ impl Welt {
     }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
+        self.pegel.ergaenzen();
         self.bisherige_familien();
         let faellig = std::mem::replace(&mut self.gelaende_neu, true);
         self.hof_geaendert();

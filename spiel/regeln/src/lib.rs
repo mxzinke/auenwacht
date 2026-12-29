@@ -133,7 +133,7 @@ pub const TAG: f32 = 1080.;
 pub use kalender::JAHRESZEIT;
 pub const SCHRITT: f32 = 0.1;
 
-pub const WAREN: usize = 20;
+pub const WAREN: usize = 21;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Ware {
     Stamm,
@@ -157,11 +157,12 @@ pub enum Ware {
     Kohle,
     /// For church windows only. No stranger without an order brings it.
     Glas,
+    Hopfen,
 }
 use Ware::*;
 impl Ware {
     pub const ALLE: [Ware; WAREN] =
-        [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle, Glas];
+        [Stamm, Brennholz, Bretter, Stein, Korn, Mehl, Brot, Kohl, Fisch, Salzfisch, Bier, Wolle, Eisen, Werkzeug, Waffen, Salz, Tuch, Wein, Kohle, Glas, Hopfen];
     /// What goes on the table first: what spoils first.
     pub const ESSEN: [Ware; 4] = [Fisch, Brot, Kohl, Salzfisch];
     pub fn name(self) -> &'static str {
@@ -186,16 +187,18 @@ impl Ware {
             "Wein",
             "Kohle",
             "Glas",
+            "Hopfen",
         ][self as usize]
     }
     pub fn essbar(self) -> bool {
         Self::ESSEN.contains(&self)
     }
     /// How many a person carries at once.
-    pub fn last(self) -> u16 {
+    pub const fn last(self) -> u16 {
         match self {
             Stamm | Stein | Bier | Wein => 1,
             Brot | Kohl | Fisch | Werkzeug => 4,
+            Hopfen => 6,
             _ => 2,
         }
     }
@@ -208,7 +211,7 @@ impl Ware {
     }
     /// Its usual price in thalers.
     pub fn wert(self) -> i32 {
-        [2, 1, 3, 3, 3, 4, 3, 2, 2, 5, 5, 6, 6, 6, 9, 4, 8, 9, 3, 7][self as usize]
+        [2, 1, 3, 3, 3, 4, 3, 2, 2, 5, 5, 6, 6, 6, 9, 4, 8, 9, 3, 7, 4][self as usize]
     }
 }
 /// How much of each good lies somewhere.

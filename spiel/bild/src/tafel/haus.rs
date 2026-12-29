@@ -452,19 +452,17 @@ impl Werk {
             }
             t.add_child(&z);
         }
-        if matches!(b.art, Art::Acker | Art::Weide) {
+        if matches!(b.art, Art::Acker | Art::Weide | Art::Hopfengarten) {
+            let (w, wachstum, ernte) = match b.art {
+                Art::Hopfengarten => (Ware::Hopfen, "Im September werden die Dolden gepflückt.", "So viel Hopfen hängt noch an den Stangen."),
+                Art::Weide => (Ware::Wolle, "Der Balken zeigt, wie weit die Wolle nachgewachsen ist. Im Mai beginnt die Schur.", "So viel Wolle bringt die Schur noch."),
+                _ => (Ware::Korn, "So weit ist das Korn", "Das Korn ist reif für die Ernte."),
+            };
             let mut z = self.zeile(8);
-            z.add_child(&self.bild(ware(if b.art == Art::Acker { Ware::Korn } else { Ware::Wolle }), 32., ""));
-            z.add_child(&self.messer(
-                b.wuchs,
-                160.,
-                15.,
-                Color::from_rgb(1.2, 1., 0.5),
-                if b.art == Art::Acker { "So weit ist das Korn" } else { "Der Balken zeigt, wie weit die Wolle nachgewachsen ist. Im Mai beginnt die Schur." },
-            ));
+            z.add_child(&self.bild(ware(w), 32., ""));
+            z.add_child(&self.messer(b.wuchs, 160., 15., Color::from_rgb(1.2, 1., 0.5), wachstum));
             if b.reif > 0 {
-                let hinweis = if b.art == Art::Weide { "So viel Wolle bringt die Schur noch." } else { "Das Korn ist reif für die Ernte." };
-                z.add_child(&self.zahl(&b.reif.to_string(), 20, false, hinweis));
+                z.add_child(&self.zahl(&b.reif.to_string(), 20, false, ernte));
             } else if b.art == Art::Acker {
                 let (wort, mehr) = match welt.saat_fuer(b) {
                     n if !b.besaet() && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Die Leute säen bis zum Frühsommer und im Herbst."),

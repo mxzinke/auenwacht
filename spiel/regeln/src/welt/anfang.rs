@@ -242,6 +242,7 @@ impl Welt {
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
             absatz: [0.; WAREN],
+            gehopft: false,
             anreise: vec![],
             taten: vec![],
             offen: 1,

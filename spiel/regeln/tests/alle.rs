@@ -35,6 +35,7 @@ mod handgriff;
 mod herren;
 mod herrschaft;
 mod hofarbeit;
+mod hopfen;
 mod jagd;
 mod jahr;
 mod jahreszeiten;

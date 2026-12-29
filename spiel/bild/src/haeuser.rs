@@ -227,7 +227,7 @@ impl Haeuser {
     }
     /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
     pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
-        let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz);
+        let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Hopfengarten | Art::Marktplatz);
         welt.bauten.iter().filter(move |b| !offen(b.art) && b.fortschritt > 0.5).filter_map(|b| {
             // Below the ridge a roof is half air, and the castle is half yard.
             let voll = if b.art == Art::Burg { 0.4 } else { 0.8 };
@@ -238,7 +238,10 @@ impl Haeuser {
     pub fn dach(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         nachbarn::alle(welt)
             .filter(|b| {
-                !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Marktplatz | Art::Stadtkirche) && !b.art.burgteil() && b.fortschritt > 0.5 && b.drin(p, 0.4)
+                !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Hopfengarten | Art::Marktplatz | Art::Stadtkirche)
+                    && !b.art.burgteil()
+                    && b.fortschritt > 0.5
+                    && b.drin(p, 0.4)
             })
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
@@ -333,7 +336,7 @@ impl Haeuser {
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
-        geraete_dazu(vec![("plane", planen::tuch())]);
+        geraete_dazu(vec![("plane", planen::tuch()), ("hopfen", netz(&zimmerei::hopfenkorb(), &stoffe))]);
         Self {
             rammstoss: None,
             wind: 0.6,
@@ -863,7 +866,8 @@ impl Haeuser {
                 }
             }
             let bluete = crate::spuren::bluete(welt, b);
-            if (bluete - h.bluete).abs() > 0.05 || bluete == 0. && h.bluete != 0. {
+            let schwelle = if b.art == Art::Hopfengarten { 0. } else { 0.05 };
+            if (bluete - h.bluete).abs() > schwelle || bluete == 0. && h.bluete != 0. {
                 h.bluete = bluete;
                 // Near shape, far shape and shadow.
                 for t in h.teile.iter_mut().take(3) {
