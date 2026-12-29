@@ -674,8 +674,8 @@ fn beim_fest_bittet_niemand_mehr_um_ein_fest() {
 fn wer_die_truhe_bekam_freut_sich_ueber_die_taler() {
     for k in 0..2 {
         let mut w = Welt::neu(1);
-        let id = zeige(&mut w, 18);
-        assert!(w.richte(id, k));
+        zeige(&mut w, 18);
+        let mut w = nach_urteil(&w, k);
         let g = w.regie.wartet.pop().unwrap();
         assert_eq!(g.was, Fall::Dorf(DOPPELBODEN));
         let id = g.id;
@@ -984,6 +984,8 @@ fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
     for (k, rest) in [(0, 1), (2, 3)] {
         let mut d = w.clone();
         assert!(d.richte(g, k));
+        assert_eq!(d.bau(a).unwrap().reif, 5);
+        let d = nach_urteil(&w, k);
         assert_eq!(d.bau(a).unwrap().reif, rest);
         d.bilanz().unwrap();
     }
@@ -995,8 +997,7 @@ fn das_feuer_gegen_die_woelfe_brennt_am_waldrand_weiter() {
     w.zeit = TAG as f64 * 2.99;
     let id = zeige(&mut w, 95);
     let ort = w.gelegenheit(id).unwrap().ort;
-    assert!(w.richte(id, 0));
-    let mut w = Welt::laden(&w.speichern()).unwrap();
+    let mut w = nach_urteil(&w, 0);
     w.zeit += TAG as f64 / 12.;
     assert_eq!(w.waldfeuer(), Some(ort));
     w.zeit += TAG as f64 / 3.;
