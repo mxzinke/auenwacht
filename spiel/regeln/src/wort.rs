@@ -495,9 +495,57 @@ fn vorfaelle_mit_jeder_antwort() {
                     }
                 }
                 Hochzeit if k == 1 => assert_eq!(w.wer(v.mensch).unwrap().haushalt, w.wer(v.zweiter.unwrap()).unwrap().haushalt),
-                Hochzeit => assert!(w.feier.is_some()),
-                Wette if k != 2 => assert!(w.taler < d.taler),
-                Nachbar | Tausch if (k as usize) + 1 < anzahl => assert_eq!(w.vorfall.as_ref().unwrap().wahl, Some(k)),
+                Hochzeit => {
+                    let f = w.feier.as_ref().unwrap();
+                    assert_eq!(f.paar, Some((v.mensch, v.zweiter.unwrap())));
+                    assert_eq!(f.ware, v.ware);
+                }
+                Wette if k != 2 => assert_eq!(w.taler, d.taler - crate::vorfall::EINSATZ),
+                Herold => {
+                    assert!(w.herren.angebot.is_none());
+                    let preis = d.herren.angebot.as_ref().unwrap().taler;
+                    let auftrag = w.herren.auftrag.as_ref().map(|a| a.taler);
+                    match k {
+                        0 => assert_eq!(auftrag, Some(preis)),
+                        1 => assert_eq!(auftrag, None),
+                        _ => assert!(auftrag.is_none_or(|t| t == preis * 3 / 2)),
+                    }
+                }
+                Nachbar | Tausch if (k as usize) + 1 < anzahl => {
+                    // Finish the delivery without the walk, then wait for the return gift.
+                    assert_eq!(w.vorfall.as_ref().unwrap().wahl, Some(k));
+                    let (x, mut fehlt) = v.ware.unwrap();
+                    let mut traeger = w.wer(a).unwrap().clone();
+                    for i in 0..w.bauten.len() {
+                        let n = w.bauten[i].lager[x].min(fehlt);
+                        if n > 0 {
+                            w.bauten[i].lager[x] -= n;
+                            traeger.traegt = Some((x, n));
+                            w.uebergabe(&mut traeger, v.id);
+                            fehlt -= n;
+                        }
+                    }
+                    assert_eq!(fehlt, 0);
+                    w.vorfall_sekunde();
+                    assert!(w.vorfall.is_none());
+                    if was == Nachbar {
+                        assert_eq!(w.taler, d.taler);
+                        let mut weiter = Welt::laden(&w.speichern()).unwrap();
+                        weiter.zeit = (d.tag() as f64 + 3.5) * TAG as f64;
+                        weiter.vorfall_sekunde();
+                        w = weiter;
+                    }
+                    let mut waren = d.alles();
+                    let mut taler = d.taler;
+                    for (zug, _) in d.zuege(v, k) {
+                        match zug {
+                            Zug::Taler(n) => taler += n,
+                            Zug::Ware(x, n) => waren[x as usize] += n as i64,
+                            Zug::Kopf(_) => unreachable!(),
+                        }
+                    }
+                    assert_eq!((w.alles(), w.taler), (waren, taler));
+                }
                 _ => {}
             }
             w.bilanz().unwrap();
