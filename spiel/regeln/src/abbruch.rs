@@ -52,12 +52,7 @@ impl Welt {
         };
         for b in alle.iter().filter_map(|&i| self.bau(i)) {
             b.lager.paare().for_each(|(w, n)| f.zurueck[w] += n);
-            // Every third piece breaks, see `Wirkung::Abtragen`.
-            let mut rest = b.verbaut;
-            while let Some((w, _)) = rest.paare().last() {
-                rest[w] -= 1;
-                f.zurueck[w] += (rest.summe() % 3 != 0) as u16;
-            }
+            b.verbaut.abriss_ertrag(&mut f.zurueck);
         }
         f
     }
@@ -198,5 +193,16 @@ impl Welt {
         self.abbrueche.retain(|a| bauten.binary_search_by_key(&a.bau, |b| b.id).is_ok());
         let faellig: Vec<u32> = self.abbrueche.iter().filter(|a| !a.laeuft && self.her(a.seit) >= BEDENKZEIT).map(|a| a.bau).collect();
         faellig.into_iter().for_each(|id| self.abbruch_beginnt(id));
+    }
+}
+
+impl Vorrat {
+    pub(crate) fn abriss_ertrag(self, ertrag: &mut Vorrat) {
+        // Every third piece breaks, see `Wirkung::Abtragen`.
+        let mut rest = self;
+        while let Some((w, _)) = rest.paare().last() {
+            rest[w] -= 1;
+            ertrag[w] += (rest.summe() % 3 != 0) as u16;
+        }
     }
 }
