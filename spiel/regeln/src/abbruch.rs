@@ -153,7 +153,7 @@ impl Welt {
     fn behalten(&mut self, mut a: Abbruch) {
         let alle = self.mit_anbauten(a.bau);
         // Sheds that were to go by themselves stay as well.
-        for x in self.abbrueche.extract_if(.., |x| x.laeuft && alle.contains(&x.bau)) {
+        for x in self.abbrueche.extract_if(.., |x| alle.contains(&x.bau)) {
             a.arbeiter.extend(x.arbeiter);
         }
         for i in alle {

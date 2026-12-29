@@ -188,3 +188,20 @@ fn der_anbau_ueberlebt_das_haupthaus_nicht() {
     assert_eq!(steht(&w), [true, false]);
     w.bilanz().unwrap();
 }
+
+#[test]
+fn widerruf_am_anbau_hebt_auch_den_spaeteren_auftrag_auf() {
+    let mut w = Welt::neu(1);
+    let haus = w.stelle_hin(Art::Forsthuette, [21., 21.], 0.);
+    let saege = w.stelle_hin(Art::Saege, [27., 21.], 0.);
+    w.bau_mut(saege).unwrap().an = Some(haus);
+    w.befehl(Befehl::Abriss(haus)).unwrap();
+    lauf(&mut w, BEDENKZEIT / 2.);
+    w.befehl(Befehl::Abriss(saege)).unwrap();
+    lauf(&mut w, BEDENKZEIT / 2. + 0.5);
+    assert!(w.bau(saege).unwrap().abriss);
+    w.befehl(Befehl::Abriss(saege)).unwrap();
+    assert!(w.widerruf().is_none());
+    lauf(&mut w, BEDENKZEIT);
+    assert!([haus, saege].into_iter().all(|id| !w.bau(id).unwrap().abriss));
+}
