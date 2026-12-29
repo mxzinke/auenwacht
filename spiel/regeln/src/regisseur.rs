@@ -232,7 +232,10 @@ impl Welt {
         // One number from noon to noon.
         let nacht = (self.zeit / TAG as f64 + 0.5) as u32;
         self.regie.versuch = self.takt + 50;
-        if self.regie.ruhe >= 150. && self.frage_passt(false) && !self.schonfrist() {
+        // Continue the visits and the theft at the cart. Villages starting with a built castle
+        // have their own balance of merchants, quarrels and raids from the first day.
+        let vom_wagen = self.gruendung.is_some();
+        if vom_wagen && self.regie.ruhe >= 150. && self.frage_passt(false) && !self.schonfrist() {
             if self.regie.ruhe >= 240. {
                 self.dieb_am_waldrand();
             }
@@ -275,7 +278,7 @@ impl Welt {
         if self.herr_hat_ruhe() && self.frage_passt(false) {
             if let Some(g) = self.regie_sucht() {
                 self.regie_zeigt(g);
-            } else {
+            } else if vom_wagen {
                 // In a village where the suitable cases have all been heard, people still meet in the street.
                 self.raeumt_aus();
                 self.alter_streit();
