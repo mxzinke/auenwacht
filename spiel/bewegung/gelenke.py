@@ -48,6 +48,25 @@ def kurve(t, *punkte):
     return punkte[-1][1]
 
 
+def hieb(t, aus, trifft, *danach, vor=((-9.0, 0.0),)):
+    """0 at the top of the swing, 1 at the blow. A tool that is meant to hit gets faster until it does."""
+    (a, x), (b, y) = aus, trifft
+    if a < t <= b:
+        return x + (y - x) * ((t - a) / (b - a)) ** 2
+    return kurve(t, *vor, aus) if t <= a else kurve(t, trifft, *danach)
+
+
+def schlagfolge(t, treffer, hoch, fall, ruhe, ende):
+    """How high a hammer is over several blows: lifted after each, falling for `fall` seconds into the next."""
+    i = next((i for i, h in enumerate(treffer) if t <= h), None)
+    if i is None:
+        return kurve(t, (treffer[-1], 0), (ende, ruhe))
+    oben = treffer[i] - fall
+    if t > oben:
+        return hoch[i] * (1 - ((t - oben) / fall) ** 2)
+    return kurve(t, (treffer[i - 1], 0) if i else (0, ruhe), (oben, hoch[i]))
+
+
 def griff(f, h):
     s = 1 if h == 10 else -1
     basis = rahmen(f.lokal[h + 1], np.array([0.0, 0.74, 0.66]))

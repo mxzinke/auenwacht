@@ -9,7 +9,7 @@ from anliegen import ANLIEGEN, anliegen
 from arbeit import ARBEIT, TISCH, arbeit
 from bau import DACH, LEITER, bauen
 from dieb import DIEB, DIEB_EINMAL, dieb
-from gelenke import E, kurve, rx, ry, rz, weich
+from gelenke import E, hieb, kurve, rx, ry, rz, weich
 from helfen import HELFEN, HELFEN_EINMAL, helfen
 from kampf import KAMPF, aufrappeln, gefecht, sturz
 from ramme import RAMME, RAMME_EINMAL, rammen
@@ -185,15 +185,14 @@ class Folge:
                 )
         elif name == "schmieden":
             dt = min(((t - h + 1.4) % 2.8 - 1.4 for h in NEU[name][4]), key=abs)
-            schlag = kurve(
+            schlag = hieb(
                 dt,
-                (-0.405, 0.22),
-                (-0.21, 0.055 + 0.047 * sin(a)),
-                (-0.094, 0.32),
+                (-0.2, 0.05 + 0.047 * sin(a)),
                 (0, 1),
-                (0.072, 0.882),
-                (0.153, 0.925),
+                (0.072, 0.87),
+                (0.153, 0.92),
                 (0.405, 0.22),
+                vor=((-0.405, 0.22),),
             )
             x, y, z = -0.018 + 0.046 * schlag, 0.845 - 0.065 * schlag, 0.145 + 0.102 * schlag
             huefte, beuge, dreh = 0.07 * schlag, 0.264 + 0.33 * schlag, -0.29 + 0.51 * schlag
@@ -201,10 +200,10 @@ class Folge:
             blick, nick = -0.08, 0.56 + 0.11 * schlag
             hand(
                 -1,
-                -0.161 + 0.077 * schlag,
+                -0.31 + 0.226 * schlag,
                 1.485 * (1 - schlag) + 0.885 / m * schlag + 0.031 / m * schlag**8,
                 0.474 * (1 - schlag) + 0.58 / m * schlag,
-                rx(-0.46 + 2.031 * schlag),
+                rz(0.2 * (1 - schlag)) @ rx(-0.46 + 2.031 * schlag),
             )
             hand(1, 0.228, 0.827 / m, 0.573 / m, ry(-0.35) @ rx(0.135))
         elif name == "winken":
@@ -335,8 +334,8 @@ class Folge:
             hub = sin(2 * a + 0.144 * sin(a))
             x, y, z = 0.037 * hub, 0.868 + 0.012 * cos(2 * a), 0.061
             dreh, beuge, nick = 0.246 * hub, 0.29, 0.56
-            r = rx(-0.21) @ rz(0.269 * hub - 0.15)
-            p = np.array([-0.11 + 0.086 * hub, 0.965 * (r[1, 1]) / m, 0.451])
+            r = rx(-0.21) @ rz(0.269 * hub)
+            p = np.array([-0.18 + 0.086 * hub, 0.965 * (r[1, 1]) / m, 0.451])
             hand(-1, *p, r)
             hand(1, *(p + 0.233 / m * r[:, 1]), r)
         elif name == "trauern":
