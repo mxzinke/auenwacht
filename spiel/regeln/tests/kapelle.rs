@@ -11,15 +11,15 @@ fn platz(w: &Welt) -> Ort {
 }
 
 #[test]
-fn erst_ab_22_und_nur_eine() {
+fn erst_ab_20_und_nur_eine() {
     let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
-    for n in [5, 5, 3] {
+    for n in [5, 5, 1] {
         w.familie_kommt(n);
     }
-    assert_eq!(w.einwohner(), 21);
+    assert_eq!(w.einwohner(), 19);
     assert!(!w.erlaubt(Kapelle));
     w.familie_kommt(1);
-    assert_eq!(w.einwohner(), 22);
+    assert_eq!(w.einwohner(), 20);
     assert!(w.erlaubt(Kapelle));
     let ort = platz(&w);
     w.befehl(Befehl::Bau { art: Kapelle, ort, dreh: 0. }).unwrap();
