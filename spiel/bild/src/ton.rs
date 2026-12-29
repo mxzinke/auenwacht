@@ -133,7 +133,7 @@ pub struct Ton {
     los: u32,
     naechster_ruf: f32,
     /// What sounded just now, and how long nothing like it may.
-    eben: Vec<(&'static str, f32)>,
+    eben: Schlagpause,
     naechstes_eis: f32,
     /// Seconds until each of the bells strikes again.
     laeuten: [f32; 2],
@@ -234,10 +234,60 @@ pub(crate) fn pulte() {
         s.set_bus_volume_db(i, db(l * l));
     }
 }
-/// Seconds between two sounds of one kind while time runs faster.
-fn ruhe(was: &str, tempo: f32) -> f32 {
-    let schlag = if was == "glocke" { 0.9 } else { 0.24 };
-    schlag * (0.5 + 0.35 * tempo)
+/// A hammer in the cobbler's shop and a builder's hammer use the same recording.
+/// Count the sounds that reach the listener, in real seconds, regardless of the number of simulation steps.
+#[derive(Default)]
+struct Schlagpause {
+    eben: Vec<(&'static str, f32)>,
+    abstand: f32,
+    rufpause: f32,
+    rufe: [f32; 4],
+}
+impl Schlagpause {
+    fn tick(&mut self, dt: f32) {
+        self.abstand = (self.abstand - dt).max(0.);
+        self.rufpause = (self.rufpause - dt).max(0.);
+        self.eben.retain_mut(|(_, noch)| {
+            *noch -= dt;
+            *noch > 0.
+        });
+    }
+    fn hoerbar(&mut self, was: &'static str, tempo: f32) -> bool {
+        // A minimum gap alone would still quadruple rare calls. Count every other call at double
+        // speed, every fourth at fourfold speed, separately for each voice and starting with the first.
+        let stimme = ["babble", "dog", "hen", "geese"].iter().position(|&s| s == was);
+        if let Some(i) = stimme {
+            let rest = &mut self.rufe[i];
+            if tempo <= 1. {
+                *rest = 0.;
+            } else if *rest > 0. {
+                *rest -= 1. / tempo;
+                return false;
+            }
+        } else if tempo <= 1. {
+            return true;
+        }
+        // A call lasts up to two seconds. Let it finish even if the player changes speed.
+        let ruf = stimme.is_some();
+        let schlag = !ruf && was != "bell";
+        if schlag && self.abstand > 0. || ruf && self.rufpause > 0. || self.eben.iter().any(|(klang, _)| *klang == was) {
+            return false;
+        }
+        if schlag {
+            self.abstand = 0.08;
+        }
+        let pause = if let Some(i) = stimme {
+            self.rufe[i] += 1. - 1. / tempo.max(1.);
+            self.rufpause = 0.25;
+            2.2
+        } else if was == "bell" {
+            0.9 * (0.5 + 0.35 * tempo)
+        } else {
+            0.24 * (0.5 + 0.35 * tempo)
+        };
+        self.eben.push((was, pause));
+        true
+    }
 }
 impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -306,7 +356,7 @@ impl Ton {
             musik_laut,
             los: 7,
             naechster_ruf: 5.,
-            eben: vec![],
+            eben: Schlagpause::default(),
             naechstes_eis: 9.,
             laeuten: [0.; 2],
             sturm: (0, 0.),
@@ -387,7 +437,7 @@ impl Ton {
         };
         let raum = raum(was, umbaut(&self.kloetze, ort), self.schnee);
         let k = &mut self.stimmen[i];
-        k.rest = dauer;
+        k.rest = dauer / hoehe;
         k.zu_hoeren = zu_hoeren;
         k.knoten.set_position(ort);
         k.knoten.set_bus(if ist_stimme(was) { STIMMRAEUME[RAEUME.iter().position(|r| *r == raum).unwrap_or(0)] } else { raum });
@@ -481,10 +531,7 @@ impl Ton {
         }
         self.schnee = wetter.schnee;
         self.hoere(welt, haeuser, kamera, dt);
-        self.eben.retain_mut(|(_, noch)| {
-            *noch -= dt;
-            *noch > 0.
-        });
+        self.eben.tick(dt);
         self.seit_jubel += dt;
         self.eifer *= (-dt / 1.5).exp();
         for s in schlaege {
@@ -495,19 +542,11 @@ impl Ton {
                 }
                 continue;
             }
-            // While the hours run faster everybody works faster, too: of all the blows alike only one now and then is heard, or it rattles.
-            if tempo > 1. {
-                if self.eben.iter().any(|(was, _)| *was == s.was) {
-                    continue;
-                }
-                self.eben.push((s.was, ruhe(s.was, tempo)));
-            }
-            if s.was == "glocke" {
-                // Cast bronze has one pitch.
-                self.ton_bei("bell", s.ort, 1., 1.);
+            if s.ort.distance_squared_to(self.ohr.get_position()) > WEITE * WEITE {
                 continue;
             }
             let (was, laut) = match s.was {
+                "glocke" => ("bell", 1.),
                 "axt" => ("chop", 0.9),
                 "spalten" => ("chop", 0.7),
                 "saege" => ("saw", 0.4),
@@ -553,10 +592,7 @@ impl Ton {
                 "torstoss" => ("creak", 0.9),
                 "torknarrt" => ("creak", 0.45),
                 "torzu" => ("thud", 0.6),
-                "torbruch" => {
-                    self.bei("creak", s.ort, 1.4);
-                    ("thud", 1.6)
-                }
+                "torbruch" => ("thud", 1.6),
                 "eimer" => ("splash", 0.3),
                 "platsch" => ("splash", 0.35),
                 "guss" => ("splash", 0.9),
@@ -565,7 +601,17 @@ impl Ton {
                 "muenze" => ("coins", 0.3),
                 _ => continue,
             };
-            self.bei(was, s.ort, laut);
+            if self.eben.hoerbar(was, tempo) {
+                if s.was == "torbruch" && tempo <= 1. {
+                    self.bei("creak", s.ort, 1.4);
+                }
+                if was == "bell" {
+                    // Cast bronze has one pitch.
+                    self.ton_bei(was, s.ort, laut, 1.);
+                } else {
+                    self.bei(was, s.ort, laut);
+                }
+            }
         }
         // The valley: what is loud depends on hour, season, weather and height.
         let b = kamera.ist;
@@ -765,6 +811,42 @@ impl Ton {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rufe_brauchen_bei_jedem_tempo_gleich_viel_zeit() {
+        let rufe = |tempo: usize, abstand: f32| {
+            let mut p = Schlagpause::default();
+            (0..600 * tempo)
+                .filter(|_| {
+                    p.tick(abstand / tempo as f32);
+                    p.hoerbar("babble", tempo as f32)
+                })
+                .count()
+        };
+        for tempo in [1, 2, 4] {
+            assert_eq!(rufe(tempo, 12.), 600);
+            assert!((8..=10).contains(&rufe(tempo, 1. / 30.)));
+        }
+        let mut p = Schlagpause::default();
+        assert!(p.hoerbar("dog", 1.));
+        assert!(!p.hoerbar("hen", 4.));
+        p.tick(0.3);
+        assert!(p.hoerbar("hen", 4.));
+        assert!(!p.hoerbar("dog", 4.));
+    }
+    #[test]
+    fn im_eiltempo_schlagen_nicht_alle_auf_einmal() {
+        let mut p = Schlagpause::default();
+        assert!(p.hoerbar("hammer", 4.));
+        assert!(!p.hoerbar("sword", 4.));
+        p.tick(0.1);
+        assert!(p.hoerbar("sword", 4.));
+        p.tick(0.1);
+        assert!(!p.hoerbar("hammer", 4.));
+        assert!(p.hoerbar("bell", 4.));
+        p.tick(0.3);
+        assert!(p.hoerbar("hammer", 4.));
+        assert!(p.hoerbar("hammer", 1.));
+    }
     fn haus(x: f32, z: f32) -> Klotz {
         Klotz { nach_innen: Transform3D::new(Basis::IDENTITY, Vector3::new(-x, 0., -z)), halb: Vector2::new(3., 3.), hoch: 6. }
     }
