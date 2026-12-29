@@ -17,6 +17,7 @@ from geraete import LOECHER, ausruestung
 from werk import Werk
 from helfen import EIMER, EIMER_STEHT
 from kampf import VOR
+from schlaege import SCHLAEGE, WERKZEUG, freiraum, koerper, schlag
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
 
 HIER = Path(__file__).resolve().parent.parent
@@ -77,6 +78,7 @@ def pruefen(pfad, infos, figuren, griff=None):
         return daten.astype(float) if typ.kind == "f" else daten
 
     ergebnis = {}
+    leiber = {art: koerper(art, d, lesen) for art in ("mann", "frau")} if griff else {}
     treffer = {}
     paar = {}
     umarmung = {}
@@ -488,6 +490,11 @@ def pruefen(pfad, infos, figuren, griff=None):
                 else:
                     delta -= 0.36 * rot[:, :, 0]
                 hand = max(hand, laenge(delta).max())
+
+        if tat in SCHLAEGE:
+            schlag(name, art, tat, f, c, t, p, r)
+        if c["geraet"] in WERKZEUG and art in leiber:
+            freiraum(name, f, c, p, r, leiber[art])
 
         def beugung(i):
             return winkel(p[:, i] - p[:, i - 1], p[:, i + 1] - p[:, i]).max()

@@ -4,7 +4,7 @@ from math import asin, cos, pi, sin, sqrt, tau
 
 import numpy as np
 
-from gelenke import E, einheit, griff, kurve, norm, rx, ry, rz, weich
+from gelenke import E, einheit, griff, hieb, kurve, norm, rx, ry, rz, schlagfolge, weich
 from geraete import X, Y, Z
 
 ARBEIT = {
@@ -89,6 +89,8 @@ NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
 KLOTZ = np.array([0.0, 0.601, 1.055])
 STAPEL = np.array([0.42, 0.25, 0.7])
 MEISSEL = np.array([0.07, 0.99, 0.62])
+# So far from the right the handle of the mallet points at the chisel.
+KLUEPFEL = 0.8
 
 
 # So fast the sawyer goes along the trunk, metres a second to his right. Also in bild/src/leute/ablauf.rs.
@@ -129,12 +131,12 @@ def gabel(t):
     return ort, np.column_stack((quer, achse, np.cross(quer, achse))), ein, hoch, wurf
 
 
-def schippe(t):
+def schippe(t, m):
     """As gabel, but the blade slides over the ground before it comes up."""
     schub = kurve(t, (0, 0.1), (0.25, 0), (0.95, 1), (1.9, 1), (3.2, 0.1))
     hoch = kurve(t, (0, 0.06), (0.25, 0), (0.95, 0), (1.55, 1), (1.72, 0.94), (2.5, 0.3), (3.2, 0.06))
     wurf = kurve(t, (0, 0), (1.15, 0), (1.62, 1), (1.85, 1), (2.7, 0), (3.2, 0))
-    ort = np.array([-0.27 + 0.02 * wurf, 0.72 + 0.1 * hoch, -0.02 + 0.14 * schub])
+    ort = np.array([-0.31 + 0.5 * (1 - m) + 0.02 * wurf, 0.72 + 0.1 * hoch, -0.02 + 0.14 * schub])
     spitze = np.array([0.08 + 0.55 * wurf, 0.02 + 0.44 * hoch, 0.92 + 0.3 * schub - 0.14 * wurf])
     achse = einheit(spitze - ort)
     quer = einheit(np.cross(achse, Y))
@@ -161,9 +163,9 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.114 + sin(a) * 0.14, 0.29 - 0.184 * zug + 0.336 * her)
         hand(
             -1,
-            -0.063 - 0.122 * zug + 0.096 * her - 0.184 * frei,
+            -0.2 - 0.05 * zug + 0.06 * her - 0.1 * frei,
             1.073 + 0.182 * zug - 0.148 * her,
-            0.438 - 0.038 * zug - 0.088 * frei,
+            0.438 - 0.02 * zug + 0.05 * her - 0.088 * frei,
             ry(-0.304 * zug) @ rx(1.16 - 1.11 * zug - 0.161 * her),
         )
         hand(
@@ -219,23 +221,26 @@ def arbeit(f, name, t, u, m, hand):
         # A mortise in the beam on the trestles: the left hand holds the chisel, the mallet comes from above.
         treffer = ARBEIT[name][4]
         dt = min(((t - h + 1.1) % 2.2 - 1.1 for h in treffer), key=abs)
-        hoch = 0.86 + 0.14 * cos(a - 0.5)
-        hub = kurve(dt, (-0.3, hoch), (-0.09, 0.8), (0, 0), (0.05, 0.17), (0.1, 0.13), (0.3, hoch))
+        hoch = 0.8 + 0.1 * cos(a - 0.5)
+        # Up beside the right ear, never before the face, and down on the chisel with all the speed of the arm.
+        hub = hoch * (1 - hieb(dt, (-0.19, 0), (0, 1), (0.05, 0.86), (0.1, 0.9), (0.33, 0), vor=((-0.33, 0),)))
         f.stand = (0.158, 0.07)
         f.becken = (-0.02, 0.872 - 0.012 * (1 - hub), 0.02 + 0.016 * (1 - hub) + 0.55 * (1 - m))
-        f.rumpf = (0.03 * (1 - hub), 0.012 * sin(a), 0.36 + 0.07 * (1 - hub), -0.1 + 0.13 * (1 - hub), 0)
-        f.kopf = (0.04 + 0.03 * sin(a), 0.62 + 0.05 * (1 - hub))
+        f.rumpf = (0.03 * (1 - hub), 0.012 * sin(a), 0.34 + 0.09 * (1 - hub), -0.3 * hub + 0.06 * (1 - hub), 0)
+        f.kopf = (0.1 + 0.22 * hub + 0.03 * sin(a), 0.6 + 0.05 * (1 - hub))
         tief = sum(weich((t - h) / 0.04) for h in treffer) * 0.007 - 0.021 * weich((t - 2.06) / 0.14)
         eisen = MEISSEL - tief * Y
         hand(1, *(eisen / m), rz(0.05 * sin(a)))
-        r = ry(0.5) @ rx(pi / 2 - 1.12 * hub)
-        kopf = eisen + 0.098 * Y + hub * np.array([-0.05, 0.27, -0.09])
-        hand(-1, *((kopf - r @ np.array([0, 0.24, 0.0925])) / m), r)
+        r = ry(KLUEPFEL * (1 - hub)) @ rz(0.3 * hub) @ rx(pi / 2 - 1.75 * hub)
+        trifft = eisen + 0.098 * Y - ry(KLUEPFEL) @ rx(pi / 2) @ np.array([0, 0.24, 0.0925])
+        ort = trifft * (1 - hub) + np.array([-0.38, 1.4, 0.27]) * hub + pi * hub * (1 - hub) ** 4 * np.array([0.085, 0.0, -0.013])
+        # On its last stretch the face comes straight down on the chisel.
+        hand(-1, *(ort / m), r)
     elif name == "hacken":
         ab, unten, greift, oben, los, an = NACHLEGEN
         frei = weich((t - ab) / 0.4) * (1 - weich((t - los) / (an - los)))
-        schlag = kurve(
-            t, (0, 0.33), (1.02, 0.03), (1.2, 0.34), (1.32, 1), (1.4, 0.916), (1.46, 0.939), (1.7, 0.72), (ab + 0.5, 0.33), (4.7, 0.33)
+        schlag = hieb(
+            t, (1.04, 0.0), (1.32, 1), (1.4, 0.93), (1.46, 0.945), (1.7, 0.72), (ab + 0.5, 0.33), (4.7, 0.33), vor=((0, 0.33),)
         )
         bueck = weich((t - ab) / (unten - ab)) * (1 - weich((t - greift) / (oben - greift)))
         legt = weich((t - greift) / (oben - greift)) * (1 - weich((t - los) / (an - los)))
@@ -274,7 +279,7 @@ def arbeit(f, name, t, u, m, hand):
         hand(1, *links, r)
     elif name == "entasten":
         # Down on a trunk that lies on the ground, bent over it with wide feet.
-        schlag = kurve(t, (0, 0.36), (0.68, 0.03), (0.88, 0.34), (1.02, 1), (1.1, 0.93), (1.18, 0.95), (1.45, 0.76), (2.35, 0.36))
+        schlag = hieb(t, (0.68, 0.0), (1.02, 1), (1.1, 0.93), (1.18, 0.95), (1.45, 0.76), (2.35, 0.36), vor=((0, 0.36),))
         f.stand = (0.235, 0.1)
         f.becken = (-0.02 + 0.03 * schlag, 0.88 - (0.165 + 0.35 * (1 - m)) * schlag, -0.05 - (0.05 - 0.5 * (1 - m)) * schlag)
         f.rumpf = (0.07 * (schlag - 0.4), 0, -0.05 + 0.98 * schlag, -0.2 + 0.24 * schlag, 0)
@@ -286,11 +291,11 @@ def arbeit(f, name, t, u, m, hand):
     elif name == "ruehren":
         # The paddle goes round through the mash, the arms lead it and the back follows.
         blatt = np.array([0.16 * cos(a), 0.17, 0.75 + 0.15 * sin(a)])
-        oben = np.array([-0.05 + 0.11 * cos(a + 0.35), 1.02, 0.5 + 0.1 * sin(a + 0.35)])
+        oben = np.array([-0.19 + 0.6 * (1 - m) + 0.08 * cos(a + 0.35), 1.02, 0.5 + 0.1 * sin(a + 0.35)])
         achse = einheit(oben - blatt)
         quer = einheit(np.cross(achse, Z))
         r = np.column_stack((quer, achse, np.cross(quer, achse)))
-        ort = blatt + 0.88 * achse
+        ort = blatt + 0.95 * achse
         f.stand = (0.17, 0.1)
         f.becken = (0.05 * cos(a + 0.2), 0.872 + 0.01 * sin(2 * a), 0.03 + 0.05 * sin(a + 0.2))
         f.rumpf = (0.05 * cos(a), 0.05 * cos(a), 0.3 + 0.1 * sin(a + 0.2), 0.16 * cos(a + 0.5), 0.02 * cos(a))
@@ -423,7 +428,7 @@ def arbeit(f, name, t, u, m, hand):
         f.becken = (-0.02 - (0.08 + 0.5 * (1 - m)) * hin, 0.825 - 0.05 * taucht - 0.02 * hin, 0.1 + 0.04 * taucht + (0.05 + 0.7 * (1 - m) - (0.3 + 0.7 * (1 - m)) * nah) * hin)
         f.rumpf = (-0.12 * hin, 0.05 * hin, 0.47 + 0.23 * taucht + 0.16 * hin, 0.12 * taucht - 0.12 * (1 - hin) - (0.3 + 0.6 * nah) * hin, 0.2 * hin)
         f.kopf = (-0.5 * hin, 0.62 + 0.12 * taucht)
-        r = rz(0.9 * kipp) @ rx(-0.75 + 0.3 * hin)
+        r = rz(0.9 * kipp + 0.4 * (1 - kipp)) @ rx(-0.62 + 0.17 * hin)
         becher = np.array([-0.04, 0.72 - 0.27 * taucht, 0.62]) * (1 - hin) + np.array([FAESSER[0] + 0.02 + 0.09 * kipp, 0.73, ziel - 0.03 + 0.06 * nah]) * hin + 0.05 * sin(pi * hin) * Y
         f.becher = becher, kipp
         hand(-1, *((becher + 0.3 * r[:, 1]) / m), r)
@@ -442,7 +447,7 @@ def arbeit(f, name, t, u, m, hand):
     elif name in ("brechen", "brechen_halde"):
         # The pick from over the right shoulder into the face of the rock, and a jerk to get it out.
         halde = name == "brechen_halde"
-        schlag = kurve(t, (0, 0.4), (0.78, 0.0), (0.96, 0.3), (1.12, 1), (1.34, 1), (1.5, 0.93), (1.62, 0.97), (1.9, 0.72), (2.6, 0.4))
+        schlag = hieb(t, (0.82, 0.0), (1.12, 1), (1.34, 1), (1.5, 0.93), (1.62, 0.97), (1.9, 0.72), (2.6, 0.4), vor=((0, 0.4),))
         ruck = weich((t - 1.34) / 0.14) * (1 - weich((t - 1.6) / 0.2))
         f.stand = (0.2, 0.14)
         f.becken = (-0.03 + 0.04 * schlag, 0.894 - 0.085 * schlag, 0.09 * schlag - 0.05 - 0.05 * ruck)
@@ -454,7 +459,7 @@ def arbeit(f, name, t, u, m, hand):
         hand(1, *(axt + (r @ Y) * (0.192 - (0.027 + 0.03 * halde) * schlag)), r)
     elif name == "eishacken":
         # Bent far down, for the ice lies as low as the soles; then the shaft is pressed down and the point lifts a floe.
-        schlag = kurve(t, (0, 0.42), (0.74, 0.0), (0.94, 0.3), (1.12, 1), (1.4, 1), (1.6, 0.96), (1.95, 0.72), (2.6, 0.42))
+        schlag = hieb(t, (0.8, 0.0), (1.12, 1), (1.4, 1), (1.6, 0.96), (1.95, 0.72), (2.6, 0.42), vor=((0, 0.42),))
         ruck = weich((t - 1.36) / 0.18) * (1 - weich((t - 1.66) / 0.22))
         f.stand = (0.24, 0.17)
         f.becken = (-0.03 + 0.04 * schlag, 0.894 - 0.17 * schlag, 0.05 * schlag - 0.05 - 0.05 * ruck)
@@ -505,13 +510,13 @@ def arbeit(f, name, t, u, m, hand):
             hand(s, 0, (GLOCKENSEIL[0] + GLOCKENSEIL[1] * cos(a) - s * GLOCKENSEIL[3] / 2) / m, GLOCKENSEIL[2] / m, ry(-0.35 * s))
     elif name == "dreschen":
         # The staff comes down from over the right shoulder, the swipple turns over it once and falls flat on the straw.
-        schlag = kurve(t, (0, 0.42), (0.36, 0.1), (0.62, 0), (0.86, 0.12), (1.2, 1), (1.32, 1), (1.8, 0.42))
+        schlag = hieb(t, (0.72, 0.0), (1.2, 1), (1.32, 1), (1.8, 0.42), vor=((0, 0.42), (0.36, 0.1)))
         f.stand = (0.19, 0.15)
         f.becken = (-0.02 + 0.03 * schlag, 0.9 - 0.09 * schlag, -0.04 + 0.09 * schlag)
         f.rumpf = (0.06 * (schlag - 0.4), 0, -0.02 + 0.78 * schlag, -0.3 + 0.18 * schlag, 0)
         f.kopf = (-0.02, 0.24 + 0.24 * schlag)
-        r = ry(-0.12 * (1 - schlag)) @ rx(0.36 + 1.81 * schlag)
-        ort = np.array([-0.15 + 0.07 * schlag, 1.13 * (1 - schlag) + 0.84 * schlag, 0.26 + 0.1 * schlag + 0.06 * sin(pi * schlag)])
+        r = ry(0.22) @ rx(0.36 + 1.81 * schlag)
+        ort = np.array([-0.23 + 0.5 * (1 - m), 1.13 * (1 - schlag) + 0.84 * schlag, 0.24 + 0.1 * schlag + 0.06 * sin(pi * schlag)])
         hand(-1, *(ort / m), r)
         hand(1, *((ort + FLEGEL[0] * r[:, 1]) / m), r)
         f.kloeppel = kurve(t, (0, 2.6), (0.3, 3.2), (0.75, 3.7), (0.98, 5.2), (1.2, tau + pi / 2 + 0.03), (1.36, tau + pi / 2 + 0.03), (1.8, tau + 2.6))
@@ -524,7 +529,7 @@ def arbeit(f, name, t, u, m, hand):
         hand(-1, *(ort / m), r)
         hand(1, *((ort + GABEL[0] * r[:, 1]) / m), r)
     elif name == "schippen":
-        ort, r, schub, hoch, wurf = schippe(t)
+        ort, r, schub, hoch, wurf = schippe(t, m)
         f.stand = (0.17, 0.2)
         f.becken = (-0.02 + 0.06 * wurf, 0.8 + 0.07 * hoch, -0.02 + 0.13 * schub - 0.05 * hoch)
         f.rumpf = (0.06 * wurf, 0, 0.9 + 0.1 * schub - 0.46 * hoch, -0.34 + 0.02 * schub + 0.46 * wurf, 0)
@@ -596,7 +601,7 @@ def arbeit(f, name, t, u, m, hand):
             hand(-1, (-0.034 - 0.27 * zieht) / m, (0.8 + 0.24 * zieht) / m, (0.33 + 0.04 * zieht) / m, rz(0.5 + 0.7 * zieht) @ rx(2.35 - 0.9 * zieht))
         else:
             # The shoe upside down on the last between the knees, three pegs and a look at the sole.
-            hub = kurve(t, (0, 0.5), (0.3, 1), (0.55, 0), (0.77, 0.75), (1.0, 0), (1.22, 0.75), (1.45, 0), (1.8, 0.4), (2.4, 0.5))
+            hub = schlagfolge(t, ARBEIT[name][4], (1.0, 0.8, 0.8), 0.14, 0.5, 2.4)
             f.rumpf = (0, 0, 0.4 + 0.03 * (1 - hub), -0.05 * hub, 0)
             f.kopf = (0.02, 0.8)
             hand(1, 0.1 / m, 0.7 / m, 0.43 / m, rx(0.3))
@@ -621,10 +626,7 @@ def arbeit(f, name, t, u, m, hand):
         f.stand = (0.172, 0.0)
         f.becken = (0.012 * sin(a), 0.405, -0.07)
         treffer = ARBEIT[name][4]
-        punkte = [(0, 0.35), (0.22, 0.8)]
-        for vor, h in zip([0.9, *treffer], treffer):
-            punkte += [((vor + 0.62 * (h - vor)) / 3.6, 1.0 if h != 2.6 else 1.25), (h / 3.6, 0)]
-        hub = kurve(u, *punkte, (0.83, 0.42), (1, 0.35))
+        hub = schlagfolge(t, treffer, (1.0, 1.0, 1.0, 1.25), 0.19, 0.35, 3.6)
         legen = weich((u - 0.02) / 0.2) * (1 - weich((u - 0.8) / 0.18))
         tief = sum(weich((t - h) / 0.05) for h in treffer) / len(treffer) * (1 - weich((u - 0.9) / 0.09))
         weg = weich((u - 0.8) / 0.12)
@@ -638,9 +640,9 @@ def arbeit(f, name, t, u, m, hand):
         f.stein_dreh = ry(0.7 - 0.7 * legen if u < 0.5 else 0.7 * (u >= 0.96)) @ rz(-0.3 * hoch / 0.16 if u < 0.5 else 0.0)
         f.stein_mass = 0.002 + weich((u - 0.015) / 0.03) * (1 - weich((u - 0.9) / 0.05))
         hand(1, (x + 0.09) / m, (0.13 + hoch) / m, (z - 0.12) / m, rx(1.3))
-        r = rx(1.66 - 0.62 * hub)
+        r = ry(0.7 - 2.5 * (1 - m)) @ rx(1.66 - 0.75 * hub)
         kopf = r @ np.array([0, 0.31, 0.093])
-        ort = np.array([-0.075, 0.062 - 0.034 * tief, 0.585]) + hub * np.array([-0.03, 0.25, -0.05]) - kopf
+        ort = np.array([-0.075, 0.062 - 0.034 * tief, 0.585]) + hub * np.array([-0.05, 0.25, 0.0]) - kopf
         hand(-1, *(ort / m), r)
     else:
         tief = kurve(u, (0, 0), (0.23, 0.82), (0.365, 1), (0.48, 0.98), (0.82, 0), (1, 0))
@@ -727,7 +729,7 @@ def anbau(b, clip, f, name, t, u):
         b.p[38], b.r[38] = punkt(17) + r @ np.array([0, 1.08, 0.05]), r
         b.groesse[38] = 0.002 + (0.25 + 0.75 * weich((t - 0.3) / 0.6)) * weich((t - 0.22) / 0.12) * (1 - weich((flug - 0.42) / 0.14))
         if flug > 0:
-            ort, r0 = schippe(los)[:2]
+            ort, r0 = schippe(los, b.m)[:2]
             weit = min(flug, 0.46)
             liegt = ort + r0 @ np.array([0, 1.08, 0.05]) + weit * np.array([2.0, 1.1 - 4.905 * weit, 0.55])
             her = weich((flug - 0.6) / 0.6)

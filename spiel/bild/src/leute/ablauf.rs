@@ -194,6 +194,7 @@ impl Figur {
                 }
                 let was = match laut(m) {
                     "besen" if self.clip.ends_with("_schippen") => "schippe",
+                    "hammer" if m.haltung == Haltung::Haemmern => "stemmen",
                     "teig" if self.clip.ends_with("_ruehren") => "maische",
                     "schild" if self.versatz.weise == duell::Weise::Weicht => "vorbei",
                     "schild" if fackel => "schild_feuer",

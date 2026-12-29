@@ -589,6 +589,8 @@ impl Wirkung {
                 // Chips fly aside, past the one who strikes.
                 "axt" => self.wirf("span", vor(0.95, 0.75), s.blick + PI * 0.62),
                 "spalten" => self.wirf("span", vor(1.055, 0.601), s.blick),
+                // At the edge of the chisel, along the beam.
+                "stemmen" => self.wirf_teil("span", vor(0.62, 0.82), s.blick + PI * 0.5, 0.6),
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
                 "amboss_matt" => self.wirf_teil("funke", vor(0.98, 0.9), s.blick, 0.3),

@@ -347,8 +347,8 @@ def handgeraet(w):
         for i in range(0, 11, 2):
             r = 0.0165 - (i + 1) * 0.0011
             w.rohr([rut(i), rut(i) + 0.016 * Y], r + 0.0022, SEIL if i else LEDER, "seil" if i else "leder", 6, enden=False)
-        # The butt reaches back under the arm, leather where the fists hold it.
-        w.rohr([rut(-2.4), rut(-1)], [0.0185, 0.0165], HOLZ, n=7)
+        # A short butt that stays clear of the belly, leather where the fists hold it.
+        w.rohr([rut(-1.3), rut(-1)], [0.0185, 0.0165], HOLZ, n=7)
         w.rohr([rut(-0.9), rut(0.4), rut(2.1)], [0.0195, 0.0195, 0.0165], LEDER, "leder", 8)
     elif name == "saege":
         for z, r in ((0, 0.024), (0.73, 0.02)):

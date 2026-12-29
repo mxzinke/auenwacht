@@ -4,7 +4,7 @@ from math import cos, pi, sin, sqrt, tau
 
 import numpy as np
 
-from gelenke import E, kurve, norm, rx, weich
+from gelenke import E, hieb, kurve, norm, rx, rz, weich
 from geraete import X, Y, Z
 
 LEITER = {
@@ -73,7 +73,7 @@ def bauen(f, name, t, u, m, hand):
         return
     dauer, _, _, _, treffer = DACH[name]
     dt = min(((t - h + dauer / 2) % dauer - dauer / 2 for h in treffer), key=abs)
-    schlag = kurve(dt, (-0.25, 0), (-0.088, 0.24), (0, 1), (0.054, 0.822), (0.112, 0.887), (0.254, 0))
+    schlag = hieb(dt, (-0.17, 0), (0, 1), (0.054, 0.822), (0.112, 0.887), (0.29, 0))
     zweite = name == "decken_2"
     weg = kurve(u, (0, 0), (0.098, 0), (0.38, 1), (0.87, 1), (1, 0)) if zweite else 1
     f.becken = (0, 0.465, -0.147)
@@ -89,8 +89,8 @@ def bauen(f, name, t, u, m, hand):
     ziel = ort - 0.31 * FIRST + 0.093 * NORMAL
     hand(
         -1,
-        *((ziel + (1 - schlag) * np.array([-0.134, 0.131, -0.033])) / m),
-        rx(pi / 4 - 0.837 * (1 - schlag)),
+        *((ziel + (1 - schlag) * np.array([-0.27, 0.16, 0.0]) + sin(pi * schlag) * np.array([0.1, -0.04, -0.04])) / m),
+        rz(0.3 * (1 - schlag)) @ rx(pi / 4 - 0.95 * (1 - schlag)),
     )
     if zweite:
         heben = kurve(u, (0, 0), (0.148, 1), (0.335, 0.85), (0.44, 0), (0.876, 0), (1, 0))

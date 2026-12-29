@@ -12,7 +12,7 @@ from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
 from kampf import VOR
-from gelenke import E, einheit, griff, kurve, norm, rahmen, rx, ry, rz, weich
+from gelenke import E, einheit, griff, hieb, kurve, norm, rahmen, rx, ry, rz, weich
 from geraete import AUSLAGE, ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
 from helfen import EIMER, EIMER_STEHT, FREI, HAENGT, LATERNE, eimer, faust, flach
@@ -313,16 +313,15 @@ class Pose:
             k = 0.91
             # A lighter second wind-up, with constant contact at the target.
             variante = 0.5 + 0.5 * cos(a - 0.52)
-            schlag = kurve(
+            schlag = hieb(
                 dt,
-                (-0.85 * k, 0.36),
-                (-0.32 * k, 0.061 * variante),
-                (-0.13 * k, 0.34),
+                (-0.29 * k, 0.05 * variante),
                 (0, 1),
                 (0.083 * k, 0.916),
                 (0.152 * k, 0.939),
                 (0.36 * k, 0.842),
                 (0.74 * k, 0.36),
+                vor=((-0.85 * k, 0.36),),
             )
             breit, versatz = 0.188, 0.119
             x = -0.035 + 0.023 * schlag
@@ -381,9 +380,9 @@ class Pose:
             seite, reckt = kurve(u, (0, 0), (0.27, 0), (0.33, 1), (0.42, 1), (0.48, 0), (1, 0)), kurve(u, (0, 0), (0.5, 0), (0.58, 1), (0.64, 0.9), (0.72, 0), (1, 0))
             x, roll, huefte = 0.036 * lehne * ruhe, 0.042 * lehne * ruhe, -0.05 * lehne * ruhe
             y -= 0.008 * abs(lehne)
-            dreh, neige = 0.05 * sin(a) + 0.1 * seite, -0.015 * lehne
+            dreh, neige = 0.05 * sin(a) + 0.1 * seite - 0.22, -0.015 * lehne
             beuge, nick = 0.119 - 0.213 * zug - 0.13 * reckt, 0.31 - 0.23 * zug - 0.12 * seite - 0.2 * reckt
-            blick = 0.07 * sin(3 * a) + 0.75 * seite
+            blick = 0.2 + 0.07 * sin(3 * a) + 0.75 * seite
         if name in ("jaeten", "setzen"):
             breit, versatz = 0.231, 0.054
             y, z, beuge, nick = 0.385 + 0.023 * sin(2 * a), -0.116, 1.30 + 0.106 * sin(2 * a), 1.41
@@ -628,8 +627,11 @@ class Pose:
                     ziel = stutz / m * (1 - frei) + ziel * frei + 0.196 * Z * sin(pi * frei)
                     r = E
             if name == "faellen":
-                r = ry(-1.35 - 0.5 * hol + 1.41 * schlag - 0.434 * schlag**3) @ rx(1.27 - 0.6 * hol + 0.7 * schlag) @ ry(1.47)
-                ziel = np.array([-0.294 + 0.24 * schlag, 1.304 + 0.12 * hol - 0.46 * schlag, 0.275 - 0.03 * hol + 0.12 * schlag])
+                # First down to the height of the notch, then round and into it with the edge ahead.
+                tief = schlag * (2 - schlag)
+                r = ry(-1.35 - 0.5 * hol + 0.976 * schlag) @ rx(1.27 - 0.6 * hol + 0.7 * tief) @ ry(1.47)
+                ziel = np.array([-0.294 + 0.24 * schlag, 1.304 + 0.12 * hol - 0.46 * tief, 0.275 - 0.03 * hol + 0.12 * schlag])
+                ziel += (1 - m) * (0.5 * (1 - schlag) * X + sin(pi * schlag) * np.array([0.25, 0.0, -0.3]))
                 if s > 0:
                     ziel += (r @ Y) * (0.192 - 0.027 * schlag)
             if name == "graben":
@@ -646,8 +648,8 @@ class Pose:
                 if s > 0:
                     ziel += (r @ Y) * (0.18 * m)
             if name == "angeln":
-                r = rx(1.16 - 0.91 * zug + 0.03 * sin(4 * a) - 0.05 * reckt)
-                ziel = np.array([-0.07 + 0.7 * x, 1.053 + 0.2 * zug + 0.02 * reckt, 0.36 - 0.03 * zug - 0.05 * reckt - 0.02 * seite])
+                r = ry(2.2 * (1 - m)) @ rx(1.16 - 0.91 * zug + 0.03 * sin(4 * a) - 0.05 * reckt)
+                ziel = np.array([-0.2 + 0.65 * (1 - m) + 0.7 * x, 1.053 + 0.2 * zug + 0.02 * reckt, 0.36 + 0.15 * (1 - m) + 0.05 * zug - 0.05 * reckt - 0.02 * seite])
                 # Both fists around the rod, the left one further up.
                 if s > 0:
                     ziel += (r @ Y) * (0.19 * m)
