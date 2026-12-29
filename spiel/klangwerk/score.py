@@ -1,6 +1,6 @@
 """The music of Auenwacht: short pieces in the old modes, written for this game.
 
-  score.py [name ...]    render to AUDIO_HOME/score/<name>.wav
+  score.py [name ...]    render to AUDIO_HOME/score/<name>.wav and godot/musik/<name>.mp3
 
 Notes read `pitch/beats`; r rests, ~ ties a grace note to the next tone, ' marks an accent.
 """
@@ -52,6 +52,7 @@ SEATS = dict(
     big=(0.0, 0.5), jingles=(0.42, 0.4),
 )  # fmt: skip
 CHORDS = {
+    'Bb': 'bb d f', 'Gm': 'g bb d', 'Bm': 'b d f#', 'A': 'a c# e', 'E5': 'e b e',
     'Dm': 'd f a', 'D5': 'd a d', 'C': 'c e g', 'F': 'f a c', 'G': 'g b d', 'Am': 'a c e', 'A5': 'a e a', 'Em': 'e g b', 'G5': 'g d g', 'D': 'd f# a',
 }  # fmt: skip
 
@@ -137,7 +138,10 @@ class Piece:
     def render(self, name, loudness):
         # Shared timing curve returns to zero at each bar line, including loop joins.
         CACHE.clear()
-        space = dict(nacht=2.5, werktag=1.1, fest=0.95, fehde=1.05, kampf=1.25, wache=1.9).get(name, 1.65)
+        space = dict(
+            nacht=2.5, werktag=1.1, fest=0.95, fehde=1.05, kampf=1.25, wache=1.9,
+            bluete=1.25, garben=1.3, rad=1.1, saltarello=0.95, reigen=1.15, bruecke=1.25, sternfall=2.5, metten=2.4,
+        ).get(name, 1.65)
         room = hall(space)
         wet = 0.33 if space < 1.4 else 0.46
         stage = Stage(max(at + length for _, at, length, _, _ in self.parts), 5)
@@ -151,7 +155,7 @@ class Piece:
             at += self.beat * 0.022 * np.sin(2 * np.pi * at / self.time(1))
             pan, send = SEATS[who]
             sound = player(who).note(note, length, float(loud))
-            if name in ('fehde', 'kampf') and who in ('rope', 'drum', 'big'):
+            if name in ('fehde', 'kampf', 'bruecke') and who in ('rope', 'drum', 'big'):
                 sound *= 2.2 if who == 'rope' else 1.65
                 send *= 0.56
             stage.put(sound, at + 0.05, pan, send)
@@ -463,13 +467,383 @@ def bach():
     return p
 
 
-PIECES = dict(fehde=fehde, wache=wache, bach=bach, morgen=morgen, werktag=werktag, wanderung=wanderung, abend=abend, nacht=nacht, winter=winter, gefahr=gefahr, kampf=kampf, fest=fest, sieg=sieg, fall=fall)  # fmt: skip
-LOUD = dict(fehde=-20, wache=-21.8, bach=-19.5, kampf=-16.5, gefahr=-20.0, nacht=-21.5, winter=-20.5, fest=-17.5, sieg=-16.5, fall=-19.0)
+def tau():
+    """F Lydian, 6/8. A single breath in the reeds, with little drops off the beat."""
+    p = Piece(148, 6, 40)
+    a = 'r/1 c4/1 f4/1 a4/3 | g4/2 e4/1 c4/2 r/1 | d4/3 a3/2 c4/1 | b3/4 r/2'
+    b = 'r/1 c4/1 f4/1 a4/2 g4/1 | e4/2 g4/1 c5/3 | a4/2 f4/1 e4/2 c4/1 | f4/4 r/2'
+    c = 'b4/3 a4/1 g4/2 | e4/3 r/1 g4/2 | a4/2 c5/1 d5/3 | c5/4 r/2'
+    d = 'd5/2 c5/1 a4/3 | g4/2 a4/1 e4/2 r/1 | f4/2 d4/1 b3/2 d4/1 | c4/5 r/1'
+    p.harp(0, 'F C Dm G F C Am F', '. . 2 . 3 .', 0.39, ring=0.78)
+    p.tune('basspipe', 0, a + ' | ' + b, 0.5)
+    p.harp(8, 'F C Dm G', '0 . 2 . 4 .', 0.35, ring=0.78)
+    p.tune('harp', 8, a, 0.59, 12, 1.15)
+    p.tune('basspipe', 9, 'g3/3 c4/2 r/1 | f4/3 e4/2 d4/1 | g3/4 r/2', 0.36)
+    p.pad('violas', 12, 'G C Dm C Dm C G C', 'g3', 0.18)
+    p.harp(12, 'G C Dm C Dm C G C', '0 . 2 3 . 2', 0.36, ring=0.78)
+    p.tune('tenor', 12, c + ' | ' + d, 0.48)
+    p.tune('harp', 20, 'r/2 c5/1 d5/2 a4/1 | g4/2 e4/1 c4/3 | r/3 c4/3 | f4/3 r/3', 0.5)
+    p.harp(20, 'Dm C C F', '0 . . 2 . .', 0.32, ring=0.78)
+    p.tune('basspipe', 24, a + ' | ' + b, 0.47)
+    p.harp(24, 'F C Dm G F C Am F', '0 . 2 . 3 .', 0.32, ring=0.78)
+    p.tune('plucked', 26, 'r/3 a4/2 f5/1 | d5/3 b4/2 r/1 | c5/3 r/3 | g5/3 e5/2 r/1', 0.32)
+    p.harp(32, 'F', '0+2 . . 4 . .', 0.28, ring=3)
+    return p
+
+
+def osthang():
+    """D Mixolydian, 4/4. The harp opens a fifth and the bow slowly fills it in."""
+    p = Piece(76, 4, 41)
+    a = 'd4/1.5 a4/.5 a4/1 f#4/1 | e4/2 r/.5 d4/.5 c4/1 | b3/1 d4/2 g4/1 | e4/3 r/1'
+    b = 'd4/1.5 a4/.5 b4/1 d5/1 | c5/1 g4/1 e4/2 | g4/.5 a4/.5 b4/1 a4/1 e4/1 | f#4/3 r/1'
+    c = 'r/1 b4/1 g4/1 d4/1 | e4/1.5 g4/.5 c5/2 | b4/1.5 a4/.5 f#4/1 d4/1 | a4/3 r/1'
+    d = 'r/1 e4/1 a4/2 | g4/1.5 e4/.5 c4/1 e4/1 | b3/1 g4/2 f#4/.5 e4/.5 | d4/3 r/1'
+    ca = 'D C G Am D C G D'
+    p.tune('harp', 0, a + ' | ' + b, 0.68, legato=1.06)
+    p.harp(0, ca, '0 . . 2 . . 3 .', 0.42, low=2, ring=0.8)
+    p.pad('cellos', 4, 'D C G D', 'd3', 0.21)
+    p.tune('fiddle', 8, c + ' | ' + d, 0.38, legato=0.98)
+    p.harp(8, 'G C D A5 Am C G D', '0 . 2 . 4 3 . 2', 0.38, low=2, ring=1.12)
+    p.pad('violas', 9, 'C D A5 Am C G', 'a3', 0.2)
+    p.tune('harp', 16, 'd5/2 a4/1 f#4/1 | e4/1 c4/1 g3/2 | d4/2 r/1 b3/1 | a3/2 r/2', 0.56)
+    p.tune('fiddle', 20, a + ' | ' + d, 0.35)
+    p.harp(20, 'D C G Am Am C G D', '0 2 . 3 . . 2 .', 0.36, low=2, ring=1.12)
+    p.tune('harp', 24, 'a4/3 c5/1 | e5/2 c5/2 | d5/2 b4/2 | a4/3 r/1', 0.44)
+    p.harp(28, 'D5', '0+2+3+5 . . .', 0.3, low=2, ring=5)
+    return p
+
+
+def bluete():
+    """Spring, C Ionian. The short answer gets longer as the branches fill out."""
+    p = Piece(102, 3, 42)
+    a = 'e5/.5 g5/.5 e5/1 c5/1 | d5/1.5 g4/.5 r/1 | a4/.5 c5/.5 a4/1 f4/1 | g4/2 r/1'
+    b = 'e5/.5 g5/.5 e5/1 c5/1 | f5/1 e5/.5 c5/.5 a4/1 | b4/1 g4/.5 a4/.5 b4/1 | c5/2 r/1'
+    c = 'a4/1.5 b4/.5 c5/1 | e5/2 r/.5 e5/.5 | f5/1 a5/1 g5/.5 f5/.5 | e5/2 r/1'
+    d = 'c5/1.5 d5/.5 e5/1 | a4/2 c5/1 | d5/1 b4/.5 g4/.5 d5/1 | g4/2 r/1'
+    ca, cb = 'C G F G C F G C', 'Am C F C Am F G G'
+    for at, who, line, chords in [(0, 'alto', a, ca), (8, 'dance', c, cb), (16, 'tenor', c, cb), (24, 'harp', a, ca), (32, 'alto', a, ca)]:
+        second = b if chords == ca else d
+        p.tune(who, at, line + ' | ' + second, 0.57 if who in ('dance', 'harp') else 0.43, legato=0.86)
+        p.harp(at, chords, '0 . 2 . 3 .' if at in (0, 24) else '0 2 . 3 2 .', 0.4, 'lute', ring=0.67)
+    p.drums('tap', 4, 12, 'x...o.', 0.31)
+    p.tune('tenor', 10, 'r/1 g4/1 b4/1 | d5/2 r/1 | e4/2 c4/1 | f4/1 a4/2 | g4/2 f4/1 | d4/2 r/1', 0.39)
+    p.pad('cellos', 16, cb, 'c3', 0.24)
+    p.tune('dance', 26, 'r/1 c5/1 a4/1 | b4/1 d5/1 r/1 | g4/1 c5/2 | a4/2 c5/1 | d5/1 b4/1 g4/1 | e4/2 r/1', 0.48)
+    p.drums('tap', 32, 7, 'x.o.x.', 0.29)
+    p.pad('violas', 32, ca, 'g3', 0.19)
+    p.harp(40, 'F G C', '0 . 2 3 . .', 0.37)
+    p.tune('harp', 40, 'a4/.5 c5/.5 a4/1 f4/1 | g4/1 d4/2 | c4/3', 0.5)
+    return p
+
+
+def heumond():
+    """High summer, G Ionian in nine. A long bow over two rocking notes, then a flute across the fields."""
+    p = Piece(169, 9, 43)
+    a = 'b4/4 d5/2 g4/3 | r/2 a4/1 f#4/2 d4/1 a4/3 | g4/5 b4/1 e5/3 | d5/6 r/3'
+    b = 'b4/4 d5/2 g4/3 | e4/2 g4/1 c5/3 e5/2 a4/1 | d5/3 a4/2 f#4/1 e4/2 f#4/1 | g4/6 r/3'
+    c = 'e5/2 b4/1 g4/3 r/1 g4/2 | a4/3 c5/2 e5/1 a4/3 | b4/2 a4/1 g4/3 d4/3 | f#4/6 r/3'
+    d = 'g4/2 b4/1 e5/3 d5/3 | c5/3 g4/2 e4/1 c4/3 | d4/2 e4/1 f#4/3 a4/3 | g4/6 r/3'
+    ca = 'G D Em G G C D G'
+    p.harp(0, ca, '0 . . 2 . . 3 . 2', 0.4, low=2, ring=1.02)
+    p.tune('fiddle', 0, a + ' | ' + b, 0.37)
+    p.tune('harp', 3, 'r/3 b4/3 g4/3 | d4/3 r/6', 0.5)
+    p.harp(8, 'Em Am G D Em C D G', '0 . 2 4 . 3 2 . .', 0.38, low=2, ring=1.02)
+    p.tune('tenor', 8, c + ' | ' + d, 0.47)
+    p.pad('cellos', 10, 'G D Em C D G', 'd3', 0.24)
+    p.tune('harp', 16, 'b4/3 d5/3 g5/3 | f#5/3 a4/3 d4/3 | e4/2 g4/1 b4/2 a4/1 g4/3 | d4/6 r/3', 0.58)
+    p.pad('violas', 16, 'G D Em G', 'd4', 0.17)
+    p.tune('fiddle', 20, a + ' | ' + d, 0.35)
+    p.harp(20, 'G D Em G Em C D G', '0 . . 2 . 3 4 . .', 0.35, low=2, ring=1.02)
+    p.tune('tenor', 23, 'r/6 b4/3 | e4/3 g4/3 b4/3 | e4/6 r/3 | f#4/3 a4/3 d5/3 | b4/5 r/4', 0.34)
+    p.harp(28, 'G5', '0+2 . 3 . 5 . . . .', 0.3, low=2, ring=4)
+    return p
+
+
+def garben():
+    """Autumn, D Aeolian. Low cello song and the dry shuffle of the sheaves."""
+    p = Piece(87, 4, 44)
+    a = 'a3/1 a3/.5 d3/.5 f3/1.5 e3/.5 | d3/1 f3/1 bb3/2 | g3/1.5 e3/.5 c3/1 g3/1 | a3/2 r/2'
+    b = 'a3/1 a3/.5 d3/.5 f3/2 | c4/1.5 bb3/.5 a3/1 f3/1 | g3/.5 a3/.5 bb3/1 e3/1 c3/1 | d3/3 r/1'
+    c = 'f3/2 r/.5 f3/.5 a3/1 | d4/1 c4/.5 bb3/.5 a3/2 | bb3/2 r/.5 g3/.5 d3/1 | e3/3 r/1'
+    d = 'f3/2 c4/1 a3/1 | bb3/1.5 a3/.5 g3/1 d3/1 | c3/1 e3/2 g3/1 | a3/3 r/1'
+    ca, cb = 'Dm Bb C Am Dm F Gm D5', 'F Dm Gm Am F Gm C Am'
+    p.tune('bowed', 0, a + ' | ' + b, 0.48, legato=0.9)
+    p.harp(0, ca, '. . 2 . 3 . 2 .', 0.45, 'lute', ring=0.8)
+    p.drums('drum', 2, 6, 'x..o..x.', 0.32)
+    p.tune('basspipe', 8, c + ' | ' + d, 0.55, 12)
+    p.harp(8, cb, '0 . 2 3 . 4 3 .', 0.36, low=2, ring=1.03)
+    p.pad('violas', 12, 'F Gm C Am', 'c4', 0.21)
+    p.tune('lute', 16, a + ' | ' + b, 0.65, 12)
+    p.tune('bowed', 16, 'd3/3 r/1 | bb2/2 d3/2 | c3/2 g2/2 | a2/2 r/2 | f3/2 d3/2 | a2/2 c3/2 | g2/2 bb2/2 | d3/3 r/1', 0.38)
+    p.drums('tap', 16, 7, '..xo..x.', 0.33)
+    p.tune('bowed', 24, c + ' | ' + b, 0.46)
+    p.harp(24, 'F Dm Gm Am Dm F Gm D5', '0 . . 2 3 . 2 .', 0.41, 'lute', ring=0.85)
+    p.drums('drum', 24, 6, 'x..o..x.', 0.34)
+    p.harp(32, 'D5', '0+2+3 . . .', 0.36, low=2, ring=4)
+    return p
+
+
+def rad():
+    """The wheelwright, E Aeolian, 7/8 (2+2+3). The last spoke always takes a little longer."""
+    p = Piece(194, 7, 45)
+    a = 'e4/1 b3/1 e4/2 g4/1 r/1 e4/1 | d4/2 a3/2 f#4/3 | g4/1 d4/1 g4/2 b4/2 a4/1 | e4/4 r/3'
+    b = 'e4/1 b3/1 e4/2 g4/1 r/1 e4/1 | a4/2 e4/2 c5/2 a4/1 | b4/1 a4/1 f#4/1 d4/1 e4/2 f#4/1 | e4/5 r/2'
+    c = 'b4/2 g4/2 r/1 d4/2 | a4/2 f#4/2 r/1 d4/2 | e4/1 g4/1 c5/2 g4/2 e4/1 | b3/5 r/2'
+    d = 'g4/2 b4/2 d5/1 b4/1 g4/1 | e5/2 c5/2 a4/3 | f#4/2 d4/2 a3/1 d4/1 f#4/1 | g4/2 e4/2 r/3'
+    ca, cb = 'Em D G Em Em Am D E5', 'G D C Em G Am D Em'
+    p.harp(0, 'E5 D G E5', '0 2 3 . 2 3 .', 0.53, 'lute', ring=0.58)
+    for at, who, head, end, chords in [(4, 'dance', a, b, ca), (12, 'tenor', c, d, cb), (20, 'lute', a, b, ca),
+                                       (28, 'dance', c, d, cb), (36, 'tenor', a, b, ca)]:
+        p.tune(who, at, head + ' | ' + end, 0.58 if who != 'tenor' else 0.46, legato=0.9)
+        if who != 'lute':
+            p.harp(at, chords, '0 . 2 . 3 2 .', 0.39, 'lute', ring=0.6)
+        if at != 20:
+            p.drums('tap', at, 7, 'x.o.x.o' if at < 28 else 'x.x.xo.', 0.33)
+        if at in (12, 20, 28):
+            p.harp(at, chords, '0 . . . 2 . .', 0.47, 'short', low=2, ring=0.4)
+    p.tune('bowed', 32, 'b2/4 d3/3 | a2/2 c3/2 e3/3 | d3/2 a2/2 d3/3 | e3/4 r/3', 0.38)
+    p.harp(44, 'E5 D E5', '0 . 2 . 3 . .', 0.42, 'lute', ring=0.9)
+    p.harp(47, 'E5', '0+2+3 . . . . . .', 0.32, low=2, ring=4)
+    return p
+
+
+def heimweg():
+    """A horn beyond the woods, G Mixolydian. Five slow steps, three and two."""
+    p = Piece(79, 5, 46)
+    a = 'g3/1 d4/2 b3/2 | c4/3 r/1 g3/1 | a3/1 c4/1 a3/1 f3/2 | d3/3 r/2'
+    b = 'g3/1 d4/2 b3/2 | c4/1 g3/2 e3/2 | f3/2 a3/1 d3/2 | g3/4 r/1'
+    c = 'r/1 g3/2 c4/1 e4/1 | d4/2 a3/1 f3/2 | e3/1 g3/1 a3/1 c4/2 | b3/3 r/2'
+    d = 'r/1 d4/2 f4/1 d4/1 | e4/1 c4/2 g3/2 | a3/2 f3/1 e3/1 d3/1 | g3/4 r/1'
+    p.tune('horn', 0, a + ' | ' + b, 0.36, legato=0.92)
+    p.harp(0, 'G C F Dm G C Dm G', '. . 2 3 .', 0.39, low=2, ring=1.35)
+    p.pad('cellos', 4, 'G C Dm G', 'g2', 0.21)
+    p.tune('harp', 8, c + ' | ' + d, 0.61, 12, 1.07)
+    p.harp(8, 'C Dm Am G Dm C D5 G', '0 . 2 3 2', 0.41, low=2, ring=1.25)
+    p.pad('violas', 8, 'C Dm Am G Dm C D5 G', 'g3', 0.18)
+    p.tune('horn', 15, 'r/3 d3/2', 0.29)
+    p.tune('horn', 16, a, 0.35)
+    p.tune('basspipe', 20, b, 0.41, 12)
+    p.harp(16, 'G C F Dm G C Dm G', '0 . . 2 .', 0.35, low=2, ring=1.9)
+    p.tune('harp', 19, 'r/2 a4/1 f4/1 d4/1 | g4/3 d4/2 | e4/2 g4/1 c5/2 | a4/3 f4/2 | d4/3 r/2', 0.45)
+    p.harp(24, 'G5', '0+2 . 3 . .', 0.3, low=2, ring=4)
+    return p
+
+
+def ofen():
+    """Embers in the oven, F Ionian. The lutenist pauses to listen to the player beside him."""
+    p = Piece(120, 6, 47)
+    a = 'a4/2 c5/1 a4/1 f4/2 | d4/2 r/2 d4/1 f4/1 | bb4/4 a4/1 f4/1 | g4/3 r/3'
+    b = 'a4/2 c5/1 a4/1 f4/2 | g4/2 bb4/1 d5/2 c5/1 | e4/2 g4/1 c4/2 e4/1 | f4/4 r/2'
+    c = 'd5/3 r/1 c5/1 a4/1 | bb4/2 d5/1 g4/3 | a4/3 r/1 g4/1 f4/1 | e4/4 r/2'
+    d = 'f4/1 a4/1 c5/1 f5/3 | d5/2 bb4/1 f4/3 | e4/2 g4/1 g4/1 f4/1 e4/1 | f4/4 r/2'
+    ca = 'F Dm Bb C F Gm C F'
+    p.tune('lute', 0, a + ' | ' + b, 0.63)
+    p.harp(0, ca, '0 . . 2 . .', 0.38, low=2, ring=1.45)
+    p.tune('basspipe', 8, c + ' | ' + d, 0.44, -12)
+    p.harp(8, 'Dm Gm F C F Bb C F', '0 . 2 . 3 .', 0.4, 'lute', ring=0.88)
+    p.tune('lute', 16, 'a4/2 c5/1 a4/1 f4/2 | d4/2 r/4', 0.58)
+    p.tune('basspipe', 17, 'r/2 a3/1 d4/1 f4/2 | d4/2 bb3/1 f3/2 r/1 | g3/3 r/3', 0.4)
+    p.harp(16, 'F Dm Bb C', '0 . . . 2 .', 0.35, low=2, ring=1.0)
+    p.tune('harp', 20, a + ' | ' + d, 0.59)
+    p.harp(20, 'F Dm Bb C F Bb C F', '0 . 2 3 . .', 0.32, low=2, ring=1.25)
+    p.pad('cellos', 20, 'F Dm Bb C F Bb C F', 'f3', 0.19)
+    p.tune('lute', 28, b, 0.53)
+    p.harp(31, 'F', '0 . . 2 . .', 0.33, low=2, ring=3)
+    return p
+
+
+def sternfall():
+    """E Aeolian, 3/2. Long rests between stars. The high psaltery is answered from below."""
+    p = Piece(80, 6, 48)
+    a = 'b4/3 r/2 g5/1 | f#5/2 d5/2 r/2 | e5/4 b4/2 | r/6'
+    b = 'b4/3 r/2 g5/1 | a5/2 e5/1 c5/2 r/1 | d5/3 b4/2 r/1 | e5/4 r/2'
+    c = 'g3/4 e3/2 | a3/3 r/1 g3/2 | f#3/2 a3/2 d3/2 | b2/3 r/3'
+    d = 'c3/4 g3/2 | e3/2 b3/2 g3/2 | d3/3 f#3/1 a3/2 | e3/4 r/2'
+    p.tune('plucked', 0, a + ' | ' + b, 0.42, legato=1.2)
+    p.pad('violas', 0, 'Em D Em Em Em Am G Em', 'b3', 0.16)
+    p.tune('harp', 2, 'r/4 g3/2 | b3/1 e4/2 r/3 | e3/3 r/3', 0.38)
+    p.tune('bowed', 8, c + ' | ' + d, 0.31, legato=0.94)
+    p.harp(8, 'Em Am D Em C Em D Em', '. . 2 . . 3', 0.29, ring=1.45)
+    p.tune('plucked', 11, 'r/3 b4/2 g5/1 | e5/4 r/2', 0.28)
+    p.pad('violas', 16, 'Em D Em Em', 'b3', 0.15)
+    p.tune('plucked', 16, a, 0.38)
+    p.tune('bowed', 19, 'r/1 e3/3 g3/2 | b3/3 r/3 | a3/4 c3/2 | g3/2 d3/2 b2/2 | e3/5 r/1', 0.25)
+    p.tune('harp', 20, b, 0.45)
+    return p
+
+
+def reif():
+    """Frost on the window, D Dorian. The edge of a bowed psaltery above the warm breath of a bass recorder."""
+    p = Piece(66, 4, 49)
+    a = 'd5/1 a4/2 r/1 | f5/1 e5/2 r/1 | d5/1.5 b4/.5 c5/1 d5/1 | a4/3 r/1'
+    b = 'd5/1 a4/2 r/1 | g5/1 e5/2 r/1 | f5/1.5 c5/.5 a4/1 c5/1 | d5/3 r/1'
+    c = 'r/1 a4/1 b4/2 | c5/2 g4/1 e4/1 | f4/1 a4/1 d5/2 | e5/2 r/2'
+    d = 'r/1 c5/1 e5/2 | d5/1.5 a4/.5 b4/1 g4/1 | a4/1 c5/1 e4/1 g4/1 | d4/3 r/1'
+    p.tune('basspipe', 0, a + ' | ' + b, 0.41, -12, legato=0.89)
+    p.tune('psaltery', 0, a + ' | ' + b, 0.18, legato=0.82)
+    p.harp(0, 'D5 A5 G Am D5 C F D5', '. . 0 2', 0.39, low=2, ring=1.5)
+    p.tune('harp', 8, c + ' | ' + d, 0.55)
+    p.pad('violas', 8, 'G C Dm Am C G Am D5', 'g3', 0.19)
+    p.harp(8, 'G C Dm Am C G Am D5', '0 . . 2', 0.36, low=2, ring=1.5)
+    p.tune('fiddle', 16, a, 0.34, -12)
+    p.tune('basspipe', 20, b, 0.35, -12, legato=0.88)
+    p.tune('psaltery', 20, b, 0.16, legato=0.81)
+    p.harp(16, 'D5 A5 G Am D5 C F D5', '0 . 2 3', 0.31, low=2, ring=1.38)
+    p.tune('harp', 19, 'r/2 c5/1 e5/1 | d5/1 a4/2 r/1', 0.34)
+    p.pad('cellos', 20, 'D5 C F D5', 'd3', 0.2)
+    return p
+
+
+def metten():
+    """Candlelight, B-flat Lydian in three. A chorale for a small organ with a recorder descant."""
+    p = Piece(63, 3, 50)
+    a = 'f4/1 bb4/1 d5/1 | c5/2 g4/1 | a4/1 f4/2 | r/1 f4/1 g4/1'
+    b = 'bb4/1 d5/1 f5/1 | e5/1 c5/1 g4/1 | a4/2 c5/1 | bb4/2 r/1'
+    c = 'd5/2 f5/1 | g5/2 d5/1 | e5/1 c5/1 e5/1 | f5/2 r/1'
+    d = 'a4/2 f4/1 | g4/1 d5/1 bb4/1 | c5/1 a4/1 f4/1 | bb4/2 r/1'
+    ca, cb = 'Bb C F Gm Bb C F Bb', 'Bb Gm C F F Gm F Bb'
+    p.tune('organ', 0, a + ' | ' + b, 0.41, legato=0.88)
+    p.pad('organ', 0, ca, 'f3 bb3', 0.22)
+    p.tune('harp', 3, 'd5/1 bb4/1 g4/1 | f4/2 r/1', 0.39)
+    p.tune('alto', 8, c + ' | ' + d, 0.38, legato=0.94)
+    p.pad('organ', 8, cb, 'f3', 0.24)
+    p.harp(8, cb, '0 . 2', 0.36, low=2, ring=1.1)
+    p.tune('harp', 16, a, 0.48)
+    p.pad('cellos', 16, 'Bb C F Gm', 'f3', 0.18)
+    p.tune('tenor', 20, a + ' | ' + b, 0.41)
+    p.tune('organ', 20, 'd4/2 bb3/1 | e4/2 c4/1 | f4/1 c4/2 | d4/2 bb3/1 | f4/2 d4/1 | g4/2 e4/1 | f4/2 a4/1 | f4/3', 0.28)
+    p.pad('organ', 20, ca, 'bb2', 0.2)
+    p.harp(24, 'Bb C F Bb', '0 . .', 0.38, low=2, ring=2)
+    p.harp(28, 'Bb', '0+2+3 . 4', 0.3, low=2, ring=3)
+    return p
+
+
+def spur():
+    """Tracks in the snow, B Aeolian. Off-beat spiccato and a bass recorder walking in two."""
+    p = Piece(68, 2, 51)
+    a = 'r/.5 b3/.5 d4/1 | f#4/1.5 e4/.5 | d4/.5 b3/.5 a3/1 | f#3/1 r/1'
+    b = 'r/.5 b3/.5 d4/1 | g4/1.5 f#4/.5 | e4/1 a3/.5 c#4/.5 | b3/1.5 r/.5'
+    c = 'a4/1 f#4/1 | r/.5 e4/.5 c#4/1 | d4/1 b3/.5 d4/.5 | e4/1 r/1'
+    d = 'g4/1 b4/.5 a4/.5 | f#4/1 d4/1 | e4/.5 c#4/.5 a3/1 | b3/1.5 r/.5'
+    ca, cb = 'Bm D G Bm Bm G A Bm', 'D A Bm Em G D A Bm'
+    p.harp(0, 'Bm D G Bm', '0 . . 2', 0.5, 'short', low=2, ring=0.35)
+    p.tune('basspipe', 4, a + ' | ' + b, 0.46)
+    p.harp(4, ca, '0 . . 2', 0.49, 'short', low=2, ring=0.35)
+    p.tune('harp', 12, c + ' | ' + d, 0.58, 12)
+    p.harp(12, cb, '0 . 2 .', 0.35, low=2, ring=0.85)
+    p.pad('violas', 16, 'G D A Bm', 'd4', 0.18)
+    p.tune('basspipe', 20, c + ' | ' + d, 0.46)
+    p.harp(20, cb, '0 . . 2', 0.43, 'short', low=2, ring=0.35)
+    p.tune('harp', 24, 'b4/2 | a4/1 f#4/1 | c#5/1 e5/1 | d5/1 r/1', 0.4)
+    p.tune('harp', 28, a, 0.53, 12)
+    p.harp(28, 'Bm D G Bm', '0 . . .', 0.34, low=2, ring=1.6)
+    p.tune('basspipe', 32, a + ' | ' + b, 0.4)
+    p.harp(32, ca, '0 . . 2', 0.41, 'short', low=2, ring=0.35)
+    p.pad('violins', 36, 'Bm G A Bm', 'b4', 0.15)
+    p.harp(40, 'Bm', '0+2 . 3 .', 0.32, low=2, ring=4)
+    return p
+
+
+def saltarello():
+    """A hop on the second beat, D Aeolian. The middle strain slips into threes."""
+    p = Piece(264, 6, 52)
+    a = "d5/1 f5/1 a5/1 r/1 a5/2 | g5/1 f5/1 e5/1 c5/2 a4/1 | bb4/2 d5/1 g5/2 f5/1 | e5/3 r/1 c5/2"
+    b = "d5/1 f5/1 a5/1 r/1 a5/2 | c6/2 a5/1 f5/2 c5/1 | g5/1 e5/1 c5/1 a4/2 c5/1 | d5/4 r/2"
+    c = "f5/2 c5/2 a4/2 | bb4/2 f5/2 d5/2 | c5/1 d5/1 e5/2 g5/2 | a5/3 r/3"
+    d = "f5/2 a5/2 c6/2 | bb5/2 g5/2 d5/2 | e5/1 f5/1 g5/2 c5/2 | f5/4 r/2"
+    e = "a4/2 d5/1 f5/1 e5/1 d5/1 | g4/2 bb4/1 d5/2 bb4/1 | c5/1 g4/1 c5/1 e5/2 g5/1 | a5/3 r/3"
+    ca, cb = 'Dm C Gm Am Dm F C D5', 'F Bb C Am F Gm C F'
+    for at, who, strain, chords in [(0, 'fiddle', a, ca), (8, 'alto', a, ca), (16, 'fiddle', c, cb), (24, 'alto', c, cb),
+                                    (32, 'basspipe', e, ca), (40, 'fiddle', e, ca), (48, 'alto', a, ca), (56, 'fiddle', a, ca)]:
+        middle = strain == c
+        end = d if middle else b
+        if strain == e:
+            chords = 'Dm Gm C Am Dm F C D5'
+        p.tune(who, at, strain + ' | ' + end, 0.53, -12 if who in ('basspipe', 'fiddle') else 0, 0.88)
+        p.harp(at, chords, '0 . 2 . 3 .' if middle else '0 2 . 3 . 2', 0.49, 'lute', ring=0.28)
+        if at != 32:
+            p.drums('drum', at, 7, 'X.x.x.' if middle else 'X..xo.', 0.46)
+            p.drums('drum', at + 7, 1, 'X.....', 0.45)
+        if at in (8, 24, 40, 56):
+            p.harp(at, chords, '0 . . 2 . .', 0.48, 'short', low=2, ring=0.4)
+            p.drums('jingles', at, 7, '..x..o', 0.35)
+    p.tune('alto', 60, b, 0.39, legato=0.88)
+    p.harp(64, 'D5', '0+2+3 . . . . .', 0.48, 'lute', ring=2)
+    p.drums('drum', 64, 1, 'X.....', 0.48)
+    return p
+
+
+def reigen():
+    """A circle in three, D Mixolydian. Join hands, turn inwards, make room for a pair."""
+    p = Piece(118, 3, 53)
+    a = 'a4/1 d5/1 a4/.5 b4/.5 | g4/1.5 b4/.5 d5/1 | c5/1 e5/1 g4/1 | a4/2 r/1'
+    b = 'a4/1 d5/1 a4/.5 b4/.5 | g4/1.5 e4/.5 g4/1 | a4/.5 b4/.5 c5/1 e5/1 | d5/2 r/1'
+    c = 'b4/1 g4/.5 a4/.5 b4/1 | c5/1 g4/1 e4/1 | f#4/1 a4/.5 b4/.5 d5/1 | a4/2 r/1'
+    d = 'e5/1 g5/.5 e5/.5 c5/1 | d5/1 g4/1 b4/1 | a4/.5 g4/.5 e4/1 c4/1 | d4/2 r/1'
+    e = 'd4/1 f#4/1 a4/1 | g4/2 b4/1 | c5/1 e5/1 g5/1 | e5/2 r/1'
+    ca, cb = 'D G C A5 D Em Am D', 'G C D A5 C G Am D'
+    p.harp(0, 'D G C A5', '0 . 2+3 . 2 .', 0.47, 'lute', ring=0.45)
+    p.drums('tap', 0, 4, 'x...x.', 0.37)
+    for at, who, line, chords in [(4, 'tenor', a, ca), (12, 'fiddle', c, cb), (20, 'dance', e, ca),
+                                   (28, 'tenor', c, cb), (36, 'fiddle', a, ca), (44, 'tenor', a, ca)]:
+        if line == e:
+            chords = 'D G C Am D Em Am D'
+        p.tune(who, at, line + ' | ' + (d if line == c else b), 0.55 if who != 'fiddle' else 0.43, legato=0.92)
+        p.harp(at, chords, '0 . 2+3 . 2 .' if at != 20 else '0 . . 2 3 .', 0.46, 'lute', ring=0.45)
+        if at != 20:
+            p.drums('drum', at, 7, 'X...x.', 0.4)
+        if at in (12, 36, 44):
+            p.drums('tap', at, 7, '..x..o', 0.4)
+            p.harp(at, chords, '0 . .', 0.52, 'short', low=2, ring=0.47)
+    p.tune('fiddle', 44, 'f#4/2 d4/1 | b3/2 g3/1 | e4/1 c4/2 | d4/2 r/1 | f#4/2 d4/1 | b3/2 g3/1 | e4/2 c4/1 | a3/2 r/1', 0.37)
+    p.harp(52, 'D5', '0+2+3 . .', 0.5, 'lute', ring=3)
+    p.drums('drum', 52, 1, 'X.....', 0.47)
+    return p
+
+
+def bruecke():
+    """Hold the bridge, A Aeolian, 5/4. The archers' three against the two of the foot soldiers."""
+    p = Piece(126, 5, 54)
+    a = 'a3/.5 a3/.5 e3/1 r/1 c4/1 a3/1 | g3/.5 g3/.5 d3/1 r/1 b3/2 | f3/1 c4/1 a3/1 f3/1 d3/1 | e3/3 r/2'
+    b = 'a3/.5 a3/.5 e3/1 r/1 c4/1 a3/1 | d4/1 c4/1 a3/1 f3/2 | g3/.5 g3/.5 d3/1 b3/1 d4/1 b3/1 | a3/3 r/2'
+    c = 'e4/2 c4/1 g3/2 | d4/2 b3/1 g3/2 | c4/1 a3/1 f3/1 e3/1 d3/1 | e3/3 r/2'
+    d = 'e3/1 a3/1 c4/1 e4/2 | d4/1 a3/1 f3/1 d3/2 | e3/1 g3/1 b3/1 g3/1 e3/1 | a3/4 r/1'
+    ca, cb = 'Am G Dm Em Am Dm G A5', 'C G Dm Em Am Dm Em A5'
+    p.tune('call', 0, 'a3/.5 a3/.5 e3/1 r/3 | r/3 c4/1 a3/1', 0.65)
+    p.drums('big', 0, 2, 'X.....x...', 0.51)
+    for at, who, line, chords in [(2, 'horn', a, ca), (10, 'bowed', c, cb), (18, 'fiddle', c, cb), (26, 'horn', a, ca)]:
+        p.tune(who, at, line + ' | ' + (b if line == a else d), 0.56, 12 if who == 'fiddle' else 0, 0.9)
+        p.harp(at, chords, '0 0 2 . 0 . 3 . 2 .' if at != 10 else '0 . . . 2 . 3 . . .', 0.64, 'short', low=2, ring=0.23)
+        p.pad('bass', at, chords, 'a2', 0.31)
+        p.drums('big', at, 7, 'X.....x...' if at != 10 else 'x.........', 0.49)
+        if at != 10:
+            p.drums('drum', at, 7, 'x.x..oX.x.', 0.47)
+            p.drums('rope', at + 2, 5, '....x...ox', 0.38)
+    p.pad('shiver', 14, 'Am Dm Em A5 C G Dm Em Am Dm Em A5', 'a4', 0.25)
+    p.tune('fiddle', 30, b, 0.48, 12, 0.93)
+    p.tune('bowed', 34, 'a2/3 e3/2 | a2/4 r/1', 0.39)
+    p.drums('big', 34, 1, 'X.........', 0.52)
+    return p
+
+
+PIECES = dict(
+    fehde=fehde, wache=wache, bach=bach, morgen=morgen, werktag=werktag, wanderung=wanderung, abend=abend,
+    nacht=nacht, winter=winter, gefahr=gefahr, kampf=kampf, fest=fest, sieg=sieg, fall=fall,
+    tau=tau, osthang=osthang, bluete=bluete, heumond=heumond, garben=garben,
+    rad=rad, heimweg=heimweg, ofen=ofen, sternfall=sternfall, reif=reif,
+    metten=metten, spur=spur, saltarello=saltarello, reigen=reigen, bruecke=bruecke,
+)
+LOUD = dict(
+    fehde=-20, wache=-21.8, bach=-19.5, kampf=-16.5, gefahr=-20.0, nacht=-21.5, winter=-20.5, fest=-17.5, sieg=-16.5, fall=-19.0,
+    tau=-20, osthang=-19.5, bluete=-19.5, heumond=-19.5, garben=-19.5, rad=-19,
+    heimweg=-20, ofen=-20, sternfall=-21.5, reif=-20.5, metten=-20.5, spur=-20.5,
+    saltarello=-17.5, reigen=-17.5, bruecke=-16.5,
+)
 
 if __name__ == '__main__':
     out = HOME.parent / 'score'
     out.mkdir(parents=True, exist_ok=True)
-    music = Path(__file__).resolve().parents[2] / "public/music"
+    music = Path(__file__).resolve().parents[1] / "godot/musik"
     for name in sys.argv[1:] or PIECES:
         wave = PIECES[name]().render(name, LOUD.get(name, -19.0))
         sf.write(out / f'{name}.wav', wave, RATE, subtype='PCM_16')
