@@ -70,7 +70,7 @@ pub fn wozu(a: Art) -> &'static str {
 /// What stands above the panel of a house.
 pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
     match (b.art, b.steht_als()) {
-        (Art::Burg, _) if b.zeltlager => "Lagerplatz",
+        (Art::Burg, _) if b.zeltlager => "Zelte am Feuer",
         (Art::Mauer, 0) => "Palisade",
         (Art::Mauer, 2) => "Wehrgang",
         (a, _) => a.name(),

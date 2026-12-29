@@ -47,7 +47,7 @@ impl Welt {
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
                 let legt = alt < UNTER_BAEUMEN && b.fortschritt >= UNTER_BAEUMEN;
                 // A square is dug level in a few goes, before the first stone lies.
-                if (b.art.planiert() || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                if (b.art.planiert() || b.art == Burg || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
                     if b.am_hang { self.ebne_hang(id, teil) } else { self.ebne(id, teil) }
                 }
@@ -74,7 +74,7 @@ impl Welt {
                     self.abschnitt_fertig(id);
                     return true;
                 }
-                if mauer {
+                if mauer || legt && art == Burg {
                     self.hof_geaendert();
                 }
                 if fertig && art.wehr() {
@@ -89,8 +89,7 @@ impl Welt {
                     self.hof_geaendert();
                     self.stuempfe_weg();
                     if art == Burg {
-                        self.bauten_fort(&[id]);
-                        self.burg_steht();
+                        self.burg_steht(id);
                     }
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.

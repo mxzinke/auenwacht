@@ -184,6 +184,8 @@ impl Bau {
     pub fn tuer(&self) -> Ort {
         let m = self.mass();
         self.welt(match self.art {
+            // Between the cart and fire, in the lane kept clear between the tents.
+            Burg if self.zeltlager => [0., 21.],
             // Within the wall: whoever goes there goes through the gate.
             Burg if self.burg.is_some() => crate::herrschaft::burgplan::HOF,
             // Loads for a wall are laid down on our side of it.
@@ -284,7 +286,15 @@ impl Bau {
         }
         Some([(self.welt([x, z + 0.95]), self.welt([x, z])), (self.welt([x, z + 0.65]), self.welt([x, z]))])
     }
+    /// No walls on the empty hill or while woodcutters still need to reach the middle of the site.
+    pub(crate) fn burg_ohne_mauer(&self) -> bool {
+        self.zeltlager || self.art == Burg && self.fortschritt < UNTER_BAEUMEN
+    }
     pub fn drin(&self, p: Ort, rand: f32) -> bool {
+        // The camp has no castle walls. Its tents, cart and fire have their own footprints in im_lager.
+        if self.zeltlager {
+            return false;
+        }
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         // Half the diagonal of the largest building, plus the rotated margin.
         if d[0].abs().max(d[1].abs()) > 19. + 1.5 * rand.max(0.) {
@@ -351,7 +361,7 @@ impl Bau {
     /// Too close even for shortened eaves? Neighbours may saw off half of what they reach out, see `enge_dachraender`;
     /// the castle and the walk along the wall do not give way. More room than that would cost the village its square.
     pub(crate) fn dach_zu_nah(&self, b: &Bau) -> bool {
-        if self.art.traufe().is_none() || b.art.traufe().is_none() {
+        if self.zeltlager || b.zeltlager || self.art.traufe().is_none() || b.art.traufe().is_none() {
             return false;
         }
         let starr = [self, b].iter().any(|h| h.art.wehr() || h.art == Burg);
@@ -362,13 +372,22 @@ impl Bau {
         let (s, c) = self.dreh.sin_cos();
         let (d, m) = ([p[0] - self.ort[0], p[1] - self.ort[1]], self.mass());
         let (x, z) = ((d[0] * c - d[1] * s) * self.reihe(), d[0] * s + d[1] * c);
-        self.fertig() && !self.art.reihe() && (-5. ..0.2).contains(&(x - m[0] / 2.)) && (0. ..2.2).contains(&(z - m[1] / 2.))
+        !self.zeltlager && self.fertig() && !self.art.reihe() && (-5. ..0.2).contains(&(x - m[0] / 2.)) && (0. ..2.2).contains(&(z - m[1] / 2.))
     }
     /// Where the sails of a mill sweep.
     pub fn im_fluegel(&self, p: Ort, rand: f32) -> bool {
         let (s, c) = self.dreh.sin_cos();
         let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
         self.art == Muehle && (x * c - z * s).abs() < RUTE + 0.15 + rand && (3.4 - rand..5.2 + rand).contains(&(x * s + z * c))
+    }
+    /// Room to turn a cart on the village side of the gate.
+    pub(crate) fn vor_dem_burgtor(&self, p: Ort) -> bool {
+        if self.zeltlager || self.art != Burg {
+            return false;
+        }
+        let (s, c) = self.dreh.sin_cos();
+        let (x, z) = (p[0] - self.ort[0], p[1] - self.ort[1]);
+        (x * c - z * s).abs() < 3.2 && (0. ..self.mass()[1] / 2. + 8.).contains(&(x * s + z * c))
     }
     /// What grows here has to go for the house, and before a gate for the road as well.
     pub fn im_weg_steht(&self, p: Ort) -> bool {
@@ -380,7 +399,7 @@ impl Bau {
             }
         }
         // The crown is wider than the trunk.
-        self.im_fluegel(p, 2.) || self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
+        self.vor_dem_burgtor(p) || self.im_fluegel(p, 2.) || self.drin(p, if self.art == Weg { 0.2 } else { 1.2 })
     }
     /// The same for a tree with all its branches: none of them hangs through the battlements or over the walk.
     /// Nor once it has grown: what is cleared must not depend on when somebody looks.
@@ -598,7 +617,7 @@ impl Welt {
     /// left, right, behind and at the front. Whoever has room all around is not in the list.
     pub fn enge_dachraender(&self) -> std::collections::HashMap<u32, [f32; 4]> {
         let mut eng = std::collections::HashMap::new();
-        let haeuser: Vec<&Bau> = self.bauten.iter().filter(|b| b.art.traufe().is_some()).collect();
+        let haeuser: Vec<&Bau> = self.bauten.iter().filter(|b| !b.zeltlager && b.art.traufe().is_some()).collect();
         for (i, a) in haeuser.iter().enumerate() {
             for b in &haeuser[i + 1..] {
                 let weite = |b: &Bau| crate::laenge(b.mass()[0], b.mass()[1]) / 2. + 1.9;

@@ -508,7 +508,7 @@ impl Spiel {
                     let b = &self.welt.bauten[0];
                     (self.blatt, self.wahl, self.modus) = (None, Wahl::Bau(b.id), Modus::Schau);
                     if let Some(t) = &mut self.teile {
-                        t.kamera.heim(b.ort, b.dreh);
+                        t.kamera.heim(self.welt.feuerstelle().map_or(b.ort, |f| f.ort), b.dreh);
                     }
                 }
                 Wunsch::Ausblick(von, nach) => {

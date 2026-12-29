@@ -6,7 +6,15 @@ impl Spiel {
         let nah = self.teile.as_ref().is_some_and(|t| t.kamera.soll.weit < 24.);
         let ort = match w {
             // Close by one wants to see the door and who works there, not the roof.
-            Wahl::Bau(id) => self.welt.bau(id).map(|b| if nah && b.art != Art::Fischer { [(b.tuer()[0] + b.ort[0]) / 2., (b.tuer()[1] + b.ort[1]) / 2.] } else { b.ort }),
+            Wahl::Bau(id) => self.welt.bau(id).map(|b| {
+                if b.zeltlager {
+                    self.welt.beim_herrn()
+                } else if nah && b.art != Art::Fischer {
+                    [(b.tuer()[0] + b.ort[0]) / 2., (b.tuer()[1] + b.ort[1]) / 2.]
+                } else {
+                    b.ort
+                }
+            }),
             Wahl::Mensch(id) => self.welt.wer(id).map(|m| m.ort),
             Wahl::Gebiet(i) => Some(self.welt.land.gebiete[i].mitte),
             Wahl::Ader(i) => Some(self.welt.adern[i].ort),

@@ -337,7 +337,7 @@ impl Welt {
     /// Smoke of a village that is not ours, seen from the tower: a spot far out, beyond the edge of the valley.
     pub fn fremder_rauch(&self) -> Option<Ort> {
         self.turm_seit()?;
-        let burg = self.bauten[0].ort;
+        let burg = self.burgbaustelle().unwrap_or(&self.bauten[0]).ort;
         let fern = self.land.gebiete.iter().filter(|g| !g.eigen).max_by(|a, b| abstand(a.mitte, burg).total_cmp(&abstand(b.mitte, burg)))?.mitte;
         let l = abstand(fern, burg).max(1.);
         Some([burg[0] + (fern[0] - burg[0]) / l * 260., burg[1] + (fern[1] - burg[1]) / l * 260.])

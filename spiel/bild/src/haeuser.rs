@@ -122,7 +122,7 @@ pub struct Haeuser {
     qualmstoffe: [Gd<ShaderMaterial>; rauch::FAHNEN.len()],
     schneestoff: Gd<ShaderMaterial>,
     turm: burgturm::Burgturm,
-    vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
+    vorschau: Option<((Art, bool), Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     steg: Vec<(regeln::strasse::Bruecke, Gd<MeshInstance3D>)>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
     takt: f32,
@@ -1059,7 +1059,7 @@ impl Haeuser {
         }
     }
     /// The house in the hand, or nothing.
-    pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32)>) {
+    pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32)>, rot: bool) {
         let Some((art, ort, dreh)) = was else {
             if let Some((_, mut k, _)) = self.vorschau.take() {
                 k.queue_free();
@@ -1070,10 +1070,13 @@ impl Haeuser {
             }
             return;
         };
-        if self.vorschau.as_ref().is_none_or(|v| v.0 != art) {
-            self.halte(welt, None);
+        if self.vorschau.as_ref().is_none_or(|v| v.0 != (art, rot)) {
+            self.halte(welt, None, false);
             let Some(f) = self.form(art, vorbild(art), false) else { return };
-            let [tiefe, m] = self.vorschaustoff();
+            let [tiefe, mut m] = self.vorschaustoff();
+            if rot {
+                m.set_shader_parameter("farbe", &Vector3::new(1., 0.12, 0.08).to_variant());
+            }
             let mut k = MeshInstance3D::new_alloc();
             k.set_mesh(&f.nah);
             k.set_material_override(&tiefe);
@@ -1082,7 +1085,11 @@ impl Haeuser {
             if !matches!(art, Art::Acker | Art::Weide) {
                 let mut rand = MeshInstance3D::new_alloc();
                 rand.set_mesh(&f.fern);
-                rand.set_material_override(self.vorschaurand.as_ref());
+                if rot {
+                    rand.set_material_override(crate::leute::umriss::strich(Color::from_rgb(1.7, 0.18, 0.12), 0.5, 0., 0.6).as_ref());
+                } else {
+                    rand.set_material_override(self.vorschaurand.as_ref());
+                }
                 rand.set_cast_shadows_setting(Wurf::OFF);
                 k.add_child(&rand);
                 // The sails of the mill, the wheel, the leaves of the gate.
@@ -1096,7 +1103,7 @@ impl Haeuser {
                 }
             }
             self.wurzel.add_child(&k);
-            self.vorschau = Some((art, k, [tiefe, m]));
+            self.vorschau = Some(((art, rot), k, [tiefe, m]));
         }
         let (_, k, m) = self.vorschau.as_mut().unwrap();
         let null = boden(welt, art, ort, dreh);
@@ -1136,7 +1143,11 @@ fn huelle(k: &mut Gd<Node3D>, f: &Form, ofen: Vector3) -> Vec<Gd<MeshInstance3D>
 }
 /// Which of its shapes a house has in the hand: the church the finished one.
 fn vorbild(art: Art) -> u64 {
-    if art == Art::Stadtkirche { regeln::kirche::TEILE as u64 } else { 1 }
+    match art {
+        Art::Stadtkirche => regeln::kirche::TEILE as u64,
+        Art::Burg => 0,
+        _ => 1,
+    }
 }
 /// How long the bell on the watchtower is rung when the horn blows, as long as one hears it (sturmglocke in ton.rs).
 const STURMLAEUTEN: f32 = 4.;

@@ -31,6 +31,7 @@ fn irgendwo(welt: &Welt, a: Art) -> Option<(Ort, f32)> {
 pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<String, String>> {
     let tat = |was: String, e: Result<(), regeln::bauen::Nein>| Some(e.map(|_| was.clone()).map_err(|n| format!("{was}: {n:?}")));
     match &r.tu {
+        Wunsch::Modus(Modus::Bau(Art::Burg)) => tat("baut Burg".into(), welt.befehl(Befehl::Burg)),
         Wunsch::Modus(Modus::Bau(a)) => match platz(welt, *a, stur) {
             Some((ort, dreh)) => tat(format!("baut {}", a.name()), welt.befehl(Befehl::Bau { art: *a, ort, dreh })),
             None => Some(Err(format!("kein Platz für {}", a.name()))),

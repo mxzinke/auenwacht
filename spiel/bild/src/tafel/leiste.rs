@@ -30,6 +30,10 @@ fn bau_grau(a: Art) -> Option<Gd<Texture2D>> {
 /// How tall the pictures in the bar are, and the whole button with its word below.
 const THEMA: [f32; 2] = [44., 68.];
 
+fn leuchtet(welt: &Welt, art: Art) -> bool {
+    welt.eben_frei(art) || art == Art::Burg && welt.lehre() == Some(regeln::einleitung::Lehre::Burgplatz) && welt.burg_naechstes() == Some(art)
+}
+
 /// A unique building can be unavailable long before it stands.
 fn bauzeichen(welt: &Welt, art: Art) -> Option<(&'static str, &'static str, &'static str)> {
     if !welt.bau_frei(art) {
@@ -92,7 +96,7 @@ impl Werk {
     }
     /// A house in the open panel: picture, name and what it takes. Whatever is still to come stands there in grey.
     fn baukarte(&self, welt: &Welt, art: Art, breit: f32, s: Stand2) -> Gd<VBoxContainer> {
-        let burg = art == Art::Burg;
+        let burg = art == Art::Burg && welt.burg_naechstes() != Some(Art::Burg);
         let a = if burg { welt.burg_naechstes().unwrap_or(art) } else { art };
         let px = breit.min(96.);
         let frei = welt.bau_frei(art);
@@ -167,7 +171,7 @@ impl Werk {
             }
             p.add_child(&reihen);
         }
-        if frei && welt.eben_frei(art) {
+        if frei && leuchtet(welt, art) {
             leuchte(&mut b);
         }
         karte.add_child(&p);
@@ -684,7 +688,7 @@ impl Tafel {
         let st = stempel(|h| {
             (welt.baustufe(), welt.burg_naechstes(), welt.burgbaustelle().map(|b| b.id), platz as i32).hash(h);
             (heer, wache, weinfest(welt), format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
-            alle().for_each(|a| (welt.erlaubt(a), welt.eben_frei(a)).hash(h));
+            alle().for_each(|a| (welt.erlaubt(a), leuchtet(welt, a)).hash(h));
             if let Some(g) = s.gruppe {
                 format!("{:?}", s.wahl).hash(h);
                 for &a in GRUPPEN[g] {
@@ -719,7 +723,7 @@ impl Tafel {
                         _ => Wunsch::Gruppe(if offen { None } else { Some(i) }),
                     },
                 );
-                if !offen && g.iter().any(|&a| welt.eben_frei(a)) {
+                if !offen && g.iter().any(|&a| leuchtet(welt, a)) {
                     leuchte(&mut b);
                 }
                 z.add_child(&b);

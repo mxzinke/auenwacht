@@ -291,6 +291,9 @@ impl Bau {
     }
     /// Walls nobody walks through: the middle, the turn and the size of each box. A church is no box.
     pub fn kaesten(&self) -> Vec<(Ort, f32, Ort)> {
+        if self.burg_ohne_mauer() {
+            return vec![];
+        }
         if let Some(b) = self.burg {
             return b.kaesten(self);
         }

@@ -206,7 +206,7 @@ impl Tafel {
         let w = self.werk.clone();
         self.rueck.setze(stempel(|h| format!("{:?}", s.rueckweg).hash(h)) | 1, || {
             let (modus, wahl) = s.rueckweg?;
-            let bau = |id: u32| welt.bau(id).map(|b| (baubild(b.art), b.art.name().to_string()));
+            let bau = |id: u32| welt.bau(id).map(|b| (baubild(b.art), texte::bauname(b).to_string()));
             let mensch = |id: u32| welt.wer(id).map(|m| (gesicht(m), m.name.clone()));
             let (t, name) = match (modus, wahl) {
                 (Modus::Bau(a) | Modus::Reihe(a), _) => (baubild(a), a.name().to_string()),
@@ -375,6 +375,7 @@ impl Tafel {
             (
                 liest,
                 kartenstand(),
+                welt.lagerplatz(),
                 welt.bauten.len(),
                 welt.stunde() as i32 / 3,
                 s.bodenschau,
@@ -393,7 +394,7 @@ impl Tafel {
             let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
             sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
-            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, if welt.lagerplatz() { "Zum Lagerplatz" } else { "Zur Burg" }, Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, if welt.lagerplatz() { "Zu den Zelten" } else { "Zur Burg" }, Wunsch::Burg));
             if !anfang {
                 sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
                 sp.add_child(&w.knopf(

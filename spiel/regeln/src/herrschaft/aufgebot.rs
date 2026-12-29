@@ -243,6 +243,23 @@ impl Welt {
         });
         self.einreihen(id, &ids);
     }
+    /// Even a troop out on a raid returns to the new gate. Keep orders to hold a particular place.
+    pub(crate) fn sammelplaetze_verlegen(&mut self) {
+        let burg = &self.bauten[0];
+        for i in 0..self.herrschaften.rotten.len() {
+            let r = &self.herrschaften.rotten[i];
+            if r.seite != Seite::Wir {
+                continue;
+            }
+            let ort = if r.art == Truppenart::Wache { burg.tuer() } else { self.sammelplatz() };
+            let r = &mut self.herrschaften.rotten[i];
+            r.sammelplatz = ort;
+            if matches!(r.auftrag, Auftrag::Bereit | Auftrag::Zurueck) {
+                (r.platz, r.blick) = (ort, burg.dreh);
+                r.weg.clear();
+            }
+        }
+    }
     /// Before the castle, beside those who stand there already.
     fn sammelplatz(&self) -> Ort {
         let b = &self.bauten[0];

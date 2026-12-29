@@ -65,7 +65,7 @@ impl Welt {
     }
     /// The next part of the castle, if there are people enough for it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
-        // First of all the castle itself, in place of the camp, as soon as one family has a roof.
+        // The first castle still needs the same households and building rights.
         if self.lagerplatz() {
             let wohnt = self.haushalte.iter().any(|h| h.haus.is_some());
             return (self.bau_frei(Burg) && (wohnt || self.rang >= crate::wunsch::Rang::Hofdorf) && self.burgbaustelle().is_none()).then_some(Burg);
@@ -78,8 +78,24 @@ impl Welt {
     pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
         let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
         if art == Burg {
-            let (ort, dreh) = (self.bauten[0].ort, self.bauten[0].dreh);
-            self.setze(Burg, ort, dreh, None, false);
+            // A player without a mouse tries the familiar hill, then the nearest free ground.
+            let b = &self.bauten[0];
+            let (ort, dreh) = if self.grund_passt(Burg, b.ort, b.dreh).is_ok() {
+                (b.ort, b.dreh)
+            } else {
+                // In a narrow valley only the diagonal may fit between a stream and the border.
+                use std::f32::consts::FRAC_PI_4;
+                let mut rund: Vec<_> = (-64..=64).flat_map(|x| (-64..=64).map(move |z| (x * x + z * z, x, z))).collect();
+                rund.sort_unstable();
+                rund.into_iter()
+                    .map(|(_, x, z)| [b.ort[0] + 2. * x as f32, b.ort[1] + 2. * z as f32])
+                    .filter(|&o| self.land.feld(o).is_some() && self.land.gebiete[self.land.gebiet(o)].eigen && !self.land.nass(o))
+                    .flat_map(|o| std::iter::once(b.dreh).chain((0..8).map(|i| i as f32 * FRAC_PI_4)).map(move |d| (o, d)))
+                    .find(|&(o, d)| self.grund_passt(Burg, o, d).is_ok())
+                    .ok_or(Nein::Belegt)?
+            };
+            let id = self.setze(art, ort, dreh, None, false);
+            self.ausweichen(id);
             return Ok(());
         }
         let ort = self.burg_platz().ok_or(Nein::Belegt)?;
@@ -92,7 +108,14 @@ impl Welt {
         let b = &self.bauten[0];
         let nah = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].into_iter();
         let weit = (0..96).map(|i| (17. + (i / 16) as f32 * 3., i as f32 * 0.3927)).map(|(r, w)| [r * w.sin(), r * w.cos()]);
-        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
+        let frei = |o: &Ort| {
+            self.land.feld(*o).is_some()
+                && self.land.gebiete[self.land.gebiet(*o)].eigen
+                && self.land.y(*o) > 0.3
+                && !self.land.im_bach(*o)
+                && !self.land.ist_fels(*o)
+                && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)))
+        };
         nah.chain(weit).map(|p| b.welt(p)).find(frei)
     }
     /// A finished house at once, for tests only: nobody in the game can do this.

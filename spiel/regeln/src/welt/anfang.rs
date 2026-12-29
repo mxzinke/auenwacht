@@ -172,7 +172,7 @@ impl Welt {
         }
         (Self::mit(&Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
     }
-    /// The valley with its castle and nothing else, or with the camp where the castle will stand.
+    /// The valley with its castle and nothing else, or just the camp below the hill.
     pub(crate) fn leeres_tal(riss: &crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
         let adern = riss.adern.clone();
         let land = Land::aus(riss, saat);
@@ -363,7 +363,11 @@ impl Welt {
         let im_haus = |b: &crate::Baum| {
             hier.iter().any(|&(o, r, h)| {
                 crate::platz::nah(o, b.ort, r)
-                    && if h.wehr.is_some() { (h.fertig() || b.gefaellt.is_none()) && h.baum_stoert(b) } else { h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 }) }
+                    && if h.wehr.is_some() {
+                        (h.fertig() || b.gefaellt.is_none()) && h.baum_stoert(b)
+                    } else {
+                        h.vor_dem_burgtor(b.ort) || h.drin(b.ort, if h.art == Marktplatz { 4.5 } else { 0.6 })
+                    }
             })
         };
         // Nobody sits on a bench with a trunk through it.

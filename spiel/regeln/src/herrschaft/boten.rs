@@ -239,7 +239,13 @@ impl Welt {
         let ziel = if zurueck {
             if b.von == Seite::Wir { self.bauten[0].tuer() } else { punkt(&b.strecke, (laenge(&b.strecke) - NAH).max(0.)) }
         } else if b.an == Seite::Wir {
-            if b.was.ladung().is_some() { self.abladeplatz() } else { self.bauten[0].welt([1.4, self.bauten[0].art.plan().mass[1] / 2. + 5.]) }
+            if b.was.ladung().is_some() {
+                self.abladeplatz()
+            } else if self.lagerplatz() {
+                self.bauten[0].tuer()
+            } else {
+                self.bauten[0].welt([1.4, self.bauten[0].art.plan().mass[1] / 2. + 5.])
+            }
         } else {
             self.haus_von(b.an)
         };

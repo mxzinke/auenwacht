@@ -206,7 +206,7 @@ impl Spiel {
             return Wahl::Bau(self.welt.bauten[0].id);
         }
         // The yard belongs to the house, and so does a site where nothing stands yet.
-        let hof = haeuser::nachbarn::alle(&self.welt).find(|b| {
+        let hof = haeuser::nachbarn::alle(&self.welt).filter(|b| !b.zeltlager).find(|b| {
             let (m, (s, c)) = (b.art.plan().mass, b.dreh.sin_cos());
             let (x, z) = (o[0] - b.ort[0], o[1] - b.ort[1]);
             (x * c - z * s).abs() < m[0] / 2. && (x * s + z * c).abs() < m[1] / 2.

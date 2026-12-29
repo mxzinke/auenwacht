@@ -196,13 +196,12 @@ impl Welt {
             Lehre::Holz | Lehre::Essen | Lehre::Haus | Lehre::Stein | Lehre::Zweites | Lehre::Saat => {
                 g.lehren.orte.iter().map(|&(a, ort)| Gemeint { ort, mensch: None, art: Some(a) }).collect()
             }
-            Lehre::Burgplatz => vec![Gemeint { ort: self.bauten[0].ort, mensch: None, art: Some(Burg) }],
             Lehre::Vergabe => self.hausfrage().map_or(vec![], |f| f.paar.into_iter().filter_map(|h| self.sprecher(h)).filter_map(wer).collect()),
             Lehre::Dach => self.dachbitte().and_then(wer).into_iter().collect(),
             Lehre::Dieb => self.leute.iter().filter(|m| self.gehoerter_dieb(m)).filter_map(|m| wer(m.id)).collect(),
             Lehre::Tausch | Lehre::Bote => self.besucher(l).and_then(wer).into_iter().collect(),
             Lehre::Turm => self.burgturm().map_or(vec![], |t| hier(t.0)),
-            Lehre::Steuer | Lehre::Winter | Lehre::Tempo => vec![],
+            Lehre::Burgplatz | Lehre::Steuer | Lehre::Winter | Lehre::Tempo => vec![],
         }
     }
     /// Whoever speaks for a household: somebody who could also be working.
@@ -248,7 +247,7 @@ impl Welt {
     pub(crate) fn winkende(&self) -> Vec<(u32, Ort, Ort)> {
         let Some(g) = &self.gruendung else { return vec![] };
         let frisch = g.lehren.dran.and_then(|l| g.lehren.seit(l)).is_some_and(|t| self.her(t) < WINKT);
-        if frisch { g.lehren.winkt.clone() } else { vec![] }
+        if frisch && g.lehren.dran != Some(Lehre::Burgplatz) { g.lehren.winkt.clone() } else { vec![] }
     }
     /// Has this happened, however it came about?
     fn getan(&self, l: Lehre) -> bool {
@@ -412,11 +411,9 @@ impl Welt {
             let platz = [-2.2, 2.2].map(|x| frei(b.welt([x, vorn])));
             return f.paar.into_iter().zip(platz).filter_map(|(h, o)| Some((self.sprecher(h)?, o?, b.ort))).collect();
         }
-        let ziele: Vec<Ort> = if l == Lehre::Burgplatz { vec![self.bauten[0].tuer()] } else { orte.iter().map(|o| o.1).collect() };
         let mut weg: Vec<u32> = vec![];
-        ziele
-            .into_iter()
-            .filter_map(|z| {
+        orte.iter()
+            .filter_map(|&(_, z)| {
                 // On the side of the village, not in the middle of what is to be built.
                 let d = abstand(z, dorf).max(1.);
                 let ort = frei([z[0] + (dorf[0] - z[0]) / d * 5., z[1] + (dorf[1] - z[1]) / d * 5.])?;
