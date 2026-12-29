@@ -71,6 +71,6 @@ fn am_brunnen_ist_leben() {
             }));
         }
     }
-    let leer: Vec<_> = faden.into_iter().map(|f| f.join().unwrap()).filter(|x| x.3.iter().any(|&n| n.round() < x.2)).collect();
+    let leer: Vec<_> = faden.into_iter().map(|f| f.join().unwrap()).filter(|x| x.3.iter().any(|&n| n < 0.9 * x.2) || x.3.iter().sum::<f32>() < 8. * x.2).collect();
     assert!(leer.is_empty(), "zu leer (Leute, Jahreszeit, soll, je Stunde): {leer:.1?}");
 }

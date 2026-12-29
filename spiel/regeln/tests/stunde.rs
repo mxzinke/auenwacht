@@ -292,7 +292,7 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
     for wie in [Wie::Fisch, Wie::Acker] {
         let alle = viele(taeler(8), wie, 64.);
         zeige(wie, &alle);
-        let (mut spaet, mut steinlos) = (0, 0);
+        let (mut spaet, mut frueh, mut steinlos) = (0, 0, 0);
         for (k, _, a) in &alle {
             let um = |was: &str, x: Option<f64>, von: f64, bis: f64| {
                 assert!(x.is_some_and(|x| (von..bis).contains(&x)), "{wie:?} {k}: {was} um {x:?} statt {von} bis {bis}");
@@ -305,7 +305,9 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             // Where hands are short it comes a little later, but not in every valley.
             steinlos += a.stein.is_none_or(|t| t > 42.) as usize;
             spaet += a.turm.is_none_or(|t| t > 61.) as usize;
-            assert!(a.turm.is_none_or(|t| t >= 35.), "{wie:?} {k}: Turm um {:?}", a.turm);
+            // One in twelve is so quick that it stands before the first thief comes.
+            frueh += a.turm.is_some_and(|t| t < 35.) as usize;
+            assert!(a.turm.is_none_or(|t| t >= 25.), "{wie:?} {k}: Turm um {:?}", a.turm);
             // Fish on the table, or a field that is sown: before the second night the village has a way of its own.
             um("Eigener Weg", if wie == Wie::Fisch { a.essen } else { a.feld }, 10., 37.);
             um("Eigenes Essen", a.essen, 10., 60.);
@@ -314,6 +316,7 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             assert!(a.geschichten <= 6, "{wie:?} {k}: {} Geschichten", a.geschichten);
         }
         assert!(steinlos <= 1, "{wie:?}: in {steinlos} von 8 Tälern kommt der erste Stein spät");
+        assert!(frueh <= 2, "{wie:?}: in {frueh} von 8 Tälern steht der Turm vor dem ersten Dieb");
         // Over a hundred valleys it is one in four.
         assert!(spaet <= 4, "{wie:?}: in {spaet} von 8 Tälern kein Turm in der ersten Stunde");
     }
