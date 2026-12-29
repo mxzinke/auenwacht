@@ -34,6 +34,7 @@ pub struct Ereignis {
     pub folge: bool,
     pub geschichte: bool,
     pub frage: bool,
+    pub gefahr: bool,
     /// What it is about, whoever has it: the same twice within the hour is a repetition.
     pub was: String,
     pub wieder: bool,
@@ -139,7 +140,13 @@ impl Fluss {
         let mut da = |name: String, was: String, klasse, lohnt, dauerhaft| v.push(Offen { folge: lohnt, name, was, klasse, lohnt, dauerhaft, gross: klasse == Klasse::Kampf });
         if let Some(x) = w.vorfall_fragt() {
             let g = wert::geschichte(x.was);
-            da(format!("Geschichte {}", x.id), format!("{:?}", x.was), g.klasse, g.lohnt(), false);
+            // The returning peddler takes actual goods and lays down one of two different bundles.
+            // Do not count him if one exchange is barred or the choice has disappeared.
+            let tausch = x.was == vorfall::Sache::Tausch
+                && w.wahl_moeglich(0)
+                && w.wahl_moeglich(1)
+                && w.tauschware(x, 0).zip(w.tauschware(x, 1)).is_some_and(|((a, n), (b, m))| a != b && n > 0 && m > 0);
+            da(format!("Geschichte {}", x.id), format!("{:?}", x.was), g.klasse, g.lohnt() || tausch, false);
         }
         for g in w.gelegenheiten() {
             let x = wert::frage(g);
@@ -200,6 +207,17 @@ impl Fluss {
                 da(format!("Händler {}", h.id), format!("Händler {:?}", h.gast), Klasse::Markt, false, true);
             }
         }
+        // A whole lot below the ordinary price, available right here until the dealer packs up.
+        // A wagon alone still does not count. The unit price does not go up for the later loads.
+        for a in w.anlaesse() {
+            if let anlass::Geschaeft::Posten { haendler, ware, menge, preis } = a.was
+                && preis <= w.taler
+                && w.zeit < a.bis
+                && w.haendler.iter().any(|h| h.id == haendler && h.da && preis < menge as i32 * w.kaufpreis(h, ware))
+            {
+                da(format!("Posten {}", a.id), format!("Posten {ware:?}"), Klasse::Markt, true, true);
+            }
+        }
         if let Some(x) = w.vorfall_fragt() {
             v[0].folge = wert::geschichte(x.was).folge;
             v[0].gross = wert::grosse_geschichte(x.was);
@@ -256,6 +274,7 @@ impl Fluss {
                     folge: o.folge,
                     geschichte: o.name.starts_with("Geschichte"),
                     frage: o.name.starts_with("Geschichte ") || o.name.starts_with("Frage ") || o.name.starts_with("Bitte ") || o.name == "Fehdebrief",
+                    gefahr: w.alarm() || w.bauten.iter().any(|b| b.brand > 0.) || w.dorf().any(|m| m.gegner.is_some()),
                     gross: o.gross,
                     was: o.was,
                     wieder,
@@ -284,12 +303,16 @@ impl Fluss {
             v.planlos = v.planlos.max(jetzt - self.planlos);
             *self.sperren.entry(self.sperre.clone()).or_default() += 1.;
         }
-        if lohnt {
+        // The two scripted visitors are outside the measurement. Count every second after the last one leaves.
+        if w.gelegenheiten().iter().any(|g| matches!(g.was, gelegenheit::Fall::Einleitung(_))) {
+            self.leer = jetzt;
+            self.warum.clear();
+        } else if lohnt {
             schliesse(&mut self.leer, &mut self.warum, &mut self.luecken, self.start, jetzt);
         } else {
             let v = &mut self.viertel[i];
             v.laengste = v.laengste.max(jetzt - self.leer);
-            let grund = w.vorfall.as_ref().map_or_else(|| w.vorfall_wartet().to_string(), |x| format!("{:?}", x.stand));
+            let grund = w.regie_wartet().to_string();
             *self.warum.entry(grund).or_default() += 1.;
         }
         self.minute = [self.minute[0] | lohnt, self.minute[1] | irgendwas, self.minute[2] | planbar, self.minute[3] | !w.handgriffe().is_empty()];

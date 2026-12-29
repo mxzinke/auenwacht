@@ -121,9 +121,9 @@ pub fn alle() -> impl Iterator<Item = Sache> {
     gross.into_iter().chain(fremd).chain((0..KLEIN.len() as u8).map(Klein))
 }
 
-/// What one way brings: thalers, goods, him, her, the village, and how the two stand to each other.
-fn wegbilanz(w: &Weg) -> [f32; 6] {
-    let mut b = [0.; 6];
+/// Thalers, goods, him, her, the village, their bond and the neighbour's book.
+fn wegbilanz(fall: Fall, w: &Weg) -> [f32; 7] {
+    let mut b = [0.; 7];
     b[0] -= w.taler as f32;
     b[1] -= w.ware.map_or(0., |(w, n)| (w.wert() * n as i32) as f32);
     for f in &w.folgen {
@@ -134,6 +134,7 @@ fn wegbilanz(w: &Weg) -> [f32; 6] {
             Folge::Dank(Seite::Sie, x) => b[3] += x,
             Folge::DankAllen(x) => b[4] += x,
             Folge::Bund(x) => b[5] += x,
+            Folge::Eigen(n) if matches!(fall, Fall::Herrschaft(_)) => b[6] += regeln::nachbarfragen::gewicht(n),
             Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_) => {}
         }
     }
@@ -141,8 +142,8 @@ fn wegbilanz(w: &Weg) -> [f32; 6] {
 }
 /// A question of the director, judged by its numbers alone.
 pub fn frage(g: &Gelegenheit) -> Wert {
-    let b: Vec<_> = g.wege.iter().map(wegbilanz).collect();
-    let schlaegt = |a: &[f32; 6], x: &[f32; 6]| a != x && a.iter().zip(x).all(|(a, x)| a >= x);
+    let b: Vec<_> = g.wege.iter().map(|w| wegbilanz(g.was, w)).collect();
+    let schlaegt = |a: &[f32; 7], x: &[f32; 7]| a != x && a.iter().zip(x).all(|(a, x)| a >= x);
     // Two neighbours remember it, and no thaler shows that.
     let gunst = g.was == regeln::handelsfrage::NACHFRAGE;
     let wege = gunst || b.iter().filter(|x| !b.iter().any(|a| schlaegt(a, x))).count() > 1;
