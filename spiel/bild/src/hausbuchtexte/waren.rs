@@ -113,6 +113,13 @@ pub(super) fn ware(x: Ware) -> Eintrag {
             zu(Seite::Bau(Art::Ochsenstall), fuhrlast(x, true)),
         ],
     ));
+    if x == Ware::Werkzeug {
+        let mut arten: Vec<_> = Art::ALLE.into_iter().filter_map(|a| a.abnutzung().map(|n| (a, (1. / n).round() as u32))).collect();
+        arten.sort_by_key(|x| x.1);
+        let mut v: Vec<_> = arten.into_iter().map(|(a, n)| zu(Seite::Bau(a), n)).collect();
+        v.push(wort("mal arbeiten"));
+        reihen.push(reihe("Reicht für", v));
+    }
     if let Some(n) = x.haltbar() {
         reihen.push(reihe(
             "Hält",
@@ -143,7 +150,7 @@ pub(super) fn ware(x: Ware) -> Eintrag {
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),
         Ware::Eisen => "Aus dem Stollen, wenn darunter eine Eisenader liegt, sonst vom Händler. Der Schmied macht daraus Werkzeug oder Waffen.".into(),
         Ware::Werkzeug => format!(
-            "Jeder Arbeitsplatz außer der Schmiede nutzt sein Werkzeug langsam ab und holt sich dann ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange.",
+            "Beim Arbeiten wird das Werkzeug langsam stumpf, dann holen sich die Leute ein neues. Hat das Dorf schon einmal Werkzeug gemacht und fehlt es nun, dauert dort alles {}-mal so lange. Zum Fahren und Wachen braucht niemand welches.",
             komma(STUMPF)
         ),
         Ware::Waffen => "Jede Wache braucht eine Waffe. Am Turm bestellst du eine zweite als Rüstung. Ohne Spieß bleiben die Fäuste.".into(),

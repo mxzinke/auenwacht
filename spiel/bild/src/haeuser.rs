@@ -750,13 +750,15 @@ impl Haeuser {
                     l.set_visible(an);
                 }
             }
-            if b.kirche.is_some() {
-                // Its ground is dug level under it.
+            // Its ground is dug level under it.
+            if b.kirche.is_some() && b.stufe == 0 || b.am_hang && b.fortschritt < 0.2 {
                 let y = boden(welt, b.art, b.ort, b.dreh);
-                if b.stufe == 0 && h.lage.origin.y != y {
+                if h.lage.origin.y != y {
                     h.lage.origin.y = y;
                     h.knoten.set_position(h.lage.origin);
                 }
+            }
+            if b.kirche.is_some() {
                 if let Some(kran) = &mut h.kran {
                     kran.zeige(&mut h.knoten, b, &self.stoffe, tempo, dt);
                 }

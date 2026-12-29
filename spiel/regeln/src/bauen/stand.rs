@@ -16,7 +16,11 @@ impl Welt {
     }
     /// The tools of a workplace are worn out.
     pub fn stumpf(&self, b: &Bau) -> bool {
-        b.geschirr <= 0. && b.fertig() && b.art.plan().haende > 0 && !matches!(b.art, Schmiede | Wachturm)
+        b.geschirr <= 0. && b.fertig() && b.art.abnutzung().is_some()
+    }
+    /// So many pieces of work the tools of a house still last.
+    pub fn haelt_noch(&self, b: &Bau) -> Option<u32> {
+        b.art.abnutzung().map(|n| (b.geschirr.max(0.) / n).ceil() as u32)
     }
     /// So many times as long everything takes there. Before the first tool was ever forged here nobody knows better.
     pub fn bremst(&self, b: &Bau) -> f32 {

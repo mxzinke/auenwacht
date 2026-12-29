@@ -440,11 +440,11 @@ impl Werk {
         if let Some(z) = self.schmiedet_fuer(welt, b) {
             t.add_child(&z);
         }
-        // Tools that are nearly done; nobody needs to watch good ones.
-        if b.geschirr < 0.35 && b.art.plan().haende > 0 && !matches!(b.art, Art::Schmiede | Art::Wachturm) && welt.erlaubt(Art::Schmiede) {
+        // How long the tools last, and once they are nearly done what helps.
+        if b.fertig() && b.art.abnutzung().is_some() {
             let mut z = self.geschirr(welt, b);
             let schmied = welt.bauten.iter().any(|x| x.art == Art::Schmiede && !x.waffen && welt.lage(x.id) == Lage::Arbeitet);
-            if welt.bestand(Ware::Werkzeug) == 0 && !schmied {
+            if b.geschirr < 0.35 && welt.erlaubt(Art::Schmiede) && welt.bestand(Ware::Werkzeug) == 0 && !schmied {
                 if let Some(o) = self.bestellung(welt, Ware::Werkzeug) {
                     t.add_child(&z);
                     z = o;

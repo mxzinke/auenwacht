@@ -158,6 +158,8 @@ impl Welt {
                     let hier = holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 3;
                     let ziel = if hier {
                         Some(id)
+                    } else if let Some((h, _)) = self.gleich_zum_bau(dort, Stamm, 1) {
+                        Some(h)
                     } else if let Some(h) = self.holzplatz(dort) {
                         (self.stapel_frei(h) > 0).then_some(h.id)
                     } else {
@@ -560,11 +562,13 @@ impl Welt {
         let Some(d) = v.into_iter().take(3).find(|d| self.karte.suche(m.ort, d.ort).is_some_and(|w| w.last().is_none_or(|&e| abstand(e, d.ort) < 2.5))) else { return false };
         self.schaffe(m, Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant, None, p)
     }
-    /// From somewhere to the nearest store.
+    /// From somewhere to the site that waits for it, or else to the nearest store.
     pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
-        let (id, n) = if let Some(b) = platz {
+        let (id, n) = if let Some(bau) = self.gleich_zum_bau(ort, w, n) {
+            bau
+        } else if let Some(b) = platz {
             (b.id, n.min(self.stapel_frei(b)))
         } else if let Some((id, _)) = self.senke(ort, w, n) {
             (id, n)

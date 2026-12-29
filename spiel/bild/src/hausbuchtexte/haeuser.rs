@@ -112,7 +112,8 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Backstube | Braukeller => vec![b(Brunnenhaus), w(Ware::Werkzeug, "")],
         // The smith never waits for a tool: he makes his own as he goes.
         Schmiede => vec![t(T::Laune)],
-        _ if p.haende > 0 && !matches!(a, Wachturm | Taverne | Gaestehaus) => vec![w(Ware::Werkzeug, ""), t(T::Laune)],
+        _ if a.abnutzung().is_some() => vec![w(Ware::Werkzeug, ""), t(T::Laune)],
+        Karrenschuppen | Ochsenstall => vec![t(T::Laune)],
         Brunnenhaus => vec![b(Backstube), b(Braukeller), t(T::Not)],
         Glockenturm | Marktkreuz => vec![t(T::Preise), t(T::Markttag)],
         Wachturm => vec![w(Ware::Waffen, ""), t(T::Wachen)],

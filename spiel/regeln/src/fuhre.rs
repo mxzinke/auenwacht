@@ -46,6 +46,21 @@ impl Welt {
             .filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht && abstand(ort, b.revier) < REVIER + 3.)
             .min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)))
     }
+    /// The nearest site that still waits for what lies here. It goes there at once and not by way of the store, as long as that is a whole load:
+    /// how many of it.
+    pub(crate) fn gleich_zum_bau(&self, ort: Ort, w: Ware, n: u16) -> Option<(u32, u16)> {
+        self.bauten
+            .iter()
+            .filter(|b| !b.fertig() && !b.abriss && b.kirche.is_none() && b.preis()[w] > 0)
+            .filter_map(|b| {
+                // What still stands on the plot falls right there.
+                let steht: u16 = if w == Stamm { self.zu_roden(b).map(|i| self.land.baeume[i].stamm()).sum() } else { 0 };
+                let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + steht);
+                (fehlt >= n.min(2) && !self.mauer_wartet(b, w) && self.erreichbar(b)).then_some((b, fehlt.min(n)))
+            })
+            .min_by(|a, b| abstand(a.0.ort, ort).total_cmp(&abstand(b.0.ort, ort)))
+            .map(|(b, n)| (b.id, n))
+    }
     /// Farther from every hut and store than a woodcutter should walk with a trunk on the shoulder.
     pub(crate) fn weit_im_wald(&self, ort: Ort) -> bool {
         self.bauten.iter().all(|b| !(b.fertig() && (b.art == Holzfaeller || b.art.lager())) || abstand(b.ort, ort) > WEIT)
@@ -102,5 +117,25 @@ mod tests {
         let mut p = VecDeque::new();
         assert!(w.schaffe(&w.leute[0], Stelle::Ding(d.id), d.ort, Stamm, 3, Some(5), &mut p));
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(z), Stamm, 1)) if *z == id)), "{p:?}");
+    }
+
+    /// What falls at the edge of a plot belongs into the house, not first into the store and then all the way back.
+    #[test]
+    fn ein_stamm_neben_der_baustelle_geht_nicht_erst_ins_lager() {
+        let mut w = Welt::neu(2);
+        let ort = [30., 30.];
+        let bau = w.setze(Wohnhaus, ort, 0., None, false);
+        w.lege_hin([ort[0] + 7., ort[1]], Stamm, 1);
+        let d = w.dinge.last().unwrap().clone();
+        let wohin = |w: &Welt| {
+            let mut p = VecDeque::new();
+            assert!(w.schaffe(&w.leute[0], Stelle::Ding(d.id), d.ort, Stamm, 1, None, &mut p));
+            p.iter().find_map(|t| if let Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), Stamm, _)) = t { Some(*id) } else { None }).unwrap()
+        };
+        assert_eq!(wohin(&w), bau);
+        // It has all it needs: now the store may have it.
+        let b = w.bau_mut(bau).unwrap();
+        b.lager[Stamm] = b.preis()[Stamm];
+        assert_ne!(wohin(&w), bau);
     }
 }

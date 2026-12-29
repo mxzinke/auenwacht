@@ -394,6 +394,9 @@ impl Bau {
             _ => m,
         }
     }
+    pub(crate) fn nutze_ab(&mut self, arbeit: f32) {
+        self.geschirr -= arbeit * self.art.abnutzung().unwrap_or(0.);
+    }
     pub fn preis(&self) -> Vorrat {
         Vorrat::von(&self.posten())
     }

@@ -45,10 +45,14 @@ impl Welt {
                 let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.baubar());
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
+                let legt = alt < UNTER_BAEUMEN && b.fortschritt >= UNTER_BAEUMEN;
                 // A square is dug level in a few goes, before the first stone lies.
                 if (b.art.planiert() || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
                     if b.am_hang { self.ebne_hang(id, teil) } else { self.ebne(id, teil) }
+                }
+                if legt {
+                    self.reisig_fort(id);
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
@@ -468,6 +472,10 @@ impl Welt {
                 b.arbeit = b.muehe();
                 self.stuempfe.push(i as usize);
                 self.gelaende_neu = true;
+                // One stroke through a trunk takes less from the axe than splitting it.
+                if let Some(b) = m.arbeit.and_then(|a| self.bau_mut(a)).filter(|b| b.art == Holzfaeller) {
+                    b.nutze_ab(0.33);
+                }
             }
             Wirkung::Entasten(i, _) => return self.entastet(i),
             Wirkung::Rezept(id) => {
@@ -476,7 +484,7 @@ impl Welt {
                 if ein.iter().any(|(w, n)| b.lager[*w] < *n) {
                     return false;
                 }
-                b.geschirr -= 0.02;
+                b.nutze_ab(1.);
                 for &(w, n) in ein {
                     b.lager[w] -= n;
                 }
@@ -489,7 +497,7 @@ impl Welt {
             Wirkung::Spalten(id) => {
                 let Some(b) = self.bau_mut(id).filter(|b| b.lager[Stamm] > 0) else { return false };
                 b.lager[Stamm] -= 1;
-                b.geschirr -= 0.015;
+                b.nutze_ab(1.);
                 self.verbrauche(Stamm, 1);
                 self.ertrag(m, id, Brennholz, SPALTEN.1);
             }
@@ -498,7 +506,7 @@ impl Welt {
                 let kalt = self.jahreszeit() == 3 && !self.bau(id).is_some_and(|b| b.loch.contains(&(self.tag() + 1)));
                 let n = if kalt && self.zufall.zahl() < LEERER_HAKEN { 0 } else { 1 };
                 if let Some(b) = self.bau_mut(id) {
-                    b.geschirr -= 0.01 / crate::werk::KORBVOLL as f32;
+                    b.nutze_ab(1. / crate::werk::KORBVOLL as f32);
                     if n > 0 {
                         self.in_den_korb(m, id);
                     }
@@ -517,13 +525,16 @@ impl Welt {
                 }
                 let Some(was) = self.brocken(id) else { return false };
                 let b = self.bau_mut(id).unwrap();
-                b.geschirr -= 0.015;
+                b.nutze_ab(1.);
                 self.ertrag(m, id, was, 1);
             }
             Wirkung::Setzling(ort) => {
                 // Somebody staked out a house here while he was digging.
                 if self.bauten.iter().any(|h| h.drin(ort, 3.)) {
                     return false;
+                }
+                if let Some(b) = m.arbeit.and_then(|a| self.bau_mut(a)).filter(|b| b.art == Foerster) {
+                    b.nutze_ab(1.);
                 }
                 let jung = crate::Baum::setzling_fuer(ort);
                 match self.land.baeume.iter().position(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {

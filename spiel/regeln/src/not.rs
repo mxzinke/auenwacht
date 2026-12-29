@@ -846,7 +846,7 @@ impl Welt {
     pub(crate) fn feldarbeit(&mut self, m: &mut Mensch, id: u32) {
         let waechst = self.im_jahr() < ERNTE;
         let Some(b) = self.bau_mut(id) else { return };
-        b.geschirr -= 0.008;
+        b.nutze_ab(1.);
         if b.reif > 0 {
             Self::garben_schneiden(b, 1);
             let w = match b.art {

@@ -663,6 +663,7 @@ mod tests {
                     let mut ende = 0f32;
                     for n in lod {
                         for &[x, y, z] in &n.ort {
+                            // From afar the leaves on the arbour are larger, so that they close.
                             // Only steps in the ground may reach further, for a slope before the door, and the ramp for the carts.
                             let vor = if y >= 0. {
                                 2.1
@@ -671,7 +672,12 @@ mod tests {
                             } else {
                                 2.8
                             };
-                            assert!(x.abs() <= bau.mass[0] / 2. + 1.12 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
+                            assert!(
+                                x.abs() <= bau.mass[0] / 2. + 1.12
+                                    && z.abs() <= bau.mass[1] / 2. + vor
+                                    && (-2.02..=bau.hoehe + if art == Garten { 0.25 } else { 0.01 }).contains(&y),
+                                "{art:?} {x} {y} {z}"
+                            );
                         }
                         let len = n.ort.len();
                         assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);

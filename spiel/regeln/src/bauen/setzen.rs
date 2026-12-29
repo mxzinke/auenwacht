@@ -4,9 +4,7 @@ use super::{ALLES, Art, Bau, Betrieb, Nein, REVIER};
 use crate::strasse::Decke;
 use crate::{Ort, Vorrat, Welt, abstand};
 
-/// Steeper than this under a house and its lowest corner would hang in the air (the plinth reaches 0.8 m down): then the ground is dug level.
-const KRUMM: f32 = 1.2;
-/// What the spades leave of it.
+/// What the spades leave of a slope that is too steep for a house, see `Art::krumm`.
 const SANFT: f32 = 0.7;
 impl Welt {
     pub(crate) fn leer(&self, art: Art) -> Bau {
@@ -141,7 +139,7 @@ impl Welt {
             b.gartenlos = !self.garten_passt(&b);
             b.saat ^= b.gartenlos as u64;
         }
-        b.am_hang = art.am_hang() && self.gefaelle(&b) > KRUMM;
+        b.am_hang = art.am_hang() && self.gefaelle(&b) > art.krumm();
         b.dach = b.dachplan();
         self.bauten.push(b);
         if art == Wohnhaus && !fertig {
@@ -165,9 +163,10 @@ impl Welt {
     }
     /// A house on a slope gets a terrace, not a square: so much of the slope stays that its plinth hides it.
     pub(crate) fn ebne_hang(&mut self, id: u32, teil: f32) {
-        let Some(g) = self.bau(id).map(|b| self.gefaelle(b)) else { return };
-        if g > SANFT {
-            self.ebne(id, teil * (1. - SANFT / g));
+        let Some((g, art)) = self.bau(id).map(|b| (self.gefaelle(b), b.art)) else { return };
+        let bleibt = SANFT.min(art.krumm() - 0.35);
+        if g > bleibt {
+            self.ebne(id, teil * (1. - bleibt / g));
         }
     }
     /// Spades level the ground of a square or a store: what is too high goes where it is too low.

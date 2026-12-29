@@ -475,3 +475,19 @@ pub fn lage_warum(l: Lage) -> &'static str {
         l => lage(l),
     }
 }
+/// How much can still be done with the tools of this house.
+pub fn werkzeug_reicht(a: Art, n: u32) -> String {
+    use super::handel::stueck;
+    use Art::*;
+    let arbeit = match a {
+        Saege | Holzfaeller => stueck(n, Ware::Stamm),
+        Muehle | Braukeller => stueck(n, Ware::Korn),
+        Backstube => stueck(n, Ware::Mehl),
+        Salzerei => stueck(n, Ware::Salz),
+        Fischer => stueck(n, Ware::Fisch),
+        Foerster => format!("{n} {}", if n == 1 { "jungen Baum" } else { "junge Bäume" }),
+        Acker | Weide => format!("{n} {}", if n == 1 { "Handgriff" } else { "Handgriffe" }),
+        _ => format!("{n} Brocken"),
+    };
+    format!("Das Werkzeug reicht noch für etwa {arbeit}.")
+}

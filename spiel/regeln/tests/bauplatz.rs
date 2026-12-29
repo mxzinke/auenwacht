@@ -660,3 +660,30 @@ fn roden_und_ebnen_halten_kaum_auf() {
     println!("{n} Bauten: {:.0} s statt {:.0} s", mit / n as f32, ohne / n as f32);
     assert!(n > 8 && mit < 1.1 * ohne, "{n} Bauten, {mit} statt {ohne}");
 }
+/// The floor of a mill lies open until its walls are up: the hill must not show in it.
+#[test]
+fn der_boden_der_muehle_liegt_frei() {
+    let (mut n, mut fehler) = (0, vec![]);
+    for saat in 0..6 {
+        let mut w = reif(saat);
+        let von = w.bauten[0].ort;
+        for (k, o) in rund(von, 3000).enumerate().step_by(3) {
+            let d = k as f32 * 0.7;
+            let mut plan = w.bauten[1].clone();
+            (plan.art, plan.ort, plan.dreh) = (Art::Muehle, o, d);
+            if w.gefaelle(&plan) < 0.8 || w.pruefe(Art::Muehle, o, d).is_err() {
+                continue;
+            }
+            let id = w.stelle_hin(Art::Muehle, o, d);
+            let b = w.bau(id).unwrap();
+            let boden = w.land.boden_unter(b.art, o, b.dreh);
+            // The round floor reaches four metres out.
+            let ragt = (0..64).map(|k| (k as f32 * 0.0982, [1., 2.5, 3.8][k % 3])).map(|(a, r)| w.land.y(b.welt([r * a.sin(), r * a.cos()])) - boden).fold(f32::MIN, f32::max);
+            n += 1;
+            if ragt > 0.02 {
+                fehler.push(format!("{saat}: bei {o:?} ragt der Hang {ragt:.2} m durch"));
+            }
+        }
+    }
+    assert!(n > 10 && fehler.is_empty(), "{n} Mühlen, {fehler:#?}");
+}

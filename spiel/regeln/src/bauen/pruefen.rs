@@ -231,6 +231,8 @@ impl Welt {
             Steinbruch | Stollen | Fischer => 9.,
             // Dug level, or given a terrace.
             Marktplatz | Lager => HANG,
+            // Its sails pass low over the ground beside the terrace.
+            Muehle => 1.9,
             _ if art.am_hang() => HANG,
             // Dug level before the first stone is laid.
             Stadtkirche => 4.,

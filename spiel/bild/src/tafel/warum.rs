@@ -202,12 +202,12 @@ impl Werk {
     pub(super) fn geschirr(&self, welt: &Welt, b: &Bau) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
         let mal = welt.bremst(b);
-        let was = if mal > 1. {
-            "Das Werkzeug ist stumpf. Die Zahl zeigt, wie viel länger die Arbeit dauert."
+        let was = &if mal > 1. {
+            "Das Werkzeug ist stumpf. Die Zahl zeigt, wie viel länger die Arbeit dauert.".to_string()
         } else if welt.stumpf(b) {
-            "Das Werkzeug ist stumpf, bremst die Arbeit aber noch nicht."
+            "Das Werkzeug ist stumpf, bremst die Arbeit aber noch nicht.".into()
         } else {
-            "Hier siehst du, wie lange das Werkzeug noch hält."
+            texte::werkzeug_reicht(b.art, welt.haelt_noch(b).unwrap_or(0))
         };
         let w = self.bild(ware(Ware::Werkzeug), 32., was);
         z.add_child(&w);
@@ -218,7 +218,7 @@ impl Werk {
             l.add_theme_color_override("font_color", SCHLECHT);
             z.add_child(&l);
         } else {
-            z.add_child(&self.messer(b.geschirr.max(0.03), 110., 12., TRAEGE, was));
+            z.add_child(&self.messer(b.geschirr.max(0.03), 110., 12., if b.geschirr < 0.35 { TRAEGE } else { GELB }, was));
         }
         z
     }

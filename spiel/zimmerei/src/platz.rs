@@ -226,6 +226,8 @@ pub fn werkstufe(x: f32, vor: f32) -> Option<f32> {
     let j = (vor / tief).floor() as i32 + 1;
     (x.abs() < breit && (1..=n).contains(&j)).then(|| -hoch * j as f32)
 }
+/// The ground is dug level before its floor is laid, see `ebne_hang` in the rules.
+const LIEGT: f32 = 0.1;
 pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     let saat = w.los;
     let hoch = if matches!(art, Saege | Holzfaeller) { 0.04 } else { 0.013 };
@@ -266,7 +268,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             let auf = |p: V, t: f32| mitte + (p - mitte) * t;
             // Close enough for a trodden way to show in their tones.
             let mut lege = |q: &[V]| {
-                w.zertreten(|w| w.flaeche(0.02, Erde, farbe, q));
+                w.zertreten(|w| w.flaeche(LIEGT, Erde, farbe, q));
                 let toene: Vec<_> = q.iter().map(|&p| boden.ton(p)).collect();
                 w.toene(Erde, &toene);
             };
@@ -276,9 +278,9 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             }
             lege(&[auf(a, 0.89), a, b, auf(b, 0.89)]);
         } else {
-            w.flaeche(0.02, Erde, farbe * 0.88, &[Y * hoch, a, b]);
+            w.flaeche(LIEGT, Erde, farbe * 0.88, &[Y * hoch, a, b]);
         }
-        w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
+        w.flaeche(LIEGT, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
         if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < if art == Karrenschuppen { 3.5 } else { 2.26 }) || art == Steinbruch && bruch::am_fels((a + b) * 0.5) {
             continue;
         }
@@ -290,16 +292,16 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
         let oben = p + Y * h;
         let vorne = oben + d * 0.086;
         let unten = p + d * 0.114 - Y * 0.164;
-        w.flaeche(0.055, Erde, c, &[unten - u, unten + u, vorne + u * 0.92, vorne - u * 0.92]);
-        w.flaeche(0.055, Erde, c * 1.19, &[vorne - u * 0.92, vorne + u * 0.92, oben + u * 0.89 - d * 0.123, oben - u * 0.89 - d * 0.123]);
-        w.flaeche(0.055, Erde, c, &[oben - u * 0.89 - d * 0.123, oben + u * 0.89 - d * 0.123, p + u - d * 0.17, p - u - d * 0.17]);
+        w.flaeche(LIEGT + 0.005, Erde, c, &[unten - u, unten + u, vorne + u * 0.92, vorne - u * 0.92]);
+        w.flaeche(LIEGT + 0.005, Erde, c * 1.19, &[vorne - u * 0.92, vorne + u * 0.92, oben + u * 0.89 - d * 0.123, oben - u * 0.89 - d * 0.123]);
+        w.flaeche(LIEGT + 0.005, Erde, c, &[oben - u * 0.89 - d * 0.123, oben + u * 0.89 - d * 0.123, p + u - d * 0.17, p - u - d * 0.17]);
         for r in [-1., 1.] {
             let mut q = [vorne + u * (0.92 * r), unten + u * r, p + u * r - d * 0.17, oben + u * (0.89 * r) - d * 0.123];
             if r < 0. {
                 q.reverse();
             }
-            w.flaeche(0.055, Erde, c * 0.82, &q[..3]);
-            w.flaeche(0.055, Erde, c * 0.82, &[q[0], q[2], q[3]]);
+            w.flaeche(LIEGT + 0.005, Erde, c * 0.82, &q[..3]);
+            w.flaeche(LIEGT + 0.005, Erde, c * 0.82, &[q[0], q[2], q[3]]);
         }
         if i % 3 == 0 {
             stein(w, p + d * 0.073, 0.157, h * 1.227);

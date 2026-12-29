@@ -24,7 +24,7 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
     let n = if w.nah { 32 } else { 12 };
     let profil = |h: &[f32]| h.iter().map(|&y| (wand(y), y)).collect::<Vec<_>>();
-    turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.5] } else { &[-0.8, 1.1, 4.5] }), n);
+    turm::schaft(w, (0.105, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.5] } else { &[-0.8, 1.1, 4.5] }), n);
     turm::buckel_offen(w, 0.21, o, wand, 0.4, 3.7, 38, 0.45);
     turm::schaft(w, (0.42, 0.42), Putz, w.farben.putz, &profil(&[4.45, 5.9, KAPPE_AB - 0.01]), n);
     // Where the plaster has come off, the wall shows.

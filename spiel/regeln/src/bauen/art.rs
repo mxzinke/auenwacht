@@ -248,6 +248,16 @@ impl Art {
             _ => return None,
         })
     }
+    /// What one piece of work wears off the tools of the house, of one in all. Nobody needs any to keep watch or to pull a cart.
+    pub fn abnutzung(self) -> Option<f32> {
+        match self {
+            Muehle | Backstube | Braukeller | Saege | Salzerei => Some(0.02),
+            Holzfaeller | Steinbruch | Stollen => Some(0.015),
+            Foerster | Fischer => Some(0.01),
+            Acker | Weide => Some(0.008),
+            _ => None,
+        }
+    }
     pub fn anbau(self) -> bool {
         !self.plan().an.is_empty()
     }
@@ -270,9 +280,14 @@ impl Art {
     pub(crate) fn planiert(self) -> bool {
         matches!(self, Marktplatz | Lager)
     }
-    /// Finds room on a slope, because its ground is dug level: whatever has walls and a floor. The sails of a mill need the ground as it is.
+    /// Finds room on a slope, because its ground is dug level: whatever has walls and a floor.
     pub(crate) fn am_hang(self) -> bool {
-        self.traufe().is_some() && !self.planiert() && !self.reihe() && !self.burgteil() && !matches!(self, Burg | Muehle | Stollen | Stadtkirche)
+        self.traufe().is_some() && !self.planiert() && !self.reihe() && !self.burgteil() && !matches!(self, Burg | Stollen | Stadtkirche)
+    }
+    /// Steeper than this under a house and its lowest corner would hang in the air (the plinth reaches 0.8 m down): then the ground is dug level.
+    /// Where the floor lies open until the walls are up, the hill would come up through it even earlier.
+    pub(crate) fn krumm(self) -> f32 {
+        if matches!(self, Muehle | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall) { 0.8 } else { 1.2 }
     }
     pub fn lager(self) -> bool {
         matches!(self, Lager | Burg | Keller)

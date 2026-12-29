@@ -675,6 +675,14 @@ impl Welt {
         }
         true
     }
+    /// Before the floor is laid the boughs of the trees that lay here are carried off, or they would come up through it.
+    pub(crate) fn reisig_fort(&mut self, bau: u32) {
+        let Some(b) = self.bauten.iter().find(|b| b.id == bau) else { return };
+        let liegt = |t: &crate::Baum| t.arbeit <= 0. && t.arbeit > crate::land::laengst() && (0..20).any(|k| b.drin(t.am_stamm(k as f32 * 0.5), 1.5));
+        for i in self.stuempfe.iter().copied().filter(|&i| liegt(&self.land.baeume[i])).collect::<Vec<_>>() {
+            self.land.baeume[i].arbeit = crate::land::laengst();
+        }
+    }
     pub(crate) fn faellbar(&self, o: Ort) -> bool {
         (0..32).any(|k| self.fall_frei(o, k as f32 * std::f32::consts::TAU / 32.))
     }
