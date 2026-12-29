@@ -383,3 +383,19 @@ fn ohne_saat_keine_ernte() {
     let b = w.bau(leer).unwrap();
     assert_eq!((b.reif, b.wuchs), (0, gegraben));
 }
+
+#[test]
+fn stehen_gelassenes_korn_ist_keine_wintersaat() {
+    let (mut w, _, [alt, roggen]) = hof(0, 7., 0);
+    for id in [alt, roggen] {
+        w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht)).unwrap();
+    }
+    let b = w.bau_mut(alt).unwrap();
+    (b.wuchs, b.reif, b.garben) = (1., 25, 25);
+    for tag in kalender::naechster(0, kalender::WINTER)..=kalender::im_jahre(1, kalender::ERNTE) {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+    }
+    assert!(w.bau(roggen).unwrap().reif > 0);
+    assert_eq!(w.bau(alt).unwrap().reif, 0);
+}

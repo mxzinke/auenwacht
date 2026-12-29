@@ -790,7 +790,8 @@ impl Welt {
             match b.art {
                 Acker if im < ERNTE && b.besaet() && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
-                Acker if winter => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
+                Acker if winter && b.reif > 0 => (b.wuchs, b.reif, b.garben) = (0.02, 0, 0),
+                Acker if winter => b.wuchs = b.wuchs.min(0.35),
                 Wohnhaus if im < KOHL && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if winter => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
