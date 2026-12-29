@@ -26,6 +26,10 @@ impl Spiel {
     pub(crate) fn heerbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let zahl = |i: usize| z(i).max(0.) as u8;
+        // raub X Z HEADS [GAP] is the staged fight of werkzeug/runde and the benchmark, see pruefbefehle.
+        if l[0] == "raub" && l.len() >= 4 && l[1..4].iter().all(|n| n.parse::<f32>().is_ok()) {
+            return false;
+        }
         if !matches!(
             l[0].as_str(),
             "wappen"

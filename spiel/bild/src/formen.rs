@@ -276,7 +276,41 @@ pub fn speicher_holen() {
     // As long as something lies in it the block stays.
     PFAND.set(Some(pfand).filter(|p| p.is_valid()));
 }
+thread_local!(static RAEUMT: std::cell::RefCell<Option<std::thread::JoinHandle<()>>> = const { std::cell::RefCell::new(None) });
+/// By the fifth picture the builders have given back their scratch space. In big valleys the
+/// allocator still holds hundreds of MiB on those threads. Return free pages to the system,
+/// beside the game. There is no need to wait when two villages follow one another very quickly.
+pub fn platz_zurueck() {
+    #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+    RAEUMT.with_borrow_mut(|f| {
+        if f.as_ref().is_some_and(|t| !t.is_finished()) {
+            return;
+        }
+        *f = std::thread::Builder::new()
+            .spawn(|| {
+                #[cfg(all(target_os = "linux", target_env = "gnu"))]
+                unsafe {
+                    unsafe extern "C" {
+                        fn malloc_trim(pad: usize) -> i32;
+                    }
+                    malloc_trim(0);
+                }
+                #[cfg(target_os = "macos")]
+                unsafe {
+                    unsafe extern "C" {
+                        fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+                    }
+                    // A null zone asks all zones. Zero lets each decide how much it can spare.
+                    malloc_zone_pressure_relief(std::ptr::null_mut(), 0);
+                }
+            })
+            .ok();
+    });
+}
 pub fn speicher_lassen() {
+    if let Some(t) = RAEUMT.take() {
+        let _ = t.join();
+    }
     if let (Some(p), Some(g)) = (PFAND.take(), RenderingServer::singleton().get_rendering_device()) {
         gib_frei(&g, p);
     }
@@ -550,7 +584,7 @@ impl Rohflaeche {
     }
 }
 /// Packs the numbers for Godot on a thread beside the game, still without materials: those come with `beziehen`.
-pub fn packen(flaechen: &[Rohflaeche]) -> Gd<ArrayMesh> {
+pub fn packen(flaechen: &mut [Rohflaeche]) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
     for f in flaechen {
         if f.art == Stoffart::Schein {
@@ -558,6 +592,8 @@ pub fn packen(flaechen: &[Rohflaeche]) -> Gd<ArrayMesh> {
         } else {
             mesh.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &f.felder()).lods(&f.stufen()).done();
         }
+        // Godot now owns all the geometry. Only the order of the materials travels with it.
+        *f = Rohflaeche::neu(f.art);
     }
     mesh
 }
