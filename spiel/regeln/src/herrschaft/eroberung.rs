@@ -188,7 +188,7 @@ impl Welt {
         let er = Seite::Herr(nr);
         self.herrschaften.vertraege.retain(|v| v.a != er && v.b != er);
         self.zinspflicht();
-        self.herrschaften.zuege.retain(|z| z.von != er);
+        self.herrschaften.zuege.retain(|z| z.von != er || z.gegen == Seite::Wir && z.im_gang());
         // Spears and bows are taken from them. Not all of them are found.
         self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && (m.waffe || m.rotte.is_some())).for_each(|m| {
             (m.waffe, m.rotte, m.plan) = (false, None, Default::default());
