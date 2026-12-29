@@ -153,7 +153,7 @@ pub(super) fn ware(x: Ware) -> Eintrag {
         Ware::Fisch => "Gibt es das ganze Jahr, im Winter weniger. Was ihr nicht gleich esst, gehört in den Keller oder ins Salz.".into(),
         Ware::Salzfisch => "Verdirbt nie. Auf den Tisch kommt er zuletzt, denn gegessen wird zuerst, was schnell schlecht wird. Räuber mögen ihn auch.".into(),
         Ware::Hopfen => {
-            "Ein Korb Hopfen bringt ein Fass Bier mehr. War der letzte Sud mit Hopfen, zahlen Händler einen Taler mehr pro Fass. Sie kaufen auch den Hopfen selbst.".into()
+            "Ein Korb Hopfen bringt ein Fass Bier mehr. War der letzte Sud mit Hopfen, zahlen Händler einen Taler mehr pro Fass. Das Dorf legt nach den letzten Suden Hopfen bis zur Septemberernte zurück. Den Rest kaufen die Händler.".into()
         }
         Ware::Bier => "Bier gibt es nur in der Taverne. Es hebt die Laune für ein paar Tage. Ab dem Rang „Dorf“ drückt fehlendes Bier die Stimmung.".into(),
         Ware::Wolle => "Braucht im Dorf niemand. Sie ist zum Verkaufen da, am besten an die Tuchhändlerin.".into(),

@@ -145,7 +145,7 @@ fn am_brauhaus_bauen_und_mit_der_taverne_abreissen() {
     assert_eq!(w.pruefe(Hopfengarten, o, d), Ok(Some(brau)));
     let g = w.stelle_hin(Hopfengarten, o, d);
     w.haushalten();
-    assert_eq!(w.kerbe_gilt(Hopfen), Some(38));
+    assert_eq!(w.kerbe_gilt(Hopfen), Some(0));
     assert_eq!(w.abriss_folgen(haus).anbauten, 2);
     w.befehl(Befehl::Abriss(haus)).unwrap();
     w.zeit += BEDENKZEIT;
@@ -162,4 +162,136 @@ fn alte_stadt_kennt_noch_keinen_hopfen() {
     assert_eq!(w.bestand(Hopfen), 0);
     assert!(!w.gehopft);
     w.bilanz().unwrap();
+}
+
+#[test]
+fn boden_pflege_und_letzter_pfluecktag() {
+    let mut w = dorf(1);
+    let mut orte: Vec<_> = (-10..=10).flat_map(|x| (-10..=10).map(move |z| [x as f32 * 8., z as f32 * 8.])).filter(|&p| w.boden(p) > 0.4).collect();
+    orte.sort_by_key(|&p| w.dolden(p, true));
+    let [arm, gut] = [orte[0], *orte.last().unwrap()];
+    let gaerten = [arm, gut].map(|p| w.stelle_hin(Hopfengarten, p, 0.));
+    let tag = |im| kalender::im_jahre(0, im) as f64 * TAG as f64;
+    for id in gaerten {
+        w.bau_mut(id).unwrap().wuchs = 1.;
+    }
+    w.zeit = tag(am(9, 8)) - 0.01;
+    w.schritt();
+    let ohne = gaerten.map(|id| w.bau(id).unwrap().reif);
+    assert!(ohne[0] >= 25 && ohne[0] < ohne[1]);
+    w.zeit = tag(am(10, 10)) - 0.01;
+    w.schritt();
+    for id in gaerten {
+        let b = w.bau_mut(id).unwrap();
+        assert_eq!((b.reif, b.garben, b.wuchs), (0, 0, 0.));
+        b.ranken_gepflegt = true;
+        b.wuchs = 1.;
+    }
+    w.zeit = tag(am(9, 8) + kalender::JAHR) - 0.01;
+    w.schritt();
+    let mit = gaerten.map(|id| w.bau(id).unwrap().reif);
+    assert!(mit[0] < mit[1] && mit[1] <= 65);
+    for i in 0..2 {
+        assert!(mit[i] > ohne[i] + 8);
+        assert_eq!(mit[i], w.dolden(w.bau(gaerten[i]).unwrap().ort, true));
+    }
+}
+
+#[test]
+fn neues_brauhaus_bis_zum_naechsten_september() {
+    let mut w = dorf(2);
+    let id = brauer(&mut w);
+    let klein = w.hopfen_am_tag();
+    w.stelle_hin(Taverne, [18., 26.], 0.);
+    assert!(w.hopfen_am_tag() > klein);
+    let vorher = w.hopfen_am_tag();
+    w.familie_kommt(4);
+    assert!(w.hopfen_am_tag() > vorher);
+    let ernte = kalender::im_jahre(0, am(9, 8));
+    w.zeit = (ernte - 1) as f64 * TAG as f64;
+    w.haushalten();
+    let rest = w.kerbe_gilt(Hopfen).unwrap();
+    assert_eq!(w.bis_hopfenernte(), 1);
+    w.zeit += TAG as f64;
+    w.haushalten();
+    assert_eq!(w.bis_hopfenernte(), kalender::JAHR);
+    assert!(w.kerbe_gilt(Hopfen).unwrap() > 10 * rest);
+    w.bau_mut(id).unwrap().betrieb = bauen::Betrieb::Steht;
+    w.haushalten();
+    assert_eq!(w.kerbe_gilt(Hopfen), Some(0));
+}
+
+// Keep supplies and sales steady. The hands fetch their ingredients and brew
+// at their own pace. Measure the next full year independently of the forecast.
+#[test]
+fn vorrat_in_sechs_taelern() {
+    let mut abweichung = 0;
+    let mut bedarf = [0; 2];
+    for saat in 1..=6 {
+        let mut w = dorf(saat);
+        let id = brauer(&mut w);
+        let lager = w.stelle_hin(Lager, [14., 26.], 0.);
+        w.steuer.von_hand = false;
+        w.haushalten();
+        let durst = (saat % 2) as usize;
+        let ernte = kalender::im_jahre(0, am(9, 8));
+        let mut vorrat = 0;
+        let mut vorher = 0;
+        for tag in 0..ernte + kalender::JAHR {
+            if tag == ernte {
+                eprintln!("Einwohner {}, bisher {} Sude", w.einwohner(), w.buch.raus[Hopfen as usize]);
+                w.haushalten();
+                vorrat = w.kerbe_gilt(Hopfen).unwrap();
+                vorher = w.buch.raus[Hopfen as usize];
+            }
+            for (ware, soll) in [(Korn, 10), (Brennholz, 20), (Brot, 30), (Hopfen, 12)] {
+                let da = w.bau(lager).unwrap().lager[ware];
+                if da < soll {
+                    dazu(&mut w, lager, ware, soll - da);
+                }
+            }
+            let mut weg = [3, 6][durst];
+            for b in w.bauten.iter_mut().filter(|b| b.art.lager()) {
+                let n = weg.min(b.lager[Bier]);
+                b.lager[Bier] -= n;
+                w.buch.raus[Bier as usize] += n as i64;
+                weg -= n;
+            }
+            while w.tag() <= tag {
+                w.schritt();
+            }
+        }
+        let gebraucht = (w.buch.raus[Hopfen as usize] - vorher) as u32;
+        eprintln!("Tal {saat}, Vorrat {vorrat}, gebraucht {gebraucht}, Hände {}", w.haende(id));
+        assert!(gebraucht > 0);
+        bedarf[durst] += vorrat;
+        abweichung += vorrat.abs_diff(gebraucht);
+        w.bilanz().unwrap();
+    }
+    assert!(bedarf[1] > bedarf[0]);
+    assert!(abweichung <= 6 * 5, "{abweichung}");
+}
+
+#[test]
+fn braupause_und_wiederladen() {
+    let mut w = dorf(1);
+    let id = brauer(&mut w);
+    let anfang = w.hopfen_am_tag();
+    w.bau_mut(id).unwrap().sude = 3;
+    w = Welt::laden(&w.speichern()).unwrap();
+    let mut gestern = anfang;
+    for tag in 1..=JAHRESZEIT + 1 {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+        let heute = w.hopfen_am_tag();
+        if tag == 1 {
+            assert!(anfang < heute && heute < 3.);
+            w = Welt::laden(&w.speichern()).unwrap();
+            assert_eq!(w.hopfen_am_tag(), heute);
+        } else {
+            assert!(heute < gestern);
+        }
+        gestern = heute;
+    }
+    assert_eq!(gestern, 0.);
 }

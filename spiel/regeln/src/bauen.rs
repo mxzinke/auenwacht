@@ -42,6 +42,18 @@ pub struct Bau {
     /// How many it bore when it got ripe. Zero again as soon as the stubble is dug over.
     #[serde(default)]
     pub garben: u16,
+    #[serde(default)]
+    pub ranken_gepflegt: bool,
+    /// Finished brews today, daily mean and days since the last brew.
+    #[serde(default)]
+    pub sude: u16,
+    #[serde(default)]
+    pub sude_am_tag: Option<f32>,
+    #[serde(default)]
+    pub braupause: u32,
+    /// Number of days behind the mean, capped at two seasons.
+    #[serde(default)]
+    pub brautage: u32,
     /// How many things of its yard stand already, the garden last. ALLES once nothing is missing.
     #[serde(default = "alles")]
     pub hof_steht: u8,

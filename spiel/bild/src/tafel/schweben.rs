@@ -10,9 +10,9 @@ pub enum Hand {
     Leer,
     Name(crate::benennen::Name),
     /// What it is, the price, why not, and what a field would bear.
-    Preis(&'static str, Vec<(u8, u16, bool)>, Option<Einwand>, Option<u16>),
+    Preis(&'static str, Vec<(u8, u16, bool)>, Option<Einwand>, Option<(Ware, u16)>),
     /// The same for a workshop: the house it belongs to and how many metres it is to there.
-    Anbau(&'static str, Vec<(u8, u16, bool)>, Art, u32, Option<u16>),
+    Anbau(&'static str, Vec<(u8, u16, bool)>, Art, u32, Option<(Ware, u16)>),
     Kopf(u32),
     /// What somebody is doing, for which house or with whom.
     Tut(Option<Einwand>, Option<Art>, Option<u32>, Vec<Einwand>),
@@ -263,9 +263,9 @@ impl Tafel {
                         z.add_child(&w.bild(bild("knopf", "schuh"), 24., ""));
                         z.add_child(&w.text(&format!("{weit} m"), 18, true));
                     }
-                    if let Hand::Preis(.., Some(n)) | Hand::Anbau(.., Some(n)) = was {
+                    if let Hand::Preis(.., Some((ware, n))) | Hand::Anbau(.., Some((ware, n))) = was {
                         z.add_child(&w.text("→", 19, true));
-                        z.add_child(&w.posten_still(Ware::Korn, *n, 30., true));
+                        z.add_child(&w.posten_still(*ware, *n, 30., true));
                     }
                 }
                 Hand::Strasse(m, preis, schnell, nein) => {

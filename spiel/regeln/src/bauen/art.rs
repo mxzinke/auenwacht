@@ -301,7 +301,7 @@ impl Art {
             Lager => 160,
             Keller => 90,
             Marktplatz => 80,
-            Hopfengarten => crate::not::DOLDEN,
+            Hopfengarten => crate::not::DOLDEN[1],
             Wohnhaus => 24,
             Taverne => 24,
             _ => 14,

@@ -22,6 +22,42 @@ const VORRAT: [u32; 2] = [4, 5];
 const SCHAUT: std::ops::RangeInclusive<u32> = 2..=16;
 
 impl Welt {
+    fn braut(&self, b: &crate::Bau) -> bool {
+        b.art == Braukeller && b.fertig() && b.heil() && b.betrieb != Betrieb::Steht && self.tag() >= b.kalt_bis && self.haende(b.id) > 0
+    }
+    // A new brewer shares the village demand with the others. Allow one barrel
+    // per ten people a day for trade and another two per tavern for guests.
+    fn erster_sud(&self) -> f32 {
+        let tavernen = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.betrieb != Betrieb::Steht).count();
+        let brauer = self.bauten.iter().filter(|b| self.braut(b)).count();
+        (self.einwohner() as f32 / 10. + 2. * tavernen as f32) / (3. * brauer.max(1) as f32)
+    }
+    pub(crate) fn brautag(&mut self) {
+        let mut start = None;
+        for i in 0..self.bauten.len() {
+            let b = &self.bauten[i];
+            if b.art != Braukeller || (b.sude == 0 && b.sude_am_tag.is_none() && !self.braut(b)) {
+                continue;
+            }
+            let alt = b.sude_am_tag.unwrap_or_else(|| *start.get_or_insert_with(|| self.erster_sud()));
+            let b = &mut self.bauten[i];
+            let heute = std::mem::take(&mut b.sude);
+            b.braupause = if heute > 0 { 0 } else { (b.braupause + 1).min(JAHRESZEIT) };
+            // The first guess counts for one day. After two seasons the
+            // oldest days gradually lose weight. A full season off clears it.
+            let fenster = (2 * JAHRESZEIT).min(1 + 2 * (JAHRESZEIT - b.braupause));
+            b.brautage = (b.brautage.max(1) + 1).min(fenster);
+            b.sude_am_tag = Some(alt + (heute as f32 - alt) / b.brautage as f32);
+        }
+    }
+    pub fn hopfen_am_tag(&self) -> f32 {
+        let mut start = None;
+        self.bauten.iter().filter(|b| self.braut(b)).map(|b| b.sude_am_tag.unwrap_or_else(|| *start.get_or_insert_with(|| self.erster_sud()))).sum()
+    }
+    pub fn bis_hopfenernte(&self) -> u32 {
+        let jahr = crate::kalender::JAHR;
+        (crate::not::PFLUECKEN + jahr - self.im_jahr() - 1) % jahr + 1
+    }
     pub(crate) fn vorrat_stunde(&mut self, h: u32) {
         if SCHAUT.contains(&h) && !self.steuer.von_hand {
             self.haushalten();
@@ -71,11 +107,7 @@ impl Welt {
             Brennholz => h * if kalt { 2 } else { 1 },
             Werkzeug => 5 + h / 8,
             Bier => 6 + h / 4,
-            // In trials with one tavern and thirty villagers, up to 38 brews between harvests.
-            Hopfen => {
-                let haeuser = self.bauten.iter().filter(|b| b.art == Braukeller && b.fertig() && b.betrieb != Betrieb::Steht).count() as u16;
-                haeuser * 38
-            }
+            Hopfen => (self.hopfen_am_tag() * self.bis_hopfenernte() as f32).ceil() as u16,
             Kohle => 8,
             Salzfisch | Brot => 2 * h,
             Fisch => 3 * h / 2,

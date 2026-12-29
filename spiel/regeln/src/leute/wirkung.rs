@@ -484,6 +484,9 @@ impl Welt {
                     return false;
                 }
                 b.nutze_ab(1.);
+                if b.art == Braukeller {
+                    b.sude += 1;
+                }
                 for &(w, n) in ein {
                     b.lager[w] -= n;
                 }

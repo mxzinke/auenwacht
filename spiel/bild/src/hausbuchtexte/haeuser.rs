@@ -24,7 +24,9 @@ pub(super) fn bau(a: Art) -> Eintrag {
             arbeit.push(Bild(z("zeit", "fruehling"), String::new(), "Einmal im Jahr, im Mai"));
         }
         if a == Hopfengarten {
-            arbeit.push(Bild(z("zeit", "herbst"), String::new(), "Einmal im Jahr, im September"));
+            let [arm, gut] = regeln::not::DOLDEN;
+            arbeit.extend([Bild(z("zeit", "herbst"), String::new(), "Einmal im Jahr, im September"), Pfeil, w(Ware::Hopfen, format!("{arm} bis {gut}"))]);
+            continue;
         }
         if a == Wohnhaus {
             arbeit.push(Bild(z("zeit", "herbst"), String::new(), "Einmal im Jahr, im Herbst"));
@@ -168,7 +170,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Muehle => "Ein Müller mahlt Korn, eines nach dem anderen. Eine Backstube darf direkt an die Mühle gebaut werden. Das spart den Weg.".into(),
         Backstube => format!("Der Bäcker fängt schon um {BACKZEIT:.0} Uhr an und hört früher auf, wenn genug Brot da ist. Mit einem Brunnenhaus im Dorf ist er {} schneller.", viertel(AM_BRUNNEN)),
         Schmiede => "Werkzeug oder Waffen stellst du am Haus ein. Fehlt der Wache etwas und liegen mindestens zwei Werkzeuge bereit, macht der Schmied von selbst Waffen.".into(),
-        Hopfengarten => "Im Frühjahr rankt der Hopfen an den Stangen hoch. Im September pflücken der Brauer oder die Leute von Acker und Weide die Dolden. Du brauchst niemanden extra einzuteilen.".into(),
+        Hopfengarten => "Auf gutem Boden wächst mehr Hopfen. Der Brauer oder die Leute von Acker und Weide pflegen die Ranken im Frühjahr und pflücken im September. Ohne Pflege fällt die Ernte kleiner aus. Was im Oktober noch hängt, ist verloren.".into(),
         Braukeller => format!("Der Brauer nimmt Hopfen, sobald welcher da ist. Dann füllt er drei Fässer statt zwei. Mit einem Brunnenhaus geht es {} schneller.", viertel(AM_BRUNNEN)),
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
         Gaestekammer => "Händler schlafen hier und handeln am nächsten Tag noch bis Mittag. Sind Händler da, findet eine Familie mehr zu uns.".into(),
