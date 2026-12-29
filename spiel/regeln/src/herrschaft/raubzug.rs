@@ -252,7 +252,11 @@ impl Welt {
                 continue;
             }
             let mut z = self.herrschaften.zuege.remove(i);
-            if z.von == Seite::Wir { self.raub_sekunde(&mut z) } else { self.herrenzug_sekunde(&mut z) }
+            if z.von == Seite::Wir {
+                self.raub_sekunde(&mut z)
+            } else {
+                self.herrenzug_sekunde(&mut z)
+            }
             self.herrschaften.zuege.insert(i, z);
         }
         // For half a day one can still read how it ended.

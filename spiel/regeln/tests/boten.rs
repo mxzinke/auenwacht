@@ -118,3 +118,14 @@ fn nach_der_niederlage_keine_vertraege_mit_der_eigenen_vogtei() {
     assert!(w.botenrat(0, Angebot::Geschenk(20)).is_err());
     w.bilanz().unwrap();
 }
+
+#[test]
+fn friedensschluss_beendet_die_feindschaft() {
+    let mut w = land(3);
+    let h = &mut w.herrschaften.liste[0];
+    (h.wesen.ziel, h.wesen.wort, h.wesen.kriegsart, h.buch.waffen) = (Trachten::Ruhe, 1., Kriegsart::Belagerer, 4);
+    h.offen_bis = w.zeit + 900.;
+    w.befehl(Befehl::Bote(0, Angebot::Frieden(20))).unwrap();
+    assert!(bis(&mut w, 900., |w| w.herrschaften.bindung(WIR, SIE) == 1.));
+    assert!(!w.feindlich(0));
+}

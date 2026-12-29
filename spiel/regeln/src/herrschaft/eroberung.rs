@@ -110,11 +110,6 @@ impl Welt {
         let da: Vec<u32> = self.unsere_rotten().filter(|r| r.im_dienst() && abstand(self.rottenmitte(r), mitte) < 90.).map(|r| r.id).collect();
         let hier = self.karte.nah_ort(mitte).unwrap_or(mitte);
         da.into_iter().for_each(|id| self.beauftrage(id, Auftrag::Halten(hier)));
-        for i in 0..self.leute.len() {
-            if self.leute[i].rolle == crate::leute::Rolle::Nachbar(nr) && self.leute[i].gegner.is_some() {
-                self.loesen(i);
-            }
-        }
     }
     /// What he could give, worst for him last. Empty as long as he is not beaten.
     pub fn siegwahlen(&self, nr: u8) -> Vec<Siegwahl> {
