@@ -449,6 +449,15 @@ impl Welt {
         let baum = self.naechster_baum(ort, m.ort).or_else(|| self.waldrand(ort).and_then(|o| self.naechster_baum(o, m.ort)));
         baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
+    /// The same rule for a special trip and for what someone takes along on the way.
+    pub(super) fn nimmt_rohstoff(&self, b: &Bau, erzeugnis: Ware) -> bool {
+        b.heil()
+            && b.betrieb != Betrieb::Steht
+            && self.tag() >= b.kalt_bis
+            && self.haende(b.id) > 0
+            && !self.saege_wartet(b)
+            && (b.betrieb != Betrieb::Bedarf || self.bestand(erzeugnis) < self.ziel(erzeugnis))
+    }
     pub(super) fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // The dealers leave in the evening, the building site stays.
         if self.vorfall_traegt(p)
@@ -471,12 +480,7 @@ impl Welt {
         // Workshops that wait for something.
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
             let Some((_, ein, aus)) = b.rezept() else { continue };
-            if !b.heil()
-                || self.tag() < b.kalt_bis
-                || self.haende(b.id) == 0
-                || self.saege_wartet(b)
-                || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0)
-            {
+            if !self.nimmt_rohstoff(b, aus[0].0) {
                 continue;
             }
             // What is on its way takes its place already, and one round of goods must still fit.
