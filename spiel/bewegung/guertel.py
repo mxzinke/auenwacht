@@ -147,6 +147,37 @@ def messen(h, radius):
         assert min(werte) >= -10 and max(werte) <= 10
 
 
+def schulter(h):
+    """Measure the crown of the shoulder, then follow the strap down the front of the coat."""
+    art = h["name"]
+    brust = -lesen(h["inverseBindMatrices"])[4, 12:15]
+    # The winter hood has its own collar, outside the cape. Stay clear of the head itself.
+    knoten = next(n for n in d["nodes"] if n["name"] == art + "_hut_winter0_0")
+    hut = d["meshes"][knoten["mesh"]]["primitives"][0]
+    kragen = (lesen(hut["attributes"]["POSITION"]) - brust)[lesen(hut["indices"]).reshape(-1, 3)]
+    kragen = kragen[kragen[:, :, 1].max(axis=1) < {"mann": 0.39, "frau": 0.32, "kind": 0.26}[art]]
+    for name, v, i, _, _ in netze(art):
+        x = {"mann": 0.133, "frau": 0.116, "kind": 0.088}[art]
+        if "_umhang" in name:
+            if not name.endswith("_umhang0"):
+                continue
+            name = art + "_umhang"
+            x = {"mann": 0.165, "frau": 0.147, "kind": 0.127}[art]
+        q = v - brust
+        # Both shoulder seams share a pattern. Ignore the loose ends of the sleeves.
+        q[:, 0] = abs(q[:, 0])
+        p = q[i[(abs(q[i, 0] - x) < 0.05).any(axis=1)]]
+        if name.endswith("_umhang"):
+            p = np.concatenate([p, kragen])
+        if not len(p):
+            continue
+        oben = max(schnitt(p[:, :, [0, 2, 1]] * [1, 1, -1], x, z) for z in (-0.02, 0, 0.02, 0.04, 0.06))
+        if oben < 0.16:
+            continue
+        vorne = [schnitt(p * [1, 1, -1], x, oben * y / 8) for y in range(7, -2, -1)]
+        yield name, [round(1000 * r) for r in (x, oben, *vorne)]
+
+
 if __name__ == "__main__":
     ziel = Path(__file__).resolve().parents[1] / "bild/src/leute/stoffmass.rs"
     zeilen = [
@@ -168,6 +199,16 @@ if __name__ == "__main__":
         if name[4:].isdigit():
             zeilen.append(f'        "{name}" => [0, {r}, {mantel}, 0, 0],')
     zeilen += ["        _ => [110, 70, 145, 145, 155],", "    }", "}"]
+    zeilen += [
+        "",
+        "/// Shoulder width from centre, height and nine depths down to the belt.",
+        "pub(super) fn schulter(kleid: &str) -> [i32; 11] {",
+        "    match kleid {",
+    ]
+    for h in d["skins"]:
+        for name, masse in schulter(h):
+            zeilen.append(f'        "{name}" => {masse},')
+    zeilen += ["        _ => [0; 11],", "    }", "}"]
     text = "\n".join(zeilen) + "\n"
     if "--schreiben" in sys.argv:
         ziel.write_text(text)

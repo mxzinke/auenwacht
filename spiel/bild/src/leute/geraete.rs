@@ -74,29 +74,52 @@ fn jaetet(m: &Mensch) -> bool {
 }
 /// These stay in the belt. The rest is too long or too thick for it and would go through the skirt or an arm, or it belongs to a place.
 const BLEIBT: [&str; 1] = ["hammer"];
-pub(super) fn leder(form: &mut Gd<impl Inherits<PrimitiveMesh> + Inherits<Mesh>>, ort: Vector3) -> Gd<MeshInstance3D> {
-    let mut haut = StandardMaterial3D::new_gd();
-    haut.set_albedo(Color::from_rgb(0.43, 0.25, 0.14));
-    haut.set_roughness(0.86);
-    form.upcast_mut::<PrimitiveMesh>().set_material(&haut);
+// One material and two primitives for every leather fitting. Same opaque finish as the torch handle.
+struct Leder {
+    haut: Gd<StandardMaterial3D>,
+    ring: Gd<CylinderMesh>,
+    lasche: Gd<BoxMesh>,
+}
+thread_local!(static LEDER: crate::merk::Merk<Option<Leder>> = const {crate::merk::Merk::neu(None)});
+fn leder<T>(f: impl FnOnce(&Leder) -> T) -> T {
+    LEDER.with_borrow_mut(|speicher| {
+        f(speicher.get_or_insert_with(|| {
+            let mut haut = StandardMaterial3D::new_gd();
+            haut.set_albedo(Color::from_rgb(0.43, 0.25, 0.14));
+            haut.set_roughness(0.95);
+            let mut ring = CylinderMesh::new_gd();
+            ring.set_height(0.038);
+            ring.set_radial_segments(12);
+            ring.set_rings(0);
+            ring.set_top_radius(RING);
+            ring.set_bottom_radius(RING);
+            ring.set_material(&haut);
+            let mut lasche = BoxMesh::new_gd();
+            lasche.set_size(Vector3::ONE);
+            lasche.set_material(&haut);
+            Leder { haut, ring, lasche }
+        }))
+    })
+}
+pub(super) fn lederhaut() -> Gd<StandardMaterial3D> {
+    leder(|l| l.haut.clone())
+}
+pub(super) fn lasche(mass: Vector3, ort: Vector3) -> Gd<MeshInstance3D> {
     let mut band = MeshInstance3D::new_alloc();
-    band.set_mesh(&*form);
+    leder(|l| band.set_mesh(&l.lasche));
+    band.set_scale(mass);
     band.set_position(ort);
     sicht(&band, 0., 15.);
     band
 }
 /// The underside of the head is at 281 mm. The band is 38 mm wide.
 fn schlaufe(ding: &mut Gd<MeshInstance3D>) {
-    let mut ring = CylinderMesh::new_gd();
-    ring.set_height(0.038);
-    ring.set_radial_segments(12);
-    ring.set_rings(0);
-    ring.set_top_radius(RING);
-    ring.set_bottom_radius(RING);
-    ding.add_child(&leder(&mut ring, Vector3::UP * SCHLAUFE));
-    let mut lasche = BoxMesh::new_gd();
-    lasche.set_size(Vector3::new(0.012, 0.058, 0.036));
-    ding.add_child(&leder(&mut lasche, Vector3::new(-0.021, SCHLAUFE + 0.009, 0.)));
+    let mut band = MeshInstance3D::new_alloc();
+    leder(|l| band.set_mesh(&l.ring));
+    band.set_position(Vector3::UP * SCHLAUFE);
+    sicht(&band, 0., 15.);
+    ding.add_child(&band);
+    ding.add_child(&lasche(Vector3::new(0.012, 0.058, 0.036), Vector3::new(-0.021, SCHLAUFE + 0.009, 0.)));
 }
 fn einstecken(f: &mut Figur) {
     let Some(mesh) = f.ding.get_mesh().filter(|_| f.ding.is_visible()) else { return };

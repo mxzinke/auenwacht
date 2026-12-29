@@ -123,9 +123,7 @@ impl Figur {
             g.set_mesh(&mesh);
             sicht(&g, 0., 90.);
             g.add_child(&nachtglas());
-            let mut lasche = BoxMesh::new_gd();
-            lasche.set_size(Vector3::new(0.09, 0.022, 0.034));
-            g.add_child(&leder(&mut lasche, Vector3::new(-0.034, -0.005, 0.)));
+            g.add_child(&lasche(Vector3::new(0.09, 0.022, 0.034), Vector3::new(-0.034, -0.005, 0.)));
             self.knoten.add_child(&g);
             self.gurtlampe = Some(g);
         }

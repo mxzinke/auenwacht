@@ -3,6 +3,7 @@ mod ablauf;
 mod ausguck;
 mod auskunft;
 mod blick;
+mod buendel;
 mod duell;
 pub(crate) mod fremde;
 mod gefecht;
