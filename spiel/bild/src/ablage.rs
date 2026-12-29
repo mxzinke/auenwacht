@@ -79,6 +79,7 @@ pub fn ausgestorben(w: &Welt) -> bool {
 /// Why something could not be written.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fehler {
+    Besetzt,
     Voll,
     Verboten,
     Anders,
@@ -86,6 +87,7 @@ pub enum Fehler {
 impl Fehler {
     pub fn wort(self) -> &'static str {
         match self {
+            Fehler::Besetzt => "Ein anderes Spiel benutzt gerade die Spielstände.",
             Fehler::Voll => "Die Platte ist voll.",
             Fehler::Verboten => "In den Ordner mit den Spielständen darf ich nichts schreiben.",
             Fehler::Anders => "Die Platte macht nicht mit.",
@@ -185,6 +187,8 @@ pub enum Fremd {
 #[derive(Clone)]
 pub struct Ablage {
     ordner: PathBuf,
+    /// The file stays locked for this game, even between two saves. The OS releases it on a crash.
+    schloss: Arc<Mutex<Option<fs::File>>>,
     /// What each place holds, as long as its file stays the same. None: it cannot be read.
     gelesen: Arc<Mutex<HashMap<u32, (Stempel, Option<Kopf>)>>>,
     /// So many more steps on the disk, then the current goes off.
@@ -195,10 +199,28 @@ impl Ablage {
     pub fn neu(ordner: PathBuf) -> Self {
         Self {
             ordner,
+            schloss: Arc::default(),
             gelesen: Arc::default(),
             #[cfg(test)]
             strom: Arc::new(i32::MAX.into()),
         }
+    }
+    /// One writer for the entire shelf. Another game may still read it and try again later.
+    fn schreibrecht(&self) -> Result<MutexGuard<'_, Option<fs::File>>, Fehler> {
+        let mut schloss = match self.schloss.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => return Err(Fehler::Besetzt),
+        };
+        if schloss.is_none() {
+            let f = fs::File::options().write(true).create(true).truncate(false).open(self.ordner.join("dorf.lock"))?;
+            f.try_lock().map_err(|e| match e {
+                fs::TryLockError::WouldBlock => Fehler::Besetzt,
+                fs::TryLockError::Error(e) => e.into(),
+            })?;
+            *schloss = Some(f);
+        }
+        Ok(schloss)
     }
     pub fn pfad(&self, i: u32) -> PathBuf {
         self.ordner.join(format!("dorf-{i}.json"))
@@ -258,7 +280,12 @@ impl Ablage {
         let k = Kopf::lies(&zettel, st).or_else(|| {
             let w = self.lies(i).ok()?;
             let k = Kopf::von(&w, zettel.lines().nth(4).unwrap_or_default());
-            self.beschrifte(i, &k);
+            // The writer may already have put another village here while this one was read.
+            if let Ok(_recht) = self.schreibrecht()
+                && stempel(&self.pfad(i)) == Some(st)
+            {
+                self.beschrifte(i, &k);
+            }
             Some(k)
         });
         self.gemerkt().insert(i, (st, k.clone()));
@@ -282,6 +309,7 @@ impl Ablage {
 
     /// The only way a village gets onto the shelf. `schont`: this place is about to be fetched and must stay as it is.
     pub fn sichere(&self, i: u32, w: &Welt, blick: &str, schont: Option<u32>) -> Result<(), Fehler> {
+        let _recht = self.schreibrecht()?;
         let k = Kopf::von(w, blick);
         if i == VORIGES && !self.lohnt(&k, None) {
             return Ok(());
@@ -306,6 +334,7 @@ impl Ablage {
         if i == LAUFENDES {
             return Ok(());
         }
+        let _recht = self.schreibrecht()?;
         let k = Kopf::von(w, &self.kopf(i).map_or(String::new(), |k| k.blick));
         let text = fs::read(self.pfad(i))?;
         let vorher = stempel(&self.pfad(i));
@@ -319,7 +348,8 @@ impl Ablage {
     }
     /// A new village begins: the running one steps aside, if it is worth it.
     pub fn raeume_tisch(&self) -> Result<(), Fehler> {
-        self.raeume_auf()?;
+        let _recht = self.schreibrecht()?;
+        self.tausch_beenden()?;
         match self.kopf(LAUFENDES) {
             None if self.gibt_es(LAUFENDES) => self.unlesbares_beiseite(LAUFENDES),
             Some(k) if self.lohnt(&k, Some(LAUFENDES)) => self.schiebe(VORIGES),
@@ -328,6 +358,10 @@ impl Ablage {
     }
     /// After a crash in the middle of an exchange: whoever still waits gets his place.
     pub fn raeume_auf(&self) -> Result<(), Fehler> {
+        let _recht = self.schreibrecht()?;
+        self.tausch_beenden()
+    }
+    fn tausch_beenden(&self) -> Result<(), Fehler> {
         let text = match fs::read_to_string(self.tausch()) {
             Ok(t) => t,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
@@ -342,7 +376,7 @@ impl Ablage {
 
     fn an_den_tisch(&self, text: &[u8], k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), Fehler> {
         // Somebody may still be waiting there from the last time.
-        self.raeume_auf()?;
+        self.tausch_beenden()?;
         self.schreibe(&self.tausch(), text)?;
         self.ruecke_nach(k, kommt, schont).map_err(|(f, bewegt)| {
             // Nothing has moved: the village still lies where it came from.

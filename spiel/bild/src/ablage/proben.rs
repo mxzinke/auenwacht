@@ -95,9 +95,11 @@ fn stromausfall_beim_sichern() {
         a.strom.store(strom, Relaxed);
         let gut = a.sichere(0, &dorf(7, 6), "", None).is_ok();
         assert!(matches!(liegt(&a, 0), Some((7, 5 | 6))), "nach {strom} Schritten");
+        let fertig = gut && a.strom.load(Relaxed) > 0;
+        drop(a);
         r.frisch().raeume_auf().unwrap();
         assert!(matches!(liegt(&r.frisch(), 0), Some((7, 5 | 6))), "nach {strom} Schritten");
-        if gut && a.strom.load(Relaxed) > 0 {
+        if fertig {
             break;
         }
     }
@@ -108,8 +110,9 @@ fn ein_zerrissener_zettel_gibt_kein_dorf_frei() {
     let (r, a) = Regal::neu("zettel");
     a.sichere(1, &dorf(8, 9), "1 2 3", None).unwrap();
     let ganz = fs::read_to_string(a.zettel(1)).unwrap();
+    drop(a);
     for text in ["", "Auenwacht\nhof", &ganz[..ganz.len() / 2], &ganz.replace(' ', "0 "), "Fremdes\nweiler\n3\n1\n\n3\n4\n8"] {
-        fs::write(a.zettel(1), text).unwrap();
+        fs::write(r.frisch().zettel(1), text).unwrap();
         let a = r.frisch();
         let k = a.kopf(1).expect("das Dorf ist ganz");
         assert_eq!((k.kennung, k.tag), (8, 9));
@@ -117,6 +120,7 @@ fn ein_zerrissener_zettel_gibt_kein_dorf_frei() {
         assert_eq!(fs::read_to_string(a.zettel(1)).unwrap().lines().count(), 12, "der Zettel ist neu geschrieben");
     }
     // And where the village itself is torn nobody can say whose it was.
+    let a = r.frisch();
     fs::write(a.pfad(1), "{").unwrap();
     assert!(matches!(r.frisch().fremd(1, &dorf(7, 5)), Some(Fremd::Unlesbar)));
     // One's own earlier day needs no question, a later one does.
@@ -177,6 +181,7 @@ fn stromausfall_beim_tausch() {
         let fertig = gut && a.strom.load(Relaxed) > 0;
         let da = r.alle();
         assert!(da.contains(&(1, 9)) && da.contains(&(2, 4)), "nach {strom} Schritten liegen nur noch {da:?} da");
+        drop(a);
         let a = r.frisch();
         a.raeume_auf().unwrap();
         let mut da = [liegt(&a, 0), liegt(&a, 4)];
@@ -232,6 +237,7 @@ fn unlesbares_bleibt_wie_es_ist() {
     fs::write(a.pfad(0), "von morgen").unwrap();
     // Both may be written within one tick of the clock.
     fs::File::open(a.pfad(0)).unwrap().set_modified(SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
+    drop(a);
     let a = r.frisch();
     let i = a.zuletzt_gespielt().into_iter().find(|&i| a.lies(i).is_ok()).unwrap();
     assert_eq!((i, a.zuletzt_gespielt()[0]), (4, 0));
@@ -261,4 +267,23 @@ fn alte_zettel_gelten_weiter() {
     fs::write(a.zettel(2), "Igelbach\nweiler\n9\n1\n4 5 0.5 40 0.6\n3\n6\n0").unwrap();
     let k = r.frisch().kopf(2).unwrap();
     assert_eq!((k.tag, k.blick.as_str()), (6, "4 5 0.5 40 0.6"));
+}
+
+#[test]
+fn zwei_spiele_teilen_sich_keinen_schreibplatz() {
+    let (r, a) = Regal::neu("zugleich");
+    let b = r.frisch();
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    let gestern = fs::read(a.pfad(0)).unwrap();
+    fs::remove_file(a.zettel(0)).unwrap();
+    assert_eq!(b.kopf(0).unwrap().kennung, 7);
+    assert!(!b.zettel(0).exists());
+    assert_eq!(b.raeume_auf(), Err(Fehler::Besetzt));
+    assert_eq!(b.raeume_tisch(), Err(Fehler::Besetzt));
+    assert_eq!(b.sichere(0, &dorf(8, 6), "", None), Err(Fehler::Besetzt));
+    assert_eq!(b.sichere(1, &dorf(8, 6), "", None), Err(Fehler::Besetzt));
+    assert!(fs::read(b.pfad(0)).unwrap() == gestern && !b.gibt_es(1));
+    drop(a);
+    b.sichere(0, &dorf(8, 6), "", None).unwrap();
+    assert_eq!((liegt(&b, 0), liegt(&b, 4)), (Some((8, 6)), Some((7, 5))));
 }
