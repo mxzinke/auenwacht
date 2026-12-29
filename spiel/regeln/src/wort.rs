@@ -120,9 +120,7 @@ fn alle_dorffragen_mit_jeder_antwort() {
             continue;
         }
         let mut w = basis.clone();
-        if k == 7 {
-            eiche_ins_revier(&mut w);
-        }
+        wald_ins_revier(&mut w, k);
         // The tellers of a new dispute need a reason, the follow-up keeps the original faces.
         for grund in f.woran {
             match *grund {
@@ -1240,23 +1238,33 @@ fn das_reisekind_kommt_gesund_zurueck() {
     }
 }
 
-fn eiche_ins_revier(w: &mut Welt) {
-    let ort = w.im_freien([26., 0.], 1.);
-    w.land.baeume.push(crate::Baum::neu(ort, 1, 0., 1.));
+fn wald_ins_revier(w: &mut Welt, nr: u8) {
+    match nr {
+        7 => {
+            let ort = w.im_freien([26., 0.], 1.);
+            w.land.baeume.push(crate::Baum::neu(ort, 1, 0., 1.));
+        }
+        47 => {
+            for ort in [[26., 0.], [22., 0.], [26., 4.]] {
+                w.land.baeume.push(crate::Baum::setzling_fuer(ort));
+            }
+        }
+        _ => {}
+    }
 }
 
 #[test]
 fn foerster_und_holzfaeller_hinterlassen_spuren() {
     for (nr, art) in [(7, Holzfaeller), (47, Foerster)] {
         let mut w = dorf();
-        if nr == 7 {
-            eiche_ins_revier(&mut w);
-        }
+        wald_ins_revier(&mut w, nr);
         let id = w.stelle_hin(art, [38., -20.], 0.);
         let [a, _] = paar(&w);
         w.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);
         w.zeit = 6.5 * TAG as f64;
+        let vorher = w.stuempfe.len();
         zeige(&mut w, nr);
+        assert_eq!(w.stuempfe.len() - vorher, if nr == 47 { 3 } else { 0 });
         let g = &w.gelegenheiten()[0];
         let zahl = |w: &Welt| w.land.baeume.iter().filter(|b| b.gefaellt.is_none() && if nr == 7 { b.form == 1 } else { b.setzling() }).count() as i32;
         for k in 0..g.wege.len() as u8 {

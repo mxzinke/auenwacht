@@ -762,7 +762,7 @@ pub const FAELLE: &[Klage] = &[
         mit: Mit::Nachbar,
         wo: Wo::Wald,
         wenn: &[Hat(Foerster), Jahr(1)],
-        wege: &[w(&[er(0.3), sie(-0.3), T(2), R(Streng)]), w(&[er(-0.3), sie(0.2), G(Brennholz, 2), R(Mild)]), w(&[er(0.15), sie(-0.05), Bund(0.15), R(Gerecht)])],
+        wege: &[w(&[er(0.3), sie(-0.3), T(2), R(Streng)]), w(&[er(-0.3), sie(0.2), R(Mild)]), w(&[er(0.15), sie(-0.05), Bund(0.15), R(Gerecht)])],
         sonst: &[Bund(-0.25)],
         ..K
     },
@@ -1943,6 +1943,7 @@ impl Welt {
         let ort = match k {
             3 => self.streitzaun(a)?,
             7 => self.alte_eiche(a)?,
+            47 => self.land.baeume[self.jungwald(a)?[0]].ort,
             _ => self.wohin(a, b, da, f.wo).map_or(da, |x| x.0),
         };
         if k == 47 {

@@ -59,7 +59,7 @@ impl Welt {
             let Fall::Dorf(nr) = g.was else { return true };
             match nr {
                 4 | 9 | 10 | 29 | 30 | 32 | 69 | WIEGE | 117 => return false,
-                3 | 7 | MITGIFT | 50 | 68 | 107 => {
+                3 | 7 | MITGIFT | 47 | 50 | 68 | 107 => {
                     let f = &FAELLE[nr as usize];
                     g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
                 }
@@ -150,6 +150,39 @@ impl Welt {
         self.stuempfe.push(i);
         self.gelaende_neu = true;
         self.entastet(i as u32);
+    }
+
+    /// The complaint starts at three thin saplings in this forester's district.
+    pub(crate) fn jungwald(&self, a: u32) -> Option<[usize; 3]> {
+        let revier = self.bau(self.wer(a)?.arbeit?)?.revier;
+        let jung: Vec<_> = self
+            .land
+            .baeume
+            .iter()
+            .enumerate()
+            .filter(|(i, b)| {
+                b.gefaellt.is_none()
+                    && b.stamm() == 0
+                    && crate::abstand(b.ort, revier) <= crate::bauen::REVIER
+                    && self.land.besitzer(self.land.gebiet(b.ort)) == crate::orte::SPIELER
+                    && !self.belegt(*i as u32)
+            })
+            .map(|(i, _)| i)
+            .collect();
+        jung.iter().find_map(|&i| {
+            let mut nah = jung.iter().copied().filter(|&j| j != i && crate::abstand(self.land.baeume[i].ort, self.land.baeume[j].ort) < 15.);
+            Some([i, nah.next()?, nah.next()?])
+        })
+    }
+    pub(crate) fn drei_stuempfe(&mut self, a: u32) {
+        if let Some(jung) = self.jungwald(a) {
+            for i in jung {
+                let b = &mut self.land.baeume[i];
+                (b.gefaellt, b.arbeit) = (Some(90.), 0.);
+                self.stuempfe.push(i);
+            }
+            self.gelaende_neu = true;
+        }
     }
 
     /// The six sites must be free together, including the space between the saplings.

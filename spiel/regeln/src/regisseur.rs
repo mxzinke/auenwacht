@@ -332,8 +332,10 @@ impl Welt {
     }
     pub(crate) fn regie_zeigt(&mut self, mut g: Gelegenheit) {
         self.regie_nennt(&mut g);
-        if g.was == Fall::Dorf(3) {
-            self.zaun_ruecken(&g, 0.8);
+        match g.was {
+            Fall::Dorf(3) => self.zaun_ruecken(&g, 0.8),
+            Fall::Dorf(47) => self.drei_stuempfe(g.mensch),
+            _ => {}
         }
         self.regie_atmet();
         if g.id == 0 {
