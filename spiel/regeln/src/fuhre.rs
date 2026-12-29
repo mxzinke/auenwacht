@@ -63,9 +63,9 @@ impl Welt {
         let Some(d) = self.dinge.iter().filter(da).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) else { return false };
         self.schaffe(m, Stelle::Ding(d.id), d.ort, Stamm, d.menge - d.verplant, Some(last), p)
     }
-    pub(crate) fn stapel_platz(&self, b: &Bau) -> bool {
-        let unterwegs = self.kommt(b.id, Stamm);
-        b.lager[Stamm] + unterwegs < STAPEL && b.frei() > unterwegs
+    pub(crate) fn stapel_frei(&self, b: &Bau) -> u16 {
+        let platz = STAPEL.saturating_sub(b.lager[Stamm] + self.kommt(b.id, Stamm));
+        platz.min(b.frei().saturating_sub(self.kommt_alles(b.id)))
     }
 }
 
@@ -86,5 +86,21 @@ mod tests {
         assert!(w.schaffe(&w.leute[0], Stelle::Bau(id), w.bau(id).unwrap().tuer(), Bretter, 2, None, &mut p));
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Bretter, 1)))));
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(_, Bretter, 1)))));
+    }
+
+    #[test]
+    fn der_karren_ueberfuellt_den_stapel_nicht() {
+        let mut w = Welt::neu(2);
+        let ort = [90., 90.];
+        let id = w.stelle_hin(Holzfaeller, ort, 0.);
+        let b = w.bau_mut(id).unwrap();
+        b.revier = ort;
+        b.lager[Stamm] = STAPEL - 1;
+        w.lege_hin(ort, Stamm, 3);
+        let d = w.dinge.last().unwrap();
+        assert_eq!(w.holzplatz(d.ort).unwrap().id, id);
+        let mut p = VecDeque::new();
+        assert!(w.schaffe(&w.leute[0], Stelle::Ding(d.id), d.ort, Stamm, 3, Some(5), &mut p));
+        assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(z), Stamm, 1)) if *z == id)), "{p:?}");
     }
 }

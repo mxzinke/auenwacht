@@ -159,7 +159,7 @@ impl Welt {
                     let ziel = if hier {
                         Some(id)
                     } else if let Some(h) = self.holzplatz(dort) {
-                        self.stapel_platz(h).then_some(h.id)
+                        (self.stapel_frei(h) > 0).then_some(h.id)
                     } else {
                         self.senke(dort, Stamm, 1).map(|s| s.0)
                     };
@@ -555,10 +555,7 @@ impl Welt {
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
         let (id, n) = if let Some(b) = platz {
-            if !self.stapel_platz(b) {
-                return false;
-            }
-            (b.id, n)
+            (b.id, n.min(self.stapel_frei(b)))
         } else if let Some((id, _)) = self.senke(ort, w, n) {
             (id, n)
         } else if n > 1 && let Some(b) = self.senke(ort, w, 1).and_then(|(id, _)| self.bau(id)) {
@@ -567,6 +564,9 @@ impl Welt {
         } else {
             return false;
         };
+        if n == 0 {
+            return false;
+        }
         self.hole(p, s, ort, w, n);
         self.bringe(p, id, w, n);
         true
