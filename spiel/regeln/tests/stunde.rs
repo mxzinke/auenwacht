@@ -124,7 +124,11 @@ fn blick(w: &mut Welt, wie: Wie, sieht: bool, antwortet: bool) {
             }
         }
     }
-    // Later on one more roof for whoever has none.
+    // Once the castle is available, keep its last possible plot free until
+    // we have staked it out. A smaller village still needs homes to grow.
+    if w.burg_naechstes() == Some(Art::Burg) {
+        return;
+    }
     let frei = w.bauten.iter().any(|b| b.art == Art::Wohnhaus && !b.fertig());
     if w.tag() >= 1 && !frei && w.haushalte.iter().any(|h| h.haus.is_none()) && w.bestand(Ware::Bretter) >= 6 {
         baue(w, Art::Wohnhaus, tor);

@@ -318,6 +318,7 @@ impl Welt {
     }
     /// Even after a shove or a change of plans nobody stands in a plank.
     pub(crate) fn neben_die_bank(&mut self) {
+        const DRUEBER: u8 = 25;
         let holz = self.sitzbaenke();
         let mut besetzt = vec![];
         for m in &mut self.leute {
@@ -370,8 +371,16 @@ impl Welt {
                     continue;
                 }
                 let vorher = m.ort;
-                // Out of the wood at once, away from it no faster than one steps aside. Who stands in a troop stands at once.
-                let (weit, hoechstens) = (abstand(vorher, p), if kaempft { 9. } else { 0.12 + (-b.abstand(vorher)).max(0.) });
+                // A walker stepping over a bench is still over the wood just past
+                // its centre. Let him finish the step instead of ejecting him at once.
+                let weit = abstand(vorher, p);
+                let hoechstens = if kaempft {
+                    9.
+                } else if m.am_holz > DRUEBER && !m.pfad.is_empty() {
+                    0.12
+                } else {
+                    0.12 + (-b.abstand(vorher)).max(0.)
+                };
                 m.ort = [0, 1].map(|i| vorher[i] + (p[i] - vorher[i]) * (hoechstens / weit).min(1.));
                 let Some(z) = m.pfad.last_mut() else { continue };
                 // A waypoint in the wood is reached at its edge. Otherwise
@@ -389,7 +398,7 @@ impl Welt {
                 }
                 // Two and a half seconds at the same log: somebody sits beside the end, or there is no room. Then one steps over it.
                 m.am_holz = m.am_holz.saturating_add(1);
-                if m.am_holz > 25 {
+                if m.am_holz > DRUEBER {
                     m.ort = vorher;
                     continue;
                 }
@@ -449,6 +458,26 @@ impl Welt {
             }
         }
     }
+}
+
+#[test]
+fn ueber_die_bank_ohne_sprung_auf_der_anderen_seite() {
+    let mut w = Welt::neu(5);
+    w.stelle_hin(Art::Taverne, [-33., 55.], 2.65);
+    let bank = w.sitzbaenke().into_iter().find(|b| b.art == Holz::Tisch).unwrap();
+    let m = &mut w.leute[0];
+    m.drin = None;
+    m.haltung = Haltung::Gehen;
+    m.am_holz = 30;
+    m.pfad = vec![bank.welt(0., 2.)];
+    m.ort = bank.welt(0., -0.13);
+    for k in 0..3 {
+        let vorher = w.leute[0].ort;
+        w.leute[0].ort = bank.welt(0., bank.lokal(vorher)[1] + 0.14);
+        w.neben_die_bank();
+        assert!(abstand(vorher, w.leute[0].ort) < 0.27, "Schritt {k}");
+    }
+    assert!(bank.abstand(w.leute[0].ort) > 0.18);
 }
 
 #[test]
