@@ -32,7 +32,8 @@ fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
     w.bauten[0].lager[Ware::Brennholz] += 4;
     w.buch.rein[Ware::Brennholz as usize] += 4;
     let holz = w.buch.raus[Ware::Brennholz as usize];
-    assert!(w.beginne(Sache::Lagerfeuer));
+    // A story to sit and listen to. At a singalong the guests may all dance.
+    assert!(w.beginne_als(Sache::Lagerfeuer, 0));
     // The wood is carried there before anything burns.
     assert!(w.feuer.is_none());
     // How far it is to the wood depends on how the village grew.
