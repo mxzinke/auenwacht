@@ -250,15 +250,47 @@ fn erst_das_essen_dann_das_holz() {
     assert!(w.buch.rein[Ware::Kohl as usize] >= kohl + 5, "no cabbage");
     assert_eq!(w.buch.rein[Ware::Brennholz as usize], holz, "the purse went into firewood");
 }
+/// Recovery is checked once per household and day, even when the clock speeds up after dusk.
+#[test]
+fn jedes_haus_packt_genau_einmal_am_tag_aus() {
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    w.zeit = 5. * TAG as f64 / 24.;
+    let mut anzahl = std::collections::HashMap::new();
+    for h in &mut w.haushalte {
+        h.koffer = true;
+        anzahl.insert(h.id, 0);
+    }
+    while w.tag() == 0 {
+        w.schritt();
+        for h in &mut w.haushalte {
+            if !h.koffer
+                && let Some(n) = anzahl.get_mut(&h.id)
+            {
+                *n += 1;
+                // Make a second visit to the same house visible too.
+                h.koffer = true;
+            }
+        }
+    }
+    assert!(anzahl.values().all(|&n| n == 1), "{anzahl:?}");
+}
 /// A market town that has not had a word from the castle for a week loses one family a season, fed and warm as they are.
 /// A single order, even a no, and the suitcase is unpacked. Forty stay in any case.
 #[test]
 fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
-    let mut w = Welt::neu(7);
-    let mut k = 0;
+    // Including households whose turn falls after sunset, both when packing and when unpacking.
+    for saat in [2, 7, 9] {
+        verlassen(saat);
+    }
+}
+fn verlassen(saat: u64) {
+    let mut w = Welt::neu(saat);
     while w.einwohner() <= not::BLEIBEN + 4 {
-        k += 1;
         w.familie_kommt(4);
+    }
+    // Two of the founding families live in the hall as well. Nobody should pack for want of a roof.
+    for k in 0..w.haushalte.iter().filter(|h| h.haus.is_none()).count() {
         w.stelle_hin(Art::Wohnhaus, [40. + 9. * (k % 4) as f32, -20. + 11. * (k / 4) as f32], 0.);
     }
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
@@ -275,10 +307,11 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
     let bleiben = |w: &Welt| familien.iter().filter(|&&f| w.haushalte.iter().any(|h| h.id == f)).count();
     let packt = |w: &Welt| w.haushalte.iter().filter(|h| h.koffer).count();
     while packt(&w) == 0 {
-        assert!(w.tag() < 24, "nach {} Tagen packt keiner", w.allein());
+        assert!(w.tag() < 24, "Saat {saat}: Nach {} Tagen packt keiner", w.allein());
         w.schritt();
     }
-    assert!(w.verlassen() && w.tag() == 23, "schon am Tag {}", w.tag());
+    assert!(w.verlassen() && w.tag() == 23, "Saat {saat}: Schon am Tag {}", w.tag());
+    assert!(familien.iter().all(|&id| w.haushalt(id).is_some_and(|h| h.haus.is_some() && !h.hat_genug())), "Schon vor dem Befehl fehlt ein Dach oder eine Familie hat genug");
     let mut da = w.clone();
     da.befehl(Befehl::Steuersatz(9)).unwrap();
     for _ in 0..(20. * TAG) as u32 {
@@ -288,7 +321,11 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
     }
     // A child may be born meanwhile: the families count, not the heads.
     assert!(bleiben(&w) < familien.len(), "keiner von {} ist gegangen", familien.len());
-    assert!(da.einwohner() >= n && packt(&da) == 0 && bleiben(&da) == familien.len(), "{} von {n}", da.einwohner());
+    assert!(da.einwohner() >= n, "{} von {n}", da.einwohner());
+    assert_eq!(bleiben(&da), familien.len(), "Eine Familie ist trotz Befehl gegangen");
+    for h in &da.haushalte {
+        assert!(!h.koffer, "Saat {saat}: {} packt trotz Befehl: {:?}", h.name, h.gruende);
+    }
 }
 /// Everybody lies in bed. Eight fish lie in the houses of two families that have gone, and the people next door starved.
 #[test]
