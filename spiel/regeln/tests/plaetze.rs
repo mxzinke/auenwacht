@@ -34,6 +34,10 @@ fn ein_jahr_unterwegs() {
                     eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad, m.stau, m.krank, m.tempo)
                 }
                 still = still.max(eintrag.1);
+                if eintrag.1 == 16 {
+                    // Whoever wants to look at it finds the village of that moment there.
+                    std::env::var_os("STAND").map(|d| std::fs::write(std::path::Path::new(&d).join(format!("still-{}.json", m.name)), w.speichern()));
+                }
             } else {
                 *eintrag = (m.ort, 0)
             }

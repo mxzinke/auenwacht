@@ -209,3 +209,24 @@ fn kein_wagen_faehrt_durch_einen_baum() {
     enge.iter().step_by(5).for_each(|e| println!("{e:?}"));
     assert!(stamm == 0 && krone * 1000 < meter as u32, "der Wagen fährt durch Bäume");
 }
+#[test]
+fn jeder_steinbruch_ist_von_vorn_zu_erreichen() {
+    let mut plaetze = vec![];
+    for saat in 0..24 {
+        let w = Welt::neu(saat);
+        let mut hier = 0;
+        for (i, j) in (-20..=20).flat_map(|i| (-20..=20).map(move |j| (i, j))) {
+            let ort = [i as f32 * 4., j as f32 * 4.];
+            for dreh in (0..8).map(|k| k as f32 * std::f32::consts::FRAC_PI_4) {
+                if matches!(w.grund_passt(crate::Art::Steinbruch, ort, dreh), Ok(_) | Err(crate::bauen::Nein::OhneHaus)) {
+                    let b = crate::Bau { ort, dreh, ..w.leer(crate::Art::Steinbruch) };
+                    assert!((-2..=2).filter(|&k| w.karte.frei(b.welt([k as f32 * 1.5, 6.1]))).count() >= 4, "Tal {saat}, {ort:?}");
+                    hier += 1;
+                }
+            }
+        }
+        plaetze.push(hier);
+    }
+    println!("Plätze je Tal: {plaetze:?}");
+    assert!(plaetze.iter().all(|n| *n > 0));
+}

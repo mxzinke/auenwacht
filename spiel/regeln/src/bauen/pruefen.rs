@@ -195,7 +195,8 @@ impl Welt {
                 if (-2..=2)
                     .filter(|k| {
                         let p = probe.welt([*k as f32 * 1.5, t + 1.6]);
-                        !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
+                        // Ground one can walk on from the village: not a rock face either, or the carts stand behind the quarry and never get in.
+                        self.karte.frei(p) && !self.land.nass(p) && !nahe.iter().any(|b| b.drin(p, 0.6) && !flach(b.art))
                     })
                     .count()
                     < 4 =>
