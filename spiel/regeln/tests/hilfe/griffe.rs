@@ -43,10 +43,13 @@ fn bild(w: &Welt) -> Bild {
     b
 }
 /// Does somebody at `o` reach it, with an arm that much longer?
-fn reicht(w: &Welt, a: &Haufen, o: Ort, arm: f32) -> bool {
+fn reicht(w: &Welt, a: &Haufen, o: Ort, arm: f32, ware: Ware) -> bool {
     match a.2.map(|id| w.bau(id)) {
         // The roofer takes his boards from the foot of the ladder, and that stands a good way off a high wall.
-        Some(Some(b)) => b.drin(o, arm) || b.dach.as_ref().is_some_and(|d| abstand(d.fuss, o) < arm),
+        Some(Some(b)) => {
+            // The outermost basket beside the steps can stand well clear of the wall.
+            b.drin(o, arm) || b.dach.as_ref().is_some_and(|d| abstand(d.fuss, o) < arm) || b.art == Art::Wohnhaus && w.stapel(b, ware).is_some_and(|(p, _)| abstand(p, o) <= 1.6)
+        }
         // Pulled down in this very step.
         Some(None) => abstand(a.0, o) < 9. + arm,
         None => abstand(a.0, o) < arm,
@@ -128,7 +131,7 @@ impl Griffe {
                 if n.2.is_none() && id.0 != 3 && n.1[g] > a.1[g] && w.buch.rein[g] == rein[g] {
                     let arm = griff(Ware::ALLE[g]) + if id.0 == 2 { 0. } else { fuhre(w.wer(id.1)) };
                     let weniger = |i: &(u8, u32), v: &Haufen| v.1[g] > neu.get(i).map_or(0, |x| x.1[g]);
-                    let fort = |i: &(u8, u32), v: &Haufen| weniger(i, v) && reicht(w, v, n.0, arm);
+                    let fort = |i: &(u8, u32), v: &Haufen| weniger(i, v) && reicht(w, v, n.0, arm, Ware::ALLE[g]);
                     // One sets it down in the very step the other lifts it: through the store that both reach.
                     let durch = |v: &Haufen| w.bauten.iter().any(|b| b.drin(v.0, arm) && b.drin(n.0, arm));
                     let gab = |i: &(u8, u32), v: &Haufen| i.0 != 0 && weniger(i, v) && durch(v);
@@ -146,7 +149,7 @@ impl Griffe {
                 let lager = if id.0 == 2 && w.buch.rein[g] > rein[g] { 2.5 } else { 0. };
                 // A tree that fell across a plot stays there as its first trunk: whoever trims it stands at the other end.
                 let baum = if g == Ware::Stamm as usize && w.buch.rein[g] > rein[g] && n.2.and_then(|i| w.bau(i)).is_some_and(|b| !b.fertig()) { 1.5 } else { 0. };
-                if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)) + lager + baum)) {
+                if !w.leute.iter().any(|m| reicht(w, n, m.ort, griff(Ware::ALLE[g]) + fuhre(Some(m)) + lager + baum, Ware::ALLE[g])) {
                     let nah = w.leute.iter().map(|m| abstand(n.0, m.ort)).fold(f32::MAX, f32::min);
                     alle.push(format!("{}: {} {} -> {} bei {} {id:?} {:.1?}, der Nächste {nah:.1} m weg", uhr(), Ware::ALLE[g].name(), a.1[g], n.1[g], art(n.2), n.0));
                 }

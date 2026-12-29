@@ -84,3 +84,24 @@ fn wer_im_sterben_liegt_kann_den_betrieb_nicht_fuehren() {
     w.leben.geht = None;
     assert!(meldet(&mut g, &w, "Betrieb hat alles und ruht", 9100));
 }
+
+#[test]
+fn der_aeussere_korb_vor_der_haustuer() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Art::Wohnhaus, [20., 25.], 0.);
+    let i = w.bauten.iter().position(|b| b.id == id).unwrap();
+    let b = &mut w.bauten[i];
+    while !b.hausbank() || !b.eckturm() {
+        b.saat += 1;
+    }
+    let (p, _) = w.stapel(&w.bauten[i], Ware::Salzfisch).unwrap();
+    let davor = [p[0], p[1] + 0.95];
+    assert!(!w.bauten[i].drin(davor, 3.));
+    w.leute[0].ort = davor;
+    let mut g = griffe::Griffe::neu(&w);
+    w.bauten[i].lager[Ware::Salzfisch] += 1;
+    assert!(g.schritt(&w).is_empty());
+    w.leute[0].ort[0] += 3.;
+    w.bauten[i].lager[Ware::Salzfisch] += 1;
+    assert_eq!(g.schritt(&w).len(), 1);
+}
