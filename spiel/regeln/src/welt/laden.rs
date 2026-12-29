@@ -144,17 +144,7 @@ impl Welt {
         }
         w.alte_kinderbilder();
         w.alte_lehren();
-        if w.fassung == 0 {
-            w.fassung = 1;
-            w.alte_mauern();
-        }
-        let alt = w.fassung < 2;
-        if alt {
-            w.fassung = 2;
-            w.alte_lager();
-            w.stuempfe_weg();
-        }
-        w.fassung = super::pruefung::FASSUNG;
+        w.stand_umstellen();
         w.alte_stege();
         w.alte_schmiede();
         w.daecher_planen();
@@ -173,7 +163,7 @@ impl Welt {
         // Only now it is known where one can walk.
         w.alte_tennen();
         w.posten_pruefen();
-        if alt {
+        if w.fassung < 2 {
             if w.strassen_an_mauern() {
                 w.bruecken_neu();
                 w.hauptweg_neu();
@@ -181,7 +171,19 @@ impl Welt {
             w.nach_dem_laden();
         }
         w.alte_beutel();
+        w.fassung = Self::STAND_FASSUNG;
         Ok(w)
+    }
+    /// Apply changes in order, before rebuilding paths. Keep the original version until the last repairs that need the new map.
+    fn stand_umstellen(&mut self) {
+        if self.fassung < 1 {
+            self.alte_mauern();
+        }
+        if self.fassung < 2 {
+            self.alte_lager();
+            self.stuempfe_weg();
+        }
+        // The opening balance for version 3 comes before the stores change. Version 4 needs the original JSON in `laden`.
     }
     /// A piece begun before there were three heats, at a place where the anvil stands by now: the smith steps to where he works today and turns to the anvil.
     fn alte_schmiede(&mut self) {
