@@ -10,6 +10,9 @@ pub fn handelsanlass(welt: &regeln::Welt, a: &regeln::anlass::Anlass) -> String 
     use regeln::anlass::Geschaeft::*;
     let name = |id: u32| welt.partner(id).map_or("Der Nachbar", |p| p.name.as_str()).to_string();
     match &a.was {
+        Posten { ware, menge, preis, .. } if welt.restposten(a.id) => {
+            format!("Die letzten {} für {preis} Taler. Um fünf pack ich ein.", stueck(*menge as u32, *ware))
+        }
         Posten { ware, menge, preis, .. } => fassung(
             a.id as u64,
             &[

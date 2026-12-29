@@ -333,6 +333,13 @@ impl Welt {
             self.ende();
             return;
         }
+        // A fire may have broken out on the way. A herald or a returning dealer can also arrive between two questions.
+        if v.stand == Stand::Kommt && !v.was.von_allein() && (self.regie_ruht() || !self.frage_hat_luft() || self.offene_fragen() > 0) {
+            if self.zeit > v.bis {
+                self.ende();
+            }
+            return;
+        }
         if v.stand == Stand::Offen && self.liest.is_some_and(|m| m == v.mensch || v.zweiter == Some(m)) {
             // Whoever is being listened to waits.
             let gang = self.uhrgang();
@@ -594,7 +601,7 @@ impl Welt {
         // When the valley has had nothing for minutes, last night but one will do again.
         let eng = tag < 8 && self.her(self.letzter_anlass) > 150.;
         // With enough on the table only what asks for nothing. Nobody interrupts a lord who is building.
-        let voll = self.baut || !self.frage_passt(true) || !self.herr_hat_ruhe() || self.schonfrist();
+        let voll = self.regie_ruht() || !self.frage_passt(true) || !self.herr_hat_ruhe() || self.schonfrist();
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
             if voll && !s.von_allein() {
