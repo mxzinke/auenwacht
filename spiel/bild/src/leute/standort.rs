@@ -337,9 +337,22 @@ impl Figur {
                 _ => 0.,
             };
             let (o, y) = b.sitz(x, m.wer, p.y, q);
+            let o = b.an_der_tischkante(o);
+            // On the last step up to a seat the body is still turning. Meet the standing
+            // pose on the way in and out, before the hips start to drop.
             self.hub = y - p.y;
-            *p = Vector3::new(o[0], y, o[1]);
-            *blick = b.dreh;
+            let sitz = Vector3::new(o[0], y, o[1]);
+            if q > 0.8 {
+                let u = (1. - q) / 0.2;
+                let gewicht = u * u * (3. - 2. * u);
+                [p.x, p.z] = draussen(holz, [p.x, p.z], Haltung::Stehen, welt.feier.as_ref());
+                self.hub *= gewicht;
+                *p = p.lerp(sitz, gewicht);
+                let dreh = b.dreh - *blick;
+                *blick += dreh.sin().atan2(dreh.cos()) * gewicht;
+            } else {
+                (*p, *blick) = (sitz, b.dreh);
+            }
             return;
         }
         let [x, z] = draussen(holz, [p.x, p.z], m.haltung, welt.feier.as_ref());

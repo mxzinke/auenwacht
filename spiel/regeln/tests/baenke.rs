@@ -77,6 +77,25 @@ fn auf_dem_holz_auch_am_hang() {
     println!("{varianten} Körper, {n} Sitzproben, größte Abweichung {:.2} cm", max * 100.);
 }
 
+#[test]
+fn beide_baenke_der_taverne_lassen_die_gaeste_aufrecht_aufstehen() {
+    let mut w = Welt::neu(2);
+    w.stelle_hin(Art::Taverne, [-34., 26.], 1.76);
+    let holz = w.feste_baenke();
+    let tische: Vec<_> = holz.iter().filter(|b| b.art == Holz::Tisch).collect();
+    assert_eq!(tische.len(), 4);
+    for b in tische {
+        for x in [-0.83, -0.47, 0.47, 0.83] {
+            let p = b.stand(x);
+            assert!(w.am_tisch(p));
+            let q = regeln::sitz::draussen(holz, p, Haltung::Gehen, None);
+            let [seite, vor] = b.lokal(q);
+            assert!((seite - x).abs() < 0.001 && vor < 0.24);
+            assert!(regeln::abstand(q, b.an_der_tischkante(p)) < 0.001);
+        }
+    }
+}
+
 /// The guest in green in the midsummer save. Before the first tick he
 /// already has his supper, 1.35 m from the barrel and right beside a bench.
 #[test]
