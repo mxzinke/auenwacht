@@ -1265,7 +1265,7 @@ impl Welt {
     /// Who keeps the tavern spends the evening there as long as there is beer, and brings out full mugs, to two guests at a time.
     pub(crate) fn bewirten(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) else { return false };
-        if self.sperrstunde() || !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
+        if self.schankpause() || self.hat_frei(m.id) || !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
             return false;
         }
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
@@ -1314,7 +1314,7 @@ impl Welt {
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if self.sperrstunde() || !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
+        if self.schankpause() || !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))

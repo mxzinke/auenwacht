@@ -880,7 +880,7 @@ impl Welt {
     }
     /// Who lives here. Whoever still waits for a grave is mourned, not counted.
     pub fn einwohner(&self) -> usize {
-        self.dorf().filter(|m| m.tot.is_none()).count()
+        self.dorf().filter(|m| m.tot.is_none()).count() + usize::from(self.regie.reise.is_some())
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;

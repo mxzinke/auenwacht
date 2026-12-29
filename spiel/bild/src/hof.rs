@@ -182,7 +182,7 @@ fn abdruck(v: &[(Spur, Transform3D)], b: &regeln::bauen::Bau) -> u64 {
     let mut h = std::hash::DefaultHasher::new();
     v.iter().for_each(|s| s.0.hash(&mut h));
     if b.art == Art::Wohnhaus {
-        (scheite(b), b.waesche).hash(&mut h);
+        (scheite(b), b.waesche, b.zaunversatz.to_bits()).hash(&mut h);
     }
     h.finish()
 }

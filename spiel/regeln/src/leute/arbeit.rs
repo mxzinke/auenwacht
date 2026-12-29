@@ -300,7 +300,7 @@ impl Welt {
                 let hof = self.land.besitzer(self.land.gebiet(b.ort));
                 // Before anybody freezes they fell what belongs to nobody, but only once our own wood has run out.
                 let d = if hof == crate::orte::SPIELER { d } else { d + 1000. };
-                if d < weit && self.darf_faellen(hof) && !self.belegt(i as u32) && (b.liegt() || self.faellbar(b.ort)) {
+                if d < weit && !self.regie.geschont.contains(&b.ort) && self.darf_faellen(hof) && !self.belegt(i as u32) && (b.liegt() || self.faellbar(b.ort)) {
                     beste = Some(i);
                     weit = d;
                 }
@@ -312,6 +312,12 @@ impl Welt {
         hof == crate::orte::SPIELER || self.holz_bleibt && hof == crate::orte::NIEMAND
     }
     pub(crate) fn belegt(&self, baum: u32) -> bool {
+        if let Some(b) = self.land.baeume.get(baum as usize)
+            && b.form == 1
+            && self.regie.offen.iter().chain(self.regie.vollzug.iter().map(|v| &v.frage)).any(|g| g.was == crate::gelegenheit::Fall::Dorf(7) && g.ort == b.ort)
+        {
+            return true;
+        }
         self.leute.iter().any(|m| {
             m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _) | Wirkung::Festtanne(i)) if *i == baum))
         })

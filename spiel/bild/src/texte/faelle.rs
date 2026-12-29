@@ -36,7 +36,7 @@ pub const FAELLE: &[Wort] = &[
         "{a} wäscht weiter an derselben Stelle, und {n} kommt mit halb leerem Korb heim."),
     // 7
     ("Darf {n} die alte Eiche fällen?", "Darf ich die alte Eiche fällen? Die allein gäb uns Balken für ein halbes Haus.", "Unter der Eiche haben wir am ersten Abend alle Schutz gefunden. Ich bitt Euch, lasst sie stehen!",
-        &[("Fäll sie", "Die Eiche ist gefallen. {n} hat vier Stämme daraus gemacht, und {a} hat sich ein Blatt aufgehoben."), ("Die Eiche bleibt", "Die Eiche darf stehen bleiben. {a} hat gleich den Kindern gezeigt, wo man am besten hinaufklettert.")],
+        &[("Fäll sie", "Die Eiche ist gefallen. {n} hat zwei Stämme daraus gemacht, und {a} hat sich ein Blatt aufgehoben."), ("Die Eiche bleibt", "Die Eiche darf stehen bleiben. {a} hat gleich den Kindern gezeigt, wo man am besten hinaufklettert.")],
         "{n} hat einen andern Baum gefällt und den ganzen Tag kein Wort mit {a} geredet."),
     // 8
     ("{n} und {a} brauchen dieselben Bretter", "Bei uns regnet es durchs Dach. Könnten wir die letzten guten Bretter dafür haben?", "Uns ist die Tür aus den Angeln gefallen! Heut Nacht stand auf einmal ein Fuchs in der Stube.",
@@ -208,7 +208,7 @@ pub const FAELLE: &[Wort] = &[
         "Die beiden haben ihre Stände so dicht nebeneinandergestellt, dass keiner mehr durchkam."),
     // 50
     ("{n} kann die Axt nicht mehr heben", "Meine Arme wollen nicht mehr so wie früher. Darf ich mich öfter ein Weilchen ans Feuer setzen?", "",
-        &[("Ruh dich aus", "Wenn {n} am Feuer Geschichten erzählt, rücken jeden Tag ein paar Kinder mehr heran."), ("Mach leichte Arbeit", "Beim Körbeflechten und Reisigbinden fühlt sich {n} so nützlich wie lange nicht mehr."), ("Wir brauchen jede Hand", "{n} arbeitet weiter und muss sich nach jedem Baum lange hinsetzen.")],
+        &[("Ruh dich aus", "Wenn {n} am Feuer Geschichten erzählt, rücken jeden Tag ein paar Kinder mehr heran."), ("Mach leichte Arbeit", "Bei der Arbeit in Haus und Hof fühlt sich {n} so nützlich wie lange nicht mehr."), ("Wir brauchen jede Hand", "{n} arbeitet weiter und muss sich nach jedem Baum lange hinsetzen.")],
         "{n} hat sich einfach hingesetzt, und keiner hat etwas gesagt."),
     // 51
     ("Heute Abend tanzen?", "Es ist so ein schöner Abend! Dürfen wir ein großes Feuer machen und ein bisschen tanzen?", "Morgen müssen wir früh aus den Federn. Wie soll denn einer schlafen, wenn alle singen?",
@@ -288,7 +288,7 @@ pub const FAELLE: &[Wort] = &[
         "Der Soldat hat bis zum Abend gewartet und ist dann allein weitergezogen."),
     // 70
     ("Das Kind von {n} will in die Welt hinaus", "Unser Kind will mit den Flößern fort, bis ans Meer! Bitte sagt ihm doch, dass es hierbleiben soll.", "Als ich jung war, wollt ich auch ans Meer. Für mich ist es nun zu spät. Lasst das Kind doch gehen!",
-        &[("Geh, hier ist Reisegeld", "Das Kind ist mit drei Talern und einem großen Bündel losgezogen. {n} steht jeden Abend am Ufer."), ("Du bleibst hier", "Das Kind bleibt hier und wirft den lieben langen Tag Steine ins Wasser."), ("Erst bis zur nächsten Stadt", "Das Kind war drei Tage fort und kam mit Heimweh und einer Muschel zurück.")],
+        &[("Geh, hier ist Reisegeld", "Das Kind ist mit drei Talern und einem großen Bündel losgezogen. {n} steht jeden Abend am Ufer."), ("Du bleibst hier", "Das Kind bleibt hier und wirft den lieben langen Tag Steine ins Wasser."), ("Erst bis zur nächsten Stadt", "Das Kind ist für drei Tage mit den Flößern unterwegs. In der Stadt will es nach einer Muschel suchen.")],
         "Am Morgen der Abreise hat das Kind verschlafen und ist dann doch hiergeblieben."),
     // 71
     ("Über {n} geht ein Spottlied um", "Nun singen sogar die Kinder ein Spottlied über mich! Wollt Ihr’s nicht verbieten?", "Von mir ist bloß die erste Strophe! Die andern fünf sind ganz von allein dazugekommen.",

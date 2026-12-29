@@ -45,6 +45,9 @@ pub struct Bau {
     /// How many things of its yard stand already, the garden last. ALLES once nothing is missing.
     #[serde(default = "alles")]
     pub hof_steht: u8,
+    /// Metres the rear fence has moved into this garden.
+    #[serde(default)]
+    pub zaunversatz: f32,
     /// The basket behind the anglers: 0 none, 1 empty, then one more for each fish in it.
     #[serde(default)]
     pub korb: u8,

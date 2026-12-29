@@ -52,6 +52,7 @@ fn dorf() -> Welt {
 }
 
 fn pruefe_wege(w: &Welt) -> usize {
+    let w = &Welt::laden(&w.speichern()).unwrap();
     let g = &w.gelegenheiten()[0];
     assert!(g.wege.len() >= 2 && !g.namen.is_empty());
     for id in [Some(g.mensch), g.zweiter].into_iter().flatten() {
@@ -74,6 +75,7 @@ fn pruefe_wege(w: &Welt) -> usize {
         while let Some(v) = nach.regie.vollzug.pop() {
             nach.vollbracht(&v);
         }
+        let mut nach = Welt::laden(&nach.speichern()).unwrap();
         assert_eq!(nach.taler, taler, "{:?}/{k}", g.was);
         assert_eq!(nach.alles(), waren, "{:?}/{k}", g.was);
         nach.bilanz().unwrap();
@@ -118,12 +120,53 @@ fn alle_dorffragen_mit_jeder_antwort() {
             continue;
         }
         let mut w = basis.clone();
+        wald_ins_revier(&mut w, k);
+        // The tellers of a new dispute need a reason, the follow-up keeps the original faces.
+        for grund in f.woran {
+            match *grund {
+                Woran::Knapp(x, n) => {
+                    let mut rest = (n - 1) as u16;
+                    for b in &mut w.bauten {
+                        let weg = b.lager[x].saturating_sub(rest);
+                        b.lager[x] -= weg;
+                        w.buch.raus[x as usize] += weg as i64;
+                        rest -= b.lager[x];
+                    }
+                }
+                Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.zank = 0.4),
+                Woran::Voll => {
+                    let h = w.haushalte[0].id;
+                    for name in ["Ida", "Hugo"] {
+                        w.mensch(name, crate::leute::Wer::Kind, h, crate::leute::Rolle::Dorf, w.bauten[2].tuer(), 1);
+                    }
+                }
+                Woran::Genug => {
+                    w.bauten[1].lager[Kohl] += 300;
+                    w.mache(Kohl, 300);
+                }
+                Woran::Hunger => {
+                    for b in &mut w.bauten {
+                        for x in Ware::ESSEN {
+                            let weg = b.lager[x].saturating_sub(2);
+                            b.lager[x] -= weg;
+                            w.buch.raus[x as usize] += weg as i64;
+                        }
+                    }
+                }
+                Woran::Haende => {
+                    w.stelle_hin(Saege, [-30., 20.], 0.);
+                }
+                _ => {}
+            }
+        }
+        let mut paar_folge = paar(&w);
         for bedingung in f.wenn {
             match *bedingung {
                 Wenn::Ledig => {
                     for (i, wer) in [crate::leute::Wer::Frau, crate::leute::Wer::Mann].into_iter().enumerate() {
                         let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, crate::leute::Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
                         w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
+                        paar_folge[i] = id;
                     }
                 }
                 Wenn::Tochter2 => {
@@ -175,7 +218,8 @@ fn alle_dorffragen_mit_jeder_antwort() {
             }),
             "Keine Zeit für Fall {k}"
         );
-        let g = (0..50).find_map(|_| w.fall_besetzt(k)).unwrap_or_else(|| panic!("Niemand für Fall {k}"));
+        let g = if f.woran.is_empty() { w.fall_mit(k, paar_folge[0], Some(paar_folge[1])) } else { (0..50).find_map(|_| w.fall_besetzt(k)) }
+            .unwrap_or_else(|| panic!("Niemand für Fall {k}"));
         w.regie_zeigt(g);
         n += pruefe_wege(&w);
         fragen += 1;
@@ -633,8 +677,8 @@ fn beim_fest_bittet_niemand_mehr_um_ein_fest() {
 fn wer_die_truhe_bekam_freut_sich_ueber_die_taler() {
     for k in 0..2 {
         let mut w = Welt::neu(1);
-        let id = zeige(&mut w, 18);
-        assert!(w.richte(id, k));
+        zeige(&mut w, 18);
+        let mut w = nach_urteil(&w, k);
         let g = w.regie.wartet.pop().unwrap();
         assert_eq!(g.was, Fall::Dorf(DOPPELBODEN));
         let id = g.id;
@@ -783,6 +827,7 @@ fn die_strafe_kommt_aus_dem_beutel_des_nachbarn() {
             w.zeit = TAG as f64 * 2.99;
         }
         if fall == 47 {
+            wald_ins_revier(&mut w, fall);
             w.zeit = 6.5 * TAG as f64;
         }
         if fall == 13 {
@@ -943,6 +988,8 @@ fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
     for (k, rest) in [(0, 1), (2, 3)] {
         let mut d = w.clone();
         assert!(d.richte(g, k));
+        assert_eq!(d.bau(a).unwrap().reif, 5);
+        let d = nach_urteil(&w, k);
         assert_eq!(d.bau(a).unwrap().reif, rest);
         d.bilanz().unwrap();
     }
@@ -954,8 +1001,7 @@ fn das_feuer_gegen_die_woelfe_brennt_am_waldrand_weiter() {
     w.zeit = TAG as f64 * 2.99;
     let id = zeige(&mut w, 95);
     let ort = w.gelegenheit(id).unwrap().ort;
-    assert!(w.richte(id, 0));
-    let mut w = Welt::laden(&w.speichern()).unwrap();
+    let mut w = nach_urteil(&w, 0);
     w.zeit += TAG as f64 / 12.;
     assert_eq!(w.waldfeuer(), Some(ort));
     w.zeit += TAG as f64 / 3.;
@@ -1095,4 +1141,261 @@ fn kein_sturm_und_keine_nassen_bretter_bei_trockenem_wetter() {
     vor_dem_regen(&mut w);
     assert!(w.fall_passt(&FAELLE[31]));
     assert!(w.fall_passt(&FAELLE[56]));
+}
+
+fn nach_urteil(w: &Welt, k: u8) -> Welt {
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    let id = w.gelegenheiten()[0].id;
+    assert!(neu.richte(id, k), "{:?}/{k}", w.gelegenheiten()[0].was);
+    let mut neu = Welt::laden(&neu.speichern()).unwrap();
+    while let Some(v) = neu.regie.vollzug.pop() {
+        neu.vollbracht(&v);
+    }
+    neu.bilanz().unwrap();
+    neu.geldbilanz().unwrap();
+    Welt::laden(&neu.speichern()).unwrap()
+}
+
+#[test]
+fn halbe_teller_sparen_beim_schoepfen_und_zaubern_keinen_kohl() {
+    let mut w = dorf();
+    w.zeit = 18.5 * TAG as f64;
+    zeige(&mut w, 68);
+    for k in 0..2 {
+        let mut neu = nach_urteil(&w, k);
+        assert_eq!(neu.alles(), w.alles());
+        assert_eq!(neu.kelle(0, 8), if k == 0 { 4 } else { 8 });
+    }
+}
+
+fn heiratswillige(w: &mut Welt) -> [u32; 2] {
+    use crate::leute::{Rolle, Wer};
+    let mut kinder = [0; 2];
+    for (i, wer) in [Wer::Frau, Wer::Mann].into_iter().enumerate() {
+        let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
+        w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
+        kinder[i] = id;
+    }
+    kinder
+}
+
+#[test]
+fn die_mitgift_fuehrt_in_einen_eigenen_haushalt() {
+    let mut w = dorf();
+    let kinder = heiratswillige(&mut w);
+    w.zeit = 2.5 * TAG as f64;
+    let g = w.fall_mit(11, kinder[0], Some(kinder[1])).unwrap();
+    w.regie_zeigt(g);
+    let mut w = nach_urteil(&w, 0);
+    let g = w.regie.wartet.pop().unwrap();
+    assert_eq!(g.was, Fall::Dorf(MITGIFT));
+    w.regie_zeigt(g);
+    for k in 0..3 {
+        let neu = nach_urteil(&w, k);
+        let [a, b] = kinder.map(|id| neu.wer(id).unwrap().haushalt);
+        assert_eq!(a == b, k != 2);
+        assert_eq!(neu.haushalte.len(), w.haushalte.len() + usize::from(k != 2));
+    }
+}
+
+#[test]
+fn der_alte_uebergibt_die_axt() {
+    let mut w = dorf();
+    let id = w.stelle_hin(Holzfaeller, [38., -20.], 0.);
+    let [a, _] = paar(&w);
+    let m = w.leute.iter_mut().find(|m| m.id == a).unwrap();
+    m.gesicht = 7;
+    m.arbeit = Some(id);
+    w.zeit = 2.5 * TAG as f64;
+    zeige(&mut w, 50);
+    for k in 0..3 {
+        let neu = nach_urteil(&w, k);
+        assert_eq!(neu.wer(a).unwrap().arbeit == Some(id), k == 2);
+        assert_eq!(neu.haende(id), 1);
+    }
+}
+
+#[test]
+fn das_reisekind_kommt_gesund_zurueck() {
+    let mut w = dorf();
+    w.zeit = 2.5 * TAG as f64;
+    zeige(&mut w, 70);
+    let h = w.haushalte[0].id;
+    let kinder =
+        |w: &Welt| w.dorf().filter(|m| m.haushalt == h && m.wer == crate::leute::Wer::Kind && m.tot.is_none() && !m.fort).map(|m| m.id).collect::<std::collections::BTreeSet<_>>();
+    for (k, tage) in [(0, 5), (1, 0), (2, 3)] {
+        let mut neu = nach_urteil(&w, k);
+        assert_eq!(kinder(&neu).len() + usize::from(k != 1), kinder(&w).len());
+        assert_eq!(neu.einwohner(), w.einwohner());
+        if tage > 0 {
+            let (m, _) = neu.regie.reise.as_ref().unwrap();
+            assert!(neu.wer(m.id).is_none() && m.tot.is_none() && !m.fort);
+            neu.zeit += tage as f64 * TAG as f64 - 1.;
+            neu.regie_sekunde();
+            assert!(neu.regie.reise.is_some());
+            neu = Welt::laden(&neu.speichern()).unwrap();
+            neu.zeit += 1.;
+        }
+        neu.regie_sekunde();
+        let neu = Welt::laden(&neu.speichern()).unwrap();
+        assert_eq!(kinder(&w), kinder(&neu));
+        assert!(neu.regie.reise.is_none());
+        assert_eq!(neu.einwohner(), w.einwohner());
+    }
+}
+
+fn wald_ins_revier(w: &mut Welt, nr: u8) {
+    match nr {
+        7 => {
+            let ort = w.im_freien([26., 0.], 1.);
+            w.land.baeume.push(crate::Baum::neu(ort, 1, 0., 1.));
+        }
+        47 => {
+            for ort in [[26., 0.], [22., 0.], [26., 4.]] {
+                w.land.baeume.push(crate::Baum::setzling_fuer(ort));
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn foerster_und_holzfaeller_hinterlassen_spuren() {
+    for (nr, art) in [(7, Holzfaeller), (47, Foerster)] {
+        let mut w = dorf();
+        wald_ins_revier(&mut w, nr);
+        let id = w.stelle_hin(art, [38., -20.], 0.);
+        let [a, _] = paar(&w);
+        w.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);
+        w.zeit = 6.5 * TAG as f64;
+        let vorher = w.stuempfe.len();
+        zeige(&mut w, nr);
+        assert_eq!(w.stuempfe.len() - vorher, if nr == 47 { 3 } else { 0 });
+        let g = &w.gelegenheiten()[0];
+        let zahl = |w: &Welt| w.land.baeume.iter().filter(|b| b.gefaellt.is_none() && if nr == 7 { b.form == 1 } else { b.setzling() }).count() as i32;
+        for k in 0..g.wege.len() as u8 {
+            let mut neu = nach_urteil(&w, k);
+            match (nr, k) {
+                (7, 0) => {
+                    assert_eq!(zahl(&neu) - zahl(&w), -1);
+                    assert_eq!(neu.alles()[Stamm as usize] - w.alles()[Stamm as usize], 2);
+                    assert!(neu.land.baeume.iter().any(|b| b.ort == g.ort && b.gefaellt.is_some()));
+                }
+                (7, 1) => {
+                    let i = neu.eiche(g.ort).unwrap();
+                    assert_ne!(neu.naechster_baum(g.ort, g.ort), Some(i));
+                    assert_eq!(zahl(&neu), zahl(&w));
+                }
+                (47, 2) => {
+                    assert_eq!(zahl(&neu) - zahl(&w), 6);
+                    let n = w.land.baeume.len();
+                    let gestern = neu.land.baeume[n].wuchs;
+                    neu.land.ein_tag(&mut neu.zufall, &neu.bauten);
+                    assert!(neu.land.baeume[n..].iter().all(|b| b.wuchs > gestern));
+                }
+                _ => assert_eq!(zahl(&neu), zahl(&w)),
+            }
+        }
+    }
+}
+
+#[test]
+fn zur_andacht_und_am_ruhetag_bleibt_der_hahn_zu() {
+    for nr in [36, 107] {
+        let mut w = dorf();
+        if !w.hat(Kapelle) {
+            w.stelle_hin(Kapelle, [-38., 20.], 0.);
+        }
+        let t = w.stelle_hin(Taverne, [38., -20.], 0.);
+        w.bau_mut(t).unwrap().lager[Bier] += 3;
+        w.mache(Bier, 3);
+        let [a, b] = paar(&w);
+        w.leute.iter_mut().find(|m| m.id == b).unwrap().arbeit = Some(t);
+        w.zeit = 2.5 * TAG as f64;
+        zeige(&mut w, nr);
+        for k in 0..3 {
+            let mut d = nach_urteil(&w, k);
+            for (tag, stunde) in [(2, 17.5), (3, 17.5), (3, 18.5), (4, 18.5), (10, 18.5)] {
+                d.zeit = (tag as f64 + stunde / 24.) * TAG as f64;
+                let wirt = d.wer(b).unwrap().clone();
+                let ruhetag = nr == 107 && (tag == 3 || tag == 10);
+                let zu = if nr == 36 { k != 1 && stunde < 18. } else { k == 0 && ruhetag };
+                assert_eq!(d.bewirten(&wirt, &mut Default::default()), !zu, "{nr}/{k}, Tag {tag}, Stunde {stunde}");
+                if zu {
+                    assert!(!d.schankplatz(&wirt, &mut Default::default()));
+                }
+                assert_eq!(d.hat_frei(a), ruhetag && k != 1);
+                assert_eq!(d.hat_frei(b), ruhetag && k == 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn der_zaun_wandert_am_tatsaechlichen_beet() {
+    let mut w = dorf();
+    let a = paar(&w)[0];
+    let b = w.heim(w.wer(a).unwrap().haushalt);
+    let ort = |w: &Welt| {
+        let haus = w.bau(b).unwrap();
+        let hinten = haus.garten([0., -0.55]);
+        w.gartenzaun(haus, move |s| crate::abstand(s.ort, hinten) < 1.6).next().unwrap().ort
+    };
+    let frueher = ort(&w);
+    zeige(&mut w, 3);
+    assert!((crate::abstand(frueher, ort(&w)) - 0.8).abs() < 0.01);
+    for (k, versatz) in [(0, 0.), (1, 0.8), (2, 0.4)] {
+        let neu = nach_urteil(&w, k);
+        assert!((crate::abstand(frueher, ort(&neu)) - versatz).abs() < 0.01);
+    }
+}
+
+#[test]
+fn aus_aelteren_staenden_kommen_weder_die_wohnfrage_noch_ein_zweiter_hausstand() {
+    let mut w = dorf();
+    let paar = heiratswillige(&mut w);
+    let g = w.fall_mit(WIEGE, paar[0], Some(paar[1])).unwrap();
+    w.regie.wartet.push(g.clone());
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    assert!(neu.regie.wartet.is_empty());
+    assert_eq!(neu.wer(paar[0]).unwrap().haushalt, neu.wer(paar[1]).unwrap().haushalt);
+    neu.regie.offen.push(g);
+    let neu = Welt::laden(&neu.speichern()).unwrap();
+    assert_eq!(neu.haushalte.len(), w.haushalte.len() + 1);
+    assert!(neu.regie.offen.is_empty());
+    neu.geldbilanz().unwrap();
+}
+
+#[test]
+fn ein_erlass_ueberholt_die_essensfrage_noch_vor_dem_schoepfen() {
+    let mut w = dorf();
+    w.zeit = 18.5 * TAG as f64;
+    let id = zeige(&mut w, 68);
+    w.verkuende(crate::erlass::Erlass::KleineRationen).unwrap();
+    assert!(!w.richte(id, 1));
+    w.regie_sekunde();
+    assert!(w.gelegenheit(id).is_none());
+}
+
+#[test]
+fn ohne_eiche_kein_holz_und_keine_falsche_erfolgsmeldung() {
+    let mut w = dorf();
+    wald_ins_revier(&mut w, 7);
+    let id = w.stelle_hin(Holzfaeller, [38., -20.], 0.);
+    let [a, _] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);
+    let g = zeige(&mut w, 7);
+    let i = w.eiche(w.gelegenheit(g).unwrap().ort).unwrap();
+    let mut alt = w.clone();
+    alt.land.baeume[i].gefaellt = Some(0.);
+    assert!(!alt.richte(g, 0));
+    let vorher = w.alles();
+    assert!(w.richte(g, 0));
+    assert_eq!(vorher, w.alles());
+    let v = w.regie.vollzug.pop().unwrap();
+    w.land.baeume[i].gefaellt = Some(0.);
+    let meldungen = w.gemeldet;
+    w.vollbracht(&v);
+    assert_eq!(w.gemeldet, meldungen);
+    assert_eq!(vorher, w.alles());
 }

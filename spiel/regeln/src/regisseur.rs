@@ -44,6 +44,19 @@ pub struct Regie {
     pub leumund: Leumund,
     #[serde(default)]
     pub(crate) waldfeuer: Option<(crate::Ort, f64)>,
+    #[serde(default)]
+    pub(crate) geschont: Vec<crate::Ort>,
+    /// First day off and, if the rest is voluntary, the one who asked for it.
+    #[serde(default)]
+    pub(crate) ruhetag: Option<(u32, Option<u32>)>,
+    #[serde(default)]
+    pub(crate) andacht: bool,
+    /// Retired axe hands and those who still help at home.
+    #[serde(default)]
+    pub(crate) ruhestand: Vec<(u32, bool)>,
+    /// The child is away with the rafters, with all belongings and its date of return.
+    #[serde(default)]
+    pub(crate) reise: Option<(Box<Mensch>, f64)>,
     /// The family promised the next vacant house.
     #[serde(default)]
     pub(crate) naechstes_haus: Option<u32>,
@@ -161,6 +174,7 @@ impl Welt {
     }
     /// Once a second.
     pub(crate) fn regie_sekunde(&mut self) {
+        self.heimkehr();
         self.regie_abgang();
         self.handel_fragt();
         // What others have asked counts like his own.
@@ -318,6 +332,11 @@ impl Welt {
     }
     pub(crate) fn regie_zeigt(&mut self, mut g: Gelegenheit) {
         self.regie_nennt(&mut g);
+        match g.was {
+            Fall::Dorf(3) => self.zaun_ruecken(&g, 0.8),
+            Fall::Dorf(47) => self.drei_stuempfe(g.mensch),
+            _ => {}
+        }
         self.regie_atmet();
         if g.id == 0 {
             self.naechste += 1;
@@ -374,7 +393,12 @@ impl Welt {
             let g = self.regie.offen.remove(i);
             match g.quelle {
                 Some(q) => self.anlass_vorbei(q),
-                None => self.folgen_tragen(&g, None, &g.sonst),
+                None => {
+                    if g.was == Fall::Dorf(3) {
+                        self.zaun_ruecken(&g, 0.4);
+                    }
+                    self.folgen_tragen(&g, None, &g.sonst)
+                }
             }
             self.beschlossen(&g, None);
         }

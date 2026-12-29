@@ -818,7 +818,7 @@ impl Haeuser {
             let stunde = welt.stunde();
             // At the tavern they do when it closes.
             let (ab, dauer) = if b.art == Art::Taverne { (if welt.sperrstunde() { 19. } else { regeln::not::SPERRSTUNDE }, 0.7) } else { (21.3, 1.6) };
-            let ruhe = ((stunde - ab) / dauer).max((5.3 - stunde) / 1.6).clamp(0., 1.);
+            let ruhe = if b.art == Art::Taverne && welt.schankpause() { 1. } else { ((stunde - ab) / dauer).max((5.3 - stunde) / 1.6).clamp(0., 1.) };
             // What of the windows and of the lantern at the door is left then. Where the rules see a dark door at night, it is dark.
             let (wach, laterne) = match b.art {
                 Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => (0.5, 1.),

@@ -100,6 +100,7 @@ impl Welt {
         // Somebody the first builds lost in the middle of a step.
         w.leute.retain(|m| m.id > 0);
         w.pruefen()?;
+        w.alte_dorffragen();
         if w.land.wesen.leer() {
             w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);
         }
