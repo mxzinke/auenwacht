@@ -444,6 +444,13 @@ fn vorfaelle_mit_jeder_antwort() {
                 d.vorgeschichte(k);
                 let x = &KLEIN[k as usize];
                 d.zeit = if x.frage.is_some() { 18.4 } else { 2.4 } * TAG as f64;
+                if x.frage == Some(Frage::Holz) {
+                    // Enough for the rest of the winter including the warmer parlours.
+                    let [(Zug::Ware(Brennholz, mehr), _)] = d.fragezuege(Frage::Holz, 0)[..] else { unreachable!() };
+                    let n = (d.holz_fehlt() - mehr).max(0) as u16;
+                    d.bauten[1].lager[Brennholz] += n;
+                    d.mache(Brennholz, n);
+                }
                 if let crate::klein::Wer::In(art) = x.wer {
                     let ort = d.land.ort((0..d.land.felder()).find(|&f| d.land.nass(d.land.ort(f)) && crate::abstand(d.land.ort(f), [0., 0.]) < 65.).unwrap());
                     let id = d.stelle_hin(art, ort, 0.);
@@ -462,6 +469,15 @@ fn vorfaelle_mit_jeder_antwort() {
             assert!(w.entscheide(k), "{was:?}/{k}");
             assert!(w.vorfall_fragt().is_none());
             if let Klein(_) = was {
+                match Welt::winterfrage(was) {
+                    Some(Frage::Holz) => assert_eq!(w.stuben(), crate::winterfrage::STUBEN[k as usize]),
+                    Some(Frage::Quartier) => assert_eq!(w.nachtgast.is_some(), k == 1),
+                    Some(Frage::Eis) => {
+                        assert_eq!(w.rutschtag(), k == 1);
+                        assert_eq!(w.eisfeuer().len(), usize::from(k == 0));
+                    }
+                    _ => {}
+                }
                 w.klein_aus(None, v.id);
                 assert!(w.vorfall.is_none());
             }
