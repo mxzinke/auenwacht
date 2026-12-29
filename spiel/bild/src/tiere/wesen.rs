@@ -209,8 +209,10 @@ impl Tiere {
                 let flink = match t.sorte {
                     Sorte::Huhn | Sorte::Katze | Sorte::Kraehe if t.eilig => 7.5,
                     Sorte::Reh if t.eilig => 4.,
+                    // On the spot the paws have to walk round the body before it can dash off.
+                    Sorte::Hund => 2.4,
                     _ if t.eilig => 3.,
-                    Sorte::Huhn | Sorte::Katze | Sorte::Hund => 4.,
+                    Sorte::Huhn | Sorte::Katze => 4.,
                     _ => 1.5,
                 } * (dreh.abs() / 0.3 + 0.12).min(1.);
                 let [steht, geht] = if t.sorte == Sorte::Reh { [0.1, 0.25] } else { [0.2, 0.6] };
@@ -219,7 +221,9 @@ impl Tiere {
                 let v = if t.sorte == Sorte::Kraehe {
                     v * (1. - dreh.abs() * 0.45).max(0.1)
                 } else {
-                    let zieht = if t.eilig { 7. } else { 1.6 } * (0.4 + geh);
+                    // Give a dog time for the first strides. Otherwise even the shortest legs change
+                    // from standing to walking, trotting and galloping within a single blend.
+                    let zieht = if t.eilig && t.sorte == Sorte::Hund { 3.6 * t.groesse } else { (if t.eilig { 7. } else { 1.6 }) * (0.4 + geh) };
                     let bremst = if t.hunger.weg.is_empty() { (2. * zieht * l).sqrt().max(0.25 * geh) } else { v };
                     let soll = if schwer && dreh.abs() > 1.15 && l > 2.2 {
                         0.5 * geh
