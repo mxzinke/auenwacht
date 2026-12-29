@@ -794,7 +794,13 @@ impl Welt {
                 Acker if winter => b.wuchs = b.wuchs.min(0.35),
                 Wohnhaus if im < KOHL && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if winter => (b.wuchs, b.reif) = (0., 0),
-                Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
+                Weide => {
+                    b.wuchs = b.wuchs.max(schurlang(tag));
+                    // After June the remaining sheep keep their coats until next May.
+                    if !(SCHURTAG..ROGGEN).contains(&im) {
+                        b.reif = 0;
+                    }
+                }
                 _ => {}
             }
         }

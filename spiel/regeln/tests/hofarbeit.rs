@@ -399,3 +399,24 @@ fn stehen_gelassenes_korn_ist_keine_wintersaat() {
     assert!(w.bau(roggen).unwrap().reif > 0);
     assert_eq!(w.bau(alt).unwrap().reif, 0);
 }
+
+#[test]
+fn eine_versaeumte_schur_wird_im_winter_nicht_nachgeholt() {
+    let (mut w, _, [id, _]) = hof(0, 7., 0);
+    w.bau_mut(id).unwrap().art = Art::Weide;
+    w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht)).unwrap();
+    for tag in 1..=kalender::naechster(0, kalender::WINTER) {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+        if w.im_jahr() == kalender::SCHUR {
+            assert_eq!(w.bau(id).unwrap().reif, not::SCHUR);
+        } else if w.im_jahr() == kalender::ROGGEN {
+            assert_eq!(w.bau(id).unwrap().reif, 0);
+        }
+    }
+    assert_eq!(w.jahreszeit(), 3);
+    w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Bedarf)).unwrap();
+    let b = w.bau(id).unwrap();
+    assert_eq!(b.reif, 0, "keine Schur im Schnee");
+    assert!(w.wolle(b, 0) > 0.75);
+}
