@@ -115,6 +115,7 @@ impl Welt {
     /// A tenth of a second.
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
+        let sekunde = self.zeit.round();
         self.takt += 1;
         self.zeit += SCHRITT as f64 * self.uhrgang();
         self.abbruch_schritt();
@@ -297,7 +298,6 @@ impl Welt {
             self.zuege_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
-            self.folgen();
             self.stunde_sekunde();
             self.einleitung_sekunde();
             self.zelte_pruefen();
@@ -306,6 +306,11 @@ impl Welt {
                 self.pflegen();
                 self.anbauen();
             }
+        }
+        // Each household has one second on the village clock. Sampling it once a real second
+        // misses some of them at night and visits others twice by day.
+        if self.zeit.round() != sekunde {
+            self.folgen();
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);
