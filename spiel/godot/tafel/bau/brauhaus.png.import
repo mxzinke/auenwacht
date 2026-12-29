@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3fq30s21ts8s"
-path="res://.godot/imported/braukeller.png-557e5fe63cdf8de58f0a0b5e3d37475e.ctex"
+path="res://.godot/imported/brauhaus.png-557e5fe63cdf8de58f0a0b5e3d37475e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tafel/bau/braukeller.png"
-dest_files=["res://.godot/imported/braukeller.png-557e5fe63cdf8de58f0a0b5e3d37475e.ctex"]
+source_file="res://tafel/bau/brauhaus.png"
+dest_files=["res://.godot/imported/brauhaus.png-557e5fe63cdf8de58f0a0b5e3d37475e.ctex"]
 
 [params]
 
