@@ -296,13 +296,15 @@ pub fn garten(w: &mut Werk, bau: &mut Bau) {
                 w.kranz(1., Brett, STROH, weg(y), &[(0.040, j as f32 * 0.026 - 0.012), (0.054, j as f32 * 0.026), (0.040, j as f32 * 0.026 + 0.012)], 8);
             }
         }
-        // From afar nobody sees a string.
-        if w.nah && i % 5 < 4 {
+        if i % 5 < 4 {
             let (a, b) = (weg(y), v(stangen[i + 1].0));
             let b = b + (v(stangen[i + 1].1) - b) * y;
             let mitte = (a + b) * 0.5 - Y * w.los.zw(0.03, 0.08);
-            for (a, b) in [(a, mitte), (mitte, b)] {
-                w.brett(0.84, HOLZ, a, b, 0.016);
+            if w.nah {
+                w.brett(0.84, HOLZ, a, mitte, 0.016);
+                w.brett(0.84, HOLZ, mitte, b, 0.016);
+            } else {
+                w.brett(1., HOLZ, a, b, 0.016);
             }
         }
     }
