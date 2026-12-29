@@ -86,8 +86,9 @@ fn kein_pfennig_geht_verloren() {
 fn das_geld_zaehlt_erst_in_der_burg() {
     let mut w = dorf(1, 6, 6.);
     (w.ohne_vorfaelle, w.steuer.von_hand, w.kerben) = (true, true, [None; WAREN]);
-    // So that nothing else comes in.
+    // The next pedlar can still deliver yesterday's order during the round.
     w.haendler.clear();
+    w.bestellt = [0; WAREN];
     w.bitten.clear();
     (w.regie, w.vorfall) = Default::default();
     w.haushalte.iter_mut().for_each(|h| (h.verdient, h.beutel, h.besteuert) = (900, 1500, 0));
