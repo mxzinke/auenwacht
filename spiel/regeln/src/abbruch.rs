@@ -159,8 +159,11 @@ impl Welt {
         for i in alle {
             self.bau_mut(i).unwrap().abriss = false;
         }
-        let voll = self.haushalte.iter().any(|h| h.haus == Some(a.bau));
-        for h in self.haushalte.iter_mut().filter(|h| !voll && h.haus.is_none() && a.haushalte.contains(&h.id)) {
+        // A partly dismantled home goes through the usual allocation once it is rebuilt.
+        if self.bau(a.bau).is_some_and(Bau::fertig)
+            && !self.bewohnt(a.bau)
+            && let Some(h) = self.haushalte.iter_mut().find(|h| h.haus.is_none() && a.haushalte.contains(&h.id))
+        {
             h.haus = Some(a.bau);
         }
         for (m, b, fest) in a.arbeiter {

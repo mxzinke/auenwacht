@@ -358,3 +358,65 @@ fn feldarbeit_geht_ueber_den_acker() {
         w.bilanz().unwrap();
     }
 }
+
+/// Only the second field got seed. A few turns of the spade on the first must not give grain.
+#[test]
+fn ohne_saat_keine_ernte() {
+    let (mut w, _, [leer, bestellt]) = hof(0, 7., 0);
+    w.bau_mut(leer).unwrap().wuchs = 0.;
+    for _ in 0..6000 {
+        w.schritt();
+        if w.bau(leer).unwrap().wuchs > 0. {
+            break;
+        }
+    }
+    let gegraben = w.bau(leer).unwrap().wuchs;
+    assert!(gegraben > 0. && gegraben < bauen::GEGRABEN);
+    for id in [leer, bestellt] {
+        w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht)).unwrap();
+    }
+    for tag in 1..=kalender::naechster(0, kalender::ERNTE) {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+    }
+    assert!(w.bau(bestellt).unwrap().reif > 0);
+    let b = w.bau(leer).unwrap();
+    assert_eq!((b.reif, b.wuchs), (0, gegraben));
+}
+
+#[test]
+fn stehen_gelassenes_korn_ist_keine_wintersaat() {
+    let (mut w, _, [alt, roggen]) = hof(0, 7., 0);
+    for id in [alt, roggen] {
+        w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht)).unwrap();
+    }
+    let b = w.bau_mut(alt).unwrap();
+    (b.wuchs, b.reif, b.garben) = (1., 25, 25);
+    for tag in kalender::naechster(0, kalender::WINTER)..=kalender::im_jahre(1, kalender::ERNTE) {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+    }
+    assert!(w.bau(roggen).unwrap().reif > 0);
+    assert_eq!(w.bau(alt).unwrap().reif, 0);
+}
+
+#[test]
+fn eine_versaeumte_schur_wird_im_winter_nicht_nachgeholt() {
+    let (mut w, _, [id, _]) = hof(0, 7., 0);
+    w.bau_mut(id).unwrap().art = Art::Weide;
+    w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht)).unwrap();
+    for tag in 1..=kalender::naechster(0, kalender::WINTER) {
+        w.zeit = tag as f64 * TAG as f64 - 0.01;
+        w.schritt();
+        if w.im_jahr() == kalender::SCHUR {
+            assert_eq!(w.bau(id).unwrap().reif, not::SCHUR);
+        } else if w.im_jahr() == kalender::ROGGEN {
+            assert_eq!(w.bau(id).unwrap().reif, 0);
+        }
+    }
+    assert_eq!(w.jahreszeit(), 3);
+    w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Bedarf)).unwrap();
+    let b = w.bau(id).unwrap();
+    assert_eq!(b.reif, 0, "keine Schur im Schnee");
+    assert!(w.wolle(b, 0) > 0.75);
+}

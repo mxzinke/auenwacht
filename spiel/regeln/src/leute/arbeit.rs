@@ -159,7 +159,7 @@ impl Welt {
                     let ziel = if hier {
                         Some(id)
                     } else if let Some(h) = self.holzplatz(dort) {
-                        self.stapel_platz(h).then_some(h.id)
+                        (self.stapel_frei(h) > 0).then_some(h.id)
                     } else {
                         self.senke(dort, Stamm, 1).map(|s| s.0)
                     };
@@ -449,6 +449,15 @@ impl Welt {
         let baum = self.naechster_baum(ort, m.ort).or_else(|| self.waldrand(ort).and_then(|o| self.naechster_baum(o, m.ort)));
         baum.is_some_and(|i| self.faelle(m, i, 60., p))
     }
+    /// The same rule for a special trip and for what someone takes along on the way.
+    pub(super) fn nimmt_rohstoff(&self, b: &Bau, erzeugnis: Ware) -> bool {
+        b.heil()
+            && b.betrieb != Betrieb::Steht
+            && self.tag() >= b.kalt_bis
+            && self.haende(b.id) > 0
+            && !self.saege_wartet(b)
+            && (b.betrieb != Betrieb::Bedarf || self.bestand(erzeugnis) < self.ziel(erzeugnis))
+    }
     pub(super) fn helfen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // The dealers leave in the evening, the building site stays.
         if self.vorfall_traegt(p)
@@ -471,12 +480,7 @@ impl Welt {
         // Workshops that wait for something.
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht) {
             let Some((_, ein, aus)) = b.rezept() else { continue };
-            if !b.heil()
-                || self.tag() < b.kalt_bis
-                || self.haende(b.id) == 0
-                || self.saege_wartet(b)
-                || b.betrieb == Betrieb::Bedarf && self.bestand(aus[0].0) >= self.ziel(aus[0].0)
-            {
+            if !self.nimmt_rohstoff(b, aus[0].0) {
                 continue;
             }
             // What is on its way takes its place already, and one round of goods must still fit.
@@ -554,8 +558,21 @@ impl Welt {
     pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
-        let ziel = if let Some(b) = platz { self.stapel_platz(b).then_some(b.id) } else { self.senke(ort, w, n).map(|s| s.0) };
-        let Some(id) = ziel else { return false };
+        let (id, n) = if let Some(b) = platz {
+            (b.id, n.min(self.stapel_frei(b)))
+        } else if let Some((id, _)) = self.senke(ort, w, n) {
+            (id, n)
+        } else if n > 1
+            && let Some(b) = self.senke(ort, w, 1).and_then(|(id, _)| self.bau(id))
+        {
+            // No store takes a whole load. Leave what does not fit for the next trip.
+            (b.id, n.min(b.frei().saturating_sub(self.kommt_alles(b.id))))
+        } else {
+            return false;
+        };
+        if n == 0 {
+            return false;
+        }
         self.hole(p, s, ort, w, n);
         self.bringe(p, id, w, n);
         true
@@ -720,7 +737,7 @@ impl Welt {
                 || m.plan.iter().any(|t| {
                     matches!(t,
                 Tun::Tu(_, _, Rezept(a) | Werkt(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
-                    | Treten(a) | Decken(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
+                    | Treten(a) | Decken(a) | Kapellenbesuch(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)
                         || fort && matches!(t, Tun::Tu(_, _, Abtragen(a) | Eisloch(a, _) | Nimm(Stelle::Bau(a), ..)) if *a == id)
                 })
             {

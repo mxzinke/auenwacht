@@ -443,16 +443,15 @@ impl Werk {
                 160.,
                 15.,
                 Color::from_rgb(1.2, 1., 0.5),
-                if b.art == Art::Acker { "So weit ist das Korn" } else { "Der Balken zeigt das Wollwachstum. Ist er voll, können die Schafe geschoren werden." },
+                if b.art == Art::Acker { "So weit ist das Korn" } else { "Der Balken zeigt, wie weit die Wolle nachgewachsen ist. Im Mai beginnt die Schur." },
             ));
             if b.reif > 0 {
-                z.add_child(&self.zahl(&b.reif.to_string(), 20, false, "Das Korn ist reif für die Ernte."));
+                let hinweis = if b.art == Art::Weide { "So viel Wolle bringt die Schur noch." } else { "Das Korn ist reif für die Ernte." };
+                z.add_child(&self.zahl(&b.reif.to_string(), 20, false, hinweis));
             } else if b.art == Art::Acker {
                 let (wort, mehr) = match welt.saat_fuer(b) {
-                    n if b.wuchs < 0.05 && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Die Leute säen bis zum Frühsommer und im Herbst."),
-                    _ if b.wuchs >= 0.05 => {
-                        (format!("{} {}", (welt.garben(b.ort)) as i32, texte::in_tagen(welt.ernte_in())), "Die nächste Ernte, wenn der Acker gut gepflegt wird")
-                    }
+                    n if !b.besaet() && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Die Leute säen bis zum Frühsommer und im Herbst."),
+                    _ if b.besaet() => (format!("{} {}", (welt.garben(b.ort)) as i32, texte::in_tagen(welt.ernte_in())), "Die nächste Ernte, wenn der Acker gut gepflegt wird"),
                     _ => (format!("bis {:.0}", welt.garben(b.ort)), "So viel trägt der Boden hier im Jahr"),
                 };
                 z.add_child(&self.zahl(&wort, 18, false, mehr));

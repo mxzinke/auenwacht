@@ -868,8 +868,7 @@ impl Welt {
         let teil = self.ration_bei(o.ration).teil();
         let isst: f32 = self.haushalte.iter().map(|h| self.portion(h.id) as f32).sum::<f32>() * teil;
         let angler: usize = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht).map(|b| self.haende(b.id)).sum();
-        let backt = self.bauten.iter().any(|b| b.art == Backstube && b.fertig() && self.haende(b.id) > 0);
-        let korn = if backt { (self.vorrat(crate::pegel::Fach::Ware(Korn)) + self.vorrat(crate::pegel::Fach::Ware(Mehl))) as f32 * LAIB } else { 0. };
+        let korn = self.backvorrat(|w| self.vorrat(crate::pegel::Fach::Ware(w))) as f32 * LAIB;
         let da = self.vorrat(crate::pegel::Fach::Essen) as f32 + korn;
         let weg = isst - angler as f32 * FANG;
         let essen = if weg <= 0. { WEIT } else { (da / weg).min(WEIT) };

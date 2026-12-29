@@ -221,6 +221,7 @@ pub enum Wirkung {
     Bahre(u32),
     Ducken(Haltung, f32),
     Nichts,
+    Kapellenbesuch(u32),
     /// A guest eats what the innkeeper has fetched, and pays in the morning.
     Abendbrot,
     /// The travelling master: puts his cart down and so on, see `meister_wirkt`; at work on a roof.

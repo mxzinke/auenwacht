@@ -788,12 +788,19 @@ impl Welt {
         let (im, tag, winter) = (self.im_jahr(), self.tag(), self.jahreszeit() == 3);
         for b in &mut self.bauten {
             match b.art {
-                Acker if im < ERNTE && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
+                Acker if im < ERNTE && b.besaet() && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
-                Acker if winter => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
+                Acker if winter && b.reif > 0 => (b.wuchs, b.reif, b.garben) = (0.02, 0, 0),
+                Acker if winter => b.wuchs = b.wuchs.min(0.35),
                 Wohnhaus if im < KOHL && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if winter => (b.wuchs, b.reif) = (0., 0),
-                Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
+                Weide => {
+                    b.wuchs = b.wuchs.max(schurlang(tag));
+                    // After June the remaining sheep keep their coats until next May.
+                    if !(SCHURTAG..ROGGEN).contains(&im) {
+                        b.reif = 0;
+                    }
+                }
                 _ => {}
             }
         }
@@ -805,7 +812,7 @@ impl Welt {
             let garben: Vec<f32> = self.bauten.iter().map(|b| if b.art == Acker { self.garben(b.ort) } else { 0. }).collect();
             for (b, garben) in self.bauten.iter_mut().zip(garben) {
                 match b.art {
-                    Acker if b.reif == 0 && (im == ERNTE || b.wuchs > 0.95) => {
+                    Acker if b.besaet() && b.reif == 0 && (im == ERNTE || b.wuchs > 0.95) => {
                         b.reif = (garben * b.wuchs + 0.3) as u16;
                         if b.reif > 0 {
                             b.garben = b.reif;

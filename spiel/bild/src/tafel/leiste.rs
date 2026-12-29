@@ -394,8 +394,7 @@ impl Tafel {
         // Food and firewood count wherever they lie: carried home is not gone.
         let da = |w: Ware| welt.gezaehlt(w).iter().sum::<u32>();
         let essen: u32 = Ware::ESSEN.iter().map(|&w| da(w)).sum();
-        let koepfe = welt.einwohner().max(1) as u32;
-        let reicht = essen * 4 / koepfe.max(1);
+        let essen_knapp = welt.essen_reicht() < 2.;
         let zahlen = [Ware::Stamm, Ware::Bretter, Ware::Stein, Ware::Brennholz].map(|x| (x, da(x)));
         // Not enough for two more nights: red, like the bread.
         let frost = da(Ware::Brennholz) as f32 + 3. * (da(Ware::Kohle) as f32) < 2. * welt.heizbedarf() * welt.haushalte.len() as f32 && welt.heizbedarf() > 0.5;
@@ -420,7 +419,7 @@ impl Tafel {
             (sold, welt.zahltag_in(), welt.rang as u8, welt.steuer.satz, welt.kasse_gestern()).hash(h);
             Ware::ESSEN.iter().for_each(|&x| welt.gezaehlt(x).hash(h));
             zahlen.iter().map(|z| Fach::Ware(z.0)).chain([Fach::Essen]).for_each(|f| (welt.richtung(f), welt.reicht_tage(f)).hash(h));
-            (essen, reicht, frost, welt.taler, (markt, fragt, schuld), [Blatt::Regal, Blatt::Markt].map(|b| s.blatt == Some(b)), not, fehlt, welt.tag()).hash(h);
+            (essen, essen_knapp, frost, welt.taler, (markt, fragt, schuld), [Blatt::Regal, Blatt::Markt].map(|b| s.blatt == Some(b)), not, fehlt, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
         self.vorrat.setze(st, || {
@@ -473,7 +472,7 @@ impl Tafel {
             if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
                 w.fuehrt(&mut e, x);
             }
-            if reicht < 2 {
+            if essen_knapp {
                 knapp(&e);
             }
             z.add_child(&e);

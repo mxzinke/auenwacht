@@ -368,3 +368,46 @@ fn ein_alter_stand_bekommt_beutel() {
     bis(&mut w, 1., |_| false);
     w.geldbilanz().unwrap();
 }
+
+/// The load is already at the wagon, but it still belongs to us.
+#[test]
+fn eine_sperre_gilt_auch_auf_dem_letzten_meter() {
+    use regeln::leute::{Tun, Wirkung};
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    hinein(&mut w, Ware::Bretter, 50);
+    let mut unterwegs = None;
+    assert!(bis(&mut w, 5., |w| {
+        unterwegs = w.dorf().find_map(|m| match m.plan.front() {
+            Some(Tun::Tu(_, _, Wirkung::Verkauf(id, ware, _))) if m.traegt.is_some() => Some((*id, *ware)),
+            _ => None,
+        });
+        unterwegs.is_some()
+    }));
+    let (id, ware) = unterwegs.unwrap();
+    let wagen = |w: &Welt| w.haendler.iter().find(|h| h.id == id).unwrap().wagen[ware];
+    let vorher = wagen(&w);
+    let mut offen = w.clone();
+    w.befehl(Befehl::Sperre(ware, true)).unwrap();
+    for _ in 0..40 {
+        offen.schritt();
+        w.schritt();
+    }
+    assert!(wagen(&offen) > vorher);
+    assert_eq!(wagen(&w), vorher);
+    w.bilanz().unwrap();
+    w.geldbilanz().unwrap();
+}
+
+#[test]
+fn eine_sperre_gilt_nur_bis_zur_freigabe() {
+    let mut w = Welt::neu(2);
+    hinein(&mut w, Ware::Bretter, 50);
+    w.haushalten();
+    let vorher = w.kerbe_gilt(Ware::Bretter).unwrap();
+    assert!(vorher < w.bestand(Ware::Bretter));
+    w.befehl(Befehl::Sperre(Ware::Bretter, true)).unwrap();
+    assert_eq!(w.kerbe_gilt(Ware::Bretter), None);
+    w.befehl(Befehl::Sperre(Ware::Bretter, false)).unwrap();
+    assert_eq!(w.kerbe_gilt(Ware::Bretter), Some(vorher));
+}

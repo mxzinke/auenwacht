@@ -188,3 +188,22 @@ fn der_anbau_ueberlebt_das_haupthaus_nicht() {
     assert_eq!(steht(&w), [true, false]);
     w.bilanz().unwrap();
 }
+
+#[test]
+fn nach_widerruf_erst_wieder_einziehen_wenn_das_dach_steht() {
+    let (mut w, haus, _) = dorf();
+    w.ohne_vorfaelle = true;
+    w.zeit = 9. * 45.;
+    w.befehl(Befehl::Abriss(haus)).unwrap();
+    for _ in 0..20000 {
+        w.schritt();
+        if w.bau(haus).unwrap().fortschritt < 0.6 {
+            break;
+        }
+    }
+    assert!(w.bau(haus).unwrap().fortschritt < 0.6);
+    w.befehl(Befehl::Abriss(haus)).unwrap();
+    assert!(!w.bau(haus).unwrap().fertig());
+    assert!(w.haushalte.iter().all(|h| h.haus != Some(haus)));
+    w.bilanz().unwrap();
+}
