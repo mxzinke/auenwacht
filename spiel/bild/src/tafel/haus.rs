@@ -472,6 +472,25 @@ impl Werk {
                 z.add_child(&self.zahl(&wort, 18, false, mehr));
             }
             t.add_child(&z);
+            if b.art == Art::Hopfengarten {
+                let bedarf = welt.hopfen_am_tag();
+                let da = welt.gezaehlt(Ware::Hopfen)[0];
+                let tage = if bedarf > 0. { (da as f32 / bedarf) as u32 } else { 0 };
+                let wort = if bedarf == 0. {
+                    "Zurzeit braut niemand.".into()
+                } else if da == 0 {
+                    "Kein Hopfen auf Vorrat.".into()
+                } else if tage >= welt.bis_hopfenernte() {
+                    "Reicht bis zur Ernte.".into()
+                } else if tage == 0 {
+                    "Reicht nur noch heute.".into()
+                } else if tage == 1 {
+                    "Reicht bis morgen.".into()
+                } else {
+                    format!("Reicht bis {}.", regeln::kalender::Datum::von(welt.tag() + tage).monatsname())
+                };
+                t.add_child(&self.zahl(&wort, 18, false, "So lange reicht der Hopfen, wenn der Brauer so weiterbraut."));
+            }
         }
         if let Some(z) = self.bullenzeile(welt, id) {
             t.add_child(&z);

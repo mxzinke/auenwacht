@@ -248,9 +248,9 @@ pub(super) fn thema(x: Thema) -> Eintrag {
         T::Boden => {
             let [arm, gut] = [KARG, SATT].map(|x| (GARBEN * x).round());
             (
-                "Guter Boden, mehr Korn.",
+                "Guter Boden, mehr Korn und Hopfen.",
                 vec![reihe("Je Acker", vec![Bild(z("knopf", "boden"), String::new(), "Bodenschau, neben der Karte"), wort("blass"), w(Ware::Korn, arm), Pfeil, wort("sattgrün"), w(Ware::Korn, gut)])],
-                "Die Bodenschau färbt das Land: je grüner, desto mehr Korn wächst dort. Das zählt nur für den Acker, nicht für Gärten oder Weiden. Hältst du einen Acker in der Hand, leuchten die drei besten Plätze am Hof.".into(),
+                "Beim Setzen von Acker und Hopfengarten siehst du, wie viel der Boden bei guter Pflege trägt. Hältst du einen Acker in der Hand, leuchten die drei besten Plätze am Hof.".into(),
                 "Ich hab die Erde eigens für Euch gekostet, doch außer Erde schmeck ich da nichts heraus.",
             )
         }

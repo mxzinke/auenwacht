@@ -372,7 +372,11 @@ impl Spiel {
                 let nein = nein.or_else(|| fels.then(|| (rat::warenbild(Ware::Stein), "Kein Platz für den Steinbruch".into())));
                 // What the village will live on: here it is about when, not only about how much.
                 let nein = nein.or_else(|| texte::erstes_essen(&self.welt, a).map(|t| (("grund", "satt".into()), t)));
-                let ernte = hand.filter(|h| a == Art::Acker && h.2).map(|h| self.welt.garben(h.0).round() as u16);
+                let ernte = hand.filter(|h| h.2).and_then(|h| match a {
+                    Art::Acker => Some((Ware::Korn, self.welt.garben(h.0).round() as u16)),
+                    Art::Hopfengarten => Some((Ware::Hopfen, self.welt.dolden(h.0, true))),
+                    _ => None,
+                });
                 let haus = sagt.as_ref().and_then(|s| s.weg.as_ref()).and_then(|(id, z)| Some((art(Some(*id))?, regeln::strasse::laenge(z).round() as u32)));
                 if let Some((haus, weit)) = haus.filter(|_| !fels) {
                     tafel::Hand::Anbau(a.name(), self.preis(a, 1), haus, weit, ernte)
