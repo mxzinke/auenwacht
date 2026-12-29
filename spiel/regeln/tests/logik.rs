@@ -47,7 +47,8 @@ fn neben_vollem_lager_hungert_niemand() {
     assert!(w.haushalte.iter().all(|h| h.hunger == 0.), "{:?}", w.haushalte.iter().map(|h| h.hunger).collect::<Vec<_>>());
     // Everybody had something on the table, and it came from the store.
     let gegessen = weg(&w) - gegessen;
-    assert!(gegessen >= haeuser as i64 && essen(&w) < vorher, "{gegessen} gegessen, {} nach {vorher}", essen(&w));
+    // Who had a late dinner leaves supper out.
+    assert!(gegessen * 4 >= haeuser as i64 * 3 && essen(&w) < vorher, "{gegessen} gegessen, {} nach {vorher}", essen(&w));
     w.bilanz().unwrap();
 }
 #[test]

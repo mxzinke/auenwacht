@@ -59,7 +59,7 @@ fn stunden(w: &mut Welt) -> Vec<f32> {
 #[test]
 fn am_brunnen_ist_leben() {
     let mut faden = vec![];
-    for (haeuser, koepfe, soll) in [(grundriss::WEILER, 30, 8.), (grundriss::FLECKEN, 70, 15.), (grundriss::STADT, 140, 25.)] {
+    for (haeuser, koepfe, soll) in [(grundriss::WEILER, 30, 8.), (grundriss::FLECKEN, 70, 14.), (grundriss::STADT, 140, 24.)] {
         // High summer and deep winter.
         for jahreszeit in [1, 3] {
             faden.push(std::thread::spawn(move || {

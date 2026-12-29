@@ -371,7 +371,7 @@ impl Welt {
         let lager = if f.lager.is_empty() { self.festhaeuser(f.ort) } else { f.lager.clone() };
         // There and back with a load, and a hand's breadth of time to put it down.
         let gang = 6. + 1.6 * lager.iter().map(|l| l.1).sum::<f32>() / lager.len().max(1) as f32;
-        let mut trupp: Vec<u32> = f.trupp.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tauglich())).collect();
+        let mut trupp: Vec<u32> = f.trupp.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tauglich() && !self.trotzt(i))).collect();
         let offen: f32 = f
             .dinge
             .iter()
@@ -396,7 +396,11 @@ impl Welt {
                 .helfer(f.ort, &aus)
                 .into_iter()
                 .filter(|&i| {
-                    self.wer(i).is_some_and(|m| !self.am_hackklotz(m) && if abends { m.drin.is_none() && abstand(m.ort, f.ort) < 30. } else { m.drin.is_none() || !self.nacht() })
+                    // Who is angry with the lord does not hang up garlands for him.
+                    !self.trotzt(i)
+                        && self
+                            .wer(i)
+                            .is_some_and(|m| !self.am_hackklotz(m) && if abends { m.drin.is_none() && abstand(m.ort, f.ort) < 30. } else { m.drin.is_none() || !self.nacht() })
                 })
                 .take(will - trupp.len())
                 .collect();
