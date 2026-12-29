@@ -498,3 +498,15 @@ fn das_essen_fuer_den_wintergast_muss_im_lager_sein() {
     w.bau_mut(id).unwrap().lager[Fisch] = 2;
     assert!(!w.frage_geht(Frage::Quartier, 1));
 }
+
+#[test]
+fn beim_fest_bittet_niemand_mehr_um_ein_fest() {
+    let mut w = Welt::neu(1);
+    bitte(&mut w, Anliegen::Fest);
+    w.fest = 1.;
+    let mut spaet = w.clone();
+    w.bitten_pruefen();
+    assert_eq!(w.bitten[0].stand, Stand::Vorbei);
+    spaet.versprich(1, false);
+    assert_eq!(spaet.haushalte[0].abgewiesen, 0.);
+}

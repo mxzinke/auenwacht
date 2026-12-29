@@ -510,7 +510,7 @@ impl Welt {
             wenn(!h.speisen.contains(&w) && !da && g.gemacht[w as usize] > 0 && w != Kohl, 1., Anliegen::Speise(w));
         }
         let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
-        wenn(wein && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
+        wenn(wein && !self.beschafft(Anliegen::Fest) && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
         // Whoever comes with mud up to the knees is heard first.
         wenn(self.eingefuehrt(Weg) && self.im_matsch(h), if self.regentag() { 1.7 } else { 0.8 }, Anliegen::Weg);
         k
@@ -624,6 +624,7 @@ impl Welt {
     }
     /// The time runs from the moment the word is given.
     pub(crate) fn versprich(&mut self, id: u32, ja: bool) {
+        self.bitten_ohne();
         let jetzt = self.zeit;
         // The boards from the wagon may go elsewhere: only a saw makes the time short.
         let zimmermann = self.hat(Saege);
@@ -679,10 +680,11 @@ impl Welt {
     /// Who is dead or gone asks for nothing any more, and nobody lies in bed wishing for a feast.
     pub(crate) fn bitten_ohne(&mut self) {
         let leute = &self.leute;
+        let fest = self.beschafft(Anliegen::Fest);
         for b in self.bitten.iter_mut().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)) {
             let m = leute.iter().find(|m| m.id == b.mensch && m.tot.is_none() && !m.fort);
             let dringend = matches!(b.was, Anliegen::Essen | Anliegen::Holz | Anliegen::Dach);
-            if m.is_none_or(|m| m.krank && !dringend && b.stand == Stand::Offen) {
+            if m.is_none_or(|m| m.krank && !dringend && b.stand == Stand::Offen) || fest && b.was == Anliegen::Fest && b.stand == Stand::Offen {
                 b.stand = Stand::Vorbei;
             }
         }
