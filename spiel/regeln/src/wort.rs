@@ -118,6 +118,9 @@ fn alle_dorffragen_mit_jeder_antwort() {
             continue;
         }
         let mut w = basis.clone();
+        if k == 7 {
+            eiche_ins_revier(&mut w);
+        }
         // The tellers of a new dispute need a reason, the follow-up keeps the original faces.
         for grund in f.woran {
             match *grund {
@@ -1224,10 +1227,18 @@ fn das_reisekind_kommt_gesund_zurueck() {
     }
 }
 
+fn eiche_ins_revier(w: &mut Welt) {
+    let ort = w.im_freien([26., 0.], 1.);
+    w.land.baeume.push(crate::Baum::neu(ort, 1, 0., 1.));
+}
+
 #[test]
 fn foerster_und_holzfaeller_hinterlassen_spuren() {
     for (nr, art, k) in [(7, Holzfaeller, 0), (47, Foerster, 2)] {
         let mut w = dorf();
+        if nr == 7 {
+            eiche_ins_revier(&mut w);
+        }
         let id = w.stelle_hin(art, [38., -20.], 0.);
         let [a, _] = paar(&w);
         w.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);

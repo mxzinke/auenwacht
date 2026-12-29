@@ -139,6 +139,10 @@ Der Ton bleibt lustig: Wer Käse klaut, wird mit Käse in der Hose erwischt.
 
 *Heute im Spiel:* Jeder Streit hat einen Grund, der in der Frage steht. Was ein Urteil bewirkt, kommt in drei Stufen. Sofort sieht man Herzen oder Wolken, hört einen Satz, und die Leute gehen los. Was gebaut, geholt, gesucht oder gefeiert wird, geht erst aus, wenn sie dort sichtbar fertig sind. Tage später folgt höchstens eine Sache, nicht jedes Mal und an keinem festen Tag: an der Tür, beim Aufgebot, bei der Arbeit oder zwischen den Familien, immer mit Bezug auf damals. Vergessen ist es, wenn du der Familie wieder hilfst, der Grund wegfällt oder du ein Fest gibst. Alle sechs Vergehen gibt es, jedes nur mit seiner Ursache, dazu Spur, Klären, sechs Urteile, die Bande im Wald und Verbannte unter den Räubern. Die Dorfchronik hält die letzten 48 Entscheidungen fest, zu finden bei „Was war los?“. Einen Marktaufseher als eigenen Beruf gibt es nicht, das übernimmt eine Wache in der Nähe.
 
+Am Garten siehst du, wie weit der Zaun verrückt ist. Nach dem Ausmessen steht er in der Mitte. Wer die Eiche schont, lässt sie im Revier stehen. Wer sie fällt, bekommt zwei Stämme. Beim Nachpflanzen wachsen sechs junge Bäume heran. Darf der alte Holzfäller aufhören, übernimmt eine freie Hand die Hütte. Er hat dann Ruhe oder hilft in Haus und Hof.
+
+Mit oder ohne Mitgift gründen die beiden bei der Trauung einen eigenen Haushalt. Wer mit den Flößern reist, kommt nach fünf Tagen zurück, von der nächsten Stadt schon nach drei. Halbe Portionen gelten beim nächsten Schöpfen und in der Winterordnung. Zur Abendandacht bleibt die Taverne auf deinen Spruch hin von 17 bis 18 Uhr zu. Der gemeinsame Ruhetag beginnt morgen und kehrt alle sieben Tage wieder. Die Taverne bleibt an diesem Tag geschlossen. Bei freiwilliger Ruhe nimmt sich nur der Fragende frei.
+
 ### Später ein Sprecher je Dorf
 
 Hast du mehrere Orte, bestimmst du dort einen Sprecher. Er entscheidet kleine Streits und Vergehen nach seiner Art: gerecht, streng, gutmütig oder geizig. Was er tut, fällt auf dich zurück. Nur große Fragen kommen noch zu dir, und du kannst ihn jederzeit ersetzen.
