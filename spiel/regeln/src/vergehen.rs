@@ -3,7 +3,7 @@
 //! Nothing here throws dice. Who is let off tells others, who is punished frightens them, and if all of it goes unpunished they become a band.
 use crate::bauen::Art;
 use crate::chronik::Danach;
-use crate::gelegenheit::{Drang, FREUNDE, Fall, Folge, Gelegenheit, Ruf, Seite, Urteil, Weg};
+use crate::gelegenheit::{Drang, FREUNDE, Fall, Folge, Gelegenheit, Ruf, Seite, Weg};
 use crate::kasse::Posten;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::requisit::Zutat;
@@ -969,9 +969,5 @@ impl Welt {
         );
         self.melde(Was::Vergehen(Kunde::Wiedersehen, x.name.clone()), ort);
         Some(x.name)
-    }
-    /// What was done with the one or the other, for the chronicle and for probes.
-    pub fn vergehen_urteil(&self) -> Option<&Urteil> {
-        self.regie.urteile.iter().rev().find(|u| matches!(u.was, Fall::Vergehen(URTEIL..=ROCK)))
     }
 }

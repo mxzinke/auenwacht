@@ -464,14 +464,6 @@ impl Welt {
     pub(super) fn baugrund(&self) -> &[Grund] {
         self.grund.get_or_init(|| self.grund_neu())
     }
-    /// Why no wall can stand on this spot, for the picture.
-    pub fn wehrgrund(&self, p: Ort) -> Option<Nein> {
-        match self.baugrund()[self.land.feld(p)?] {
-            Grund::Fremd => Some(Nein::Fremd),
-            Grund::Voll => Some(Nein::Belegt),
-            _ => None,
-        }
-    }
     pub(super) fn grund_neu(&self) -> Vec<Grund> {
         // A wall may stand a few steps over the border: no neighbour minds a wall that faces him.
         let eigen = |p: Ort| self.land.gebiete[self.land.gebiet(p)].eigen;

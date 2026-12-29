@@ -1,6 +1,6 @@
 //! What they make of it. Once a day a lord weighs what there is, in thalers: what it would bring, how likely it is, what it could cost
 //! and what stands against it. No dice: whoever looks at their books, their traits and their memory can tell what comes next.
-use super::rotte::{Macht, Truppenart, aussicht};
+use super::rotte::{Macht, aussicht};
 use super::wesen::{Kriegsart, Trachten};
 use super::zug::Tageszeit;
 use super::{Herrschaft, Seite, zug::Beutewunsch};
@@ -106,11 +106,5 @@ impl Welt {
             Seite::Wir => self.ruesten(nr, e),
             Seite::Herr(n) => self.ruesten_gegen(nr, n, e),
         }
-    }
-    /// How many of the people of a lord stand where he is, by kind. For the map.
-    pub fn herrenheer(&self, nr: u8) -> Vec<(Truppenart, u16)> {
-        let Some(h) = self.herrschaft(nr) else { return vec![] };
-        let (n, bogen) = (h.buch.heer(), if h.buch.heer() >= 6 { h.buch.heer() / 3 } else { 0 });
-        [(Truppenart::Spiess, n - bogen), (Truppenart::Bogen, bogen)].into_iter().filter(|x| x.1 > 0).collect()
     }
 }

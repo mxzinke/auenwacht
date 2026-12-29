@@ -3,7 +3,7 @@
 use super::heerweg::{laenge, punkt};
 use super::rotte::{Macht, aussicht};
 use super::sinn::Erwaegung;
-use super::vertrag::{Angebot, Vertragsart};
+use super::vertrag::Angebot;
 use super::wesen::Trachten;
 use super::ziele::{BUND, NEID};
 use super::zug::{Ausgang, Beutewunsch, Tageszeit, Zug, Zugart, Zugstand};
@@ -275,10 +275,6 @@ impl Welt {
                 }
             }
         }
-    }
-    /// Who pays whom, for the map and the panel.
-    pub fn zinsherr(&self, nr: u8) -> Option<Seite> {
-        self.herrschaften.vertraege.iter().find(|v| v.a == Seite::Herr(nr) && matches!(v.was, Vertragsart::Tribut(_))).map(|v| v.b)
     }
     /// Many years in a moment, for measuring: the days of the lords without anybody walking about.
     #[doc(hidden)]

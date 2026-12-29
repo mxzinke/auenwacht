@@ -246,15 +246,6 @@ impl Welt {
         v.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
         v
     }
-    /// How well a family is, from 0 to 100. It falls with the first empty bowl, days before anybody lies in bed.
-    pub fn wohlauf(&self, h: &Haushalt) -> f32 {
-        let (mut n, mut krank) = (0, 0);
-        for m in self.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()) {
-            (n, krank) = (n + 1, krank + (m.krank || m.wund > 0) as usize);
-        }
-        let brunnen = self.einwohner() >= ANSPRUCH[0] as usize && !self.hat(Brunnenhaus);
-        h.befinden(n, krank, brunnen)
-    }
     pub fn gesundheit(&self) -> f32 {
         self.dorfstand().gesundheit
     }

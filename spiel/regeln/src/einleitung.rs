@@ -238,13 +238,6 @@ impl Welt {
             (g.lehren.fertig, g.lehren.dran, g.lehren.aus) = (u32::MAX, None, true);
         }
     }
-    /// The market, the calendar or whoever else has something to teach puts it into the row here. Learned is learned.
-    pub fn lehre_faellig(&mut self, l: Lehre) {
-        let jetzt = self.zeit;
-        if let Some(g) = self.gruendung.as_mut().filter(|g| !g.lehren.kann(l) && g.lehren.seit(l).is_none()) {
-            g.lehren.seit.push((l, jetzt));
-        }
-    }
     /// And takes it out again once the player has done it.
     pub fn lehre_gelernt(&mut self, l: Lehre) {
         if let Some(g) = &mut self.gruendung {

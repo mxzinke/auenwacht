@@ -1,6 +1,6 @@
 //! What a Rotte does with an order: where it comes from, when it goes in, when its heart breaks. Both sides think with the same head.
 use super::raubzug::VERFOLGEN;
-use super::rotte::{Auftrag, BRICHT, FASST_SICH, KLEINSTE, Klick, LANDSTURM, Macht, RUFT, Rotte, Stand, Truppenart, aussicht};
+use super::rotte::{Auftrag, BRICHT, FASST_SICH, KLEINSTE, LANDSTURM, Macht, RUFT, Rotte, Stand, Truppenart, aussicht};
 use super::zug::Zugstand;
 use super::{Kunde, Seite};
 use crate::gefecht::Kampfart;
@@ -1031,10 +1031,6 @@ impl Welt {
             }
         }
         self.beauftrage(id, Auftrag::Halten(ort));
-    }
-    /// For the pointer: what a click there would do for all of these at once.
-    pub fn rottenziele(&self, ids: &[u32], k: Klick) -> Vec<(u32, Result<Auftrag, crate::bauen::Nein>)> {
-        ids.iter().map(|&i| (i, self.rottenziel(i, k))).collect()
     }
 }
 impl Mensch {
