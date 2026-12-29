@@ -30,6 +30,7 @@ Zu jeder Ware gehört ein Ort. Ein Stamm auf der Schulter eines Trägers zählt 
 |---|---|---|
 | Wald | Die Säge macht Bretter aus Stämmen. Holz lässt sich auch zu Brennholz schlagen. | Baustellen brauchen Stämme und Bretter. Öfen brauchen Brennstoff. |
 | Acker | Die Mühle mahlt Korn zu Mehl. Die Backstube backt daraus Brot. | Das Dorf braucht Brot. Das Brauhaus verbraucht für Bier ebenfalls Korn und dazu Brennholz. |
+| Hopfengarten | Bauern oder Brauer pflegen die Ranken und pflücken im September. | Ein Sud ergibt zwei Fass Bier, mit Hopfen drei. Überschuss kaufen Salzfuhrmann und Kornhändler. |
 | Ufer | Die Fischer bringen frischen Fisch. Die Salzerei legt ihn mit Salz ein. | Frischer Fisch verdirbt rasch. Salzfisch hält sich für den Winter. |
 | Berg | Der Stollen liefert Eisen oder Kohle. Die Schmiede verarbeitet Eisen mit Brennholz zu Werkzeug oder Waffen. | Kohle heizt die Häuser. Werkzeug hilft bei der Arbeit. Waffen braucht das Aufgebot. |
 | Weide | Die Schafe geben bei der Schur Wolle. | Die Wolle lässt sich verkaufen. |

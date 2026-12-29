@@ -203,7 +203,7 @@ Alle Gebäude stehen von Anfang an in der Leiste. Was noch nicht geht, ist grau 
 | 12 | Berghütte mit Steinbruch, Lager, Förster, Garten, Festplatz, Pranger |
 | 16 | Burg, Wachturm, erster Trupp, Mauer mit Tor und Ecktürmen |
 | 20 | Mühle, Backstube, Marktplatz, Handwerkerhaus, Kapelle |
-| 30 | Schmiede, Taverne mit Brauhaus, Brunnenhaus, Vorposten, Bergfried |
+| 30 | Schmiede, Taverne mit Brauhaus, Hopfengarten, Brunnenhaus, Vorposten, Bergfried |
 | 40 | Salzerei, Keller, Karrenschuppen, Weide, Ochsenstall, Stollen, Palas |
 | 55 | Gästekammer, Gästehaus, Glockenturm, Rundtürme |
 | 80 | Marktkreuz, Stadtkirche, Stadtburg |
