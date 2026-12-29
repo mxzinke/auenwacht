@@ -536,7 +536,11 @@ impl Spiel {
                 let burg = zahl(2);
                 if burg > 0. && w.burgbaustelle().is_none() {
                     w.rang = w.rang.max(Rang::Hofdorf);
-                    let _ = w.befehl(Befehl::Burg);
+                    if w.befehl(Befehl::Burg).is_err() {
+                        // Too few people yet: put it on the hill all the same.
+                        let (ort, dreh) = (w.bauten[0].ort, w.bauten[0].dreh);
+                        w.stelle_hin(Art::Burg, ort, dreh);
+                    }
                 }
                 if burg >= 1. {
                     let erste = w.bauten[0].id;
