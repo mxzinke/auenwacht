@@ -1238,3 +1238,35 @@ fn foerster_und_holzfaeller_hinterlassen_spuren() {
         assert_eq!(zahl(&neu) - zahl(&w), if nr == 7 { -1 } else { 6 });
     }
 }
+
+#[test]
+fn zur_andacht_und_am_ruhetag_bleibt_der_hahn_zu() {
+    for nr in [36, 107] {
+        let mut w = dorf();
+        if !w.hat(Kapelle) {
+            w.stelle_hin(Kapelle, [-38., 20.], 0.);
+        }
+        let t = w.stelle_hin(Taverne, [38., -20.], 0.);
+        w.bau_mut(t).unwrap().lager[Bier] += 3;
+        w.mache(Bier, 3);
+        let [a, b] = paar(&w);
+        w.leute.iter_mut().find(|m| m.id == b).unwrap().arbeit = Some(t);
+        w.zeit = 2.5 * TAG as f64;
+        zeige(&mut w, nr);
+        for k in 0..3 {
+            let mut d = nach_urteil(&w, k);
+            for (tag, stunde) in [(2, 17.5), (3, 17.5), (3, 18.5), (4, 18.5), (10, 18.5)] {
+                d.zeit = (tag as f64 + stunde / 24.) * TAG as f64;
+                let wirt = d.wer(b).unwrap().clone();
+                let ruhetag = nr == 107 && (tag == 3 || tag == 10);
+                let zu = if nr == 36 { k != 1 && stunde < 18. } else { k == 0 && ruhetag };
+                assert_eq!(d.bewirten(&wirt, &mut Default::default()), !zu, "{nr}/{k}, Tag {tag}, Stunde {stunde}");
+                if zu {
+                    assert!(!d.schankplatz(&wirt, &mut Default::default()));
+                }
+                assert_eq!(d.hat_frei(a), ruhetag && k != 1);
+                assert_eq!(d.hat_frei(b), ruhetag && k == 0);
+            }
+        }
+    }
+}
