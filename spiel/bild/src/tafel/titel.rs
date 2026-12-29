@@ -374,6 +374,7 @@ impl Werk {
         rolle.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
         let mut v = self.stapel(18);
         v.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
+        v.add_child(&self.titel("Ein Spiel von Unclutter", 25, false));
         let innen = BLATTBREITE - ROLLBALKEN;
         let mut g = self.raster(2, 12);
         let breit = (innen - 12.) / 2.;

@@ -510,7 +510,7 @@ impl Spiel {
         d.weiter(g, anteil, dt, bereit, v);
         if bereit && self.umzug.is_none() && self.beiwagen.is_none() {
             let offen = formen::farbe_nachholen();
-            if d.ruhig(formen::ausgerechnet()) && !offen && self.laderuhe() {
+            if d.ruhig(formen::ausgerechnet(), !offen && self.laderuhe(), dt) {
                 d.bilder += 1;
                 if d.bilder == WARM {
                     if let Some(mut v) = self.base().get_viewport() {

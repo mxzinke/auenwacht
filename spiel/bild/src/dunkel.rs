@@ -8,6 +8,8 @@ use godot::prelude::*;
 const HEBEN: f32 = 0.75;
 const RUHIG: u32 = 8;
 const STUDIO: f32 = 6.85;
+/// Seconds without a single new translation, and still something does not come to rest. Then the morning comes all the same.
+const NACHZUEGLER: f32 = 40.;
 const STIMMEN: [&str; 25] = [
     "Wer hat denn dem Hahn gesagt, dass es schon Zeit ist?",
     "Meinen zweiten Schuh hab ich nun. Wo war gleich der erste?",
@@ -57,6 +59,7 @@ pub struct Dunkel {
     pub eilig: bool,
     pub bilder: u32,
     stand: (u64, u32),
+    steht: f32,
     hebt: Option<f32>,
 }
 impl Dunkel {
@@ -118,6 +121,7 @@ impl Dunkel {
             eilig: false,
             bilder: 0,
             stand: (0, 0),
+            steht: 0.,
             hebt: None,
         }
     }
@@ -210,9 +214,12 @@ impl Dunkel {
             z.set_position(Vector2::new(0., g.y * 0.5 + (y - 38.) * k));
         }
     }
-    pub fn ruhig(&mut self, stand: u64) -> bool {
+    /// Whether everything around has come to rest, `rest` being all that is not a translation.
+    pub fn ruhig(&mut self, stand: u64, rest: bool, dt: f32) -> bool {
         self.stand = if stand == self.stand.0 { (stand, self.stand.1 + 1) } else { (stand, 0) };
-        self.stand.1 >= RUHIG
+        // One long picture may be a machine at work. It counts as half a second at most.
+        self.steht = if self.stand.1 == 0 { 0. } else { self.steht + dt.min(0.5) };
+        self.stand.1 >= RUHIG && rest || self.steht > NACHZUEGLER
     }
     pub fn hebe(&mut self) {
         self.hebt.get_or_insert(0.);
