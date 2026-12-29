@@ -342,14 +342,17 @@ impl Welt {
         h.buch.wunde += matt;
         h.dorf.da = false;
     }
-    /// One of theirs is dead: the book knows it at once.
+    /// Losses at home are booked at once.
     pub(crate) fn fremder_tot(&mut self, m: &Mensch) {
         let Rolle::Nachbar(h) = m.rolle else { return };
         let tor = m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| r.torwache);
         let Some(h) = self.herrschaften.liste.get_mut(h as usize) else { return };
-        h.buch.einwohner = (h.buch.einwohner - 1.).max(0.);
-        if m.waffe && !tor {
-            h.buch.waffen = h.buch.waffen.saturating_sub(1);
+        // A field army is already missing from the muster. Its losses are booked together on return.
+        if !(m.auswaerts && m.rotte.is_some()) {
+            h.buch.einwohner = (h.buch.einwohner - 1.).max(0.);
+            if m.waffe && !tor {
+                h.buch.waffen = h.buch.waffen.saturating_sub(1);
+            }
         }
         let nr = h.nr;
         self.tat_merken(nr, Seite::Wir, super::Tat::Tote, 1.);

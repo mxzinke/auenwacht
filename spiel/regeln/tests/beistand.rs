@@ -120,3 +120,26 @@ fn ein_weiler_schliesst_sich_an() {
         w.bilanz().unwrap();
     }
 }
+
+#[test]
+fn gefallene_auswaertige_zaehlen_nur_einmal() {
+    let mut w = land(2);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 8, zwang: u8::MAX })).unwrap();
+    let r = w.unsere_rotten().last().unwrap().id;
+    let dort = w.herrschaften.liste[1].platz.mitte();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Boden([dort[0] + 6., dort[1] + 24.])))).unwrap();
+    w.ruesten_probe(0, plan(Seite::Herr(1)));
+    assert!(bis(&mut w, 2.5, |w| w.herrschaften.zuege[0].stand == Zugstand::Kampf));
+    let ids: Vec<_> = w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0) && m.auswaerts && m.waffe).map(|m| m.id).collect();
+    assert_eq!(ids.len(), 4);
+    let vorher = w.herrschaften.liste[0].buch.clone();
+    for &id in &ids {
+        w.sterben(id, welt::Tod::Kampf);
+    }
+    w = Welt::laden(&w.speichern()).unwrap();
+    assert!(bis(&mut w, 0.1, |w| w.herrschaften.liste[0].buch.fort == 0));
+    let danach = &w.herrschaften.liste[0].buch;
+    assert_eq!(vorher.einwohner - danach.einwohner, ids.len() as f32);
+    assert_eq!(vorher.waffen - danach.waffen, ids.len() as u16);
+    w.bilanz().unwrap();
+}
