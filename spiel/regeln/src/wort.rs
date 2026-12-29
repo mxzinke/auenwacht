@@ -125,6 +125,10 @@ fn alle_dorffragen_mit_jeder_antwort() {
                     let h = w.haushalte[1].id;
                     w.leute.iter_mut().find(|m| m.haushalt == h && m.wer == crate::leute::Wer::Kind).unwrap().name = "Agnes".into();
                 }
+                Wenn::Alt => {
+                    let a = paar(&w)[0];
+                    w.leute.iter_mut().find(|m| m.id == a).unwrap().gesicht = 7;
+                }
                 Wenn::ImLager => w.bauten[0].zeltlager = true,
                 Wenn::Ruf(r) => {
                     w.regie.leumund.zieh(r);
@@ -776,4 +780,16 @@ fn zwei_haeuser_sprechen_ueber_die_funken() {
         h.haus = None;
     }
     assert!(w.fall_besetzt(42).is_none());
+}
+
+#[test]
+fn nur_ein_alter_holzfaeller_muss_die_axt_abgeben() {
+    let mut w = dorf();
+    assert!(w.fall_besetzt(50).is_none());
+    let b = w.stelle_hin(Holzfaeller, [40., 20.], 0.);
+    let [id, _] = paar(&w);
+    let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+    m.gesicht = 0;
+    m.arbeit = Some(b);
+    assert!(w.fall_besetzt(50).is_none());
 }
