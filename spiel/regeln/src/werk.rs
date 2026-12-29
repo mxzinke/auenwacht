@@ -573,15 +573,22 @@ impl Welt {
         p.extend([Tun::Geh(b.welt([x, z - VOR])), Tun::Schau(b.welt(FANGKORB)), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Korb(b.id, Korb::Leer))]);
     }
 
-    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step. A tree that lies there already is only cut up.
     pub(crate) fn faelle(&self, m: &Mensch, i: usize, dauer: f32, p: &mut VecDeque<Tun>) -> bool {
+        self.baum_faellen(m, i, Some(dauer), p)
+    }
+    /// On a plot the tree comes down on the very first axe contact.
+    pub(crate) fn rode(&self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) -> bool {
+        self.baum_faellen(m, i, None, p)
+    }
+    /// The two axe contacts of the 3.4 s loop, rounded up to a simulation step. A tree that lies there already is only cut up.
+    fn baum_faellen(&self, m: &Mensch, i: usize, zeit: Option<f32>, p: &mut VecDeque<Tun>) -> bool {
         let b = &self.land.baeume[i];
         let o = b.ort;
         if b.liegt() {
             return self.zerlege(m, i, p);
         }
         // Cutting it up and the steps along it belong to the same piece of work.
-        let dauer = (dauer - b.muehe() - 7.).max(6.);
+        let dauer = zeit.map_or(1., |t| (t - b.muehe() - 7.).max(6.));
         let a = (o[0] - m.ort[0]).atan2(o[1] - m.ort[1]);
         let jung = b.setzling();
         let weit = if jung { GRABWEIT } else { crate::Baum::hiebweite(b.dicke()) };
@@ -600,7 +607,7 @@ impl Welt {
             p.push_back(Tun::Geh(punkt(-weit)));
             p.push_back(Tun::Schau(o));
             // Two spades of earth, and with the third the sapling leans over.
-            let (wie, schlag) = if jung { (Haltung::Graben, 7.6) } else { (Haltung::Faellen, schlag) };
+            let (wie, schlag) = if jung { (Haltung::Graben, if zeit.is_none() { 2.4 } else { 7.6 }) } else { (Haltung::Faellen, schlag) };
             p.push_back(Tun::Tu(wie, schlag, Wirkung::Baum(i as u32)));
             // Lets it come to rest first, then walks round the stump and not through it.
             p.push_back(Tun::Tu(Haltung::Stehen, 1.9, Wirkung::Nichts));
@@ -661,7 +668,8 @@ impl Welt {
         self.mache(Stamm, n);
         // On a plot the trunk stays where it is wanted.
         for j in 0..n {
-            let hier = self.bauten.iter().find(|h| !h.fertig() && !h.abriss && h.drin(b.stueck(j), 1.3) && h.fehlt(Stamm) > self.kommt(h.id, Stamm)).map(|h| h.id);
+            let hier =
+                self.bauten.iter().find(|h| !h.fertig() && !h.abriss && (h.baum_stoert(&b) || h.drin(b.stueck(j), 1.3)) && h.fehlt(Stamm) > self.kommt(h.id, Stamm)).map(|h| h.id);
             if let Some(h) = hier.and_then(|id| self.bau_mut(id)) {
                 h.lager[Stamm] += 1;
                 h.stapelt(b.form + 1);

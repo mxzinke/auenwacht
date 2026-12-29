@@ -1,4 +1,4 @@
-//! The church of the town: the work of a year or two. Paid in parts, built by a lodge of its own, and every part is of use as soon as it stands.
+//! The church of the town: paid in parts, built by a lodge of its own, and every part is of use as soon as it stands.
 use crate::bauen::{Bau, KLETTERT};
 use crate::fest::Anlass;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
@@ -94,8 +94,8 @@ pub const TEILE: u8 = 6;
 /// More the people do not collect: the rest is for the lord to pay.
 const HALB: i32 = 200;
 /// Metres a second one man in the wheel makes of it.
-const ZUG: f32 = 0.11;
-const NIEDER: f32 = 0.6;
+const ZUG: f32 = 0.25;
+const NIEDER: f32 = 0.9;
 /// Half a day until the last pole of a scaffold is down.
 const ABBAU: f32 = 420.;
 /// The rate for the first stone; the master comes for it.
@@ -160,18 +160,18 @@ impl Kirchenbau {
             A::Glocken => vec![(Stamm, 4), (Eisen, 12), (Glas, 6)],
         }
     }
-    /// Loads the crane divides a part into. Of bells there are not so many, but they are heavy.
+    /// One quarter of the materials per sling. The two bells each travel on their own.
     fn huebe(a: Abschnitt) -> f32 {
-        if a == A::Glocken { 9. } else { 20. }
+        if a == A::Glocken { 5. } else { 4. }
     }
     fn muehe(&self, a: Abschnitt) -> f32 {
         let m = match a {
-            A::Grundstein => 2400.,
-            A::Chor => 7200.,
-            A::Langhaus => 8000.,
-            A::Turm => 8600. + if self.hoch { 2000. } else { 0. },
-            A::Dach => 5200.,
-            A::Glocken => 3200.,
+            A::Grundstein => 180.,
+            A::Chor => 540.,
+            A::Langhaus => 600.,
+            A::Turm => 645. + if self.hoch { 150. } else { 0. },
+            A::Dach => 390.,
+            A::Glocken => 240.,
         };
         // Whoever will look down from the eaves for ever does not dawdle.
         if self.gesicht == 1 && !matches!(a, A::Grundstein | A::Chor) { m * 0.88 } else { m }
@@ -258,7 +258,7 @@ impl Bau {
         let Some((k, a)) = self.kirche.as_ref().zip(self.abschnitt()) else { return 0 };
         let nr = (k.oben * Kirchenbau::huebe(a)).round() as u32;
         if a == A::Glocken {
-            return if nr == 3 || nr == 6 { 3 } else { 2 - (nr % 3 == 0) as u8 * 2 };
+            return [0, 3, 2, 3, 2][nr.min(4) as usize];
         }
         let posten = k.posten(a);
         let ganz: u16 = posten.iter().map(|p| p.1).sum();
@@ -458,7 +458,7 @@ impl Welt {
         }
         let id = b.id;
         if let Some(i) = self.zu_roden(b).find(|&i| !self.belegt(i as u32)) {
-            return self.faelle(m, i, 24., p);
+            return self.rode(m, i, p);
         }
         if self.zu_roden(b).next().is_some() {
             return false;
@@ -472,7 +472,7 @@ impl Welt {
             && let Some(o) = TRITTE.map(platz).into_iter().find(|o| frei(o.0))
         {
             hin(p, o);
-            p.push_back(Tun::Tu(Haltung::Gehen, 26. + (m.id % 7) as f32, Wirkung::Treten(id)));
+            p.push_back(Tun::Tu(Haltung::Gehen, 60. + (m.id % 7) as f32, Wirkung::Treten(id)));
             return true;
         }
         let baut = zahl(&|w| *w == Wirkung::Bauen(id));
@@ -485,7 +485,7 @@ impl Welt {
                 if fehlt > 0
                     && let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(id))
                 {
-                    let n = da.min(fehlt).min(w.last());
+                    let n = da.min(fehlt).min(w.baulast());
                     self.hole(p, s, ort, w, n);
                     self.bringe(p, id, w, n);
                     return true;

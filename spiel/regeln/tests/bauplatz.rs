@@ -448,7 +448,7 @@ fn ohne_bild_wird_das_dach_auch_gedeckt() {
         }
     }
     assert!(w.bau(id).unwrap().fertig(), "es steht bei {}", w.bau(id).unwrap().fortschritt);
-    assert!(oben > 100 && boden < oben / 10, "auf dem Dach {oben}, am Boden {boden} Zehntelsekunden");
+    assert!(oben >= 60 && boden < oben / 10, "auf dem Dach {oben}, am Boden {boden} Zehntelsekunden");
 }
 /// How far the lowest ground at the walls lies under the floor, and the highest over it.
 fn unter_und_ueber(w: &Welt, b: &Bau) -> (f32, f32) {

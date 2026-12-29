@@ -175,7 +175,8 @@ fn der_anbau_ueberlebt_das_haupthaus_nicht() {
     for erst in [&[haus][..], &[anbau, haus]] {
         for &i in erst {
             w.befehl(Befehl::Abriss(i)).unwrap();
-            lauf(&mut w, BEDENKZEIT + 0.5);
+            // Give the second order while the shed is still there.
+            lauf(&mut w, if i == anbau { 0.5 } else { BEDENKZEIT + 0.5 });
         }
         assert_eq!(steht(&w), [false, false]);
         w.befehl(Befehl::Abriss(anbau)).unwrap();

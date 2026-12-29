@@ -127,9 +127,6 @@ impl Welt {
     fn anfang_mut(&mut self) -> Option<&mut Anfang> {
         self.erstes_mut()?.anfang.as_mut()
     }
-    pub(crate) fn zugeschnitten(&self, id: u32) -> bool {
-        self.anfang().is_some_and(|a| a.zuschnitt == Some(id))
-    }
     pub(crate) fn zimmern(&self) -> bool {
         self.anfang().and_then(|a| self.bau(a.zuschnitt?)).is_some_and(|b| !b.fertig() && !b.abriss)
     }

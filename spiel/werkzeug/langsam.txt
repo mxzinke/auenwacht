@@ -20,3 +20,5 @@ jahreszeiten::ein_dorf_lebt_nach_dem_kalender 157 s
 spielfluss::drei_stunden_ohne_leere_minute 60 s
 spielfluss::drei_stunden_im_grossen_land 120 s
 stand::alte_spielstaende_nach_zwei_tagen 111 s
+baustelle::bauzeiten_im_dorf_und_im_lager 30 s
+baustelle::bauzeit_der_stadtkirche 60 s

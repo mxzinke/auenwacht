@@ -148,6 +148,9 @@ impl Welt {
         let vorher = self.bauten.len();
         let r = self.ausfuehren(b);
         if r.is_ok() {
+            if let Some(b) = self.bauten.get(vorher) {
+                self.zum_bau_rufen(b.id);
+            }
             self.lehre_pruefen(self.bauten.len() != vorher);
             self.anlass();
             self.geschichte.befohlen = self.tag() + 1;
