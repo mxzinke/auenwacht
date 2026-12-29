@@ -1860,13 +1860,7 @@ impl Welt {
         if UNTER_SICH.contains(&k) {
             return true;
         }
-        if k == 3 && self.streitzaun(g.mensch) != Some(g.ort) {
-            return false;
-        }
-        if k == 7 && (self.eiche(g.ort).is_none() || !self.faellbar(g.ort)) || k == 47 && self.pflanzplaetze(g.ort).is_none() {
-            return false;
-        }
-        if !self.grund_bleibt(k, g.mensch, g.zweiter) {
+        if !self.ort_bleibt(g) || !self.grund_bleibt(k, g.mensch, g.zweiter) {
             return false;
         }
         let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer));

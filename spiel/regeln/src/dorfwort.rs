@@ -82,6 +82,15 @@ impl Welt {
         self.regie.wartet.retain_mut(aktualisieren);
     }
 
+    pub(crate) fn ort_bleibt(&self, g: &Gelegenheit) -> bool {
+        match g.was {
+            Fall::Dorf(3) => self.streitzaun(g.mensch) == Some(g.ort),
+            Fall::Dorf(7) => self.eiche(g.ort).is_some() && self.faellbar(g.ort) && self.land.besitzer(self.land.gebiet(g.ort)) == crate::orte::SPIELER,
+            Fall::Dorf(47) => self.pflanzplaetze(g.ort).is_some(),
+            _ => true,
+        }
+    }
+
     pub(crate) fn grund_bleibt(&self, nr: u8, a: u32, b: Option<u32>) -> bool {
         match nr {
             11 | crate::faelle::MITGIFT => {

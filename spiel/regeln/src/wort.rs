@@ -1375,3 +1375,26 @@ fn ein_erlass_ueberholt_die_essensfrage_noch_vor_dem_schoepfen() {
     w.regie_sekunde();
     assert!(w.gelegenheit(id).is_none());
 }
+
+#[test]
+fn ohne_eiche_kein_holz_und_keine_falsche_erfolgsmeldung() {
+    let mut w = dorf();
+    wald_ins_revier(&mut w, 7);
+    let id = w.stelle_hin(Holzfaeller, [38., -20.], 0.);
+    let [a, _] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == a).unwrap().arbeit = Some(id);
+    let g = zeige(&mut w, 7);
+    let i = w.eiche(w.gelegenheit(g).unwrap().ort).unwrap();
+    let mut alt = w.clone();
+    alt.land.baeume[i].gefaellt = Some(0.);
+    assert!(!alt.richte(g, 0));
+    let vorher = w.alles();
+    assert!(w.richte(g, 0));
+    assert_eq!(vorher, w.alles());
+    let v = w.regie.vollzug.pop().unwrap();
+    w.land.baeume[i].gefaellt = Some(0.);
+    let meldungen = w.gemeldet;
+    w.vollbracht(&v);
+    assert_eq!(w.gemeldet, meldungen);
+    assert_eq!(vorher, w.alles());
+}

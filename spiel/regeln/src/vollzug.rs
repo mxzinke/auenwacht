@@ -247,6 +247,10 @@ impl Welt {
     /// Done, for all to see: what it brings lies there, and somebody says how it went.
     pub(crate) fn vollbracht(&mut self, v: &Vollzug) {
         let g = &v.frage;
+        // A new building site can overtake even an accepted order while they are on the way.
+        if !self.ort_bleibt(g) {
+            return;
+        }
         let spaet: Vec<Folge> = g.wege[v.weg as usize].folgen.iter().copied().filter(erst_getan).collect();
         self.folgen_tragen(g, Some(v.weg), &spaet);
         self.besonderes(g, v.weg);
