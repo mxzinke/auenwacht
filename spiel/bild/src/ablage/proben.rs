@@ -95,9 +95,11 @@ fn stromausfall_beim_sichern() {
         a.strom.store(strom, Relaxed);
         let gut = a.sichere(0, &dorf(7, 6), "", None).is_ok();
         assert!(matches!(liegt(&a, 0), Some((7, 5 | 6))), "nach {strom} Schritten");
+        let fertig = gut && a.strom.load(Relaxed) > 0;
+        drop(a);
         r.frisch().raeume_auf().unwrap();
         assert!(matches!(liegt(&r.frisch(), 0), Some((7, 5 | 6))), "nach {strom} Schritten");
-        if gut && a.strom.load(Relaxed) > 0 {
+        if fertig {
             break;
         }
     }
@@ -108,8 +110,9 @@ fn ein_zerrissener_zettel_gibt_kein_dorf_frei() {
     let (r, a) = Regal::neu("zettel");
     a.sichere(1, &dorf(8, 9), "1 2 3", None).unwrap();
     let ganz = fs::read_to_string(a.zettel(1)).unwrap();
+    drop(a);
     for text in ["", "Auenwacht\nhof", &ganz[..ganz.len() / 2], &ganz.replace(' ', "0 "), "Fremdes\nweiler\n3\n1\n\n3\n4\n8"] {
-        fs::write(a.zettel(1), text).unwrap();
+        fs::write(r.frisch().zettel(1), text).unwrap();
         let a = r.frisch();
         let k = a.kopf(1).expect("das Dorf ist ganz");
         assert_eq!((k.kennung, k.tag), (8, 9));
@@ -117,6 +120,7 @@ fn ein_zerrissener_zettel_gibt_kein_dorf_frei() {
         assert_eq!(fs::read_to_string(a.zettel(1)).unwrap().lines().count(), 12, "der Zettel ist neu geschrieben");
     }
     // And where the village itself is torn nobody can say whose it was.
+    let a = r.frisch();
     fs::write(a.pfad(1), "{").unwrap();
     assert!(matches!(r.frisch().fremd(1, &dorf(7, 5)), Some(Fremd::Unlesbar)));
     // One's own earlier day needs no question, a later one does.
@@ -177,6 +181,7 @@ fn stromausfall_beim_tausch() {
         let fertig = gut && a.strom.load(Relaxed) > 0;
         let da = r.alle();
         assert!(da.contains(&(1, 9)) && da.contains(&(2, 4)), "nach {strom} Schritten liegen nur noch {da:?} da");
+        drop(a);
         let a = r.frisch();
         a.raeume_auf().unwrap();
         let mut da = [liegt(&a, 0), liegt(&a, 4)];
@@ -232,6 +237,7 @@ fn unlesbares_bleibt_wie_es_ist() {
     fs::write(a.pfad(0), "von morgen").unwrap();
     // Both may be written within one tick of the clock.
     fs::File::open(a.pfad(0)).unwrap().set_modified(SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
+    drop(a);
     let a = r.frisch();
     let i = a.zuletzt_gespielt().into_iter().find(|&i| a.lies(i).is_ok()).unwrap();
     assert_eq!((i, a.zuletzt_gespielt()[0]), (4, 0));
@@ -261,4 +267,222 @@ fn alte_zettel_gelten_weiter() {
     fs::write(a.zettel(2), "Igelbach\nweiler\n9\n1\n4 5 0.5 40 0.6\n3\n6\n0").unwrap();
     let k = r.frisch().kopf(2).unwrap();
     assert_eq!((k.tag, k.blick.as_str()), (6, "4 5 0.5 40 0.6"));
+}
+
+#[test]
+fn zwei_spiele_teilen_sich_keinen_schreibplatz() {
+    let (r, a) = Regal::neu("zugleich");
+    let b = r.frisch();
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    let gestern = fs::read(a.pfad(0)).unwrap();
+    fs::remove_file(a.zettel(0)).unwrap();
+    assert_eq!(b.kopf(0).unwrap().kennung, 7);
+    assert!(!b.zettel(0).exists());
+    assert_eq!(b.raeume_auf(), Err(Fehler::Besetzt));
+    assert_eq!(b.raeume_tisch(), Err(Fehler::Besetzt));
+    assert_eq!(b.sichere(0, &dorf(8, 6), "", None), Err(Fehler::Besetzt));
+    assert_eq!(b.sichere(1, &dorf(8, 6), "", None), Err(Fehler::Besetzt));
+    assert!(fs::read(b.pfad(0)).unwrap() == gestern && !b.gibt_es(1));
+    drop(a);
+    b.sichere(0, &dorf(8, 6), "", None).unwrap();
+    assert_eq!((liegt(&b, 0), liegt(&b, 4)), (Some((8, 6)), Some((7, 5))));
+}
+
+#[test]
+fn auch_fremde_und_zerstoerte_tauschdateien_geben_den_tisch_frei() {
+    for text in [b"\xff\xfe".as_slice(), b"{", br#"{"fassung":200,"rang":"Kaiserpfalz"}"#] {
+        let (r, a) = Regal::neu("fremd");
+        fs::write(a.tausch(), text).unwrap();
+        a.raeume_auf().unwrap();
+        assert!(!a.tausch().exists());
+        a.sichere(0, &dorf(7, 5), "", None).unwrap();
+        assert_eq!(liegt(&a, 0), Some((7, 5)));
+        assert_eq!(fs::read(a.pfad(5)).unwrap(), text);
+        drop(a);
+        r.frisch().raeume_auf().unwrap();
+    }
+}
+
+#[test]
+fn ein_neuerer_stand_bleibt_beim_sichern_unangetastet() {
+    let (_r, a) = Regal::neu("neuer");
+    let mut neu: serde_json::Value = serde_json::from_str(&dorf(7, 5).speichern()).unwrap();
+    neu["fassung"] = 200.into();
+    neu["rang"] = "Kaiserpfalz".into();
+    let text = neu.to_string();
+    fs::write(a.pfad(0), &text).unwrap();
+    assert!(a.lies(0).err().unwrap().contains("neueren Fassung"));
+    a.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert_eq!(liegt(&a, 0), Some((7, 6)));
+    assert!(fs::read_to_string(a.pfad(5)).unwrap() == text);
+}
+
+#[test]
+fn volle_platte_mitten_im_schreiben() {
+    let (_r, a) = Regal::neu("voll");
+    a.sichere(1, &dorf(7, 5), "", None).unwrap();
+    let gestern = fs::read(a.pfad(1)).unwrap();
+    let neu = a.pfad(1).with_extension("json.neu");
+    // Even a leftover hard link may not truncate the save.
+    fs::hard_link(a.pfad(1), &neu).unwrap();
+    let fehler = schreibe_mit(
+        &a.pfad(1),
+        gestern.len(),
+        |f| {
+            f.write_all(&gestern[..gestern.len() / 2])?;
+            Err(ErrorKind::StorageFull.into())
+        },
+        |tu| tu(),
+    );
+    assert_eq!(fehler.map_err(Fehler::from), Err(Fehler::Voll));
+    assert!(!neu.exists() && fs::read(a.pfad(1)).unwrap() == gestern);
+}
+
+#[test]
+fn eine_halbe_neben_datei_bleibt_beim_neustart_aussen_vor() {
+    let (r, a) = Regal::neu("abbruch");
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    let heute = dorf(7, 6).speichern();
+    let neu = a.tausch().with_extension("json.neu");
+    fs::write(&neu, &heute.as_bytes()[..heute.len() / 2]).unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    assert_eq!(liegt(&b, 0), Some((7, 5)));
+    b.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert!(!neu.exists());
+    assert_eq!(liegt(&b, 0), Some((7, 6)));
+}
+
+#[test]
+fn auch_nach_einem_abbruch_bleibt_das_noch_zu_ladende_dorf_erhalten() {
+    let (r, a) = Regal::neu("dreitausch");
+    a.sichere(4, &dorf(1, 9), "", None).unwrap();
+    a.sichere(0, &dorf(2, 4), "", None).unwrap();
+    // Saving village 3 before fetching village 1: the exchange is durable, the first move still to come.
+    fs::write(a.tausch(), dorf(3, 2).speichern()).unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    assert_eq!((liegt(&b, 0), liegt(&b, 4), liegt(&b, 5)), (Some((3, 2)), Some((1, 9)), Some((2, 4))));
+    assert!(!b.tausch().exists());
+}
+
+#[test]
+fn bei_zerrissenem_stand_findet_weiter_den_letzten_tag() {
+    let (r, a) = Regal::neu("gestern");
+    for tag in 5..=7 {
+        a.sichere(0, &dorf(7, tag), &tag.to_string(), None).unwrap();
+    }
+    assert_eq!(a.belegt(), vec![0]);
+    assert_eq!(a.zuletzt_gespielt(), vec![0, GESTERN]);
+    fs::write(a.pfad(0), b"{").unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    let (i, w) = b.zuletzt_gespielt().into_iter().find_map(|i| Some((i, b.lies(i).ok()?))).unwrap();
+    assert_eq!((i, w.kennung, w.tag()), (GESTERN, 7, 6));
+    b.hole_an_den_tisch(i, &w).unwrap();
+    assert_eq!(liegt(&b, 0), Some((7, 6)));
+    assert_eq!(b.kopf(0).unwrap().blick, "6");
+    assert_eq!(fs::read(b.pfad(5)).unwrap(), b"{");
+    assert_eq!(b.belegt(), vec![0, 5]);
+}
+
+#[test]
+fn ein_zettel_aus_der_zukunft_bestaetigt_keinen_unlesbaren_stand() {
+    let (_r, a) = Regal::neu("neuerzettel");
+    let w = dorf(7, 5);
+    fs::write(a.pfad(0), br#"{"fassung":200,"rang":"Kaiserpfalz"}"#).unwrap();
+    let zettel = Kopf::von(&w, "").zettel(stempel(&a.pfad(0)).unwrap());
+    for version in ["1404", "1404/200"] {
+        fs::write(a.zettel(0), zettel.replace(&fassung(), version)).unwrap();
+        assert!(Kopf::lies(&fs::read_to_string(a.zettel(0)).unwrap(), stempel(&a.pfad(0)).unwrap()).is_none());
+    }
+    a.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert!(a.lies(5).err().unwrap().contains("neueren Fassung"));
+}
+
+#[test]
+fn auch_lesbarer_unsinn_ersetzt_keinen_guten_stand() {
+    let (_r, a) = Regal::neu("unsinn");
+    let mut w = dorf(7, 5);
+    a.sichere(0, &w, "", None).unwrap();
+    w.leute[1].id = w.leute[0].id;
+    assert_eq!(a.sichere(0, &w, "", None), Err(Fehler::Anders));
+    assert_eq!(liegt(&a, 0), Some((7, 5)));
+    assert!(!a.tausch().exists());
+}
+
+#[test]
+fn das_laden_merkt_den_kopf_auch_ohne_zettel() {
+    let (_r, a) = Regal::neu("kopf");
+    fs::write(a.pfad(0), dorf(1, 6).speichern()).unwrap();
+    let w = a.lies(0).unwrap();
+    let k = Kopf::von(&w, "");
+    assert_eq!(a.gemerkt()[&0].1.as_ref(), Some(&k));
+    assert_eq!(Kopf::lies(&fs::read_to_string(a.zettel(0)).unwrap(), stempel(&a.pfad(0)).unwrap()), Some(k));
+}
+
+#[test]
+fn ein_neuer_tag_liest_keine_fremden_doerfer() {
+    let (_r, a) = Regal::neu("fremde");
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    fs::write(a.pfad(1), dorf(8, 3).speichern()).unwrap();
+    a.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert!(!a.gemerkt().contains_key(&1));
+}
+
+#[test]
+fn der_naechste_tag_im_grossen_land_bleibt_gleich() {
+    let (_r, a) = Regal::neu("morgen");
+    let mut w = crate::frisches_land(5001, true, true);
+    for _ in 0..250 {
+        w.schritt();
+    }
+    a.sichere(0, &w, "", None).unwrap();
+    let mut geladen = a.lies(0).unwrap();
+    assert!(w.speichern() == geladen.speichern(), "das Laden hat das Lager verändert");
+    let bis = w.zeit + regeln::TAG as f64;
+    while w.zeit < bis {
+        w.schritt();
+        geladen.schritt();
+    }
+    assert!(w.speichern() == geladen.speichern(), "nach einem Tag unterscheiden sich die Dörfer");
+}
+
+#[test]
+fn gleich_grosse_doerfer_mit_gleichem_datum_bleiben_beim_tausch_erhalten() {
+    let (_r, a) = Regal::neu("gleich");
+    a.sichere(4, &dorf(1, 5), "", None).unwrap();
+    a.sichere(0, &dorf(2, 5), "", None).unwrap();
+    for i in [0, 4] {
+        fs::File::open(a.pfad(i)).unwrap().set_modified(UNIX_EPOCH + std::time::Duration::from_secs(60)).unwrap();
+    }
+    assert_eq!(stempel(&a.pfad(0)), stempel(&a.pfad(4)));
+    let w = a.lies(4).unwrap();
+    a.hole_an_den_tisch(4, &w).unwrap();
+    assert_eq!((a.kopf(0).unwrap().kennung, a.kopf(4).unwrap().kennung), (1, 2));
+    assert_eq!((liegt(&a, 0), liegt(&a, 4)), (Some((1, 5)), Some((2, 5))));
+}
+
+#[test]
+fn auch_auf_einem_laufwerk_ohne_dateisperren_kann_man_sichern() {
+    let (_r, a) = Regal::neu("ohnesperre");
+    assert!(matches!(a.schreibrecht_mit(|_| Err(fs::TryLockError::WouldBlock)), Err(Fehler::Besetzt)));
+    drop(a.schreibrecht_mit(|_| Err(fs::TryLockError::Error(ErrorKind::Unsupported.into()))).unwrap());
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    assert_eq!(liegt(&a, 0), Some((7, 5)));
+}
+
+#[test]
+#[cfg(unix)]
+fn nach_dem_umbenennen_ist_der_stand_auch_ohne_ordnersync_gesichert() {
+    let (_r, a) = Regal::neu("ordnersync");
+    // The file write and rename succeed, then even the directory sync and the note fail.
+    a.strom.store(2, Relaxed);
+    a.sichere(1, &dorf(7, 5), "", None).unwrap();
+    assert!(a.strom.load(Relaxed) < 0);
+    a.strom.store(i32::MAX, Relaxed);
+    assert_eq!(liegt(&a, 1), Some((7, 5)));
 }

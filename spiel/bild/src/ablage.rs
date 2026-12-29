@@ -18,6 +18,8 @@ pub const LAUFENDES: u32 = 0;
 pub const VORIGES: u32 = 4;
 /// Whatever cannot be read is never written over. It moves here, untouched, and stays in the list.
 const ABSEITS: std::ops::Range<u32> = 5..100;
+/// The last daily save. Only "Continue" looks here, after the current file failed to load.
+const GESTERN: u32 = ABSEITS.end;
 const TAUSCH: &str = "dorf-tausch.json";
 /// Two states of one village no further apart than this are the same.
 const EBEN: f64 = 60.;
@@ -79,6 +81,7 @@ pub fn ausgestorben(w: &Welt) -> bool {
 /// Why something could not be written.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fehler {
+    Besetzt,
     Voll,
     Verboten,
     Anders,
@@ -86,6 +89,7 @@ pub enum Fehler {
 impl Fehler {
     pub fn wort(self) -> &'static str {
         match self {
+            Fehler::Besetzt => "Ein anderes Spiel benutzt gerade die Spielstände.",
             Fehler::Voll => "Die Platte ist voll.",
             Fehler::Verboten => "In den Ordner mit den Spielständen darf ich nichts schreiben.",
             Fehler::Anders => "Die Platte macht nicht mit.",
@@ -108,8 +112,10 @@ fn stempel(p: &Path) -> Option<Stempel> {
     let m = fs::metadata(p).ok()?;
     Some((m.modified().ok()?.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64), m.len()))
 }
-/// Last line of a note. One without it still counts the days of the old, shorter year, so the village itself is read again.
-const KALENDER: &str = "1404";
+/// Older notes know only the calendar, not which version can actually read the village.
+fn fassung() -> String {
+    format!("1404/{}", Welt::STAND_FASSUNG)
+}
 /// What there is to know about a saved village without reading all of it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Kopf {
@@ -145,12 +151,13 @@ impl Kopf {
     }
     fn zettel(&self, st: Stempel) -> String {
         let Self { name, rang, leute, jahr, blick, saat, tag, kennung, zeit, bauten } = self;
-        format!("{name}\n{rang}\n{leute}\n{jahr}\n{blick}\n{saat}\n{tag}\n{kennung}\n{zeit}\n{bauten}\n{} {}\n{KALENDER}\n", st.0, st.1)
+        format!("{name}\n{rang}\n{leute}\n{jahr}\n{blick}\n{saat}\n{tag}\n{kennung}\n{zeit}\n{bauten}\n{} {}\n{}\n", st.0, st.1, fassung())
     }
     /// None if the note is torn, from an older game, or made for another file.
     fn lies(zettel: &str, st: Stempel) -> Option<Self> {
         let z: Vec<&str> = zettel.lines().collect();
-        let [name, rang, leute, jahr, blick, saat, tag, kennung, zeit, bauten, fuer, KALENDER] = z[..] else { return None };
+        let [name, rang, leute, jahr, blick, saat, tag, kennung, zeit, bauten, fuer, version] = z[..] else { return None };
+        (version == fassung()).then_some(())?;
         (fuer == format!("{} {}", st.0, st.1)).then_some(())?;
         Some(Self {
             name: name.into(),
@@ -185,6 +192,8 @@ pub enum Fremd {
 #[derive(Clone)]
 pub struct Ablage {
     ordner: PathBuf,
+    /// The file stays locked for this game, even between two saves. The OS releases it on a crash.
+    schloss: Arc<Mutex<Option<fs::File>>>,
     /// What each place holds, as long as its file stays the same. None: it cannot be read.
     gelesen: Arc<Mutex<HashMap<u32, (Stempel, Option<Kopf>)>>>,
     /// So many more steps on the disk, then the current goes off.
@@ -195,16 +204,37 @@ impl Ablage {
     pub fn neu(ordner: PathBuf) -> Self {
         Self {
             ordner,
+            schloss: Arc::default(),
             gelesen: Arc::default(),
             #[cfg(test)]
             strom: Arc::new(i32::MAX.into()),
         }
     }
+    /// One writer for the entire shelf. Another game may still read it and try again later.
+    fn schreibrecht(&self) -> Result<MutexGuard<'_, Option<fs::File>>, Fehler> {
+        self.schreibrecht_mit(fs::File::try_lock)
+    }
+    fn schreibrecht_mit(&self, sperre: impl FnOnce(&fs::File) -> Result<(), fs::TryLockError>) -> Result<MutexGuard<'_, Option<fs::File>>, Fehler> {
+        let mut schloss = match self.schloss.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => return Err(Fehler::Besetzt),
+        };
+        if schloss.is_none() {
+            let f = fs::File::options().write(true).create(true).truncate(false).open(self.ordner.join("dorf.lock"))?;
+            // Some filesystems cannot lock at all. Only a competing writer should prevent saving there.
+            if let Err(fs::TryLockError::WouldBlock) = sperre(&f) {
+                return Err(Fehler::Besetzt);
+            }
+            *schloss = Some(f);
+        }
+        Ok(schloss)
+    }
     pub fn pfad(&self, i: u32) -> PathBuf {
-        self.ordner.join(format!("dorf-{i}.json"))
+        if i == GESTERN { self.ordner.join("dorf-gestern.json") } else { self.ordner.join(format!("dorf-{i}.json")) }
     }
     fn zettel(&self, i: u32) -> PathBuf {
-        self.ordner.join(format!("dorf-{i}.kurz"))
+        self.pfad(i).with_extension("kurz")
     }
     fn tausch(&self) -> PathBuf {
         self.ordner.join(TAUSCH)
@@ -222,7 +252,14 @@ impl Ablage {
     /// The same, the latest first.
     pub fn zuletzt_gespielt(&self) -> Vec<u32> {
         let mut da = self.belegt();
-        da.sort_by_key(|&i| std::cmp::Reverse(stempel(&self.pfad(i))));
+        // An older copy must never win over the current village, even on a coarse file clock.
+        if da.contains(&LAUFENDES) && self.gibt_es(GESTERN) {
+            da.push(GESTERN);
+        }
+        da.sort_by_cached_key(|&i| {
+            let zeit = self.zeit(i);
+            std::cmp::Reverse(if i == GESTERN { zeit.min(self.zeit(LAUFENDES)) } else { zeit })
+        });
         da
     }
     pub fn zeit(&self, i: u32) -> Option<SystemTime> {
@@ -241,12 +278,29 @@ impl Ablage {
     /// Even a file that brings the rules to a halt is only one that cannot be read.
     pub fn lies(&self, i: u32) -> Result<Welt, String> {
         let st = stempel(&self.pfad(i));
-        let text = fs::read_to_string(self.pfad(i)).map_err(|e| e.to_string());
-        let w = text.and_then(|t| lies_text(&t));
-        if let (Err(_), Some(st)) = (&w, st) {
-            self.gemerkt().insert(i, (st, None));
+        let zettel = fs::read_to_string(self.zettel(i)).unwrap_or_default();
+        self.lies_mit_kopf(i, st, &zettel).map(|(welt, _)| welt)
+    }
+    /// Reading the village already gives us everything for the list. Never rebuild a whole land twice for a missing note.
+    fn lies_mit_kopf(&self, i: u32, st: Option<Stempel>, zettel: &str) -> Result<(Welt, Kopf), String> {
+        let w = fs::read_to_string(self.pfad(i)).map_err(|e| e.to_string()).and_then(|t| lies_text(&t));
+        let w = w.inspect_err(|_| {
+            if let Some(st) = st {
+                self.gemerkt().insert(i, (st, None));
+            }
+        })?;
+        let k = Kopf::von(&w, zettel.lines().nth(4).unwrap_or_default());
+        if let Some(st) = st {
+            // The writer may already have put another village here while this one was read.
+            if Kopf::lies(zettel, st).as_ref() != Some(&k)
+                && let Ok(_recht) = self.schreibrecht()
+                && stempel(&self.pfad(i)) == Some(st)
+            {
+                self.beschrifte(i, &k);
+            }
+            self.gemerkt().insert(i, (st, Some(k.clone())));
         }
-        w
+        Ok((w, k))
     }
     /// From the note beside it. Without one that fits, the village itself is read, once.
     pub fn kopf(&self, i: u32) -> Option<Kopf> {
@@ -255,14 +309,11 @@ impl Ablage {
             return k.clone();
         }
         let zettel = fs::read_to_string(self.zettel(i)).unwrap_or_default();
-        let k = Kopf::lies(&zettel, st).or_else(|| {
-            let w = self.lies(i).ok()?;
-            let k = Kopf::von(&w, zettel.lines().nth(4).unwrap_or_default());
-            self.beschrifte(i, &k);
-            Some(k)
-        });
-        self.gemerkt().insert(i, (st, k.clone()));
-        k
+        let Some(k) = Kopf::lies(&zettel, st) else {
+            return self.lies_mit_kopf(i, Some(st), &zettel).ok().map(|(_, k)| k);
+        };
+        self.gemerkt().insert(i, (st, Some(k.clone())));
+        Some(k)
     }
     /// The note is a help, not a save: without it the village is read instead.
     fn beschrifte(&self, i: u32, k: &Kopf) {
@@ -282,17 +333,18 @@ impl Ablage {
 
     /// The only way a village gets onto the shelf. `schont`: this place is about to be fetched and must stay as it is.
     pub fn sichere(&self, i: u32, w: &Welt, blick: &str, schont: Option<u32>) -> Result<(), Fehler> {
+        let _recht = self.schreibrecht()?;
         let k = Kopf::von(w, blick);
         if i == VORIGES && !self.lohnt(&k, None) {
             return Ok(());
         }
         let text = w.speichern();
         // Better the save of this morning than one nobody can open.
-        if serde_json::from_str::<Welt>(&text).is_err() {
+        if !Welt::stand_in_ordnung(&text) {
             return Err(Fehler::Anders);
         }
         if i == LAUFENDES {
-            return self.an_den_tisch(text.as_bytes(), &k, Kommt::VomTisch, schont);
+            return self.an_den_tisch(text.as_bytes(), &k, Kommt::VomTisch, schont).map(|_| ());
         }
         if i == VORIGES {
             self.unlesbares_beiseite(i)?;
@@ -306,12 +358,13 @@ impl Ablage {
         if i == LAUFENDES {
             return Ok(());
         }
+        let _recht = self.schreibrecht()?;
         let k = Kopf::von(w, &self.kopf(i).map_or(String::new(), |k| k.blick));
         let text = fs::read(self.pfad(i))?;
         let vorher = stempel(&self.pfad(i));
-        self.an_den_tisch(&text, &k, Kommt::VomBrett, None)?;
+        let belegt = self.an_den_tisch(&text, &k, Kommt::VomBrett, None)?;
         // It has moved. Where the other one has not taken its place already, an empty place is left.
-        if i >= VORIGES && stempel(&self.pfad(i)) == vorher && self.kopf(LAUFENDES).is_some_and(|da| da.derselbe_stand(&k)) {
+        if i >= VORIGES && belegt != Some(i) && stempel(&self.pfad(i)) == vorher {
             let _ = self.schritt(|| fs::remove_file(self.pfad(i)));
             let _ = self.schritt(|| fs::remove_file(self.zettel(i)));
         }
@@ -319,7 +372,8 @@ impl Ablage {
     }
     /// A new village begins: the running one steps aside, if it is worth it.
     pub fn raeume_tisch(&self) -> Result<(), Fehler> {
-        self.raeume_auf()?;
+        let _recht = self.schreibrecht()?;
+        self.tausch_beenden()?;
         match self.kopf(LAUFENDES) {
             None if self.gibt_es(LAUFENDES) => self.unlesbares_beiseite(LAUFENDES),
             Some(k) if self.lohnt(&k, Some(LAUFENDES)) => self.schiebe(VORIGES),
@@ -328,21 +382,30 @@ impl Ablage {
     }
     /// After a crash in the middle of an exchange: whoever still waits gets his place.
     pub fn raeume_auf(&self) -> Result<(), Fehler> {
-        let text = match fs::read_to_string(self.tausch()) {
+        let _recht = self.schreibrecht()?;
+        self.tausch_beenden()
+    }
+    fn tausch_beenden(&self) -> Result<(), Fehler> {
+        let text = match fs::read(self.tausch()) {
             Ok(t) => t,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(e.into()),
         };
-        let Ok(w) = lies_text(&text) else {
+        let Some(w) = std::str::from_utf8(&text).ok().and_then(|t| lies_text(t).ok()) else {
             let hin = self.freier_platz()?;
-            return Ok(self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?);
+            self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?;
+            self.ordner_sichern();
+            return Ok(());
         };
-        self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, None).map_err(|(f, _)| f)
+        // The crash lost the request that told us which village was about to be fetched.
+        // Only displace the previous one if an exact copy of it is waiting in TAUSCH.
+        let schont = (self.gibt_es(VORIGES) && !fs::read(self.pfad(VORIGES)).is_ok_and(|da| da == text)).then_some(VORIGES);
+        self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, schont).map(|_| ()).map_err(|(f, _)| f)
     }
 
-    fn an_den_tisch(&self, text: &[u8], k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), Fehler> {
+    fn an_den_tisch(&self, text: &[u8], k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<Option<u32>, Fehler> {
         // Somebody may still be waiting there from the last time.
-        self.raeume_auf()?;
+        self.tausch_beenden()?;
         self.schreibe(&self.tausch(), text)?;
         self.ruecke_nach(k, kommt, schont).map_err(|(f, bewegt)| {
             // Nothing has moved: the village still lies where it came from.
@@ -352,25 +415,45 @@ impl Ablage {
             f
         })
     }
-    /// Who waits in `TAUSCH` takes the first place, after whoever sits there has moved. On failure: whether he had moved already.
-    fn ruecke_nach(&self, k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<(), (Fehler, bool)> {
-        let weicht = match self.kopf(LAUFENDES) {
-            None if self.gibt_es(LAUFENDES) => Some(None),
-            Some(alt) if self.weicht(&alt, k, kommt) => Some(Some(VORIGES).filter(|v| schont != Some(*v))),
+    /// Who waits in `TAUSCH` takes the first place, after whoever sits there has moved. Returns the place he moved to, or on failure whether he had moved already.
+    fn ruecke_nach(&self, k: &Kopf, kommt: Kommt, schont: Option<u32>) -> Result<Option<u32>, (Fehler, bool)> {
+        let vorher = self.kopf(LAUFENDES);
+        let weicht = match &vorher {
+            None if self.gibt_es(LAUFENDES) => Some(self.freier_platz().map_err(|f| (f, false))?),
+            Some(alt) if self.weicht(alt, k, kommt) => Some(if schont == Some(VORIGES) { self.freier_platz().map_err(|f| (f, false))? } else { VORIGES }),
             _ => None,
         };
         if let Some(hin) = weicht {
-            hin.map_or_else(|| self.freier_platz(), Ok).and_then(|j| self.schiebe(j)).map_err(|f| (f, false))?;
+            self.schiebe(hin).map_err(|f| (f, false))?;
+        } else if vorher.is_some_and(|alt| alt.dieselbe_partie(k)) && kommt == Kommt::VomTisch {
+            self.behalte_gestern().map_err(|f| (f, false))?;
         }
         self.schritt(|| fs::rename(self.tausch(), self.pfad(LAUFENDES))).map_err(|e| (e.into(), weicht.is_some()))?;
+        self.ordner_sichern();
         self.beschrifte(LAUFENDES, k);
+        Ok(weicht)
+    }
+    /// One extra name for the old file, no second write of the world. The next rename leaves it alone.
+    fn behalte_gestern(&self) -> Result<(), Fehler> {
+        let gestern = self.pfad(GESTERN);
+        if gestern.try_exists()? {
+            self.schritt(|| fs::remove_file(&gestern))?;
+        }
+        match self.schritt(|| fs::hard_link(self.pfad(LAUFENDES), &gestern)) {
+            // Some removable drives have no hard links. Saving must still work there.
+            Err(e) if matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::PermissionDenied) => return Ok(()),
+            r => r?,
+        }
+        let _ = self.schritt(|| fs::remove_file(self.zettel(GESTERN)));
+        let _ = self.schritt(|| fs::hard_link(self.zettel(LAUFENDES), self.zettel(GESTERN)));
+        self.ordner_sichern();
         Ok(())
     }
     /// Whether the village in the first place has to be kept when `neu` comes: not if it only is an earlier day of the same one.
     fn weicht(&self, alt: &Kopf, neu: &Kopf, kommt: Kommt) -> bool {
         // Two old villages without a number may be the same or not. While one is played it is, from the shelf nobody knows.
         let dieselbe = alt.dieselbe_partie(neu) && (alt.kennung != 0 || kommt == Kommt::VomTisch);
-        self.lohnt(alt, Some(LAUFENDES)) && !(dieselbe && alt.zeit <= neu.zeit + EBEN)
+        !(dieselbe && alt.zeit <= neu.zeit + EBEN) && self.lohnt(alt, Some(LAUFENDES))
     }
     /// Begun, and not lying in another place as well.
     fn lohnt(&self, k: &Kopf, ausser: Option<u32>) -> bool {
@@ -386,15 +469,27 @@ impl Ablage {
     }
     fn verlege(&self, von: u32, nach: u32) -> Result<(), Fehler> {
         self.schritt(|| fs::rename(self.pfad(von), self.pfad(nach)))?;
+        // Two files can have identical timestamps and lengths, but different contents.
+        self.gemerkt().retain(|&i, _| i != von && i != nach);
         let _ = self.schritt(|| fs::rename(self.zettel(von), self.zettel(nach)));
+        self.ordner_sichern();
         Ok(())
     }
     fn freier_platz(&self) -> Result<u32, Fehler> {
         ABSEITS.into_iter().find(|&i| !self.gibt_es(i)).ok_or(Fehler::Anders)
     }
+    /// Persist the name too where possible. The file is already synced and in place, so never abort an exchange over this.
+    fn ordner_sichern(&self) {
+        #[cfg(unix)]
+        let _ = self.schritt(|| fs::File::open(&self.ordner)?.sync_all());
+    }
     /// Beside it, onto the disk, and only then in place.
     fn schreibe(&self, ziel: &Path, inhalt: &[u8]) -> Result<(), Fehler> {
-        schreibe_mit(ziel, inhalt, |tu| self.schritt(tu)).map_err(Fehler::from)
+        schreibe_mit(ziel, inhalt.len(), |f| f.write_all(inhalt), |tu| self.schritt(tu))?;
+        if ziel.extension().is_some_and(|e| e == "json") {
+            self.ordner_sichern();
+        }
+        Ok(())
     }
     /// Every touch of the disk goes through here, so that a test can cut the current between any two.
     fn schritt(&self, tu: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
@@ -413,15 +508,25 @@ enum Kommt {
 fn lies_text(text: &str) -> Result<Welt, String> {
     catch_unwind(AssertUnwindSafe(|| Welt::laden(text))).unwrap_or_else(|_| Err("Spielstand unbrauchbar".into()))
 }
-fn schreibe_mit(ziel: &Path, inhalt: &[u8], schritt: impl Fn(&mut dyn FnMut() -> io::Result<()>) -> io::Result<()>) -> io::Result<()> {
+fn schreibe_mit(
+    ziel: &Path,
+    laenge: usize,
+    schreibe: impl Fn(&mut fs::File) -> io::Result<()>,
+    schritt: impl Fn(&mut dyn FnMut() -> io::Result<()>) -> io::Result<()>,
+) -> io::Result<()> {
     let mut neben = ziel.as_os_str().to_owned();
     neben.push(".neu");
     let neben = PathBuf::from(neben);
     let gut = schritt(&mut || {
-        let mut f = fs::File::create(&neben)?;
-        f.write_all(inhalt)?;
+        // A crash can leave the temporary name pointing to anything. Never truncate its target.
+        match fs::remove_file(&neben) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let mut f = fs::File::create_new(&neben)?;
+        schreibe(&mut f)?;
         f.sync_all()?;
-        if f.metadata()?.len() == inhalt.len() as u64 { Ok(()) } else { Err(ErrorKind::WriteZero.into()) }
+        if f.metadata()?.len() == laenge as u64 { Ok(()) } else { Err(ErrorKind::WriteZero.into()) }
     })
     .and_then(|_| schritt(&mut || fs::rename(&neben, ziel)));
     if gut.is_err() {
@@ -431,7 +536,7 @@ fn schreibe_mit(ziel: &Path, inhalt: &[u8], schritt: impl Fn(&mut dyn FnMut() ->
 }
 /// For everything else that must not be torn, like the settings.
 pub fn schreibe(ziel: &Path, inhalt: &[u8]) -> io::Result<()> {
-    schreibe_mit(ziel, inhalt, |tu| tu())
+    schreibe_mit(ziel, inhalt.len(), |f| f.write_all(inhalt), |tu| tu())
 }
 
 #[cfg(test)]
