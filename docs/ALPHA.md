@@ -1,6 +1,6 @@
 # Was für die Alpha noch sitzen muss
 
-Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachmittags. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
+Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, abends. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
@@ -12,6 +12,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachmi
 - [ ] **Immer etwas zu tun, aber wenige Fragen.** Fragen kommen alle drei bis fünf Minuten, dazwischen plant und baut man. Im frischen Lager gibt es noch Lücken. Im großen Land vergehen in elf von zwölf Ländern nie mehr als acht Minuten ohne etwas, das einen angeht, in einem sind es nachts neun.
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Streits und Vergehen haben Folgen, vom geklauten Käse bis zur Bande. Offen ist die Abstimmung im Spiel.
+- [ ] **Bauen fühlt sich flott an.** Ein Wohnhaus steht nach gut einer Minute statt nach fast drei, die erste Burg nach knapp zwei statt acht. Ob das Tempo so passt, zeigt das Spielen.
+- [ ] **Wein am Hang.** Reben wachsen nur an Hängen mit Sonne, nie am Nordhang. Schnitt im Frühjahr, Lese im Oktober, Kelter und Weinfest gibt es, am Aussehen wird gearbeitet.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Neue Spiele beginnen im großen Land** mit zwei bis vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
 - [ ] **Freigaben fühlen sich richtig an.** Gebäude hängen nur noch an der Zahl der Einwohner, nie mehr an einem Rang. Ob die Stufen passen, zeigt das Spielen.
@@ -33,6 +35,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, nachmi
 
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
 - [ ] **Berechnete Zwischenbilder auf dem Mac**: abgeschaltet, bis ihre Shader vorgebacken sind (Gruppe ADVANCED, eigenes Godot und Backen auf dem Mac). Vorher stand der Startbildschirm auf Akku eine Minute still. Danach „Strom sparen“ prüfen.
+- [ ] **Start und Ende auf dem Mac bestätigt.** Das Spiel öffnet sich gleich im Vollbild, und das Zwischenlager für Grafik, das den Absturz auslöste, ist abgeschaltet. Dafür dauert der erste Start nach jeder neuen Fassung länger.
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Intro und Ladebild.** Wald und Weiher im Mondlicht werden zum Zeichen von Unclutter, der Nachtwächter geht wirklich, morgens kräht der Hahn. Beim ersten Start wird dahinter alles vorbereitet, danach ruckelt nichts mehr. Auf dem Mac zu prüfen.
 - [ ] **Arbeitsspeicher auf dem Mac gemessen.** Unter Linux sind es rund 40 % weniger, etwa 1,5 statt 2,7 GB in der Stadt. Auf dem Mac fehlt die Zahl.
