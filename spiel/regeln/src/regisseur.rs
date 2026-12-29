@@ -20,6 +20,8 @@ pub const ATEM: (f32, f32) = (210., 330.);
 const TAGS: std::ops::Range<f32> = 5.6..22.4;
 /// Even what hurries leaves time to look up.
 const LUFT: f32 = 15.;
+/// A departing dealer may still come before the regular pause is up.
+const HAENDLERPAUSE: f32 = 180.;
 /// Nobody asks the lord anything before he has seen his valley. The steps are counted from midnight, and he comes in the morning.
 const ANKUNFT: f64 = 150.;
 /// And nobody quarrels before him in the first ten minutes, except the two families over the one house.
@@ -229,6 +231,7 @@ impl Welt {
                 self.regie.wartet[i].ab <= zeit
                     && !matches!(self.regie.wartet[i].was, Fall::Dorf(k) if UNTER_SICH.contains(&k))
                     && (self.herr_hat_ruhe() || self.regie.wartet[i].drang == Drang::Jetzt)
+                    && (self.regie.wartet[i].was != crate::handelsfrage::POSTEN || self.regie.ruhe >= HAENDLERPAUSE)
             })
             .collect();
         dran.sort_by(|&a, &b| {

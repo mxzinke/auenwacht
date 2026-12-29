@@ -149,6 +149,10 @@ impl Gelegenheit {
     /// Thalers changing hands within the village. Positive means this household receives them.
     fn beutel(&self, k: u8) -> Option<[i32; 2]> {
         match (self.was, k) {
+            (Fall::Dorf(crate::faelle::STEUERHILFE | crate::faelle::NACHTSOLD | crate::faelle::ERBAXT), 0) | (Fall::Dorf(crate::faelle::RUNDE), 1) => {
+                Some([self.wege.get(k as usize)?.taler, 0])
+            }
+            (Fall::Dorf(crate::faelle::LESESTEINE), 0) => Some([0, self.wege.first()?.taler]),
             (Fall::Dorf(crate::faelle::MITGIFT), 0) => Some([6, 0]),
             (Fall::Dorf(4 | 48), 0) => Some([0, -3]),       // fence, watch
             (Fall::Dorf(13 | 46 | 47), 0) => Some([0, -2]), // firewood, fishing, young trees

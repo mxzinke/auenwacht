@@ -48,6 +48,7 @@ fn wieder(was: Fall, wo: Wo, froh: bool) -> &'static str {
 }
 pub fn spruch(s: &Spruch) -> String {
     match s.sagt {
+        Sagt::Los(Art::Bauen, _) if s.was == Fall::Dorf(regeln::faelle::ESSE) => "Dann mach ich mich an die Esse.".into(),
         Sagt::Los(art, gern) => los(art, gern).into(),
         Sagt::Ausgang => beschluss(s.was, &s.namen, s.weg),
         Sagt::Wieder(wo, froh) => wieder(s.was, wo, froh).into(),
