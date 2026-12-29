@@ -251,7 +251,13 @@ pub fn garten(w: &mut Werk, bau: &mut Bau) {
         let m = V(x, 0., z);
         let h = 3.75 + 0.1 * (i / 3) as f32;
         let f = 0.2 + i as f32 * 0.067;
-        w.kranz(0.06, Erde, V(0.35, 0.19, 0.08), m, &[(0.55, -0.15), (0.46, 0.07), (0.18, 0.16), (0., 0.16)], 9);
+        // Heaped with the spade: clods of all sizes, no round plate.
+        for j in 0..if w.nah { 11 } else { 4 } {
+            let (r, c) = (w.los.zw(0.2, 0.33), V(0.35, 0.19, 0.08) * w.los.zw(0.85, 1.12));
+            let p = m + kreis(2.4 * j as f32 + i as f32) * (0.055 * j as f32).min(0.34);
+            let hoch = 0.19 - 0.009 * j as f32;
+            w.kranz(0.06, Erde, c, p, &[(r, -0.12), (r * 0.8, hoch * 0.45), (r * 0.42, hoch * 0.9), (0., hoch)], 8);
+        }
         w.rund(f, Balken, EICHE, m - Y * 0.5, m + Y * (h + 0.14), 0.075);
         if i % 3 != 0 {
             let oben = m + Y * h;

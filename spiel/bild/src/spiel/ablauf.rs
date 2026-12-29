@@ -268,7 +268,7 @@ impl Spiel {
             t.leute.umreisse(&self.welt, &t.haeuser, &t.natur, t.kamera.knoten.get_position(), |m| wahl == Wahl::Mensch(m.id) || m.rotte.is_some_and(|r| rotten.contains(&r)));
         });
         heil::regt(ruht, "Tiere", || {
-            t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
+            t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute);
         });
         heil::regt(ruht, "Requisiten", || {
             t.requisiten.zeige(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &feld, self.rest.clamp(0., 1.), abend, tempo, dt);

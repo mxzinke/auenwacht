@@ -189,6 +189,9 @@ impl Welt {
             self.oben_plan(m, &mut p);
             return p;
         }
+        if m.abgang {
+            return self.fluchtplan(m);
+        }
         match m.rolle {
             Rolle::Haendler(id) => return self.haendler_plan(m, id),
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),

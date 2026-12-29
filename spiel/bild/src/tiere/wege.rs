@@ -3,24 +3,14 @@ use super::*;
 
 /// Who stands in another beast is shoved out of it: the light one gives way, equals share. Metres a second.
 pub(super) fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec<Option<Ort>> {
-    // Half the length between two circles, their radius, and who yields to whom.
-    let leib = |s: Sorte| match s {
-        Sorte::Huhn => (0.11, 0.2, 0),
-        Sorte::Katze => (0.12, 0.15, 1),
-        Sorte::Hund | Sorte::Fuchs => (0.3, 0.2, 2),
-        Sorte::Schaf | Sorte::Reh => (0.32, 0.27, 3),
-        Sorte::Schwein => (0.36, 0.28, 4),
-        Sorte::Ochse => (0.75, 0.45, 5),
-        Sorte::Kraehe => (0., 0.12, 0),
-    };
     let da: Vec<_> = herde.iter().enumerate().filter(|(_, t)| t.sichtbar && t.hoch <= 0.).map(|(i, t)| (i, t.ort)).collect();
     (0..herde.len())
         .map(|i| {
             let t = &herde[i];
-            if !t.sichtbar || t.hoch > 0. {
+            if !t.sichtbar || t.hoch > 0. || t.sorte.frei() {
                 return None;
             }
-            let leib = |t: &Tier| match (leib(t.sorte), t.wuchs) {
+            let leib = |t: &Tier| match (t.sorte.leib(), t.wuchs) {
                 ((l, r, _), Wuchs::Jung) => (l * t.groesse, r * t.groesse, 0),
                 ((l, r, rang), Wuchs::Rasse(_)) => (l * t.groesse, r * t.groesse, rang),
                 (x, _) => x,
@@ -74,6 +64,7 @@ pub(super) fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec
 /// Which walls are near: a search for a way asks for thousands of spots, and the village has hundreds of houses.
 #[derive(Default)]
 pub(super) struct Mauern {
+    pub hof: platz::Hofplan,
     /// Squares around the village and no further: the first of them, how many side by side, and the houses in each.
     ab: [i32; 2],
     reihe: i32,
@@ -131,6 +122,10 @@ pub(super) fn tritt(welt: &Welt, mauern: &Mauern, t: &Tier, nach: Ort) -> bool {
         Sorte::Huhn | Sorte::Katze => 0.15,
         _ => 0.5 * t.groesse,
     };
+    // Look ahead with the width of the body. The last few centimetres are checked with the actual turn.
+    if t.sorte.frei() && abstand(nach, t.ort) > 0.2 && !mauern.hof.frei(nach, t.sorte.leib().1 * t.groesse) {
+        return false;
+    }
     let naeher = |b: &regeln::Bau| abstand(b.ort, nach) < abstand(b.ort, t.ort);
     if welt.karte_frei(nach) {
         return !mauern.um(welt, nach).any(|b| in_der_wand(b, nach) && naeher(b));
@@ -178,6 +173,10 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
     };
     let mitte = |i: usize| [(i as i32 % N) as f32 + ab[0] + 0.5, (i as i32 / N) as f32 + ab[1] + 0.5];
     let (Some(start), Some(ende)) = (feld(von), feld(ziel)) else { return vec![] };
+    // A blocked destination cannot be reached by searching every square of the village.
+    if start != ende && !frei(mitte(ende)) {
+        return vec![];
+    }
     // Where each spot was reached from. Several beasts get hungry in the same picture, and a table with hashing took milliseconds each.
     const LEER: u32 = u32::MAX;
     let mut her = vec![LEER; (N * N) as usize];

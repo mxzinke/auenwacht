@@ -253,7 +253,8 @@ impl Spiel {
             _ => None,
         })?;
         let r = self.welt.rotte(id)?;
-        Some(Self::trupp(r.art, r.leute.len()))
+        let (bild, name) = Self::trupp(r.art, r.leute.len());
+        Some((bild, format!("{name} · {}", tafel::rottenwort(r))))
     }
     fn trupp(art: regeln::herrschaft::rotte::Truppenart, zahl: usize) -> Name {
         use regeln::herrschaft::rotte::Truppenart::*;

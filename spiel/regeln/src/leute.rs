@@ -590,6 +590,9 @@ pub struct Mensch {
     pub hoch: f32,
     /// Seconds since death.
     pub tot: Option<f32>,
+    /// On the last stretch from the meeting place to cover. Survives a blocked path and a reload.
+    #[serde(default)]
+    pub abgang: bool,
     pub fort: bool,
 }
 pub(crate) type Plan = VecDeque<Tun>;

@@ -50,6 +50,7 @@ mod kamera;
 mod karren;
 mod kirche;
 mod klickprobe;
+mod kopfzeichen;
 mod lagerplatz;
 mod lampen;
 #[cfg(test)]
@@ -117,7 +118,6 @@ use regeln::bauen::REVIER as WEITE;
 use regeln::leute::Rolle;
 use regeln::tal::ARTEN;
 use regeln::welt::Was;
-use regeln::wunsch::Stand as Bittstand;
 use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
 use spiel::{bauen::*, einstellungen::*, plaetze::*, speichern::*, zeichnen::*};
 use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};

@@ -245,6 +245,8 @@ impl Welt {
             p.push_back(tu(Haltung::Stehen, 0.5));
             return p;
         }
+        // Even when dawn catches him before the theft, the rogue must walk out of sight.
+        m.abgang = g.wer == Fremd::Gauner;
         p.push_back(tu(Haltung::Winken, 2.));
         p.extend(fort(self));
         p

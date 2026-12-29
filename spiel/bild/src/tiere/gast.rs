@@ -14,12 +14,26 @@ impl Tiere {
     pub fn gast_weg(&mut self, id: u32) {
         if let Some(t) = self.gaeste.get_mut(&id) {
             t.sichtbar = false;
+            t.lage = None;
+            t.hoch = 0.;
             t.knoten.set_visible(false);
         }
     }
     /// One of a story, `weg` metres further than in the last picture.
     #[allow(clippy::too_many_arguments)]
-    pub fn gast(&mut self, id: u32, was: regeln::requisit::Zutat, lage: Transform3D, clip: &'static str, weg: f32, zeit: f32, gross: f32, welt: &Welt, feld: &Blickfeld) {
+    pub fn gast(
+        &mut self,
+        id: u32,
+        was: regeln::requisit::Zutat,
+        mut lage: Transform3D,
+        am_boden: bool,
+        clip: &'static str,
+        mut weg: f32,
+        zeit: f32,
+        gross: f32,
+        welt: &Welt,
+        feld: &Blickfeld,
+    ) {
         use regeln::requisit::Zutat as Z;
         if !self.gaeste.contains_key(&id) {
             let (sorte, hof, nr) = match was {
@@ -44,7 +58,26 @@ impl Tiere {
         }
         self.stelle(&mut t, clip);
         let vor = lage.basis.col_c();
-        t.lage = Some((lage.origin, vor.x.atan2(vor.z)));
+        let (von, sah) = (t.ort, t.blick);
+        let frei = am_boden && t.sorte.frei() && t.hoch == 0.;
+        (t.ort, t.blick, t.hoch) = ([lage.origin.x, lage.origin.z], vor.x.atan2(vor.z), if am_boden { 0. } else { 1. });
+        // Only a beast on its own feet can step aside. Leave one being lifted in the hands.
+        if frei {
+            if t.lage.is_some() {
+                let d = (t.blick - sah).sin().atan2((t.blick - sah).cos());
+                t.blick = sah + d.clamp(-4. * zeit, 4. * zeit);
+                let l = abstand(von, t.ort);
+                if l > 3.5 * zeit {
+                    t.ort = [0, 1].map(|i| von[i] + (t.ort[i] - von[i]) * 3.5 * zeit / l);
+                }
+            }
+            self.nachbarn.weiche(&mut t, &self.mauern.hof, welt, von, sah, zeit);
+            weg = if t.lage.is_some() { abstand(t.ort, von) } else { 0. };
+            let y = welt.boden_hoehe(t.ort);
+            let y = t.lage.map_or(y, |l| y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit));
+            lage = Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), Vector3::new(t.ort[0], y, t.ort[1]));
+        }
+        t.lage = Some((lage.origin, t.blick));
         if zeigt {
             t.knoten.set_transform(lage * Transform3D::new(Basis::from_scale(Vector3::ONE * t.groesse * gross.clamp(0.05, 1.)), Vector3::ZERO));
         }

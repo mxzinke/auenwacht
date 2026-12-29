@@ -15,7 +15,7 @@ pub enum Hand {
     Anbau(&'static str, Vec<(u8, u16, bool)>, Art, u32, Option<u16>),
     Kopf(u32),
     /// What somebody is doing, for which house or with whom.
-    Tut(rat::Zeichen, String, Option<Art>, Option<u32>),
+    Tut(Option<Einwand>, Option<Art>, Option<u32>, Vec<Einwand>),
     /// Somebody chosen and a house under the mouse: the right button sends them there, perhaps in exchange for another.
     Umsetzen(u32, u32, bool),
     /// A road: metres, price, how much faster on foot and on wheels.
@@ -234,7 +234,9 @@ impl Tafel {
             match was {
                 Hand::Leer => {}
                 Hand::Name(((ordner, bildname), was)) => {
-                    z.add_child(&w.bild(bild(ordner, bildname), 26., ""));
+                    if !bildname.is_empty() {
+                        z.add_child(&w.bild(bild(ordner, bildname), 26., ""));
+                    }
                     z.add_child(&w.text(was, 17, true));
                 }
                 Hand::Preis(name, preis, ..) | Hand::Anbau(name, preis, ..) => {
@@ -333,13 +335,27 @@ impl Tafel {
                     z.add_child(&w.text(wort, 17, true));
                 }
                 Hand::Kopf(id) => z.add_child(&w.bild(gesicht(welt.wer(*id)?), 50., "")),
-                Hand::Tut((ordner, name), wort, haus, wen) => {
-                    z.add_child(&w.bild(bild(ordner, name), 34., ""));
-                    z.add_child(&w.text(wort, 17, true));
-                    if let Some(p) = haus.map(baubild).or_else(|| Some(gesicht(welt.wer((*wen)?)?))) {
-                        z.add_child(&w.text("→", 19, true));
-                        z.add_child(&w.bild(p, 38., ""));
+                Hand::Tut(tut, haus, wen, erklaert) => {
+                    let mut s = w.stapel(4);
+                    if let Some(((ordner, name), wort)) = tut {
+                        let mut l = w.zeile(8);
+                        l.add_child(&w.bild(bild(ordner, name), 34., ""));
+                        l.add_child(&w.text(wort, 17, true));
+                        if let Some(p) = haus.map(baubild).or_else(|| Some(gesicht(welt.wer((*wen)?)?))) {
+                            l.add_child(&w.text("→", 19, true));
+                            l.add_child(&w.bild(p, 38., ""));
+                        }
+                        s.add_child(&l);
                     }
+                    for ((ordner, name), wort) in erklaert {
+                        let mut l = w.zeile(8);
+                        if !name.is_empty() {
+                            l.add_child(&w.bild(bild(ordner, name), 30., ""));
+                        }
+                        l.add_child(&w.text(wort, 17, true));
+                        s.add_child(&l);
+                    }
+                    z.add_child(&s);
                 }
             }
             let mut r = PanelContainer::new_alloc();

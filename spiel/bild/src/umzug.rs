@@ -707,7 +707,7 @@ impl Spiel {
                 lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, will("blut"), &feld));
                 weit(0.78);
                 atme();
-                lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
+                lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute));
                 weit(0.81);
                 atme();
                 lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, natur.obst(), abend, 0., 0.001));

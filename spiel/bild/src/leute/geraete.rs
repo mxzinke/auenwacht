@@ -106,8 +106,8 @@ pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<Me
 
 /// Between the palms of two arms full.
 pub(super) const ARMWEIT: f32 = 0.36;
-pub(super) const IM_ARM: [&str; 17] =
-    ["stein", "korn", "mehl", "korb_brot", "kohl", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
+pub(super) const IM_ARM: [&str; 18] =
+    ["stein", "korn", "mehl", "korb_brot", "kohl", "hopfen", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
 /// What pulls the arms down: whoever carries it leans back and takes short steps.
 pub(super) const SCHWER: [&str; 8] = ["stein", "eisen", "erzkorb", "salz", "salzfisch", "wein", "werkzeug", "brennholz"];
 pub(super) fn flach_ein(v: Vector3) -> Vector3 {

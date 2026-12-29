@@ -234,6 +234,9 @@ impl Welt {
             self.platz_machen();
         }
         if self.leute.iter().any(|m| m.fort) {
+            self.weiter_bis_zum_wald();
+        }
+        if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
                 self.mit_leeren_haenden(&m);

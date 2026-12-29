@@ -16,13 +16,17 @@ use regeln::natur::Natur;
 use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
 
+mod ausweichen;
 mod bestand;
 mod futter;
 mod gast;
 mod gespann;
 mod kraehe;
 mod namen;
+mod platz;
 mod sorte;
+#[cfg(werkzeug)]
+pub(crate) mod tierprobe;
 mod vieh;
 mod vorlagen;
 mod wege;
@@ -77,8 +81,10 @@ struct Tier {
     v: f32,
     /// How fast it turns, whichever way, radians a second.
     dreht: f32,
-    /// Shoved aside, metres a second.
+    /// Last free step or the shove within the flock, in metres per second.
     stoss: Ort,
+    /// How long it has been pushing against something that will not move.
+    stockt: f32,
     /// Drawn in this picture.
     zeigt: bool,
     fuesse: Gd<crate::standfuss::Standfuss>,
@@ -104,6 +110,7 @@ struct Tier {
     umweg: Vec<Ort>,
 }
 pub struct Tiere {
+    nachbarn: ausweichen::Nachbarn,
     wolle: Vec<(u32, u32, Ort, Ort)>,
     wurzel: Gd<Node3D>,
     vorlagen: HashMap<(Sorte, Wuchs), Gd<Node3D>>,
@@ -249,6 +256,7 @@ impl Tiere {
                 v
             }),
             muetter: vec![],
+            nachbarn: Default::default(),
             mauern: Default::default(),
             herde: vec![],
             zug: HashMap::new(),
@@ -328,6 +336,7 @@ impl Tiere {
             v: 0.,
             dreht: 0.,
             stoss: [0.; 2],
+            stockt: 0.,
             zeigt: false,
             fuesse,
             wolle: f32::NAN,
@@ -423,7 +432,7 @@ impl Tiere {
     pub fn naechstes(&self, sorte: &str, nach: Ort) -> Option<Ort> {
         self.herde.iter().chain(self.rinder.values()).filter(|t| t.sorte.name() == sorte).map(|t| t.ort).min_by(|a, b| abstand(*a, nach).total_cmp(&abstand(*b, nach)))
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, menschen: &mut crate::leute::Leute) {
         self.ausgespannt(welt);
         self.takt -= dt;
         let n = mit_vieh(welt).filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
@@ -441,9 +450,10 @@ impl Tiere {
             let _p = landschaft::profil::teil("Tiere kommt");
             self.kommt(welt, feld, wer);
         }
-        crate::heil::mit(self, |s| &mut s.herde, |s, herde| s.treibe(herde, welt, haeuser, feld, tempo, dt, schlaege));
         self.gespanne(welt, feld, tempo, dt);
         self.vieh(welt, feld, tempo, dt);
+        self.nachbarn.merke(welt, menschen, self.herde.iter().chain(self.zug.values()).chain(self.rinder.values()).chain(self.gaeste.values()));
+        crate::heil::mit(self, |s| &mut s.herde, |s, herde| s.treibe(herde, welt, haeuser, feld, tempo, dt, &mut menschen.schlaege));
     }
     /// The herd is taken out meanwhile, for each of them also looks at the others.
     #[allow(clippy::too_many_arguments)]
@@ -461,6 +471,7 @@ impl Tiere {
         let zeit = dt * tempo;
         if let Some(m) = std::rc::Rc::get_mut(&mut self.mauern) {
             m.merke(welt);
+            m.hof.merke(welt, haeuser);
         }
         // Where the flock stands or is heading: wool needs room.
         self.wolle.clear();
@@ -468,103 +479,131 @@ impl Tiere {
         self.muetter.clear();
         self.muetter.extend(herde.iter().filter(|t| t.nr == 1).map(|t| (t.heim, t.sorte, t.ort)));
         let schub = schub(herde, &leute);
-        for (i, t) in herde.iter_mut().enumerate() {
-            let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
-            // Hens sleep in their house, pigs too, and the cat waits in the kitchen for better weather.
-            let nacht = zieht_sich_zurueck(t.sorte, self.wetter) || t.bang > 0. || t.scheidet && schluepft(t.sorte);
-            let drin = nacht && schluepft(t.sorte) && t.ziel.is_none() && t.noch > 100.;
-            let da = !drin && (feld.alle || fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. });
-            if da != t.sichtbar {
-                t.sichtbar = da;
-                t.knoten.set_visible(da);
-                t.frisch = true;
-                if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
-            }
-            let (von, sah) = (t.ort, t.blick);
-            let (soll, kurz) = (schub[i].unwrap_or([0.; 2]), zeit.min(0.1));
-            t.stoss = [0, 1].map(|k| t.stoss[k] + (soll[k] - t.stoss[k]) * (1. - (-7. * kurz).exp()));
-            if t.stoss[0].hypot(t.stoss[1]) > 0.02 {
-                let p = [t.ort[0] + t.stoss[0] * kurz, t.ort[1] + t.stoss[1] * kurz];
-                if tritt(welt, &self.mauern, t, p) {
-                    t.ort = p;
+        // The flock goes first so even a late-moving sheep cannot step into the dog.
+        for frei in [false, true] {
+            for (i, t) in herde.iter_mut().enumerate().filter(|(_, t)| t.sorte.frei() == frei) {
+                let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
+                // Hens sleep in their house, pigs too, and the cat waits in the kitchen for better weather.
+                let nacht = zieht_sich_zurueck(t.sorte, self.wetter) || t.bang > 0. || t.scheidet && schluepft(t.sorte);
+                let drin = nacht && schluepft(t.sorte) && t.ziel.is_none() && t.noch > 100.;
+                let da = !drin && (feld.alle || fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. });
+                if da != t.sichtbar {
+                    t.sichtbar = da;
+                    t.knoten.set_visible(da);
+                    t.frisch = true;
+                    if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
                 }
-            }
-            t.hunger.zeit(t.sorte, zeit);
-            if !nacht && t.noch > 100. {
-                t.noch = 0.;
-            }
-            t.scheren(welt);
-            let schur = (t.sorte == Sorte::Schaf).then(|| haus(welt, t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
-            if let Some(b) = schur {
-                t.hunger.platz = None;
-                t.hunger.weg.clear();
-                let (_, ziel) = b.werk().unwrap();
-                let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == regeln::Haltung::Scheren && m.traegt.is_none());
-                if schert || abstand(t.ort, ziel) < 0.14 || t.lage.is_none() {
-                    t.ort = ziel;
-                    t.blick = b.dreh + std::f32::consts::FRAC_PI_2;
-                    t.ziel = None;
+                let (von, sah) = (t.ort, t.blick);
+                if !frei {
+                    let (soll, kurz) = (schub[i].unwrap_or([0.; 2]), zeit.min(0.1));
+                    t.stoss = [0, 1].map(|k| t.stoss[k] + (soll[k] - t.stoss[k]) * (1. - (-7. * kurz).exp()));
+                    if t.stoss[0].hypot(t.stoss[1]) > 0.02 {
+                        let p = [t.ort[0] + t.stoss[0] * kurz, t.ort[1] + t.stoss[1] * kurz];
+                        if tritt(welt, &self.mauern, t, p) {
+                            t.ort = p;
+                        }
+                    }
+                }
+                t.hunger.zeit(t.sorte, zeit);
+                if !nacht && t.noch > 100. {
                     t.noch = 0.;
-                    let clip = if schert && t.spieler.has_animation("geschoren_werden") { "geschoren_werden" } else { "stehen" };
-                    self.stelle(t, clip);
-                } else {
-                    t.ziel = Some(ziel);
-                    self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, true);
                 }
-            } else {
-                self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, false);
+                t.scheren(welt);
+                let schur = (t.sorte == Sorte::Schaf).then(|| haus(welt, t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
+                if let Some(b) = schur {
+                    t.hunger.platz = None;
+                    t.hunger.weg.clear();
+                    let (_, ziel) = b.werk().unwrap();
+                    let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == regeln::Haltung::Scheren && m.traegt.is_none());
+                    if schert || abstand(t.ort, ziel) < 0.14 || t.lage.is_none() {
+                        t.ort = ziel;
+                        t.blick = b.dreh + std::f32::consts::FRAC_PI_2;
+                        t.ziel = None;
+                        t.noch = 0.;
+                        let clip = if schert && t.spieler.has_animation("geschoren_werden") { "geschoren_werden" } else { "stehen" };
+                        self.stelle(t, clip);
+                    } else {
+                        t.ziel = Some(ziel);
+                        self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, true);
+                    }
+                } else {
+                    self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, false);
+                }
+                if !t.sichtbar {
+                    if t.sorte.frei() {
+                        t.lage = None;
+                    }
+                    continue;
+                }
+                if t.clip.is_empty() {
+                    // Pick a resting pose while waiting for the first decision.
+                    t.clip = if matches!(t.sorte, Sorte::Kraehe | Sorte::Katze) { "sitzen" } else { "stehen" };
+                    t.spieler.play_ex().name(t.clip).done();
+                }
+                if t.sorte.frei() {
+                    let will = abstand(t.ort, von);
+                    self.nachbarn.weiche(t, &self.mauern.hof, welt, von, sah, zeit);
+                    if will > 0.1 * zeit && abstand(t.ort, von) < will * 0.35 {
+                        t.stockt += zeit;
+                    } else {
+                        t.stockt = 0.;
+                    }
+                    // A barrel may have been put down since the path was chosen.
+                    if t.stockt > 0.28 {
+                        t.umweg.clear();
+                        t.hunger.weg.clear();
+                        t.hunger.platz = None;
+                        t.hunger.pause = 3.;
+                        (t.ziel, t.eilig, t.noch, t.stockt, t.v) = (None, false, 0.7, 0., 0.);
+                        self.stelle(t, "stehen");
+                    }
+                } else if t.hoch <= 0. {
+                    self.nachbarn.stand(t);
+                }
+                let klettert = matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein);
+                // Whoever stays where it is asks now and then what it stands on, whoever walks each time.
+                if t.grund.is_none_or(|g| g.0 != t.ort) || feld.reihum(t.heim * 5 + t.nr) {
+                    let y = if t.sorte.hoch() < 0.7 { welt.tritt_hoehe(t.ort) } else { welt.boden_hoehe(t.ort) };
+                    let stufe = if klettert { crate::tuer::stufe(welt, haeuser, t.ort) } else { None };
+                    t.grund = Some((t.ort, y, stufe));
+                }
+                let (_, y, stufe) = t.grund.unwrap();
+                let mut y = y + t.hoch;
+                if t.hoch <= 0. && klettert {
+                    y = stufe.map_or(y, |s| y.max(s));
+                    // From step to step in a hop, not in a jerk.
+                    y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1.6 { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
+                }
+                let p = Vector3::new(t.ort[0], y, t.ort[1]);
+                t.lage = Some((p, t.blick));
+                let zeigt = t.frisch || feld.sieht(p, 1.6, 260.) || feld.reihum(t.heim * 5 + t.nr);
+                t.zeigt = zeigt;
+                if zeigt && t.steht != t.lage {
+                    t.steht = t.lage;
+                    let b = t.neige(welt, p, t.hoch > 0. || stufe.is_some(), feld, zeit);
+                    t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::ONE * t.groesse), p));
+                }
+                // Match measured ground speed, including size and slowing into a turn.
+                let schritt = self.gaenge.get(&(t.sorte, t.clip)).copied().unwrap_or(0.);
+                if zeit > 0. {
+                    let dreh = (t.blick - sah + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                    t.dreht += (dreh.abs() / zeit - t.dreht) * (1. - (-10. * zeit).exp());
+                }
+                let takt = if t.clip == "huepfen" {
+                    // Both feet take off together, on the same clock as the distance in am_boden.
+                    tempo
+                } else if schritt > 0. && dt > 0. {
+                    // In an arc the outer feet go further than the body: more steps, and shorter ones on the inside.
+                    let rueck = t.sorte == Sorte::Ochse && (t.ort[0] - von[0]) * t.blick.sin() + (t.ort[1] - von[1]) * t.blick.cos() < 0.;
+                    (abstand(von, t.ort) / dt * if rueck { -1. } else { 1. } + t.schwung() * tempo) / (t.groesse * schritt)
+                } else if t.sorte == Sorte::Kraehe {
+                    tempo
+                } else {
+                    tempo * t.ruhetakt()
+                };
+                t.tritt(welt, feld, zeit);
+                t.bewege(takt * dt, zeigt && (t.frisch || feld.regt(t.heim * 5 + t.nr, p, t.sorte.hoch() * t.groesse)));
             }
-            if !t.sichtbar {
-                continue;
-            }
-            if t.clip.is_empty() {
-                // Pick a resting pose while waiting for the first decision.
-                t.clip = if matches!(t.sorte, Sorte::Kraehe | Sorte::Katze) { "sitzen" } else { "stehen" };
-                t.spieler.play_ex().name(t.clip).done();
-            }
-            let klettert = matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein);
-            // Whoever stays where it is asks now and then what it stands on, whoever walks each time.
-            if t.grund.is_none_or(|g| g.0 != t.ort) || feld.reihum(t.heim * 5 + t.nr) {
-                let y = if t.sorte.hoch() < 0.7 { welt.tritt_hoehe(t.ort) } else { welt.boden_hoehe(t.ort) };
-                let stufe = if klettert { crate::tuer::stufe(welt, haeuser, t.ort) } else { None };
-                t.grund = Some((t.ort, y, stufe));
-            }
-            let (_, y, stufe) = t.grund.unwrap();
-            let mut y = y + t.hoch;
-            if t.hoch <= 0. && klettert {
-                y = stufe.map_or(y, |s| y.max(s));
-                // From step to step in a hop, not in a jerk.
-                y = t.lage.map_or(y, |l| if (l.0.y - y).abs() < 1.6 { y.clamp(l.0.y - 2.5 * zeit, l.0.y + 2.5 * zeit) } else { y });
-            }
-            let p = Vector3::new(t.ort[0], y, t.ort[1]);
-            t.lage = Some((p, t.blick));
-            let zeigt = t.frisch || feld.sieht(p, 1.6, 260.) || feld.reihum(t.heim * 5 + t.nr);
-            t.zeigt = zeigt;
-            if zeigt && t.steht != t.lage {
-                t.steht = t.lage;
-                let b = t.neige(welt, p, t.hoch > 0. || stufe.is_some(), feld, zeit);
-                t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::ONE * t.groesse), p));
-            }
-            // Match measured ground speed, including size and slowing into a turn.
-            let schritt = self.gaenge.get(&(t.sorte, t.clip)).copied().unwrap_or(0.);
-            if zeit > 0. {
-                let dreh = (t.blick - sah + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-                t.dreht += (dreh.abs() / zeit - t.dreht) * (1. - (-10. * zeit).exp());
-            }
-            let takt = if t.clip == "huepfen" {
-                // Both feet take off together, on the same clock as the distance in am_boden.
-                tempo
-            } else if schritt > 0. && dt > 0. {
-                // In an arc the outer feet go further than the body: more steps, and shorter ones on the inside.
-                let rueck = t.sorte == Sorte::Ochse && (t.ort[0] - von[0]) * t.blick.sin() + (t.ort[1] - von[1]) * t.blick.cos() < 0.;
-                (abstand(von, t.ort) / dt * if rueck { -1. } else { 1. } + t.schwung() * tempo) / (t.groesse * schritt)
-            } else if t.sorte == Sorte::Kraehe {
-                tempo
-            } else {
-                tempo * t.ruhetakt()
-            };
-            t.tritt(welt, feld, zeit);
-            t.bewege(takt * dt, zeigt && (t.frisch || feld.regt(t.heim * 5 + t.nr, p, t.sorte.hoch() * t.groesse)));
         }
     }
     fn stelle(&mut self, t: &mut Tier, clip: &'static str) {

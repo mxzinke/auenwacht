@@ -129,6 +129,10 @@ impl Welt {
         })
     }
     pub(crate) fn reserviere(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
+        // The last place was picked for cover. Moving it a metre may put him back on the road.
+        if m.abgang && matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Fort))) {
+            return;
+        }
         if m.drin.is_none()
             && !p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_))))
             && !matches!(p.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
