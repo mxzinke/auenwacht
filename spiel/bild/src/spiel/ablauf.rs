@@ -308,12 +308,6 @@ impl Spiel {
             self.heer_pflegen(t, dt);
         });
         heil::teil("Zeichen", || {
-            if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
-                self.strecke = None;
-            }
-            if let Some(s) = &mut self.strecke {
-                s.frisch(&self.welt, self.uhr);
-            }
             self.zeichne(t);
         });
         if matches!(self.wahl, Wahl::Zelt(id) if !self.welt.zelte().iter().any(|z| z.haushalt == id)) {
@@ -337,7 +331,7 @@ impl Spiel {
                 _ => None,
             };
             self.vorschlag_noch(t, wo);
-            t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
+            t.tafel.platzmenue(&self.welt, self.wahl, wo);
         });
         heil::regt(ruht, "Schweben", || {
             self.schweben(t);

@@ -16,28 +16,29 @@ impl Haeuser {
         [tiefe, m]
     }
 
-    pub fn halte_bruecke(&mut self, welt: &Welt, neu: Option<Bruecke>) {
-        if self.steg.as_ref().map(|s| s.0) == neu {
+    pub fn halte_bruecken(&mut self, welt: &Welt, neu: &[Bruecke]) {
+        if self.steg.iter().map(|s| s.0).eq(neu.iter().copied()) {
             return;
         }
-        if let Some((_, mut k)) = self.steg.take() {
+        for (_, mut k) in self.steg.drain(..) {
             k.queue_free();
         }
-        let Some(b) = neu else { return };
-        let ort = [0, 1].map(|i| (b.von[i] + b.nach[i]) / 2.);
-        let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
-        let bau = crate::aufbau::brueckenform(welt, b, ort);
-        let mut k = MeshInstance3D::new_alloc();
-        k.set_mesh(&netz(&bau.nah, &self.stoffe));
-        k.set_material_override(&self.vorschaustoff()[0]);
-        k.set_cast_shadows_setting(Wurf::OFF);
-        k.set_transform(lage(ort, (b.hoch[0] + b.hoch[1]) / 2., dreh));
-        let mut rand = MeshInstance3D::new_alloc();
-        rand.set_mesh(&netz(&bau.fern, &self.stoffe));
-        rand.set_material_override(self.vorschaurand.as_ref());
-        rand.set_cast_shadows_setting(Wurf::OFF);
-        k.add_child(&rand);
-        self.wurzel.add_child(&k);
-        self.steg = Some((b, k));
+        for &b in neu {
+            let ort = [0, 1].map(|i| (b.von[i] + b.nach[i]) / 2.);
+            let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
+            let bau = crate::aufbau::brueckenform(welt, b, ort);
+            let mut k = MeshInstance3D::new_alloc();
+            k.set_mesh(&netz(&bau.nah, &self.stoffe));
+            k.set_material_override(&self.vorschaustoff()[0]);
+            k.set_cast_shadows_setting(Wurf::OFF);
+            k.set_transform(lage(ort, (b.hoch[0] + b.hoch[1]) / 2., dreh));
+            let mut rand = MeshInstance3D::new_alloc();
+            rand.set_mesh(&netz(&bau.fern, &self.stoffe));
+            rand.set_material_override(self.vorschaurand.as_ref());
+            rand.set_cast_shadows_setting(Wurf::OFF);
+            k.add_child(&rand);
+            self.wurzel.add_child(&k);
+            self.steg.push((b, k));
+        }
     }
 }

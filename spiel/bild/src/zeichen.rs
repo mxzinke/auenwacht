@@ -17,7 +17,6 @@ pub mod ton {
     /// A good place for the house in the hand.
     pub const GLUT: Color = Color::from_rgba(1., 0.47, 0.03, 1.);
     /// The road that is thought of.
-    pub const BERNSTEIN: Color = Color::from_rgba(1., 0.42, 0.02, 0.95);
     /// It goes here.
     pub const GRUEN: Color = Color::from_rgba(0.36, 0.86, 0.10, 0.95);
     /// It does not, or it will be torn down.

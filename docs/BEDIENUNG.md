@@ -9,7 +9,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Klick auf freien Boden öffnet das Baumenü | genauso, das Haus steht dann schon an dieser Stelle |
 | Klick auf einen Rohstoff oder eine Straße zeigt nur, was dort passt | genauso: Klick auf den Wald bietet die Forsthütte an, Klick auf den Fels die Berghütte |
 | Grundhaus mit Anbauplätzen für Werkstätten | genauso, die nächsten guten Plätze leuchten als Vorschlag; stehen darf die Werkstatt überall im eigenen Land |
-| Straße: klicken, ziehen, klicken, weiterziehen, Rechtsklick beendet | genauso. Der Weg findet selbst um Hindernisse herum |
+| Straße von Klick zu Klick oder mit gedrückter Maustaste | Jeder Klick nach dem Start gibt ein Stück in Auftrag. „Fertig“ oder Rechtsklick beendet die Linie, ein zweites Mal legt das Werkzeug weg. |
 | Betrieb steht, arbeitet bei Bedarf oder arbeitet immer | drei Zustände, ein Klick schaltet weiter |
 | Arbeitsort eines Holzfällers mit der Maus versetzen | genauso, am Kreis ziehen |
 | Bauaufträge in einer Reihe, mit der Maus umsortieren | einfacher: Jede Baustelle hat einen Knopf „zuerst“ |
@@ -58,7 +58,11 @@ Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Kno
 
 Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein Klick auf das zweite tut es oder nimmt das Haus in die Hand. Auch Gründe für Diebstahl, Lehrzeit und Trauer sind Zeichen, ein Klick darauf erklärt sie.
 
-**Straßen:** Ein Klick auf einen Trampelpfad lässt das Stück leuchten und zeigt Meter, Steine und wie viel schneller man darauf vorankommt, zu Fuß und mit Rädern. Kies oder Pflaster ist ein weiterer Klick. Eigene Linien zieht man mit gedrückter Maustaste oder von Klick zu Klick. Wo ein Bach im Weg ist, gehört die Brücke dazu.
+**Straßen.** Wähle „Weg“ und klicke auf den Anfang. Der Weg folgt der Maus und sucht sich eine Strecke um Häuser und Bäume. Ein goldener Ring zeigt, wo er an einen Weg oder eine Haustür anschließt. Neben der Maus stehen Länge und Preis. Über einen Bach führt gleich eine Brücke. Klicke, um das Stück zu bauen. Hier beginnt das nächste. Du kannst auch mit gedrückter linker Maustaste zeichnen und zum Bauen loslassen. „Fertig“ oder ein Rechtsklick beendet die Linie. Ein zweites Mal legt das Werkzeug weg.
+
+Mit „Ausbauen“ befestigst du das Stück zwischen zwei Kreuzungen. Ein Klick auf einen Pfad ohne Werkzeug öffnet „Ausbauen“ gleich dort. Wähle Kies oder Pflaster und klicke auf das leuchtende Stück. Das Spiel merkt sich den Belag. Auf einem fertigen Kiesweg schlägt es beim Ausbauen Pflaster vor, sobald du es bauen kannst. Fehlende Waren sind rot. Die Leute bauen weiter, sobald die Waren da sind. Mit „Brücke“ setzt du einen Holzsteg oder eine Steinbrücke direkt auf den Bach.
+
+„Entfernen“ zeigt den Weg rot und daneben, was du zurückbekommst. Klicke auf das Stück oder ziehe über mehrere Stücke. Das geht auch beim Ausbauen. „Letztes Stück zurück“ nimmt den letzten offenen Auftrag zurück. Alles, was noch nicht verbaut ist, bleibt erhalten.
 
 **Mauer:** Ecke für Ecke klicken, der letzte Klick auf die erste Ecke schließt den Ring. Danach lassen sich die Ecken noch ziehen. Türme setzen sich an die Ecken, Tore dorthin, wo die Leute gehen. Nimmt die Linie einem Hof den Platz für seine zwei Äcker, zeigt ein Ackerbild mit roter Zahl am Zeiger, wie viele ihm bleiben. „Ring vorschlagen“ zeichnet eine passende Linie um das ganze Dorf.
 

@@ -32,7 +32,7 @@ const THEMA: [f32; 2] = [44., 68.];
 
 impl Werk {
     /// One theme of the bar: picture above, word below, the whole tile answers.
-    fn themenknopf(&self, zeichen: Option<Gd<Texture2D>>, name: &str, breit: f32, an: bool, matt: bool, hinweis: &str, tu: Wunsch) -> Gd<Button> {
+    pub(super) fn themenknopf(&self, zeichen: Option<Gd<Texture2D>>, name: &str, breit: f32, an: bool, matt: bool, hinweis: &str, tu: Wunsch) -> Gd<Button> {
         let mut b = self.knopf(None, breit, an, hinweis, tu);
         b.set_custom_minimum_size(Vector2::new(breit, THEMA[1]));
         let mut z = self.bild(zeichen, THEMA[0], "");
@@ -185,9 +185,6 @@ impl Werk {
             }
             lade.add_child(&r);
             z.add_child(&lade);
-        }
-        if weg {
-            z.add_child(&self.brueckenkarte(s.modus, breit, breit.min(96.)));
         }
         if wehr {
             let da = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
@@ -659,7 +656,9 @@ impl Tafel {
         self.leiste.setze(st, || {
             let mut z = w.zeile(4);
             for (i, g) in GRUPPEN.iter().enumerate() {
-                let offen = s.gruppe == Some(i);
+                // Roads have a tool of their own and nothing to choose from first.
+                let wege = g == &[Art::Weg] && welt.erlaubt(Art::Weg);
+                let offen = if wege { s.modus == Modus::Reihe(Art::Weg) } else { s.gruppe == Some(i) };
                 let ab = g.iter().map(|a| a.ab_einwohnern()).min().unwrap_or(0);
                 let zu = !g.iter().any(|&a| welt.bau_frei(a));
                 let hinweis = if zu { format!("{} · ab {ab} Einwohnern", GRUPPENNAMEN[i]) } else { String::new() };
@@ -670,7 +669,11 @@ impl Tafel {
                     offen,
                     zu && !offen,
                     &hinweis,
-                    Wunsch::Gruppe(if offen { None } else { Some(i) }),
+                    match offen {
+                        true if wege => Wunsch::Modus(Modus::Schau),
+                        _ if wege => Wunsch::Weg(crate::strecke::Arbeit::Ziehen),
+                        _ => Wunsch::Gruppe(if offen { None } else { Some(i) }),
+                    },
                 );
                 if !offen && g.iter().any(|&a| welt.eben_frei(a)) {
                     leuchte(&mut b);

@@ -1,5 +1,6 @@
 //! Roads: the trails that feet have found, laid out in gravel or stone, and the bridges on them.
 mod brueckenbau;
+mod werkzeug;
 use crate::Raster;
 use crate::bauen::Nein;
 use crate::bestand::Geteilt;
@@ -947,9 +948,7 @@ impl Welt {
     pub(crate) fn strasse_abtragen(&mut self, zug: &[Ort]) -> Result<(), Nein> {
         let mut erste = None;
         for decke in [Decke::Pflaster, Decke::Kies] {
-            let hier = |p: Ort| self.land.strassen.iter().any(|s| s.decke == decke && naechster(&s.punkte, p).0 < 0.7);
-            let lauf: Vec<Vec<Ort>> = ohne(&gleichmaessig(zug, 1.), |p| !hier(p));
-            for z in lauf {
+            for z in self.abtrag(zug, decke) {
                 self.land.strasse_heben(&z, decke);
                 for t in self.stuecke(&z) {
                     let id = self.setze_strasse(t, decke, erste);
@@ -1088,7 +1087,10 @@ impl Welt {
     }
     /// The road, door or square a line that ends here belongs to.
     pub fn anschluss(&self, p: Ort) -> Ort {
-        let strassen = self.land.strassen.iter().map(|s| s.punkte.as_slice()).chain(self.bauten.iter().filter(|b| b.art == Weg).map(|b| b.zug.as_slice()));
+        self.anschluss_bei(p).unwrap_or(p)
+    }
+    fn anschluss_bei(&self, p: Ort) -> Option<Ort> {
+        let strassen = self.land.strassen.iter().map(|s| s.punkte.as_slice()).chain(self.bauten.iter().filter(|b| b.art == Weg && !b.abriss).map(|b| b.zug.as_slice()));
         let nah = strassen.map(|z| (naechster(z, p), z)).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         if let Some(((_, s), z)) = nah.filter(|x| x.0.0 < 2.6) {
             // Rather to the end than just beside it.
@@ -1100,10 +1102,10 @@ impl Welt {
             } else {
                 s
             };
-            return punkt(z, s).0;
+            return Some(punkt(z, s).0);
         }
         let tueren = self.bauten.iter().filter(|b| !matches!(b.art, Weg | Mauer | Acker | Weide | Marktplatz)).map(|b| b.tuer());
-        tueren.filter(|t| abstand(*t, p) < 2.6).min_by(|a, b| abstand(*a, p).total_cmp(&abstand(*b, p))).unwrap_or(p)
+        tueren.filter(|t| abstand(*t, p) < 2.6).min_by(|a, b| abstand(*a, p).total_cmp(&abstand(*b, p)))
     }
     /// One branch of the main street from the castle gate over the market to the store and the landing stage; None after the last.
     fn hauptstrasse_ast(&self, ast: u8, baum: &[Vec<Ort>]) -> Option<Option<Vec<Ort>>> {

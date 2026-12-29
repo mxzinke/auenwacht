@@ -60,7 +60,11 @@ fn eine_strasse_waechst_und_geht_wieder() {
     assert_eq!(neu.land.strassen, w.land.strassen);
     assert!(neu.land.fest(s[s.len() / 2]) == 2);
     let vorher = neu.bestand(Ware::Stein);
+    let (meter, ertrag) = neu.weg_ertrag(std::slice::from_ref(&s));
+    assert!((meter - laenge(&s)).abs() < 0.5);
     neu.befehl(Befehl::Rueckbau(s.clone())).unwrap();
+    let steine: u16 = neu.bauten.iter().filter(|b| b.art == Art::Weg && b.abriss).map(|b| b.verbaut[Ware::Stein] * 2 / 3).sum();
+    assert_eq!(ertrag[Ware::Stein], steine);
     assert!(neu.land.strassen.is_empty() && neu.land.belag.iter().all(|b| *b == 0));
     bis_fertig(&mut neu, 6.);
     for _ in 0..TAG as usize * 10 {
@@ -264,4 +268,43 @@ fn durch_die_furt_geht_man_trocken() {
         let p = ort(i as f32 / 20., 0.8);
         assert_eq!(w.tritt_hoehe(p), w.boden_hoehe(p));
     }
+}
+
+#[test]
+fn der_ring_trifft_tuer_pfad_und_baustellenende() {
+    let mut w = reich(1);
+    let mut netz = strasse::Wegenetz::default();
+    let tuer = w.bauten[0].tuer();
+    assert_eq!(w.weganschluss(&netz, tuer), Some(tuer));
+    assert_eq!(w.weganschluss(&netz, [tuer[0] + 0.4, tuer[1]]), Some(tuer));
+    let z = hinaus(&w, 26.);
+    let ende = *z.last().unwrap();
+    assert_eq!(w.weganschluss(&netz, ende), None);
+    let zug = w.handwege(tuer)(ende);
+    assert_eq!((zug[0], *zug.last().unwrap()), (tuer, ende));
+    netz.kanten.push((0, 1, vec![ende, [ende[0] + 8., ende[1]]]));
+    assert_eq!(w.weganschluss(&netz, [ende[0] + 4., ende[1] + 1.]), Some([ende[0] + 4., ende[1]]));
+    w.befehl(Befehl::Strasse { zuege: vec![z], decke: Decke::Kies }).unwrap();
+    let ende = *w.bauten.last().unwrap().zug.last().unwrap();
+    let ring = w.weganschluss(&netz, [ende[0] + 0.5, ende[1]]).unwrap();
+    assert!(abstand(ring, ende) < 0.01);
+}
+
+#[test]
+fn zurueck_gibt_alle_gelieferten_steine_des_auftrags_frei() {
+    let mut w = reich(1);
+    let z = hinaus(&w, 26.);
+    let vorher = w.alles();
+    let ab = w.bauten.len();
+    w.befehl(Befehl::Strasse { zuege: vec![z], decke: Decke::Pflaster }).unwrap();
+    assert!(w.bauten.len() > ab + 1);
+    for i in ab..w.bauten.len() {
+        let n = w.bauten[i].preis()[Ware::Stein];
+        w.bauten[0].lager[Ware::Stein] -= n;
+        w.bauten[i].lager[Ware::Stein] += n;
+    }
+    w.befehl(Befehl::Abriss(w.bauten[ab + 1].id)).unwrap();
+    assert_eq!(w.bauten.len(), ab);
+    assert_eq!(w.alles(), vorher);
+    w.bilanz().unwrap();
 }

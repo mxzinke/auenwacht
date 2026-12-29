@@ -30,6 +30,10 @@ impl Spiel {
         if self.modus == Modus::Heer && self.hand_weg() {
             return;
         }
+        if self.modus == Modus::Reihe(Art::Weg) {
+            self.weg_fertig();
+            return self.klick("swipe");
+        }
         if self.modus == Modus::Zug && self.entwurf.zurueck() {
             return self.klick("swipe");
         }
@@ -323,7 +327,7 @@ impl Spiel {
                 if let (Modus::Zug, Some(o)) = (self.modus, ort) {
                     self.entwurf.fasse(o);
                 }
-                let strasse = self.modus == Modus::Reihe(Art::Weg) || self.modus == Modus::Schau && self.auf_strecke();
+                let strasse = self.modus == Modus::Reihe(Art::Weg);
                 if let Some(o) = ort.filter(|_| strasse) {
                     self.pinsel = vec![o];
                 }

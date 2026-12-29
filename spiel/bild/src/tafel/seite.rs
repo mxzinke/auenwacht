@@ -202,7 +202,7 @@ impl Tafel {
             let mensch = |id: u32| welt.wer(id).map(|m| (gesicht(m), m.name.clone()));
             let (t, name) = match (modus, wahl) {
                 (Modus::Bau(a) | Modus::Reihe(a), _) => (baubild(a), a.name().to_string()),
-                (Modus::Bruecke(_), _) => (bild("bau", "bruecke"), "Brücke".into()),
+
                 (Modus::Zug, _) => (baubild(Art::Mauer), Art::Mauer.name().to_string()),
                 (Modus::Abriss, _) => (bild("knopf", "abriss"), "Abreißen".into()),
                 (Modus::Wache | Modus::Posten(_), _) => (bild("knopf", "wache"), "Wache".into()),

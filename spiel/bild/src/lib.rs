@@ -284,14 +284,12 @@ struct Spiel {
     dreh: Option<f32>,
     linie: Vec<Ort>,
     /// The road one is thinking about, and the line of a hand just drawing.
-    strecke: Option<strecke::Strecke>,
+    weg: strecke::Werkzeug,
     pinsel: Vec<Ort>,
     /// The net of ways, worked out beside the game: the stamp it was last asked for, the net, the answer still out.
-    netz: (u32, regeln::strasse::Wegenetz),
-    netzbote: Option<std::sync::mpsc::Receiver<regeln::strasse::Wegenetz>>,
+    netz: (u32, strecke::Netz),
+    netzbote: Option<std::sync::mpsc::Receiver<strecke::Netz>>,
     netz_uhr: f32,
-    /// The way from the first click to the mouse, looked up again only when the mouse has moved.
-    trasse: (Ort, Vec<Ort>),
     /// The wall that is being drawn.
     entwurf: zug::Entwurf,
     /// Where the last order pointed, and when.
@@ -452,12 +450,11 @@ impl INode3D for Spiel {
             gedrueckt: None,
             dreh: None,
             linie: vec![],
-            strecke: None,
+            weg: Default::default(),
             pinsel: vec![],
             netz: Default::default(),
             netzbote: None,
             netz_uhr: 0.,
-            trasse: Default::default(),
             entwurf: Default::default(),
             ziel: None,
             plaetze: vec![],

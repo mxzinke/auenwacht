@@ -4,7 +4,6 @@ use crate::formen::Stoffe;
 use crate::merk::{Merk, Merken as _};
 use godot::classes::*;
 use godot::prelude::*;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use zimmerei::heraldik::{BEHANG, BLAU, FAHNE, Rottenzeichen, TUECHER as TUECHER_FARBEN, Tuchbild, Wappen, schild as schildbild, tuch, zeichen as zeichenbild};
 

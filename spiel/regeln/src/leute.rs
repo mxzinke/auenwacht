@@ -470,7 +470,7 @@ pub struct Mensch {
     pub ausgang: Option<Ort>,
     /// Where the way was last looked for, and how often running from there: see `irrt`.
     #[serde(default)]
-    pub(crate) gesucht: Option<(Ort, u8)>,
+    pub gesucht: Option<(Ort, u8)>,
     #[serde(default)]
     pub stau: u16,
     #[serde(default)]

@@ -164,6 +164,7 @@ impl Spiel {
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Rotte(w) => laut = self.rottenwunsch(w),
                 Wunsch::Raub(w) => laut = self.raubwunsch(w),
+                Wunsch::Modus(Modus::Reihe(Art::Weg)) => self.weg_nehmen(strecke::Arbeit::Ziehen),
                 Wunsch::Modus(m) => {
                     self.modus = m;
                     // He has said his piece, and the good places may lie behind it.
@@ -184,40 +185,24 @@ impl Spiel {
                         continue; // The drawing announces itself when it arrives.
                     }
                 }
-                // The trail is already there, it only wants stones.
                 Wunsch::BauHier(Art::Weg, o) => {
-                    self.blatt = None;
-                    let ziele: Vec<Ort> = self.welt.hauptstrasse().iter().flatten().copied().collect();
-                    if self.pfad_bei(o, 6.) {
-                        self.zeig_strecke(o);
-                    } else if let Some(z) = self.welt.trasse(o, &ziele) {
-                        self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![z], false));
-                        self.zeig_strecke(o);
-                    } else {
-                        (self.modus, self.wahl) = (Modus::Reihe(Art::Weg), Wahl::Nichts);
-                        self.linie = vec![o];
+                    if !self.weg_auswahl(o, 6.) {
+                        self.weg_nehmen(strecke::Arbeit::Ziehen);
+                        self.weg.ansetzen(Some(o));
                     }
                 }
                 Wunsch::Hauptstrasse => {
-                    self.blatt = None;
                     let zuege = self.welt.hauptstrasse().to_vec();
-                    let punkte: Vec<Ort> = zuege.iter().flatten().copied().collect();
-                    if !punkte.is_empty() {
-                        let mitte = [0, 1].map(|k| punkte.iter().map(|p| p[k]).sum::<f32>() / punkte.len() as f32);
-                        let o = punkte.iter().copied().min_by(|a, b| abstand(*a, mitte).total_cmp(&abstand(*b, mitte))).unwrap();
-                        self.strecke = Some(strecke::Strecke::neu(&self.welt, zuege, true));
-                        self.zeig_strecke(o);
+                    if let Some(&o) = zuege.first().and_then(|z| z.get(z.len() / 2)) {
+                        self.weg_nehmen(strecke::Arbeit::Ausbauen);
+                        self.weg.auswahl = zuege;
+                        self.suche(o);
                     }
                 }
-                Wunsch::Strasse(d) => laut = self.lege_strasse(Some(d)),
-                Wunsch::Rueckbau => {
-                    let mut gut = false;
-                    for z in self.strecke.take().map_or(vec![], |s| s.zuege) {
-                        gut |= self.welt.befehl(Befehl::Rueckbau(z)).is_ok();
-                    }
-                    self.wahl = Wahl::Nichts;
-                    laut = if gut { "stone" } else { "fehler" };
-                }
+                Wunsch::Belag(d) => self.weg.decke = d,
+                Wunsch::Weg(a) => self.weg_nehmen(a),
+                Wunsch::WegZurueck => laut = self.weg_zurueck(),
+                Wunsch::WegFertig => self.weg_fertig(),
                 Wunsch::BauHier(Art::Mauer, o) => {
                     (self.modus, self.wahl) = (Modus::Zug, Wahl::Nichts);
                     self.entwurf = zug::Entwurf::neu(&self.welt);
