@@ -343,3 +343,19 @@ fn koerper(d: &Value, bin: &[u8], name: &str, wer: Wer) -> usize {
     }
     varianten
 }
+
+#[test]
+fn dauerlauf_zwischen_marktbank_und_fasstisch_bleibt_ein_gang() {
+    for dreh in [-1.3348289, -1.2826444, 0., 1.57] {
+        let mut w = Welt::neu(2);
+        let id = w.stelle_hin(Art::Marktplatz, [-34., 26.], dreh);
+        w.zeit = (5.0 + 17.5 / 24.) * TAG as f64;
+        w.feste(Anlass::Rang);
+        let baenke = w.marktbaenke(w.bau(id).unwrap());
+        let tische: Vec<_> = w.feier.as_ref().unwrap().dinge.iter().filter(|a| a.was == Festding::Tisch).collect();
+        assert_eq!(tische.len(), 2);
+        for t in tische {
+            assert!(baenke.iter().all(|b| b.abstand(t.ort) > 1.84), "{dreh} {:?}", t.ort);
+        }
+    }
+}

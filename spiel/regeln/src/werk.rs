@@ -553,15 +553,37 @@ impl Welt {
                 d.dreh = (m.ort[0] - z[0]).atan2(m.ort[1] - z[1]);
                 let ding = d.id;
                 let mut p = VecDeque::new();
-                self.hole(&mut p, Stelle::Ding(ding), z, Fisch, 1);
-                let (o, hin) = self.bau(id).unwrap().ausgabe(Fisch).unwrap();
-                p.extend([Tun::Geh(o), Tun::Schau(hin), Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), Fisch, 1))]);
+                Self::vom_steg(self.bau(id).unwrap(), ding, &mut p);
                 self.reserviere(m, &mut p);
                 self.merke(&p, 1);
                 m.plan.extend(p);
             }
         }
     }
+    // A basket out on the boards has no dry pickup point. Stand where the empty one is set down.
+    fn vom_steg(b: &Bau, ding: u32, p: &mut VecDeque<Tun>) {
+        let [x, z] = FANGKORB;
+        let (o, hin) = b.ausgabe(Fisch).unwrap();
+        p.extend([
+            Tun::Geh(b.welt([x, z - VOR])),
+            Tun::Schau(b.welt(FANGKORB)),
+            Tun::Tu(Haltung::Heben, crate::leute::zeit_fuer(Fisch), Wirkung::Nimm(Stelle::Ding(ding), Fisch, 1)),
+            Tun::Geh(o),
+            Tun::Schau(hin),
+            Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(b.id), Fisch, 1)),
+        ]);
+    }
+
+    /// The alarm or another angler may have interrupted the short trip to the stack.
+    pub(crate) fn voller_korb(&self, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
+        let ort = b.welt(FANGKORB);
+        let Some(d) = self.dinge.iter().filter(|d| d.ware == Fisch && d.menge > d.verplant && abstand(d.ort, ort) < 0.1).min_by(|a, b| a.seit.total_cmp(&b.seit)) else {
+            return false;
+        };
+        Self::vom_steg(b, d.id, p);
+        true
+    }
+
     /// An empty basket from the stack, if none stands ready.
     pub(crate) fn leerer_korb(&self, b: &Bau, p: &mut VecDeque<Tun>) {
         let geholt = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(i, Korb::Leer)) if *i == b.id)));
@@ -793,4 +815,32 @@ mod tests {
         assert!(!w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.ort == [25., 28.]) && w.bau(id).unwrap().fortschritt > 0.2);
         w.bilanz().unwrap();
     }
+}
+
+#[test]
+fn dauerlauf_nach_unterbrechung_den_vollen_fangkorb_holen() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Fischer, [20., 24.], 0.);
+    let ort = w.bau(id).unwrap().welt(FANGKORB);
+    w.lege_hin(ort, Fisch, 1);
+    let mut p = VecDeque::new();
+    assert!(w.voller_korb(w.bau(id).unwrap(), &mut p));
+    assert!(matches!(p[0], Tun::Geh(o) if abstand(o, ort) < 0.5));
+    assert!(matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(i), Fisch, 1))) if *i == id));
+    w.merke(&p, 1);
+    assert!(!w.voller_korb(w.bau(id).unwrap(), &mut VecDeque::new()));
+    w.merke(&p, -1);
+    let mut m = w.dorf().find(|x| x.tauglich()).unwrap().clone();
+    (m.ort, m.drin, m.arbeit, m.plan) = (ort, None, Some(id), p);
+    m.pfad.clear();
+    w.merke(&m.plan, 1);
+    w.verkehr.erfasse(&w.leute);
+    for _ in 0..180 {
+        w.mensch_schritt(&mut m, crate::SCHRITT);
+        if m.plan.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(w.bau(id).unwrap().lager[Fisch], 1);
+    assert!(w.dinge.iter().all(|d| d.ort != ort));
 }

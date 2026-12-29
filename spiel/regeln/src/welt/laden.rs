@@ -115,6 +115,9 @@ impl Welt {
         let mut w = self;
         // Somebody the first builds lost in the middle of a step.
         w.leute.retain(|m| m.id > 0);
+        for b in &mut w.bauten {
+            b.lehre = b.lehre.filter(|(id, _)| w.leute.iter().any(|m| m.id == *id));
+        }
         w.pruefen()?;
         // In the old books, goods placed or taken away by hand could go unrecorded.
         // Settle just that difference once, before the migrations touch any of the stores.

@@ -254,7 +254,15 @@ impl Welt {
             v.push(Aufbau::neu(Festding::Kette, m.welt(p), m.dreh + d));
         }
         for (k, w, r) in [(10., -0.56, 7.4), (11., 2.6, 7.2)] {
-            let o = m.neben_buehne(self.land.strasse(), w, r);
+            // Leave room to pass the bench even with somebody sitting on it.
+            let ort = |r| m.neben_buehne(self.land.strasse(), w, r);
+            let mut o = ort(r);
+            if zeit.tisch() == Festding::Tisch {
+                let baenke = self.marktbaenke(m);
+                if let Some(q) = (0..=4).map(|k| ort(r - k as f32 * 0.3)).find(|&q| baenke.iter().all(|b| b.abstand(q) > crate::sitz::TISCHRAND + 0.8)) {
+                    o = q;
+                }
+            }
             let zur_mitte = (m.ort[0] - o[0]).atan2(m.ort[1] - o[1]);
             v.push(Aufbau::neu(zeit.tisch(), o, if zeit.tisch() == Festding::Tisch { 0.3 * k } else { zur_mitte }));
         }
@@ -667,6 +675,13 @@ impl Welt {
             a.stand = (a.stand - v * 1.7).max(bis);
             return a.stand <= bis;
         }
+        // The helper waits for passers-by to step aside before righting the barrel.
+        if a.was == Festding::Tisch
+            && a.stand == 0.
+            && self.leute.iter().chain([m]).any(|x| x.id != 0 && x.drin.is_none() && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, a.ort) < crate::sitz::TISCHRAND)
+        {
+            return false;
+        }
         let mut deckel = a.was.deckel(a.geholt);
         if a.was == Festding::Krone {
             deckel = [1. / 3., HUB].into_iter().find(|&x| a.stand < x - EPS).unwrap_or(1.).min(deckel);
@@ -785,7 +800,8 @@ impl Welt {
                 Festding::Kranzpfahl => [0.3, 0.3],
                 Festding::Feuer => [1.2, 1.2],
                 Festding::Stamm => [1.7, 0.3],
-                Festding::Tisch => [0.8, 0.8],
+                // The path clears the tabletop, not just the barrel below it.
+                Festding::Tisch => [1.5, 1.5],
                 Festding::Fahne | Festding::Laterne => [0.3, 0.3],
             };
             v.push((a.ort, a.dreh, l));
@@ -802,4 +818,30 @@ impl Aufbau {
     fn verbaut_fast(&self) -> bool {
         self.stand > LIEGT * 0.74
     }
+}
+
+#[test]
+fn dauerlauf_das_fass_wird_erst_aufgerichtet_wenn_platz_ist() {
+    let mut w = Welt::neu(2);
+    w.stelle_hin(Marktplatz, [-34., 26.], 0.);
+    w.zeit = (5.0 + 17.5 / 24.) * TAG as f64;
+    w.feste(crate::fest::Anlass::Rang);
+    let f = w.feier.as_mut().unwrap();
+    let k = f.dinge.iter().position(|a| a.was == Festding::Tisch).unwrap();
+    let (id, o) = (f.id, f.dinge[k].ort);
+    f.dinge[k].geholt = 1;
+    let mut m = w.leute[1].clone();
+    m.ort = [o[0] + 1.25, o[1]];
+    let x = &mut w.leute[0];
+    (x.ort, x.drin, x.haltung) = (o, None, Haltung::Stehen);
+    for _ in 0..10 {
+        let vorher = w.leute[0].ort;
+        w.festbau(&m, id, k as u8, crate::SCHRITT);
+        if abstand(vorher, o) < crate::sitz::TISCHRAND {
+            assert_eq!(w.feier.as_ref().unwrap().dinge[k].stand, 0.);
+        }
+        w.neben_die_bank();
+        assert!(abstand(vorher, w.leute[0].ort) < 0.21);
+    }
+    assert!(w.feier.unwrap().dinge[k].stand > 0.);
 }

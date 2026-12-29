@@ -618,3 +618,17 @@ fn groll_aendert_die_vorschau_auch_mit_vollen_buechern() {
     }
     assert_eq!(w.steuer_vorschau(ZEHNT).taler, 0.);
 }
+
+/// A verdict used to send the collector away every second, just before the tax round sent him back.
+#[test]
+fn dauerlauf_erst_den_steuerbeutel_abgeben() {
+    let w = Welt::neu(1);
+    let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    let s = Sammler { mensch: m.id, geld: 189, haeuser: vec![], markt: false };
+    m.plan = w.sammlerplan(&s, 12.).into();
+    while !m.plan.is_empty() {
+        assert!(!w.nichts_vor(&m));
+        m.plan.pop_front();
+    }
+    assert!(w.nichts_vor(&m));
+}

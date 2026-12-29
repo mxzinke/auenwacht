@@ -206,7 +206,11 @@ impl Waechter {
         }
         for m in w.leute.iter().filter(|m| m.tot.is_none()) {
             let g = self.leute.get_mut(&m.id).unwrap();
-            // The master builder stays as long as the church takes.
+            // Both master builders stay as long as their commission takes. Once the site is
+            // finished the travelling master still has to leave like any other guest.
+            if w.baumeister.da.as_ref().is_some_and(|x| x.mensch == m.id && x.phase == meister::Phase::Baut && w.bau(x.bau).is_some_and(|b| !b.fertig())) {
+                g.da = echt(w);
+            }
             if m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_)) && m.name != kirche::BAUMEISTER && echt(w) - g.da > 3. * TAG as f64 {
                 aus.push(("Gast bleibt für immer".into(), wer(m)));
             }
@@ -282,7 +286,7 @@ impl Waechter {
             let r = self.bauten.get_mut(&b.id).unwrap();
             let zeichen = (b.fortschritt.to_bits(), b.lager.summe());
             if b.fertig() {
-                let hand = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.tauglich() && m.fuhre == Fuhre::Hand);
+                let hand = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.tauglich() && !w.liegt_im_sterben(m) && m.fuhre == Fuhre::Hand);
                 let werkt = matches!(b.art.weise(), Weise::Werk(..) | Weise::Wald | Weise::Angeln | Weise::Bruch | Weise::Stollen);
                 let lage = if werkt && b.ruhe > 300. { w.lage(b.id) } else { Lage::Ruht };
                 // Trunks lie scattered all over the valley: whoever brings one from far away is at work too.
@@ -442,7 +446,9 @@ impl Waechter {
             sag(mensch(v.mensch) && v.zweiter.is_none_or(mensch), "Vorfall", &|| format!("{:?} {:?} {:?}", v.was, w.wer(v.mensch).map(|m| &m.name), v.zweiter));
         }
         for g in w.graeber.iter().filter(|g| g.offen) {
-            sag(mensch(g.wer), "offenes Grab", &|| g.name.clone());
+            // The body is already in the ground while the gravediggers are still filling the grave.
+            let graebt = w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuschuetten(id)) if *id == g.wer)));
+            sag(mensch(g.wer) || graebt, "offenes Grab", &|| g.name.clone());
         }
         if let Some(f) = w.fehde() {
             let hier = || {

@@ -420,6 +420,9 @@ impl Welt {
         }
         if self.arbeitszeit() && !(baeckt && self.ausgebacken()) || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
+                if b.art == Fischer && b.fertig() && b.heil() && b.betrieb != Betrieb::Steht && m.traegt.is_none() && self.voller_korb(&b, &mut p) {
+                    return p;
+                }
                 if b.betrieb != Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {
                     if b.kalt_bis > 0 {
                         self.anlernen(m.id, &b, &mut p);
