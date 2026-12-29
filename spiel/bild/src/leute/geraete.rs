@@ -74,8 +74,16 @@ pub(super) fn am_gurt(name: &str) -> bool {
 fn jaetet(m: &Mensch) -> bool {
     m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..) | Wirkung::Werkt(_) | Wirkung::Festbau(..))))
 }
-/// These stay on the back. The rest is too long for it, or belongs to a place.
-pub(super) const BLEIBT: [&str; 8] = ["axt", "keule", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
+/// These stay in the belt. The rest is too long or too thick for it and would go through the skirt or an arm, or it belongs to a place.
+const BLEIBT: [&str; 1] = ["hammer"];
+/// In the belt behind the right hip, seen from the pelvis at rest: the head at the belt, the handle down along the thigh, flat against the body.
+/// Measured against skin, skirt and swinging arms in all the ways of walking.
+fn im_guertel(frau: bool) -> Transform3D {
+    let (winkel, weit, kippt, schraeg): (f32, f32, f32, f32) = if frau { (1.309, 0.17, 0., 0.209) } else { (1.134, 0.17, 0.07, -0.436) };
+    let aus = Vector3::new(-winkel.cos(), 0., -winkel.sin());
+    let b = Basis::from_cols(aus, Vector3::UP, aus.cross(Vector3::UP)) * Basis::from_axis_angle(Vector3::BACK, kippt) * Basis::from_axis_angle(Vector3::RIGHT, schraeg);
+    Transform3D::new(b, aus * weit + Vector3::UP * 0.06 - b * Vector3::UP * 0.27)
+}
 pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
     if !ding.is_visible() {
         return;
@@ -154,12 +162,18 @@ pub(super) fn geraetewechsel(
     hin: Option<Transform3D>,
 ) {
     let wechsel = haelt != f.haelt;
+    // Down on a bench, on the knees or on the ground the handle would go through what is below.
+    if let Some((_, a)) = &mut f.am_guertel {
+        let hoch = f.gestell.get_bone_global_pose(1).origin.y > 0.82 * f.gestell.get_bone_global_rest(1).origin.y;
+        if a.is_visible() != hoch {
+            a.set_visible(hoch);
+        }
+    }
     if f.wechselzeit >= 0.28 && f.nebenzeit >= 0.28 && f.ablegen.is_empty() && !clip_neu && !wechsel {
         return;
     }
     let geruest = f.knoten.get_global_transform();
-    // Behind the right hip, however far the body bends just now.
-    let guertel = Transform3D::new(Basis::from_axis_angle(Vector3::FORWARD, 0.44), f.gestell.get_bone_global_rest(1).origin + Vector3::new(-0.219, 0.043, -0.149));
+    let guertel = Transform3D::new(Basis::IDENTITY, f.gestell.get_bone_global_rest(1).origin) * im_guertel(f.clip.starts_with("frau"));
     if wechsel {
         if am_gurt(&f.haelt) {
             verstauen(&mut f.knoten, &mut f.ablegen, &f.ding, true);

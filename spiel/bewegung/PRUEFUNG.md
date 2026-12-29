@@ -4,6 +4,8 @@ Angesehen im laufenden Spiel aus 3 bis 9 m, je Bewegung 6 bis 12 Bilder im Absta
 
 **Gemessen** am exportierten Skelett bei jedem Bau (`pruefen.py`): Standfuß höchstens 15,1 mm, Griff 9,9 mm, keine Schleifenlücke, Knie und Ellenbogen 148,4°, Handgelenk 77,5°, 21,2° je 1/120 s. Hieb und Stoß treffen den Rumpf beim Mann auf 1,2 mm, bei der Frau auf 16 mm.
 
+**Hiebe** misst `schlaege.py` bei demselben Bau, für Mann und Frau: Die Schlagfläche trifft das Werkstück auf 25 mm, steht richtig, kommt gerade und mit Schwung darauf (über 0,9 m/s), und davor liegt ein echtes Ausholen. Kein Werkzeug geht durch Kopf oder Leib. Neue Hiebe gehören dort in die Tabelle `SCHLAEGE`.
+
 „Dorf“ heißt: Die Regeln haben die Szene von selbst gespielt. „Gestellt“ heißt: Leute standen mit `tu` in dieser Haltung auf der Wiese.
 
 | Bewegung | Gesehen | Befund |
@@ -90,33 +92,33 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 
 | Bewegung | Wo | Bestanden |
 |---|---|---|
-| `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 25.12.2026 |
+| `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 29.12.2026 |
 | `saegen`, `saegen_zurueck` | Säge | 27.12.2026 |
-| `haemmern` | Baustelle, Mauer | 25.12.2026 |
-| `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
-| `graben`, `pflastern` | Grube, Wege | 26.12.2026 |
-| `schmieden`, `gluehen`, `halten_zange`, `abschrecken` | Schmiede | 25.12.2026 |
-| `ausschlagen`, `abfuellen` | Braukeller | 25.12.2026 |
+| `haemmern` | Baustelle, Mauer | 29.12.2026 |
+| `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 29.12.2026 |
+| `graben`, `pflastern` | Grube, Wege | 29.12.2026 |
+| `schmieden`, `gluehen`, `halten_zange`, `abschrecken` | Schmiede | 29.12.2026 |
+| `ausschlagen`, `abfuellen` | Braukeller | 29.12.2026 |
 | `absacken` | Mühle, unter der Rutsche | 25.12.2026 |
-| `brechen` | Steinbruch | 25.12.2026 |
-| `brechen_halde` | Erzhaufen vor dem Stollen | 28.12.2026 |
-| `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
+| `brechen` | Steinbruch | 29.12.2026 |
+| `brechen_halde` | Erzhaufen vor dem Stollen | 29.12.2026 |
+| `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 29.12.2026 |
 | `haspeln` | Rad am Kran im Steinbruch, Rad und Haken im Takt der Hände | 27.12.2026 |
 | `kurbeln` | Kurbel am Dorfbrunnen und am Marktbrunnen, Eimer und Welle im Takt der Fäuste | 27.12.2026 |
 | `laeuten` | Seil am Glockenturm, Fäuste im Takt von Seil und Glocke | 27.12.2026 |
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
-| `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
+| `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 29.12.2026 |
 | `einschiessen`, `ausbacken`, `abschieben`, `gehen_schieber`, `halten_schieber` | Backofen | 28.12.2026 |
 | `salzen` | Fischer | 25.12.2026 |
 | `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
 | `gehen_saat`, `binden` | Acker | 28.12.2026 |
-| `fegen` | Höfe, Markt | 25.12.2026 |
-| `schippen` | Vor der Haustür im Schnee | 28.12.2026 |
+| `fegen` | Höfe, Markt | 29.12.2026 |
+| `schippen` | Vor der Haustür im Schnee | 29.12.2026 |
 | `schirren`, `schmieren` | Ochse ins Joch, Fett an die Nabe | 26.12.2026 |
-| `weben`, `naehen`, `schustern` | Vor dem Handwerkerhaus | 25.12.2026 |
-| `dreschen`, `gabeln` | Tenne, Misthaufen | 25.12.2026 |
-| `angeln`, `fang` | Steg, Eisloch | 25.12.2026 |
+| `weben`, `naehen`, `schustern` | Vor dem Handwerkerhaus | 29.12.2026 |
+| `dreschen`, `gabeln` | Tenne, Misthaufen | 29.12.2026 |
+| `angeln`, `fang` | Steg, Eisloch | 29.12.2026 |
 | `scheren` | Schäfer | 25.12.2026 |
 | `kaufen`, `verkaufen` | Markt, Krämer | 25.12.2026 |
 
