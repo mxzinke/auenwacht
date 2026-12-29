@@ -65,6 +65,12 @@ impl Spiel {
         if self.verdeckt() && self.umzug.is_none() && self.beiwagen.is_none() {
             return self.nur_menue(dt);
         }
+        // The glibc arenas fill up again as seasons change. Give unused pages back in the
+        // background every few minutes, without waiting for the next village to load.
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        if (self.uhr / 180.) as u32 != ((self.uhr + dt) / 180.) as u32 {
+            formen::platz_zurueck();
+        }
         self.uhr += dt;
         let zu = self.hinter_vorhang() && self.vorhang.as_ref().is_some_and(|v| !v.titel);
         let anfang = std::time::Instant::now();

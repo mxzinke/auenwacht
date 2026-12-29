@@ -278,7 +278,7 @@ pub fn speicher_holen() {
 }
 thread_local!(static RAEUMT: std::cell::RefCell<Option<std::thread::JoinHandle<()>>> = const { std::cell::RefCell::new(None) });
 /// By the fifth picture the builders have given back their scratch space. In big valleys the
-/// allocator still holds hundreds of MiB on those threads. Return free pages once per village,
+/// allocator still holds hundreds of MiB on those threads. Return free pages to the system,
 /// beside the game. There is no need to wait when two villages follow one another very quickly.
 pub fn platz_zurueck() {
     #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
