@@ -48,15 +48,11 @@ impl Tiere {
         if zeigt {
             t.knoten.set_transform(lage * Transform3D::new(Basis::from_scale(Vector3::ONE * t.groesse * gross.clamp(0.05, 1.)), Vector3::ZERO));
         }
-        let schritt = match clip {
-            "gehen" => t.sorte.tempo().0,
-            "rennen" => t.sorte.tempo().1,
-            _ => 0.,
-        };
+        let schritt = self.gaenge.get(&(t.sorte, clip)).copied().unwrap_or(0.);
         t.zeigt = zeigt;
         t.v = weg / zeit.max(0.001);
         t.tritt(welt, feld, zeit);
-        t.bewege(if schritt > 0. { weg / (schritt * t.groesse) } else { zeit / t.groesse.sqrt() }, zeigt);
+        t.bewege(if schritt > 0. && weg > 0. { weg / (schritt * t.groesse * gross.clamp(0.05, 1.)) } else { zeit / t.groesse.sqrt() }, zeigt);
         self.gaeste.insert(id, t);
     }
     /// The head of a guest, and where he looks.

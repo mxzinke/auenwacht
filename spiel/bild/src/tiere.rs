@@ -20,6 +20,7 @@ mod bestand;
 mod futter;
 mod gast;
 mod gespann;
+mod kraehe;
 mod namen;
 mod sorte;
 mod vieh;
@@ -39,6 +40,7 @@ use zuflucht::*;
 struct Tier {
     hunger: Hunger,
     napf: Option<Gd<MeshInstance3D>>,
+    /// Seconds into the current flight, landing or hop. Zero when resting.
     flug: f32,
     sorte: Sorte,
     wuchs: Wuchs,
@@ -49,7 +51,7 @@ struct Tier {
     gestell: Gd<Skeleton3D>,
     ort: Ort,
     hoch: f32,
-    /// Seconds until the feet are down after a flight: as long as the wings take to fold.
+    /// Seconds of blending between two poses.
     sinkt: f32,
     blick: f32,
     ziel: Option<Ort>,
@@ -199,9 +201,9 @@ impl Tier {
         if nah {
             let regt = self.v + self.schwung();
             let mut b = self.fuesse.bind_mut();
-            b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
+            b.an = self.hoch <= 0. && !kraehe::luft(self.clip) && !matches!(self.clip, "liegen" | "huepfen" | "geschoren_werden" | "fliehen");
             b.loest = matches!(self.clip, "liegen" | "geschoren_werden");
-            b.geht = matches!(self.clip, "gehen" | "ziehen" | "traben" | "rennen") && regt > 0.35 * self.sorte.tempo().0;
+            b.geht = matches!(self.clip, "gehen" | "ziehen" | "traben" | "rennen" | "flattern") && regt > 0.35 * self.sorte.tempo().0;
             b.dt += dt;
             let o = self.knoten.get_position();
             // On the step of a house it stands level.
@@ -515,6 +517,11 @@ impl Tiere {
             if !t.sichtbar {
                 continue;
             }
+            if t.clip.is_empty() {
+                // Pick a resting pose while waiting for the first decision.
+                t.clip = if matches!(t.sorte, Sorte::Kraehe | Sorte::Katze) { "sitzen" } else { "stehen" };
+                t.spieler.play_ex().name(t.clip).done();
+            }
             let klettert = matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein);
             // Whoever stays where it is asks now and then what it stands on, whoever walks each time.
             if t.grund.is_none_or(|g| g.0 != t.ort) || feld.reihum(t.heim * 5 + t.nr) {
@@ -544,7 +551,10 @@ impl Tiere {
                 let dreh = (t.blick - sah + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.dreht += (dreh.abs() / zeit - t.dreht) * (1. - (-10. * zeit).exp());
             }
-            let takt = if schritt > 0. && dt > 0. {
+            let takt = if t.clip == "huepfen" {
+                // Both feet take off together, on the same clock as the distance in am_boden.
+                tempo
+            } else if schritt > 0. && dt > 0. {
                 // In an arc the outer feet go further than the body: more steps, and shorter ones on the inside.
                 let rueck = t.sorte == Sorte::Ochse && (t.ort[0] - von[0]) * t.blick.sin() + (t.ort[1] - von[1]) * t.blick.cos() < 0.;
                 (abstand(von, t.ort) / dt * if rueck { -1. } else { 1. } + t.schwung() * tempo) / (t.groesse * schritt)
@@ -562,7 +572,7 @@ impl Tiere {
             return;
         }
         if t.spieler.has_animation(clip) {
-            const GAENGE: [&str; 4] = ["gehen", "ziehen", "traben", "rennen"];
+            const GAENGE: [&str; 5] = ["gehen", "ziehen", "traben", "rennen", "flattern"];
             let takt = GAENGE.contains(&t.clip).then(|| t.spieler.get_current_animation_position() / t.spieler.get_current_animation_length().max(0.01));
             let weich = if t.clip.is_empty() { 0. } else { t.sorte.uebergang(t.clip, clip) };
             t.spieler.play_ex().name(clip).custom_blend(weich as f64).done();
@@ -575,7 +585,7 @@ impl Tiere {
                     let l = t.spieler.get_current_animation_length();
                     t.spieler.seek(takt * l);
                 }
-            } else if !matches!(clip, "fliegen" | "auffliegen" | "fliehen" | "flattern") {
+            } else if !kraehe::luft(clip) && !matches!(clip, "huepfen" | "fliehen") {
                 let l = t.spieler.get_current_animation_length();
                 t.spieler.seek(self.z() as f64 * l * 0.9);
             }

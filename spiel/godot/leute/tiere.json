@@ -969,9 +969,9 @@
       ]
     },
     "huhn_flattern": {
-      "dauer": 1.42,
+      "dauer": 0.32,
       "schleife": true,
-      "tempo": 0.0,
+      "tempo": 1.34375,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -1028,10 +1028,50 @@
         1
       ]
     },
+    "kraehe_gehen": {
+      "dauer": 0.52,
+      "schleife": true,
+      "tempo": 0.53846,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_huepfen": {
+      "dauer": 0.42,
+      "schleife": true,
+      "tempo": 0.71429,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "kraehe_auffliegen": {
-      "dauer": 1.15,
+      "dauer": 0.92,
       "schleife": false,
-      "tempo": 0.72174,
+      "tempo": 0.0,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -1052,6 +1092,46 @@
       "dauer": 0.57,
       "schleife": true,
       "tempo": 4.42105,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_gleiten": {
+      "dauer": 1.14,
+      "schleife": true,
+      "tempo": 4.42105,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "kraehe_landen": {
+      "dauer": 0.96,
+      "schleife": false,
+      "tempo": 0.0,
       "treffer": [],
       "geraet": "",
       "hand": "",

@@ -11,7 +11,11 @@ pub fn vergiss() {
 pub(super) fn gaenge() -> HashMap<(Sorte, &'static str), f32> {
     let buch: serde_json::Value = serde_json::from_str(&FileAccess::get_file_as_string("res://leute/tiere.json").to_string()).unwrap_or_default();
     let tempo = |s: Sorte, c: &str| buch["clips"][format!("{}_{c}", s.name())]["tempo"].as_f64().filter(|t| *t > 0.);
-    Sorte::ALLE.into_iter().flat_map(|s| ["gehen", "traben", "rennen", "fliehen"].map(|c| (s, c))).filter_map(|(s, c)| Some(((s, c), tempo(s, c)? as f32))).collect()
+    Sorte::ALLE
+        .into_iter()
+        .flat_map(|s| ["gehen", "traben", "rennen", "fliehen", "flattern", "huepfen"].map(|c| (s, c)))
+        .filter_map(|(s, c)| Some(((s, c), tempo(s, c)? as f32)))
+        .collect()
 }
 pub(super) fn nasen() -> HashMap<(Sorte, Wuchs), Vector3> {
     let buch: serde_json::Value = serde_json::from_str(&FileAccess::get_file_as_string("res://leute/tiere.json").to_string()).unwrap_or_default();
@@ -48,7 +52,7 @@ pub(super) fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
                         a.remove_track(t);
                     }
                 }
-                a.set_loop_mode(if n.to_string().ends_with("auffliegen") { LoopMode::NONE } else { LoopMode::LINEAR });
+                a.set_loop_mode(if matches!(n.to_string().as_str(), "kraehe_auffliegen" | "kraehe_landen") { LoopMode::NONE } else { LoopMode::LINEAR });
                 let kurz = n.to_string()[s.name().len() + 1..].to_string();
                 neu.add_animation(&kurz, &a);
             }

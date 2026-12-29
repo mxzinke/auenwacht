@@ -20,8 +20,8 @@ ARTEN = {
     "ochse": dict(stehen=9.2, gehen=1.45, ziehen=1.45, grasen=15.4, fressen=11.6, liegen=10.4),
     "schwein": dict(stehen=3.41, gehen=0.89, traben=0.47, wuehlen=2.86, grasen=3.3, fressen=3.76),
     "reh": dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82),
-    "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, rennen=0.32, flattern=1.42),
-    "kraehe": dict(sitzen=3.14, picken=2.21, auffliegen=1.15, fliegen=0.57),
+    "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, rennen=0.32, flattern=0.32),
+    "kraehe": dict(sitzen=3.14, picken=2.21, gehen=0.52, huepfen=0.42, auffliegen=0.92, fliegen=0.57, gleiten=1.14, landen=0.96),
 }
 
 # How steeply the muzzle points down while they eat.
@@ -268,21 +268,21 @@ class Gang(Haltung):
             if sitzt:
                 ziel[2] = self.p[i, 2] + (0.038 * h if vorn else 0.953 * norm(f.lokal[i + 3]))
                 if not vorn:
-                    knick, zehe = (-1.115 if katze else -1.25), 0.116
+                    knick, zehe = (-1.115 if katze else -1.25), 0.0
             if liegt:
                 ziel[2] += h * (
                     (0.324 + 0.062 * s) if vorn and katze else 0.435 if vorn else (0.523 if katze else 0.296)
                 )
                 if not vorn:
                     ziel[0] *= 1.53
-                knick, zehe = (-1.14, 0.09) if vorn and katze else (-1.12 if katze else -1.218, 0.114)
+                knick, zehe = (-1.14 if vorn and katze else -1.12 if katze else -1.218), 0.0
             if liegt and rind:
                 # On its breast: the forelegs folded under it, one hind leg out to the side.
                 if vorn:
-                    ziel = np.array([f.ort[i + 2, 0] * 1.05, 0.075, f.ort[i + 1, 2] + 0.315])
+                    ziel = np.array([f.ort[i + 2, 0] * 1.05, 0.114, f.ort[i + 1, 2] + 0.315])
                     knick, zehe = 1.46, 0.25
                 else:
-                    ziel = np.array([s * (0.30 if s > 0 else 0.20), 0.075, f.ort[i + 1, 2] - 0.02])
+                    ziel = np.array([s * (0.30 if s > 0 else 0.20), 0.065, f.ort[i + 1, 2] - 0.02])
                     knick, zehe = -1.50, -0.1
                 self.bein(i, ziel, (-1 if vorn else 1) * Z + (0.35 * s * X if not vorn else 0 * X) + 0.6 * Y * (not vorn))
                 self.r[i + 2] = ry(-0.22 * s) @ rx(knick) if vorn else ry(0.30 * s) @ rx(knick)
@@ -310,16 +310,17 @@ class Gang(Haltung):
 
 def zeitpunkte(art, name, dauer):
     # Include the exact toe-off and touchdown keys.
-    u = np.linspace(0, 1, round(dauer * 30) + 1)
-    if name not in GANGARTEN:
-        return u * dauer
-    if art == "huhn":
-        phasen, stand = [0, 0.5], 0.42 if name == "rennen" else 0.55
+    if name in GANGARTEN or name == "flattern":
+        if art in ("huhn", "kraehe"):
+            phasen, stand = [0, 0.5], 0.42 if name in ("rennen", "flattern") else 0.55
+        else:
+            phasen, stand = GANGARTEN[name]
+        kontakt = [(q - p) % 1 for p in phasen for q in (0, stand)]
+    elif name in ("huepfen", "auffliegen", "fliegen", "landen", "picken"):
+        kontakt = {"huepfen": [0.2, 0.8], "auffliegen": [0.2], "landen": [0.625], "picken": [0.171, 0.345, 0.744]}.get(name, [])
     else:
-        phasen, stand = GANGARTEN[name]
-    if name in ("rennen", "fliehen", "traben"):
-        u = np.linspace(0, 1, round(dauer * 60) + 1)
-    kontakt = [(q - p) % 1 for p in phasen for q in (0, stand)]
+        return np.linspace(0, dauer, round(dauer * 30) + 1)
+    u = np.linspace(0, 1, round(dauer * 60) + 1)
     return np.unique(np.round(np.r_[u, kontakt], 8)) * dauer
 
 
@@ -340,13 +341,14 @@ def tiere():
                 if k.startswith("nase"):
                     nasen[art + k[4:]] = np.round(ort - f.ort[7], 4).tolist()
             if art == "kraehe":
-                for vorher, nachher in [("sitzen", "auffliegen"), ("auffliegen", "fliegen")]:
+                folge = ("sitzen", "huepfen", "auffliegen", "fliegen", "gleiten", "landen", "sitzen")
+                for vorher, nachher in zip(folge, folge[1:]):
                     a, b = Flug(f, vorher, 1), Flug(f, nachher, 0)
-                    assert np.allclose(a.p, b.p) and np.allclose(a.r, b.r)
+                    assert np.allclose(a.p, b.p) and np.allclose(a.r, b.r) and a.falten == b.falten
             for name, dauer in namen.items():
                 zeiten = zeitpunkte(art, name, dauer)
                 bilder = [(Flug if vogel else Gang)(f, name, t / dauer) for t in zeiten]
-                schleife = name != "auffliegen"
+                schleife = name not in ("auffliegen", "landen")
                 animation(d, f, name, zeiten, bilder, range(len(f.ort)))
                 clips[art + "_" + name] = dict(
                     dauer=dauer,

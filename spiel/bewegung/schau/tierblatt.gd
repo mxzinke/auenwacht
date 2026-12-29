@@ -75,8 +75,20 @@ func _initialize() -> void:
     var wer := art+"_"+(t[6]+"_" if t.size()>6 and t[6]!="" else "")+stufe
     for m in netze: m.visible = m.name==wer
     var a := spieler.get_animation(t[0])
-    spieler.play(t[0])
-    spieler.seek(a.length*float(t[1]), true)
+    if t.size()>=12:
+      # Additional columns: previous clip, starting fraction of it, blend duration in seconds.
+      spieler.stop()
+      spieler.play(t[9])
+      spieler.seek(spieler.current_animation_length*float(t[10]),true)
+      spieler.play(t[0],float(t[11]))
+      # Godot takes the weight at the beginning of each advance.
+      var sek := a.length*float(t[1])
+      var n := maxi(1,ceili(sek*60))
+      for bild in n: spieler.advance(sek/n)
+      spieler.advance(0.)
+    else:
+      spieler.play(t[0])
+      spieler.seek(a.length*float(t[1]), true)
     spieler.pause()
     var dreh := deg_to_rad(float(t[2]))
     var weit := float(t[3])
