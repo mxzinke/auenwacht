@@ -194,6 +194,14 @@ impl Werk {
             z.free();
         }
         t.add_child(&self.kopf(gesicht(m), &r));
+        for ((ordner, name), wort) in crate::kopfzeichen::erklaerung(welt, m) {
+            let mut zeile = self.zeile(8);
+            if !name.is_empty() {
+                zeile.add_child(&self.bild(bild(ordner, &name), 30., ""));
+            }
+            zeile.add_child(&self.satz(&wort, 17, 246.));
+            t.add_child(&zeile);
+        }
         if let Some(z) = welt.baumeister.da.as_ref().filter(|g| g.mensch == id).and_then(|_| self.meisterzeile(welt, None, false)) {
             t.add_child(&z);
         }

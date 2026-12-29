@@ -709,11 +709,15 @@ fn jeder_stand_hat_sein_zeichen() {
     use regeln::herrschaft::rotte::Stand as S;
     let staende = [S::Bereit, S::Sammelt, S::Marschiert, S::Stellung, S::Haelt, S::Kaempft, S::Flieht, S::Fertig];
     for s in staende {
-        let z = standzeichen(&Rotte { stand: s, ..Default::default() });
+        let rotte = Rotte { stand: s, ..Default::default() };
+        let z = standzeichen(&rotte);
+        assert!(tafel::rottenwort(&rotte).ends_with('.'));
         assert_eq!(format!("{z:?}"), format!("{s:?}"));
     }
     for a in [Truppenart::Wache, Truppenart::Spiess, Truppenart::Bogen, Truppenart::Landsturm] {
         assert_eq!(format!("{:?}", truppenzeichen(a)), format!("{a:?}"));
+        let r = Rotte { art: a, auftrag: regeln::herrschaft::rotte::Auftrag::Zurueck, ..Default::default() };
+        assert!(tafel::rottenwort(&r).ends_with("zieht sich zurück."));
     }
 }
 /// Pointer and click both ask the whole map whether one gets there. What that costs is printed, the bound is only there against a slip.

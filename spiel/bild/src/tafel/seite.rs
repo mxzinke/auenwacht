@@ -74,6 +74,7 @@ impl Tafel {
             }),
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
+                crate::kopfzeichen::erklaerung(welt, m).hash(h);
                 klatschstempel(welt, h);
                 (welt.hausfrage().map(|f| f.paar), welt.bitten.iter().filter(|b| b.mensch == id).map(|b| b.stand as u8).collect::<Vec<_>>()).hash(h);
                 letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);

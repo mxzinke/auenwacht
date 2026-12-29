@@ -59,6 +59,15 @@ fn artwort(a: Truppenart) -> &'static str {
         Truppenart::Landsturm => "Landsturm",
     }
 }
+pub(crate) fn rottenwort(r: &Rotte) -> String {
+    let art = match r.art {
+        Truppenart::Wache => "Die Turmwache",
+        Truppenart::Spiess => "Die Rotte mit Spießen",
+        Truppenart::Bogen => "Die Rotte mit Bogen",
+        Truppenart::Landsturm => "Der Landsturm",
+    };
+    format!("{art} {}.", standwort(r))
+}
 fn standwort(r: &Rotte) -> &'static str {
     use regeln::herrschaft::rotte::Stand as S;
     if r.auftrag == regeln::herrschaft::rotte::Auftrag::Zurueck {

@@ -35,7 +35,7 @@ impl crate::benennen::Strahl {
                 (Kraehe, _) => "Krähe",
                 (Fuchs, _) => "Fuchs",
             };
-            crate::benennen::wort(name, if matches!(sorte, Reh | Kraehe | Fuchs) { "setzling" } else { "weide" })
+            crate::benennen::wort(name, "")
         });
     }
 }
@@ -62,6 +62,8 @@ fn namen_der_tiere_am_ort() {
         let p = Vector3::new(8., 3., 5.);
         let mut r = crate::benennen::Strahl::neu(p + Vector3::UP * 6., Vector3::DOWN, 10.);
         r.tier(p, 0.8, s, w, 1.);
-        assert_eq!(r.vor(10.).unwrap().1, n);
+        let ((_, bild), name) = r.vor(10.).unwrap();
+        assert_eq!(name, n);
+        assert!(bild.is_empty());
     }
 }

@@ -282,9 +282,13 @@ impl Spiel {
     /// What the one under the mouse is about, for which house or with whom.
     fn tut_gerade(&self) -> tafel::Hand {
         let Some(m) = self.ueber_wem.and_then(|id| self.welt.wer(id)) else { return tafel::Hand::Leer };
-        let Some((zeichen, wort)) = texte::tut(&self.welt, m) else { return tafel::Hand::Leer };
+        let erklaert = kopfzeichen::erklaerung(&self.welt, m);
+        let tut = texte::tut(&self.welt, m);
+        if tut.is_none() && erklaert.is_empty() {
+            return tafel::Hand::Leer;
+        }
         let z = self.welt.zweck(m);
-        tafel::Hand::Tut(zeichen, wort, z.haus.and_then(|id| self.welt.bau(id)).map(|b| b.art), z.mensch)
+        tafel::Hand::Tut(tut, z.haus.and_then(|id| self.welt.bau(id)).map(|b| b.art), z.mensch, erklaert)
     }
     /// The mouse says what a click would do.
     pub(crate) fn zeigen(&mut self, t: &mut Teile) {
@@ -401,7 +405,7 @@ impl Spiel {
             },
             Modus::Schau => match self.umsetzbar() {
                 Some((m, b, voll)) => tafel::Hand::Umsetzen(m, b, voll),
-                None if self.hinweis.wartet() => self.hinweis.hand(self.uhr).unwrap_or_default(),
+                None if self.hinweis.wartet() && self.ueber_wem.is_none() => self.hinweis.hand(self.uhr).unwrap_or_default(),
                 None => self.tut_gerade(),
             },
             _ => tafel::Hand::Leer,
@@ -865,69 +869,24 @@ impl Spiel {
             };
             setze(Vector3::new(o[0], self.welt.land.y(o) + 3.4, o[1]), ordner, name, 34.);
         }
-        let abend = self.welt.stunde() > 18.;
-        let gezeigt = self.welt.gezeigt();
-        // One thing at a time: while a step of the first hour is open, no other sign asks for a click.
-        let griffe = if self.welt.lehre().is_some() { vec![] } else { rat::griffe(&self.welt) };
+        let griffe = kopfzeichen::griffe(&self.welt);
         // Glad or cross about what the lord has just said: the whole house shows it, and it goes with them.
         for r in self.welt.regungen() {
             let Some(mut p) = t.leute.ort(r.mensch).filter(|_| self.welt.wer(r.mensch).is_some_and(|m| m.drin.is_none())) else { continue };
             let rest = (r.bis - self.welt.spielzeit()) as f32;
             p.y += 2.1 + 0.12 * (self.uhr * 2.4 + r.mensch as f32).sin() as f32;
-            setze(p, "grund", if r.froh { "dank" } else { "groll" }, 38. * (rest / 1.5).clamp(0.2, 1.));
+            let ((ordner, name), _) = kopfzeichen::Anlass::Antwort(r.froh).bild(&self.welt);
+            blasen.extend(setze(p, ordner, &name, 38. * (rest / 1.5).clamp(0.2, 1.)).map(|(q, px)| (q, px, Wahl::Mensch(r.mensch))));
         }
         for m in &self.welt.leute {
-            let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
-            let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
-            let griff;
-            let zeichen = if let Some(g) = &gewerk {
-                ("bau", g.as_str(), 46.)
-            } else if let Some(froh) = self.welt.einzug_freut(m) {
-                ("grund", if froh { "dank" } else { "groll" }, 42.)
-            } else if self.welt.hausfrage().is_some_and(|f| f.paar.contains(&m.haushalt)) && self.welt.sprecher(m.haushalt) == Some(m.id) {
-                ("bau", "wohnhaus", 44.)
-            } else if (abend || self.welt.lagerplatz()) && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
-                ("knopf", "wunsch", 42.)
-            } else if let Some(v) = self.welt.vorfall_fragt().filter(|v| v.mensch == m.id) {
-                ("knopf", tafel::antwort::blase(v.was), 44.)
-            } else if let Some(g) = self.welt.gelegenheiten().iter().find(|g| g.mensch == m.id) {
-                // The red one only for the last quarter of its time.
-                ("knopf", if g.rest().is_some_and(|r| r.0 < 0.25 * r.1) { "anliegen" } else { "frage" }, 42.)
-            } else if self.welt.getuschel().is_some_and(|g| g.mensch == m.id) {
-                ("knopf", "klatsch", 40.)
-            } else if self.welt.trotzt(m.id) {
-                ("grund", "wortbruch", 42.)
-            } else if self.welt.bitten.iter().any(|b| b.mensch == m.id && b.dank) {
-                ("ware", "taler", 32.)
-            } else if m.krank && m.tot.is_none() {
-                ("grund", "krank", 30.)
-            } else if matches!(m.rolle, Rolle::Haendler(_)) {
-                ("knopf", "markt", 36.)
-            } else if self.welt.gehoerter_dieb(m) {
-                // The dogs know where he is, so does the lord. Pointed at he is plain to see.
-                ("knopf", "dieb", if gezeigt { 44. } else { 34. })
-            } else if let Some(h) = griffe.iter().find(|h| h.wer == m.id) {
-                // Quieter than a question: it will also do without an answer.
-                griff = rat::griffzeichen(&self.welt, h)[1].clone();
-                (griff.0, griff.1.as_str(), 32.)
-            } else if self.wahl == Wahl::Mensch(m.id) || self.unter.is_some_and(|u| abstand([u.x, u.z], m.ort) < 1.6) {
-                // Under the mouse one sees what weighs on somebody.
-                let lernt = m.arbeit.and_then(|a| self.welt.bau(a)).and_then(|b| b.lehre).is_some_and(|l| l.0 == m.id && self.welt.tag() < l.1 + 2);
-                if self.welt.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.1) && m.rolle == Rolle::Dorf {
-                    ("grund", "trauer", 34.)
-                } else if lernt {
-                    ("grund", "lehrling", 34.)
-                } else {
-                    continue;
-                }
-            } else {
-                continue;
-            };
             let Some(mut p) = t.leute.ort(m.id) else { continue };
+            let nah = self.wahl == Wahl::Mensch(m.id) || self.ueber_wem == Some(m.id) || self.unter.is_some_and(|u| abstand([u.x, u.z], m.ort) < 1.6);
+            let Some(anlass) = kopfzeichen::ueber(&self.welt, m, nah, &griffe) else { continue };
+            let ((ordner, name), px) = anlass.bild(&self.welt);
             p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
             // The sign over somebody belongs to them, whatever house stands behind it.
-            let px = zeichen.2 * if gemeint.iter().any(|g| g.mensch == Some(m.id)) { puls } else { 1. };
-            blasen.extend(setze(p, zeichen.0, zeichen.1, px).map(|(q, px)| (q, px, Wahl::Mensch(m.id))));
+            let px = px * if gemeint.iter().any(|g| g.mensch == Some(m.id)) { puls } else { 1. };
+            blasen.extend(setze(p, ordner, &name, px).map(|(q, px)| (q, px, Wahl::Mensch(m.id))));
         }
         if self.modus == Modus::Zug {
             for o in self.entwurf.tore() {
@@ -946,9 +905,8 @@ impl Spiel {
         // How it stands with those who fight. What the shield must keep clear of: these signs, and the faces below.
         let mut belegt = vec![];
         if self.welt.gefecht() {
-            let ruht = |b: u32| self.welt.banden.iter().any(|x| x.id == b && x.ruht() && !x.verfolgt);
             for m in &self.welt.leute {
-                let kaempft = m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(b) if !ruht(b)) || self.welt.ist_wache(m);
+                let kaempft = truppe::kaempft(&self.welt, m);
                 let Some(p) = t.leute.ort(m.id).filter(|p| kaempft && !k.is_position_behind(*p)) else { continue };
                 let kopf = k.unproject_position(p + Vector3::UP * 1.75);
                 let hoch = (k.unproject_position(p) - kopf).length();
@@ -959,6 +917,7 @@ impl Spiel {
                 let q = kopf - Vector2::new(0., hoch * 0.07 + 3.);
                 if let Some(b) = bild {
                     aus.push((p.distance_to(auge), (q, Some(b), px)));
+                    blasen.push((q, px, Wahl::Mensch(m.id)));
                 }
                 let breit = (hoch * 0.34).max(18.);
                 belegt.push(Rect2::new(q - Vector2::new(breit, oben), Vector2::new(2. * breit, oben + hoch * 0.7)));

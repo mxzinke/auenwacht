@@ -623,12 +623,20 @@ fn punkte(noch: usize, feind: bool) -> Gd<Texture2D> {
 }
 /// The signs for the life of this one, or nothing if there is nothing to worry about.
 pub fn leben(welt: &Welt, m: &Mensch, bilder: &mut HashMap<String, Option<Gd<Texture2D>>>) -> Option<Gd<Texture2D>> {
+    let (noch, feind) = lebenspunkte(welt, m)?;
+    bilder.entry(format!("leben/{noch}{feind}")).or_insert_with(|| Some(punkte(noch, feind))).clone()
+}
+pub fn kaempft(welt: &Welt, m: &Mensch) -> bool {
+    let ruht = |b: u32| welt.banden.iter().any(|x| x.id == b && x.ruht() && !x.verfolgt);
+    m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(b) if !ruht(b)) || welt.ist_wache(m)
+}
+pub fn lebenspunkte(welt: &Welt, m: &Mensch) -> Option<(usize, bool)> {
     let feind = matches!(m.rolle, Rolle::Raeuber(_)) && !welt.ist_dieb(m);
     if m.tot.is_some() || m.drin.is_some() || !feind && !welt.ist_wache(m) && m.wund == 0 || m.gegner.is_none() && m.leben > 0.97 {
         return None;
     }
     let noch = ((m.leben * 3.).ceil() as usize).clamp(1, 3);
-    bilder.entry(format!("leben/{noch}{feind}")).or_insert_with(|| Some(punkte(noch, feind))).clone()
+    Some((noch, feind))
 }
 /// The free place for a round sign of this radius, as near as can be to where it would like to be.
 pub fn freier_platz(wunsch: Vector2, r: f32, belegt: &[Rect2], rahmen: impl Fn(Vector2) -> bool) -> Vector2 {
