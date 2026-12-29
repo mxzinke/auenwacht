@@ -833,3 +833,22 @@ fn wenn_der_mueller_geht_gibt_es_nichts_mehr_zu_entscheiden() {
     w.regie_sekunde();
     assert!(w.gelegenheiten().is_empty());
 }
+
+#[test]
+fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
+    let mut w = dorf();
+    let a = w.stelle_hin(Acker, [40., 20.], 0.);
+    let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
+    w.bau_mut(b).unwrap().fortschritt = 0.6;
+    w.bau_mut(a).unwrap().reif = 5;
+    w.zeit = 12.5 * TAG as f64;
+    let [id, _] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
+    let g = zeige(&mut w, 56);
+    for (k, rest) in [(0, 1), (2, 3)] {
+        let mut d = w.clone();
+        assert!(d.richte(g, k));
+        assert_eq!(d.bau(a).unwrap().reif, rest);
+        d.bilanz().unwrap();
+    }
+}

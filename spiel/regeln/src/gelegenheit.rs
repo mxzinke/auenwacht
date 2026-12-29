@@ -378,6 +378,13 @@ impl Welt {
                 Folge::Ware(w, n) if n < 0 => self.nimm_irgendwo(w, n.unsigned_abs() as u16),
                 Folge::Ware(w, n) => {
                     // It lies where it is about, and somebody carries it to the store.
+                    if g.was == Fall::Dorf(crate::faelle::ERNTEHILFE)
+                        && w == Ware::Korn
+                        && let Some(id) = g.acker.or_else(|| self.wer(g.mensch)?.arbeit)
+                        && let Some(b) = self.bau_mut(id).filter(|b| b.reif >= n as u16)
+                    {
+                        Self::garben_schneiden(b, n as u16);
+                    }
                     self.mache(w, n as u16);
                     self.lege_dazu(g.ort, w, n as u16);
                 }

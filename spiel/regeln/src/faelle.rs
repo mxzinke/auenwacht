@@ -156,6 +156,7 @@ pub const WIEGE: u8 = 72;
 /// The third answer puts up a scarecrow, and with one on the field nobody asks any more.
 pub const KRAEHEN: u8 = 84;
 pub const HAUS: u8 = 77;
+pub const ERNTEHILFE: u8 = 56;
 
 pub const FAELLE: &[Klage] = &[
     // 0 Both want their tent by the fire.
@@ -1636,7 +1637,7 @@ impl Welt {
         f.wenn.iter().all(|w| match *w {
             Ledig => self.erwachsenes_kind(a) && b.is_some_and(|b| b.wer != a.wer && self.erwachsenes_kind(b)),
             Alt => a.alt(),
-            Ernte => a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.reif > 0),
+            Ernte => a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == Acker && b.reif >= 4),
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
             Zelt2 => b.is_some_and(|b| !haus(b)),
@@ -1662,7 +1663,7 @@ impl Welt {
             return false;
         }
         if let Some(id) = g.acker {
-            if self.bau(id).is_none_or(|b| b.art != Acker || !b.fertig() || b.scheuche) {
+            if self.bau(id).is_none_or(|b| b.art != Acker || !b.fertig() || k == KRAEHEN && b.scheuche || k == ERNTEHILFE && (a.arbeit != Some(id) || b.reif < 4)) {
                 return false;
             }
         } else if let Wer::In(art) = f.wer
@@ -1727,7 +1728,7 @@ impl Welt {
         let da = self.wer(a)?.ort;
         let ort = self.wohin(a, b, da, f.wo).map_or(da, |x| x.0);
         let mut g = Gelegenheit::neu(Fall::Dorf(k), a).bei(ort).sonst(f.sonst);
-        if k == KRAEHEN {
+        if matches!(k, KRAEHEN | ERNTEHILFE) {
             g.acker = self.wer(a)?.arbeit;
         }
         g.zweiter = b;

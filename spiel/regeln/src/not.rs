@@ -829,20 +829,25 @@ impl Welt {
             }
         }
     }
+    pub(crate) fn garben_schneiden(b: &mut crate::Bau, n: u16) {
+        b.garben = b.ernte();
+        b.reif -= n;
+        if b.art == Acker {
+            b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - n as f32 / (GARBEN + 2.)).max(0.02) };
+        }
+    }
     pub(crate) fn feldarbeit(&mut self, m: &mut Mensch, id: u32) {
         let waechst = self.im_jahr() < ERNTE;
         let Some(b) = self.bau_mut(id) else { return };
         b.geschirr -= 0.008;
         if b.reif > 0 {
-            b.garben = b.ernte();
-            b.reif -= 1;
+            Self::garben_schneiden(b, 1);
             let w = match b.art {
                 Acker => Korn,
                 Weide => Wolle,
                 _ => Kohl,
             };
             if b.art == Acker {
-                b.wuchs = if b.reif == 0 { 0.02 } else { (b.wuchs - 1. / (GARBEN + 2.)).max(0.02) };
                 let feierabend = b.reif == 0;
                 return self.garbe(m, id, feierabend);
             }
