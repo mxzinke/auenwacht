@@ -344,7 +344,10 @@ impl Spiel {
             (self.ueber, self.ueber_wem) = (None, None);
         } else if maus != self.maus || self.bildzahl % 6 == 0 {
             let wahl = if ruhig {
-                let (wahl, name) = self.benannt(t);
+                let (wahl, name) = match self.glutname() {
+                    Some(n) => (Wahl::Nichts, Some(n)),
+                    None => self.benannt(t),
+                };
                 self.hinweis.ruht(self.maus, self.uhr, name);
                 wahl
             } else {

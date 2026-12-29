@@ -1936,6 +1936,11 @@ impl Welt {
             if self.regie.naechstes_haus.is_some() || !wartet(a) || !b.is_some_and(wartet) {
                 return false;
             }
+            // The one who speaks says how long they have been waiting, so nobody may have come before them.
+            let seit = |m: &Mensch| self.haushalt(m.haushalt).map(|h| h.seit);
+            if b.is_some_and(|b| seit(b) < seit(a)) {
+                return false;
+            }
         }
         let haus = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some());
         let kind = |m: &Mensch, tochter: bool| {

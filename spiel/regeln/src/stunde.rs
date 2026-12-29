@@ -457,7 +457,11 @@ impl Welt {
             let von = self.am_weg(ziel, if bote { 26. } else { 12. });
             let id = self.mensch(if bote { "Bote" } else { "Krämer Knut" }, Wer::Mann, 0, Rolle::Fremder, von, if bote { 200 } else { 210 });
             if bote {
-                let herr = self.herren_da().into_iter().find(|&h| !self.echte_nachbarn() || !self.feindlich(h as u8)).unwrap_or(Herr::Kuno);
+                // Who sees our smoke lives next to us.
+                let feuer = self.bauten[0].ort;
+                let weit = |h: &Herr| self.land.orte.sitze.iter().find(|s| s.besitzer == *h as crate::orte::Besitzer + 2).map_or(f32::MAX, |s| abstand(s.burg.ort, feuer));
+                let da = self.herren_da().into_iter().filter(|&h| !self.echte_nachbarn() || !self.feindlich(h as u8));
+                let herr = da.min_by(|a, b| weit(a).total_cmp(&weit(b))).unwrap_or(Herr::Kuno);
                 self.anfang_mut().unwrap().reiter = Some((id, herr));
             } else {
                 self.leute.last_mut().unwrap().fuhre = Fuhre::Karre;
@@ -476,6 +480,7 @@ impl Welt {
                 use crate::herrschaft::{Seite, gedaechtnis::Tat};
                 let (tat, mass) = [(Tat::Wort, 2.), (Tat::Wort, 1.), (Tat::Drohung, 1.)][weg as usize];
                 self.tat_merken(herr as u8, Seite::Wir, tat, mass);
+                self.hoert_von(herr as u8);
             } else {
                 self.gunst(herr, [2, 1, -1][weg as usize]);
             }

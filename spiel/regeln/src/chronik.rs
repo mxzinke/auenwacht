@@ -35,6 +35,8 @@ fn zaehlt(g: &Gelegenheit, weg: u8) -> bool {
     match g.was {
         // Looking into it is no verdict yet.
         Fall::Vergehen(k) => (URTEIL..RAEUBER).contains(&k) || k == RAEUBER && weg < 3,
+        // The first word between us and a neighbour.
+        crate::stunde::GRUSS => true,
         _ => w.taler.abs() >= TEUER || w.folgen.iter().any(|f| matches!(f, Folge::Dank(_, x) if x.abs() >= WICHTIG) || matches!(f, Folge::Spaeter(..))),
     }
 }
