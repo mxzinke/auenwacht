@@ -39,7 +39,8 @@ impl Sorte {
         match self {
             _ if matches!(zu, "fliehen" | "geschoren_werden") => 0.25,
             Sorte::Huhn => 0.22,
-            Sorte::Kraehe => 0.3,
+            Sorte::Kraehe if kraehe::luft(zu) || von == "huepfen" || zu == "huepfen" => 0.075,
+            Sorte::Kraehe => 0.16,
             // The first step has to take hold quickly. When slowing down the longer stride can finish.
             Sorte::Hund if matches!((von, zu), ("stehen", "gehen") | ("gehen", "traben" | "rennen") | ("traben", "rennen")) => 0.18,
             _ if gang(von) && gang(zu) => 0.3,
@@ -53,7 +54,7 @@ impl Sorte {
     }
     /// Metres a second of the two ways to move, as the feet are drawn.
     pub(super) fn tempo(self) -> (f32, f32) {
-        [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)]
+        [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.53846, 4.42105), (0.60067, 2.53643)]
             [self as usize]
     }
 }

@@ -42,7 +42,7 @@ impl Tiere {
         }
         t.schreck = (t.schreck - dt).max(0.);
         (t.bang, t.taub) = ((t.bang - dt).max(0.), (t.taub - dt).max(0.));
-        if t.hoch != t.ast && t.clip != "fliegen" {
+        if t.hoch != t.ast && !kraehe::luft(t.clip) {
             t.hoch += (t.ast - t.hoch) * (dt / t.sinkt.max(dt)).min(1.);
             t.sinkt -= dt;
         }
@@ -131,7 +131,7 @@ impl Tiere {
             t.ziel = None;
             t.eilig = false;
         }
-        if !nacht && !schur && t.anreise.is_empty() && t.schreck <= 0. && gefahr.is_none() && self.mahlzeit(t, welt, dt) {
+        if !nacht && !schur && t.anreise.is_empty() && t.schreck <= 0. && gefahr.is_none() && !(kraehe::luft(t.clip) && t.flug > 0.) && self.mahlzeit(t, welt, dt) {
             return;
         }
         if t.sorte == Sorte::Kraehe
@@ -151,12 +151,13 @@ impl Tiere {
             let d = [z[0] - t.ort[0], z[1] - t.ort[1]];
             let l = d[0].hypot(d[1]);
             let (geh, renn) = t.sorte.tempo();
-            if t.sorte == Sorte::Kraehe {
-                t.flug += dt;
+            if t.sorte == Sorte::Kraehe && self.am_boden(t, welt, z, dt) {
+                return;
             }
-            let start = t.sorte == Sorte::Kraehe && t.flug < 1.15;
+            let vorher = t.hoch;
+            let start = t.sorte == Sorte::Kraehe && t.flug < kraehe::ABFLUG;
             let mut v = if start {
-                geh
+                kraehe::abheben(t.flug, l, renn)
             } else if t.eilig || t.sorte == Sorte::Kraehe {
                 renn
             } else {
@@ -199,7 +200,7 @@ impl Tiere {
             let schwer = matches!(t.sorte, Sorte::Reh | Sorte::Schaf | Sorte::Ochse | Sorte::Schwein) && !t.eilig;
             // Missed by a step is near enough: nobody circles round a tuft of grass.
             let daneben = schwer && !futter && !schur && l < 0.8 && dreh.abs() > 0.7;
-            if l < v * dt + 0.08 || daneben {
+            if t.sorte != Sorte::Kraehe && (l < v * dt + 0.08 || daneben) {
                 t.flug = 0.;
                 (t.ziel, t.eilig) = (None, false);
                 (t.ast, t.wipfel) = (oben, None);
@@ -219,7 +220,7 @@ impl Tiere {
                 let flink = if schwer { flink.min(steht + geht * t.v / geh.max(0.1)) } else { flink };
                 t.blick += dreh.clamp(-flink * dt, flink * dt);
                 let v = if t.sorte == Sorte::Kraehe {
-                    v * (1. - dreh.abs() * 0.45).max(0.1)
+                    (v * (1. - dreh.abs() * 0.45).max(0.1)).min(l / dt)
                 } else {
                     // Give a dog time for the first strides. Otherwise even the shortest legs change
                     // from standing to walking, trotting and galloping within a single blend.
@@ -262,7 +263,7 @@ impl Tiere {
                 // Turn on planted hooves before bounding away. A bound has no ground contact correction.
                 Sorte::Reh if t.eilig && t.v > geh * t.groesse => "fliehen",
                 Sorte::Kraehe if start => "auffliegen",
-                Sorte::Kraehe => "fliegen",
+                Sorte::Kraehe => kraehe::schwingen(t.flug, t.hoch > vorher, dreh, l),
                 _ if t.v > lauf => "rennen",
                 _ if t.v > trab => "traben",
                 _ => "gehen",

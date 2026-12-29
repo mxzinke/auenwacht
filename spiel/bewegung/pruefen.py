@@ -32,10 +32,16 @@ def winkel(a, b):
 
 
 def tierfuss(f, tat, c, t, p):
-    if not c["tempo"] or f.art == "kraehe":
+    if tat == "huepfen":
+        u = t / c["dauer"]
+        k = (u <= 0.2) | (u >= 0.8)
+        ziel = np.tile(f.ort[[11, 14]], (k.sum(), 1, 1))
+        ziel[:, :, 2] += ((np.round(u[k]) - u[k]) * c["tempo"] * c["dauer"])[:, None]
+        return laenge(p[k][:, [11, 14]] - ziel).max()
+    if not c["tempo"] or tat in ("fliegen", "gleiten", "auffliegen", "landen"):
         return 0.0
-    if f.art == "huhn":
-        beine, versatz, stand = [11, 14], [0, 0.5], 0.42 if tat == "rennen" else 0.55
+    if f.art in ("huhn", "kraehe"):
+        beine, versatz, stand = [11, 14], [0, 0.5], 0.42 if tat in ("rennen", "flattern") else 0.55
     elif tat in ("gehen", "ziehen"):
         beine, versatz, stand = [26, 31, 17, 21], [0, 0.5, 0.269, 0.769], 0.612
     elif tat == "traben":
@@ -50,6 +56,49 @@ def tierfuss(f, tat, c, t, p):
         ziel[:, 2] += (0.5 * stand - u[k]) * c["tempo"] * c["dauer"]
         rutschen = max(rutschen, laenge(p[k, i] - ziel).max())
     return rutschen
+
+
+def tierhaut(f, tat, c, t, p, r):
+    """Check the soles, the bill and the outer feathers of the skinned near mesh, including between keys."""
+    vogel = f.art in ("huhn", "kraehe")
+    beine = [11, 14] if vogel else [26, 31, 17, 21]
+    for variante in ("0", "hahn_0") if f.art == "huhn" else ("0",):
+        ort, j, w = (f.daten[f"{variante}_{k}"] for k in ("p", "j", "w"))
+        haupt = j[np.arange(len(j)), w.argmax(axis=1)]
+        w = w / w.sum(axis=1, keepdims=True)
+
+        def haut(k, achse):
+            # The weighted coordinate of every selected vertex, throughout the clip.
+            aus = np.zeros((len(t), k.sum()))
+            for knochen, gewicht in zip(j[k].T, w[k].T):
+                lokal = ort[k] - f.ort[knochen]
+                aus += gewicht * (p[:, knochen, achse] + np.einsum("ijk,jk->ij", r[:, knochen, achse], lokal))
+            return aus
+
+        name = f.art, variante, tat
+        sohlen = np.array([haut(haupt == i, 1).min(axis=1) for i in beine])
+        assert sohlen.min() >= -0.003, (name, "im Boden", sohlen.min())
+        if tat not in ("fliegen", "gleiten"):
+            assert sohlen.min(axis=1).max() < 0.006, (name, "kein Bodenkontakt")
+        if tat not in ("rennen", "flattern", "fliehen", "traben", "huepfen", "auffliegen", "fliegen", "gleiten", "landen"):
+            assert sohlen.min(axis=0).max() < 0.006, (name, "schwebt")
+        if not vogel:
+            continue
+        for hand, seite in [(6, 1), (8, -1)]:
+            # Even when folded the flight feathers must stay on their side of the spine.
+            assert (seite * haut(haupt == hand, 0)).min() > 0, (name, "Flügel kreuzt Rücken")
+        if tat == "picken":
+            schnabel = (haupt == 3) & (ort[:, 2] > ort[haupt == 3, 2].max() - 0.009)
+            assert -0.002 < haut(schnabel, 1).min() < 0.016, (name, "Schnabel")
+        if tat in ("auffliegen", "landen"):
+            steht = t <= 0.20 * c["dauer"] if tat == "auffliegen" else t >= 0.625 * c["dauer"]
+            assert sohlen[:, steht].max() < 0.006, (name, "Absprung oder Landung")
+        if tat == "landen":
+            assert p[:, 11, 2].max() > 0.09 and (p[:, 6, 1] - p[:, 1, 1]).max() > 0.12
+        elif tat == "fliegen":
+            assert np.ptp(p[:, 6, 1]) > 0.16
+        elif tat == "gleiten":
+            assert np.ptp(p[:, 6, 1]) < 0.03 and p[:, 6, 0].min() > 0.18
 
 
 def verzeichnet(namen, tiere):
@@ -98,6 +147,7 @@ def pruefen(pfad, infos, figuren, griff=None):
         t = np.unique(np.r_[t, c["treffer"]])
         p = np.tile(f.lokal, (len(t), 1, 1))
         r = np.empty((*p.shape, 3))
+        falten = {}
         for kanal in a["channels"]:
             i = kanal["target"]["node"] - f.start
             assert 0 <= i < len(f.vater), name
@@ -106,6 +156,8 @@ def pruefen(pfad, infos, figuren, griff=None):
             daten = lesen(sampler["output"])
             if kanal["target"]["path"] == "scale":
                 assert np.isfinite(daten).all() and (daten > 0).all()
+                if griff is None:
+                    falten[i] = np.column_stack([np.interp(t, zeit, spalte) for spalte in daten.T])
                 if c["schleife"]:
                     assert np.allclose(daten[-1], daten[0])
             elif kanal["target"]["path"] == "translation":
@@ -114,6 +166,8 @@ def pruefen(pfad, infos, figuren, griff=None):
                 drehen = Slerp(zeit, Rotation.from_quat(daten))
                 r[:, i] = drehen(np.minimum(t, zeit[-1])).as_matrix()
         assert np.isfinite(p).all() and np.isfinite(r).all()
+        for i, faktor in falten.items():
+            r[:, i] *= faktor[:, None, :]
         for i, v in enumerate(f.vater):
             if v >= 0:
                 p[:, i] = p[:, v] + np.einsum("ijk,ik->ij", r[:, v], p[:, i])
@@ -126,6 +180,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                 for i in (14, 18, 23, 28):
                     v = f.vater[i]
                     assert laenge(p[:, i] - p[:, v] - r[:, v] @ f.lokal[i]).max() < 0.001
+            tierhaut(f, tat, c, t, p, r)
             ergebnis[name] = [tierfuss(f, tat, c, t, p), luecke]
             continue
         fuss = hand = 0.0
@@ -539,7 +594,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             trefferprobe(figuren[art], art, d, lesen, treffer)
     grenzen = [0.02, 0.02, 1e-5, 150, 150, 80, 25]
     if griff is None:
-        grenzen = [0.02, 1e-5]
+        grenzen = [0.005, 1e-5]
     print(
         "Tierfüße [m] und Schleifenlücke:"
         if griff is None
