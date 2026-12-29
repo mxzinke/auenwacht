@@ -44,7 +44,7 @@ fn verschieden(wo: &str, a: &serde_json::Value, b: &serde_json::Value, aus: &mut
         _ => {}
     }
 }
-fn winter(saat: u64) -> (usize, usize, usize, bool) {
+fn winter(saat: u64) -> (bool, bool) {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
     let mut s = spieler::Suche::default();
@@ -57,6 +57,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
     w.zeit = am(11.7);
     let (mut kinder, mut stuerze, mut loecher) = (std::collections::BTreeSet::new(), 0, 0);
     let mut zwilling: Option<Welt> = None;
+    let mut bahn = false;
     let mut geprueft = 0;
     let mut doppelt = vec![];
     while w.zeit < am(17.4) {
@@ -68,6 +69,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
         if takt % 10 != 0 {
             continue;
         }
+        bahn |= w.bahn.is_some();
         let vorher = loecher;
         loecher = loecher.max(w.bauten.iter().flat_map(|b| b.loch).filter(|l| *l == w.tag() + 1).count());
         assert!(loecher == vorher || w.eis.dick >= TRAEGT);
@@ -75,7 +77,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
             let d = w.eisdicke(m.ort);
             // The very first step off the bank and the last one onto it.
             assert!(d >= TRAEGT - 2., "Saat {saat} Tag {:.2}: {} auf {d:.1} cm, {:?} {:?}", w.zeit / TAG as f64, m.name, m.ort, m.plan);
-            if m.haltung == Haltung::Schlittern {
+            if m.haltung == Haltung::Schlittern && m.wer == Wer::Kind {
                 kinder.insert(m.id);
             }
             stuerze += (m.haltung == Haltung::Hinfallen && m.seit < 1.) as usize;
@@ -108,15 +110,21 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
     assert!(doppelt.is_empty(), "Saat {saat}: {} Sekunden zu zweit auf einem Fleck: {:?}", doppelt.len(), &doppelt[..doppelt.len().min(5)]);
     // Where the brook runs in the water stays open, and they fish as in summer.
     let offen = w.bauten.iter().filter(|b| b.art == Art::Fischer).all(|b| [0, 1].iter().all(|&i| w.land.eisverzug(b.eisloch(i)) > 12.));
-    (kinder.len(), stuerze, loecher, offen)
+    let kinder = kinder.len();
+    println!("Saat {saat}: Bahn {bahn}, {kinder} Kinder, {stuerze} Stürze, {loecher} Löcher, offenes Wasser am Steg {offen}");
+    if bahn {
+        assert!(kinder >= 3 && stuerze > 0, "Saat {saat}: {kinder} auf der Bahn, {stuerze} Stürze");
+    } else {
+        assert_eq!(kinder, 0, "Saat {saat}: Schlittern ohne Bahn");
+    }
+    assert!(loecher > 0 || offen, "Saat {saat}: kein Eisloch");
+    (bahn, loecher > 0)
 }
 #[test]
 fn schlittern_angeln_und_alle_wieder_an_land() {
-    let v: Vec<_> = std::thread::scope(|s| (0..3).map(|k| s.spawn(move || winter(k))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
-    println!("Schlitternde, Stürze, Löcher, offenes Wasser am Steg: {v:?}");
-    assert!(v.iter().filter(|x| x.2 > 0).count() > 1, "Nur in einem Tal ein Eisloch: {v:?}");
-    for (saat, (kinder, stuerze, loecher, offen)) in v.into_iter().enumerate() {
-        assert!(kinder >= 3 && stuerze > 0, "Saat {saat}: {kinder} auf der Bahn, {stuerze} Stürze");
-        assert!(loecher > 0 || offen, "Saat {saat}: kein Eisloch");
-    }
+    // A stage or the current can leave no safe straight stretch along the bank.
+    // Still exercise three full slides, and check fishing and the thaw everywhere.
+    let v: Vec<_> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || winter(k))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+    assert!(v.iter().filter(|(bahn, _)| *bahn).count() >= 3, "Zu wenige Rutschbahnen: {v:?}");
+    assert!(v.iter().filter(|(_, loch)| *loch).count() > 1, "Nur in einem Tal ein Eisloch: {v:?}");
 }
