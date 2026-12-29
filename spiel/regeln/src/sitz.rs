@@ -391,11 +391,13 @@ impl Welt {
                     m.ort = vorher;
                     continue;
                 }
-                // At its end one slides past by oneself, or soon steps over it.
-                if !quer {
+                // Approach a seat from its own end. The other end may lead straight into a seated neighbour
+                // who pushes the walker back behind the bench, round the same two corners again and again.
+                let sitz = b.platz(*z).filter(|s| *s != 0.);
+                if !quer && sitz.is_none() {
                     continue;
                 }
-                let e = x + 0.15 * u;
+                let e = sitz.unwrap_or(x + 0.15 * u);
                 let ecke = |e: f32, s: f32| b.welt((b.halb[0] + 0.29).copysign(e), (b.halb[1] + 0.25).copysign(s));
                 // Still on his way round this very log: nobody sends him a second time.
                 let ecken = [ecke(1., 1.), ecke(1., -1.), ecke(-1., 1.), ecke(-1., -1.)];
@@ -405,7 +407,13 @@ impl Welt {
                 // Round both corners of an end: straight from the first to a seat leads back into the wood.
                 let wege = [[ecke(e, y), ecke(e, v)], [ecke(-e, y), ecke(-e, v)]];
                 let offen = |o: Ort| self.karte.frei(o) && holz.iter().all(|x| x.abstand(o) > 0.19) && fasstische(self.feier.as_ref()).all(|t| abstand(t, o) > TISCHRAND);
-                if let Some([hier, dort]) = wege.into_iter().find(|w| w.iter().all(|&o| offen(o))) {
+                if !quer {
+                    // Starting at the opposite end, turn behind the bench before walking along its back.
+                    let weg = [ecke(x, -v), ecke(e, -v), ecke(e, v)];
+                    if weg.iter().all(|&o| offen(o)) {
+                        m.pfad.extend(weg.into_iter().rev());
+                    }
+                } else if let Some([hier, dort]) = wege.into_iter().find(|w| w.iter().all(|&o| offen(o))) {
                     m.pfad.extend([dort, hier]);
                 }
             }
@@ -447,5 +455,34 @@ fn der_letzte_takt_an_der_bank_spult_nicht_zurueck() {
         m.seit = 0.;
         assert_eq!(phase(&m, 0.), 1.);
         assert_eq!(phase(&m, 1.), 1.);
+    }
+}
+
+#[test]
+fn am_besetzten_stamm_kommt_man_auf_den_freien_platz() {
+    use crate::leute::Wirkung;
+    let mut w = Welt::neu(3);
+    w.ohne_vorfaelle = true;
+    let (g, feuer) = w.land.gebiete.iter().enumerate().find_map(|(i, g)| Some((i, g.lager?))).unwrap();
+    w.bande(feuer, 2, Some(g));
+    let bank = w.sitzbaenke().into_iter().find(|b| abstand(b.ort, feuer) < 3.).unwrap();
+    for x in [-0.56, 0.56] {
+        for von in [bank.welt(x, -0.45), bank.welt(1.95f32.copysign(x), 0.25)] {
+            let mut w = w.clone();
+            let sitzen = Tun::Tu(Haltung::Sitzen, 60., Wirkung::Nichts);
+            let mut leute = w.leute.iter_mut().rev();
+            let (kommt, sitzt) = (leute.next().unwrap(), leute.next().unwrap());
+            (sitzt.ort, sitzt.blick, sitzt.haltung, sitzt.plan) = (bank.stand(x), bank.dreh, Haltung::Sitzen, [sitzen.clone()].into());
+            // Seen from behind the occupied place, the shorter way round leads straight into the neighbour.
+            let ziel = bank.stand(-x);
+            (kommt.ort, kommt.blick, kommt.pfad) = (von, bank.dreh, vec![ziel]);
+            kommt.plan = [Tun::Geh(ziel), Tun::Schau(feuer), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts), sitzen].into();
+            let id = kommt.id;
+            for _ in 0..200 {
+                w.schritt();
+            }
+            let m = w.wer(id).unwrap();
+            assert!(m.haltung == Haltung::Sitzen && abstand(m.ort, ziel) < 0.1, "Von {von:?}: {:?} bei {:?}, Weg {:?}", m.haltung, m.ort, m.pfad);
+        }
     }
 }
