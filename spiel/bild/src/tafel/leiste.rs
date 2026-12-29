@@ -721,8 +721,10 @@ impl Tafel {
         // In the middle of what the map leaves free. It grows from there to both sides, so the row itself never moves.
         let x = ((platz - self.wurzel.get_size().x) / 2.).round();
         for seite in [Side::LEFT, Side::RIGHT] {
-            if self.leiste.knoten.get_offset(seite) != x {
-                self.leiste.knoten.set_offset(seite, x);
+            for e in [&mut self.leiste, &mut self.zug] {
+                if e.knoten.get_offset(seite) != x {
+                    e.knoten.set_offset(seite, x);
+                }
             }
         }
     }

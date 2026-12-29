@@ -863,7 +863,7 @@ impl Tafel {
         // An open group of the build bar stands on it as a row of cards: what hangs above the bar makes room for them.
         let gross = |e: &Ecke| e.knoten.get_combined_minimum_size();
         let reihe = (gross(&self.leiste).y - LEISTE).max(0.);
-        let zug = if reihe > 0. && self.zug.knoten.get_child_count() > 0 { 72. } else { 0. };
+        let zug = if self.zug.knoten.get_child_count() > 0 { gross(&self.zug).y + 8. } else { 0. };
         // The panel at the side only where the window is so narrow that they would meet.
         let eng = (bild.x - KARTE - 82. - gross(&self.leiste).x) / 2. < gross(&self.seite).x + 24.;
         let weg = if self.widerruf.knoten.get_child_count() > 0 { 92. } else { 0. };
@@ -872,7 +872,7 @@ impl Tafel {
             (&mut self.widerruf, -112. - reihe - zug),
             (&mut self.trupp, -112. - reihe),
             (&mut self.rueck, -112. - reihe - weg),
-            (&mut self.zug, if reihe > 0. { -112. - reihe } else { -184. }),
+            (&mut self.zug, -104. - reihe),
         ] {
             if e.knoten.get_offset(Side::BOTTOM) != y {
                 e.knoten.set_offset(Side::TOP, y);
