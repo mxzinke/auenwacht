@@ -1143,7 +1143,7 @@ impl Welt {
         // Nobody leaves a trunk standing in the road.
         let zellen: std::collections::HashSet<usize> = punkte.iter().map(|p| self.land.zelle(*p)).flat_map(|c| [c].into_iter().chain(nachbarzellen(c))).collect();
         let mut baeume = std::mem::take(&mut self.land.baeume);
-        baeume.retain(|b| !zellen.contains(&self.land.zelle(b.ort)) || punkte.iter().all(|p| abstand(*p, b.ort) > breite * 0.5 + 1.));
+        baeume.retain(|b| !zellen.contains(&self.land.zelle(b.ort)) || punkte.iter().all(|p| abstand(*p, b.ort) > crate::land::KRONE.max(breite * 0.5 + 1.)));
         self.land.baeume = baeume;
         self.land.orte.strassen.push(Landstrasse { punkte, breite, heerweg });
     }

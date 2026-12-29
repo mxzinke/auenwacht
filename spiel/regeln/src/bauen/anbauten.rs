@@ -8,6 +8,7 @@ pub fn daneben(haus: Art) -> &'static [Art] {
         Uferhaus => &[Fischer, Salzerei],
         Berghuette => &[Steinbruch, Stollen],
         Handwerkerhaus => &[Backstube, Schmiede],
+        Taverne => &[Braukeller],
         _ => &[],
     }
 }
@@ -32,6 +33,10 @@ impl Platz {
 impl Welt {
     pub fn hat_daneben(&self, haus: u32, art: Art) -> bool {
         self.bauten.iter().any(|b| b.an == Some(haus) && b.art == art && !b.abriss)
+    }
+    /// One brewery fills the mugs of every tavern, wherever it stands: nobody is pressed to build a second.
+    pub fn genug_daneben(&self, haus: u32, art: Art) -> bool {
+        self.hat_daneben(haus, art) || art == Braukeller && self.bauten.iter().any(|b| b.art == art && !b.abriss)
     }
     /// Only consider this house, even when another farm is closer to the mouse.
     /// Search on a copy. Each proposal leaves room for the previous one.
@@ -143,7 +148,7 @@ impl Abstecken {
             let (haupt, alt) = (b.art, b.fortschritt);
             b.fortschritt = 1.;
             for &art in daneben(haupt) {
-                if w.hat_daneben(haus, art) {
+                if w.genug_daneben(haus, art) {
                     continue;
                 }
                 let b = w.bau(haus).unwrap();

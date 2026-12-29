@@ -1,5 +1,5 @@
 //! The road the settlers came by. The stretch to the fire wears away once the camp is gone.
-use crate::{Land, Ort, Welt, abstand, hof::PLATZ, strasse};
+use crate::{Land, Ort, Welt, abstand, hof::PLATZ, land::KRONE, strasse};
 
 impl Welt {
     /// The first highway runs from our square to a neighbour. Keep the old distance to the village
@@ -69,9 +69,6 @@ impl Welt {
                 if let Some(pass) = self.passweg(ein) {
                     weg.extend(pass.into_iter().skip(1));
                 }
-                // Keep the village wood supply. Beyond the entrance the road continues
-                // through the otherwise untouched mountain wood.
-                self.land.baeume.retain(|b| abstand(b.ort, PLATZ) < 60. || strasse::naechster(&weg, b.ort).0 > 1.8);
                 self.land.zufahrt = weg;
             }
             // Keep the familiar paths between the stores, the gate and the square.
@@ -95,6 +92,9 @@ impl Welt {
             }
             self.land.zufahrt = weg;
         }
+        // A loaded wagon has passed here for years: whatever hung over the road has long been cut.
+        let weg = &self.land.zufahrt;
+        self.land.baeume.retain(|b| strasse::naechster(weg, b.ort).0 > KRONE);
         self.land.zufahrt_eintreten();
         // Leave room to pass the well whichever side the road and the camp are on.
         self.niedertreten(PLATZ, 5.2, 0.9);
@@ -119,6 +119,10 @@ fn tritte(weg: &[Ort]) -> impl Iterator<Item = Ort> + '_ {
 impl Land {
     pub fn zufahrt(&self) -> &[Ort] {
         &self.zufahrt
+    }
+    /// Would the boughs of a tree here hang over a road?
+    pub(crate) fn an_der_strasse(&self, p: Ort) -> bool {
+        self.strassen.iter().map(|s| &s.punkte).chain([&self.zufahrt]).any(|z| strasse::naechster(z, p).0 < KRONE)
     }
     /// Last field of the road, where it passes under the trees beyond the valley.
     pub fn passausgang(&self) -> Option<Ort> {
@@ -154,4 +158,54 @@ fn auch_die_bande_kommt_an_der_einfahrt() {
     let leute: Vec<_> = w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id)).collect();
     assert_eq!(leute.len(), 6);
     assert!(leute.iter().all(|m| abstand(m.ort, ein) < 5.));
+}
+
+/// A trader's wagon comes along the road, and neither trunk nor bough brushes its cover.
+#[test]
+fn kein_wagen_faehrt_durch_einen_baum() {
+    use crate::{gruendung::Aufbruch, leute::Fuhre, leute::Rolle, platz};
+    let (mut stamm, mut krone, mut meter, mut wiese, mut enge) = (0, 0, 0., 0., vec![]);
+    for saat in 0..24 {
+        let saat = 4100 + saat * 37;
+        let mut w = Welt::gegruendet(saat, &Aufbruch::vorschlag(saat));
+        w.karte_pruefen();
+        let ein = w.eingang();
+        let mut m = w.leute[0].clone();
+        (m.rolle, m.fuhre) = (Rolle::Haendler(1), Fuhre::Ochse);
+        for k in 0..12 {
+            let (s, c) = (k as f32 * 0.5236).sin_cos();
+            let r = 12. + (k * 7 % 5) as f32 * 7.;
+            let platz = [PLATZ[0] + s * r, PLATZ[1] + c * r];
+            // Nobody sets up a stall under a tree.
+            if !w.karte.gut(platz) || w.land.baeume.iter().any(|b| abstand(b.ort, platz) < 5.) {
+                continue;
+            }
+            for (von, nach) in [(ein, platz), (platz, ein)] {
+                let Some(weg) = w.anreiseweg(&m, von, nach) else { continue };
+                let (mut o, mut a) = (von, von);
+                for p in strasse::gleichmaessig(&weg, 0.4) {
+                    let zieh = |x: Ort, z: Ort, l: f32| {
+                        let d = abstand(x, z);
+                        if d <= l { x } else { [0, 1].map(|i| z[i] + (x[i] - z[i]) * l / d) }
+                    };
+                    o = zieh(o, p, platz::STRICK);
+                    a = zieh(a, o, platz::DEICHSEL);
+                    meter += 0.4;
+                    let f = w.land.raster.feld(a).unwrap();
+                    if w.land.pfad[f] < 0.3 && w.land.belag[f] == 0 {
+                        wiese += 0.4;
+                    }
+                    let nah = |b: &&crate::Baum| b.gefaellt.is_none() && abstand(b.ort, a) < 2.4;
+                    if let Some(b) = w.land.baeume.iter().filter(nah).min_by(|x, y| abstand(x.ort, a).total_cmp(&abstand(y.ort, a))) {
+                        krone += 1;
+                        stamm += (abstand(b.ort, a) < 1.3) as u32;
+                        enge.push((saat, k, a.map(|v| v.round()), (abstand(b.ort, a) * 10.).round() / 10., w.land.pfad[f]));
+                    }
+                }
+            }
+        }
+    }
+    println!("{meter:.0} m, davon {wiese:.0} m Wiese, {stamm} mal am Stamm, {krone} mal in der Krone");
+    enge.iter().step_by(5).for_each(|e| println!("{e:?}"));
+    assert!(stamm == 0 && krone * 1000 < meter as u32, "der Wagen fährt durch Bäume");
 }

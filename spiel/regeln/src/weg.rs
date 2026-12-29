@@ -47,6 +47,10 @@ const BAUM: u8 = 100;
 const BEET: u8 = 60;
 /// Through a bush only where there is no other way.
 const BUSCH: u8 = 42;
+/// What a wagon pays for squeezing through under the boughs, for brushing past them, and for leaving the road.
+const UNTER_AESTEN: u8 = 34;
+const AN_AESTEN: u8 = 14;
+const WIESE: u8 = 8;
 type Spur = Vec<(usize, u32)>;
 /// One bit for each of the 32 by 32 squares the land falls into, eight metres a side in a small one.
 #[derive(Clone, Copy, Default)]
@@ -787,6 +791,19 @@ impl Karte {
             let knapp = um_eins(&knapp, n);
             let fern: Vec<u8> = um_eins(&knapp, n).into_iter().map(|w| w * 3 / 4).collect();
             let mut teuer: Vec<u8> = um_eins(&nah, n).into_iter().zip(knapp).zip(fern).map(|((a, b), c)| a.max(b).max(c)).collect();
+            // The cover is as high as the boughs hang low: it keeps clear of the crown and not only of the trunk.
+            let mut krone: Vec<u8> = self.kosten.iter().map(|&k| (k > BAUM) as u8).collect();
+            for t in [UNTER_AESTEN, UNTER_AESTEN, AN_AESTEN] {
+                krone = um_eins(&krone, n);
+                teuer.iter_mut().zip(&krone).filter(|(_, k)| **k > 0).for_each(|(a, _)| *a = (*a).max(t));
+            }
+            // Wheels belong on the road. Where nobody has trodden anything down they sink in and the ox labours.
+            for ((t, &k), &g) in teuer.iter_mut().zip(&*self.kosten).zip(&*self.grund) {
+                let wiese = 15. + g as f32 * 0.1;
+                if k > 0 && k as f32 + 2. > wiese {
+                    *t = t.saturating_add(WIESE);
+                }
+            }
             let um = |p: Ort, r: i32| (-r..=r).flat_map(move |j| (-r..=r).filter_map(move |i| raster.feld([p[0] + i as f32, p[1] + j as f32])));
             for &p in &self.eng {
                 um(p, 3).filter(|&f| abstand(raster.ort(f), p) < 2.6).for_each(|f| teuer[f] = u8::MAX);

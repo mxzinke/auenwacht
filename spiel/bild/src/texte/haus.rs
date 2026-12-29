@@ -100,7 +100,7 @@ pub fn vogt(a: Art) -> &'static str {
         Marktplatz => "Legt Ihr einen Marktplatz an, dann kommen mehr Händler. Da seh ich gleich, wer am wenigsten für seine Ware verlangt.",
         Karrenschuppen => "Baut einen Karrenschuppen bei der Burg oder beim Lager, damit die Leute weniger schleppen müssen.",
         Taverne => "Wann bekommen wir denn endlich eine Taverne? Nach getaner Arbeit tränk ich gar zu gern ein Bier mit den andern.",
-        Braukeller => "Baut Ihr den Braukeller an die Taverne oder ans Handwerkerhaus, dann helf ich gern beim Kosten.",
+        Braukeller => "Baut Ihr das Brauhaus an die Taverne oder ans Handwerkerhaus, dann helf ich gern beim Kosten.",
         Vorposten => "Setzt einen Vorposten ins Nachbargebiet, dann gehört das Land uns.",
         Wachturm => "Mir wär wohler mit einem Wachturm. Dann sähen wir die Räuber beizeiten kommen.",
         Mauer => "Zieht eine Mauer ums Dorf, damit die Räuber draußen bleiben. Lasst Platz fürs Tor.",
@@ -148,7 +148,7 @@ pub fn meister(a: Art) -> &'static str {
         Marktplatz => "Wollen wir uns nicht einen Marktplatz anlegen? Dann müsst ich zum Feilschen nicht immer so weit laufen.",
         Karrenschuppen => "Könnten wir uns wohl einen Karren leisten? Vom vielen Schleppen hab ich schon ein ganz krummes Kreuz.",
         Taverne => "Lasst mich in der Taverne arbeiten! Ich kann schon acht Krüge auf einmal tragen.",
-        Braukeller => "Mit einem eigenen Braukeller könnt ich endlich das Bier brauen, von dem der Wirt noch immer schwärmt.",
+        Braukeller => "Mit einem eigenen Brauhaus könnt ich endlich das Bier brauen, von dem der Wirt noch immer schwärmt.",
         Vorposten => "Darf ich auf den Vorposten? Ich wollt schon immer wissen, wie’s drüben aussieht.",
         Wachturm => "Von einem Wachturm aus könnt ich endlich sehen, wer sich nachts bei uns herumtreibt.",
         Mauer => "Ich würd nachts besser schlafen, wenn wir eine Mauer gegen die Räuber hätten.",
@@ -181,9 +181,9 @@ pub fn grundlage(welt: &Welt, a: Art) -> Art {
 fn geschlecht(a: Art) -> char {
     use Art::*;
     match a {
-        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten
-        | Eckturm | Weg | Bergfried | Palas | Glockenturm | Garten | Pranger | Festplatz => 'm',
-        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
+        Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Karrenschuppen | Keller | Vorposten | Eckturm | Weg
+        | Bergfried | Palas | Glockenturm | Garten | Pranger | Festplatz => 'm',
+        Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Braukeller | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
         Rundtuerme => 'p',
         _ => 'f',
     }

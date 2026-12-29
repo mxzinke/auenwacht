@@ -182,7 +182,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Pranger => "Der Pranger macht dich strenger. Es wird mehr gearbeitet und weniger gestohlen, doch die Beliebtheit sinkt.".into(),
         Kapelle => "Den Platz für die Kapelle suchst du selbst aus. Wer trauert, geht tagsüber einmal dorthin. Die Trauer der Familie klingt schneller ab.".into(),
         Festplatz => "Nach der Arbeit wird hier getanzt. Du wirst gütiger und Freiwillige halten im Kampf länger durch.".into(),
-        Brunnenhaus => format!("Backstube und Braukeller arbeiten {} schneller. Wer Not leidet, wird nur halb so oft krank. Außerdem sind alle ein wenig stolz.", viertel(AM_BRUNNEN)),
+        Brunnenhaus => format!("Backstube und Brauhaus arbeiten {} schneller. Wer Not leidet, wird nur halb so oft krank. Außerdem sind alle ein wenig stolz.", viertel(AM_BRUNNEN)),
         Glockenturm => "Die Glocke läutet zum Markt, und man hört sie bis ins nächste Tal. So kommen mehr Käufer, und jeder Händler nimmt zwei Ladungen mehr ab, bevor der Preis fällt.".into(),
         Marktkreuz => "Damit gibt es auch im Frühling einen Jahrmarkt und nicht nur im Herbst. Außerdem sind alle ein wenig stolz.".into(),
         Stadtkirche => "Gebaut wird Stück für Stück, und jedes Stück bezahlst du einzeln. Die Leute sammeln mit. Wer sonst keine Arbeit hat, hilft in der Bauhütte. Fertig macht sie das ganze Dorf froher.".into(),

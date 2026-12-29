@@ -28,11 +28,9 @@ pub fn mantel(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, profil: &[(f32,
 /// A round shaft that never shows its hollow inside while it grows.
 pub fn schaft(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, profil: &[(f32, f32)], n: usize) {
     mantel(w, f, s, c, X * 0., profil, n);
-    if w.nah {
-        for (i, &(r, y)) in profil.iter().enumerate().skip(1) {
-            let zeit = f.0 + (f.1 - f.0) * (i - 1) as f32 / (profil.len() - 1) as f32;
-            w.kranz(zeit, Bruchstein, c * 0.7, Y * (y - 0.02), &[(r - 0.01, 0.), (0., 0.)], n / 2);
-        }
+    for (i, &(r, y)) in profil.iter().enumerate().skip(1) {
+        let zeit = f.0 + (f.1 - f.0) * (i - 1) as f32 / (profil.len() - 1) as f32;
+        w.kranz(zeit, Bruchstein, c * 0.7, Y * (y - 0.02), &[(r - 0.01, 0.), (0., 0.)], n / 2);
     }
 }
 

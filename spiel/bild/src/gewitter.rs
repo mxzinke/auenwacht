@@ -75,7 +75,7 @@ impl Gewitter {
         if stark > 0.3 && tempo > 0. {
             self.naechster -= dt;
             if self.naechster < 0. {
-                self.naechster = (6. + 19. * self.zufall()) / stark;
+                self.naechster = (10. + 24. * self.zufall()) / stark;
                 // Most of them stay behind the hills, one in five comes close.
                 let z = self.zufall();
                 let weit = if z < 0.2 { 70. + 700. * z } else { 350. + 3200. * (z - 0.2) };
@@ -101,12 +101,13 @@ impl Gewitter {
         while let Some(i) = self.donner.iter().position(|d| d.0 <= 0.) {
             let (_, weit) = self.donner.swap_remove(i);
             let Some(s) = self.klang.iter().find(|k| weit < k.0).and_then(|k| k.1.clone()) else { continue };
-            let hoehe = 0.9 + 0.2 * self.zufall();
+            // Deep rather than sharp: it rolls over the village and does not crack beside the ear.
+            let hoehe = 0.82 + 0.16 * self.zufall();
             let k = (0..3).find(|&k| !self.stimmen[k].is_playing()).unwrap_or(0);
             let k = &mut self.stimmen[k];
             k.set_stream(&s);
             k.set_pitch_scale(hoehe);
-            k.set_volume_db(-3. - 9. * (weit / 2600.).min(1.));
+            k.set_volume_db(-10. - 5. * (weit / 2600.).min(1.));
             k.play();
             // One feels it in the chest: the ground is far away, the air is not.
             let blick = kamera.knoten.get_global_transform();

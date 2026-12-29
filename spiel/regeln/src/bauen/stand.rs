@@ -174,6 +174,10 @@ impl Welt {
             let holt = self.kommt(id, Waffen) > 0 || self.quelle(b.ort, Waffen, 1, Some(id)).is_some();
             return if self.unbewaffnet(b) > 0 && !holt { Lage::Fehlt(Waffen) } else { Lage::Arbeitet };
         }
+        // An empty tap, and no cask anywhere to put on it.
+        if b.art == Taverne && b.lager[Bier] == 0 && self.kommt(id, Bier) == 0 && self.quelle(b.ort, Bier, 1, Some(id)).is_none() {
+            return Lage::Fehlt(Bier);
+        }
         if b.ruhe < 25. {
             return Lage::Arbeitet;
         }
@@ -249,4 +253,22 @@ fn beim_abriss_bleiben_die_bretter_im_vorrat() {
     assert!(w.bau(id).unwrap().abriss);
     assert_eq!(w.gezaehlt(Bretter), vorher);
     w.bilanz().unwrap();
+}
+/// A tavern without a drop says so, and shows where the brew house goes. Once one stands anywhere, no tavern asks for another.
+#[test]
+fn die_leere_taverne_ruft_nach_bier() {
+    use super::anbauten::{Abstecken, daneben};
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Taverne, [30., 28.], 0.);
+    let wirt = w.leute.iter().position(|m| m.wer != crate::Wer::Kind && m.id != 0).unwrap();
+    w.leute[wirt].arbeit = Some(id);
+    w.bauten.iter_mut().for_each(|b| b.lager[Bier] = 0);
+    assert_eq!(w.lage(id), Lage::Fehlt(Bier));
+    assert_eq!(daneben(Taverne), [Braukeller]);
+    let ruft = |w: &Welt| Abstecken::neu(w).plaetze(None).iter().any(|p| p.haus == id);
+    assert!(ruft(&w));
+    w.bau_mut(id).unwrap().lager[Bier] = 1;
+    assert_ne!(w.lage(id), Lage::Fehlt(Bier));
+    w.stelle_hin(Braukeller, [-34., 30.], 0.);
+    assert!(w.genug_daneben(id, Braukeller) && !ruft(&w));
 }

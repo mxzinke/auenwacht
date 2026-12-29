@@ -209,16 +209,20 @@ impl Werk {
         } else {
             texte::werkzeug_reicht(b.art, welt.haelt_noch(b).unwrap_or(0))
         };
-        let w = self.bild(ware(Ware::Werkzeug), 32., was);
+        // As long as it is good enough it stays small.
+        let gut = b.geschirr >= 0.35;
+        let w = self.bild(ware(Ware::Werkzeug), if gut { 22. } else { 32. }, was);
         z.add_child(&w);
-        if mal > 1. {
+        if gut {
+            z.add_child(&self.messer(b.geschirr, 70., 6., GELB, was));
+        } else if mal > 1. {
             fehlzeichen(&w.upcast(), 32.);
             z.add_child(&self.bild(bild("lage", "wartet"), 30., was));
             let mut l = self.zahl(&format!("×{mal}").replace('.', ","), 20, false, was);
             l.add_theme_color_override("font_color", SCHLECHT);
             z.add_child(&l);
         } else {
-            z.add_child(&self.messer(b.geschirr.max(0.03), 110., 12., if b.geschirr < 0.35 { TRAEGE } else { GELB }, was));
+            z.add_child(&self.messer(b.geschirr.max(0.03), 110., 12., TRAEGE, was));
         }
         z
     }

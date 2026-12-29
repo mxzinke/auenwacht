@@ -184,6 +184,7 @@ impl Welt {
                             && abstand(t.ort, b.revier) < crate::bauen::REVIER
                             && !self.bauten.iter().any(|h| h.drin(t.ort, 3.))
                             && !self.land.am_bach(t.ort, 0.9)
+                            && !self.land.an_der_strasse(t.ort)
                     })
                     .min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)))
                     // Beside the stump, on the side one comes from if there is room: the place, and the way to it from the stump.
@@ -208,7 +209,8 @@ impl Welt {
                         let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.)
                             || self.bauten.iter().any(|h| h.drin(o, 4.))
                             || self.land.am_bach(o, 0.9)
-                            || self.geweiht(o, 3.);
+                            || self.geweiht(o, 3.)
+                            || self.land.an_der_strasse(o);
                         (!eng && self.karte.frei(o) && self.land.pfad[self.land.feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
                     })
                 });

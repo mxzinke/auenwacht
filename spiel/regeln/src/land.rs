@@ -868,8 +868,8 @@ impl Land {
         for i in 0..self.baeume.len() {
             let b = &self.baeume[i];
             match b.gefaellt {
-                // Nothing sprouts through a floor or between the posts of a building site.
-                Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
+                // Nothing sprouts through a floor, between the posts of a building site or on a road.
+                Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) && !self.an_der_strasse(b.ort) => {
                     let dreh: f32 = z.zwischen(0., 6.28);
                     let ort = [b.ort[0] + b.daneben() * dreh.sin(), b.ort[1] + b.daneben() * dreh.cos()];
                     let jung = Baum::neu(ort, b.form, dreh, 0.12);

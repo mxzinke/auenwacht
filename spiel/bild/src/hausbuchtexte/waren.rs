@@ -131,7 +131,7 @@ pub(super) fn ware(x: Ware) -> Eintrag {
             "Kommt nur vom Holzfäller. Einer trägt einen einzigen Stamm. Karren und Ochsen lohnen sich also zuerst im Wald. Bei {STAPEL} Stämmen im Hof fällt der Holzfäller nichts mehr, bis jemand abholt."
         ),
         Ware::Brennholz => format!(
-            "Aus einem Stamm werden {}. Jede Familie heizt damit, auch Schmiede und Braukeller brauchen es. Im Winter verbrennt ein Haus rund {}-mal so viel wie im Sommer.",
+            "Aus einem Stamm werden {}. Jede Familie heizt damit, auch Schmiede und Brauhaus brauchen es. Im Winter verbrennt ein Haus rund {}-mal so viel wie im Sommer.",
             SPALTEN.1,
             (HEIZT[3] / HEIZT[1]).round()
         ),
@@ -140,7 +140,7 @@ pub(super) fn ware(x: Ware) -> Eintrag {
                 .into()
         }
         Ware::Stein => format!("Für Mühle, Werkstätten, Straßen und Mauern. Einer trägt nur einen Stein. Bei {STAPEL} Steinen im Hof macht der Steinbruch Pause."),
-        Ware::Korn => "Geerntet wird einmal im Jahr. Das muss für Mühle und Braukeller bis zur nächsten Ernte reichen. Bier und Brot nehmen sich gegenseitig das Korn weg.".into(),
+        Ware::Korn => "Geerntet wird einmal im Jahr. Das muss für Mühle und Brauhaus bis zur nächsten Ernte reichen. Bier und Brot nehmen sich gegenseitig das Korn weg.".into(),
         Ware::Mehl => "Nur ein Zwischenschritt: Essen kann man es nicht. Im Freien verdirbt es nach einem Tag, im Lager nie.".into(),
         Ware::Brot => format!("Eine Ladung macht {JE_LAST:.0} Leute satt. Bei mehr als einem Tag Vorrat lohnt sich ein Keller."),
         Ware::Kohl => format!("Wächst in den Gärten der Wohnhäuser, bis {BEET} im Jahr und Haus. Er verdirbt nie und ist damit der einfachste Wintervorrat."),

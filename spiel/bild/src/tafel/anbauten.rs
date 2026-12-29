@@ -37,7 +37,7 @@ impl Werk {
             } else if !welt.erlaubt(a) || !b.fertig() {
                 k.set_disabled(true);
                 self.matt(&mut k);
-            } else if !welt.hat_daneben(b.id, a) && !welt.kommt_von_allein(a) {
+            } else if !welt.genug_daneben(b.id, a) && !welt.kommt_von_allein(a) {
                 leuchte(&mut k);
             }
             z.add_child(&k);

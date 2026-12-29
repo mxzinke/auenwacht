@@ -313,9 +313,9 @@ pub const GRUPPEN: [&[Art]; 8] = [
     &[Art::Wohnhaus, Art::Brunnenhaus, Art::Gaestehaus],
     &[Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Foerster, Art::Berghuette, Art::Steinbruch, Art::Stollen],
     &[Art::Uferhaus, Art::Fischer, Art::Salzerei, Art::Bauernhof, Art::Acker, Art::Weide, Art::Ochsenstall, Art::Muehle, Art::Backstube],
-    &[Art::Handwerkerhaus, Art::Schmiede, Art::Braukeller],
+    &[Art::Handwerkerhaus, Art::Schmiede],
     &[Art::Lager, Art::Karrenschuppen, Art::Keller, Art::Marktplatz, Art::Marktkreuz],
-    &[Art::Taverne, Art::Gaestekammer, Art::Festplatz, Art::Garten, Art::Kapelle, Art::Pranger, Art::Glockenturm, Art::Stadtkirche],
+    &[Art::Taverne, Art::Braukeller, Art::Gaestekammer, Art::Festplatz, Art::Garten, Art::Kapelle, Art::Pranger, Art::Glockenturm, Art::Stadtkirche],
     &[Art::Burg, Art::Wachturm, Art::Mauer, Art::Tor, Art::Vorposten],
 ];
 const GRUPPENNAMEN: [&str; 8] = ["Wege", "Wohnen", "Rohstoffe", "Nahrung", "Handwerk", "Handel", "Dorfleben", "Burg"];

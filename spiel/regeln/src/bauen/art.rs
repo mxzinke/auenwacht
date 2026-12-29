@@ -181,9 +181,7 @@ impl Art {
             Schmiede => {
                 p("Schmiede", [5., 6.], &[(Stein, 6), (Stamm, 3), (Bretter, 2)], 110., 1, W::Werk(110., &[(Eisen, 1), (Brennholz, 1)], &[(Werkzeug, 2)]), &[Handwerkerhaus], 11.)
             }
-            Braukeller => {
-                p("Braukeller", [5., 6.], &[(Stein, 6), (Bretter, 4)], 110., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.)
-            }
+            Braukeller => p("Brauhaus", [5., 6.], &[(Stein, 6), (Bretter, 4)], 110., 1, W::Werk(80., &[(Korn, 1), (Brennholz, 1)], &[(Bier, 2)]), &[Handwerkerhaus, Taverne], 12.),
             Karrenschuppen => p("Karrenschuppen", [6., 6.], &[(Stamm, 3), (Bretter, 6)], 90., 2, W::Fuhre, &[Lager, Burg], 26.),
             Keller => p("Keller", [5., 5.], &[(Stein, 8), (Bretter, 2)], 100., 0, W::Keine, &[Lager, Taverne], 12.),
             Gaestekammer => p("Gästekammer", [5., 6.], &[(Stein, 3), (Stamm, 3), (Bretter, 6)], 120., 0, W::Keine, &[Taverne], 12.),
