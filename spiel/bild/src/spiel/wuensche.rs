@@ -571,6 +571,11 @@ impl Spiel {
                     return;
                 }
                 Wunsch::Gruppe(g) => {
+                    // The open sheet would cover the houses. A modal sheet keeps the click.
+                    if self.blatt.is_some_and(|b| b.vorn() || matches!(b, Blatt::Titel | Blatt::Ende)) {
+                        continue;
+                    }
+                    self.blatt = None;
                     self.gruppe = g;
                     if g.is_some() {
                         self.wahl = Wahl::Nichts;

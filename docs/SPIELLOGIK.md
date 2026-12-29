@@ -228,7 +228,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 Auf einem frisch umgegrabenen Acker wächst erst Korn, wenn jemand gesät hat. Die Schafe werden im Mai und Juni geschoren. Für den Winter zählt Mehl mit, wenn jemand in der Backstube arbeitet. Für Korn muss auch die Mühle besetzt sein. Beim Abriss zählen die Waren weiter zum Vorrat, solange sie noch auf Abholung warten. Eine Verkaufssperre gilt auch für Waren, die schon auf dem Weg zum Händlerwagen sind. Gibst du sie wieder frei, können die Leute den Überschuss sofort verkaufen.
 
-Bei einer Gründung zeigt die Bauleiste unter acht Themen alle Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
+Bei einer Gründung zeigt die Bauleiste unter acht Themen alle Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Bei Bauten, die es nur einmal gibt, zeigt ein Gerüst den Bau an. Den Haken gibt es erst, wenn das Gebäude steht. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
 
 Ab 22 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selbst. Wer trauert, geht tagsüber einmal zur fertigen Kapelle und bleibt vor der Tür stehen. Die Trauer der Familie klingt schneller ab.
 
