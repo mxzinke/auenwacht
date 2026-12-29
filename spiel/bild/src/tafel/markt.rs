@@ -506,7 +506,9 @@ impl Werk {
     /// What the next pay day takes.
     pub(super) fn zahltag(&self, welt: &Welt) -> Gd<PanelContainer> {
         let (sold, burg) = (welt.sold_gesamt(), welt.unterhalt());
-        let fehlt = welt.sold_fehlt() > 0;
+        let soll = sold + burg;
+        let bereit = welt.taler.min(soll);
+        let fehlt = bereit < soll;
         let mut z = self.zeile(7);
         z.add_child(&self.bild(bild("lage", "wartet"), 26., "Zahltag"));
         z.add_child(&self.zahl(&texte::in_tagen(welt.zahltag_in()), 18, false, "Zahltag"));
@@ -519,6 +521,13 @@ impl Werk {
             }
             z.add_child(&l);
         }
+        const RESERVE: &str = "Rücklage für den Zahltag";
+        z.add_child(&self.bild(bild("knopf", "truhe"), 28., RESERVE));
+        let mut l = self.zahl(&format!("{bereit}/{soll}"), 18, false, RESERVE);
+        if fehlt {
+            l.add_theme_color_override("font_color", SCHLECHT);
+        }
+        z.add_child(&l);
         if fehlt && welt.unterhalt_ruf() {
             z.add_child(&self.ansehen(1, false, "Der Burgunterhalt ist wieder ausgefallen. Das schadet deinem Ansehen bei den Nachbarn."));
         }

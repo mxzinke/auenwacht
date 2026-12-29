@@ -63,6 +63,9 @@ pub struct Kasse {
     tage: VecDeque<[i32; POSTEN]>,
     #[serde(default)]
     tag: u32,
+    /// Guards who came to an empty table. Try them again at closing time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    warten: Vec<u32>,
     /// Whoever will hang up the spear, and on which day.
     #[serde(default)]
     pub geht: Option<(u32, u32)>,
@@ -138,14 +141,15 @@ impl Welt {
         let i = k.tage.len().checked_sub(1 + zurueck)?;
         k.tage.get(i).copied().filter(|t| t.iter().any(|n| *n != 0))
     }
-    /// Thalers that go on the next pay day, whatever happens: guards, and castle with walls.
+    /// What remains to be paid, even while the guards are filing past the table.
     pub fn sold_gesamt(&self) -> i32 {
         let t = self.tag() + self.zahltag_in();
-        self.dorf().filter(|m| self.im_sold(m)).map(|m| self.lohn_von(m, t)).sum()
+        self.dorf().filter(|m| m.sold != t + 1 && self.im_sold(m)).map(|m| self.lohn_von(m, t)).sum()
     }
     /// A bigger castle and a longer wall crumble in more places.
     pub fn unterhalt(&self) -> i32 {
-        self.unterhalt_am(self.tag() + self.zahltag_in())
+        let tag = self.tag() + self.zahltag_in();
+        if self.kasse.maurer == tag + 1 { 0 } else { self.unterhalt_am(tag) }
     }
     fn unterhalt_am(&self, tag: u32) -> i32 {
         self.unterhalt_mit(tag, 0, 0)
@@ -178,15 +182,13 @@ impl Welt {
         let ab = (t + vorbei as u32).max(self.kasse.ab.saturating_sub(1));
         (ab.div_ceil(RUNDE) * RUNDE) - t
     }
-    /// What a careful lord leaves in the purse before he begins something big: all of the pay when it is due tomorrow,
-    /// half of it as long as a market comes first.
+    /// One full pay day. The next market may bring in nothing at all.
     pub fn eiserne_taler(&self) -> i32 {
-        let soll = if self.zahlt_sold() { self.sold_gesamt() + self.unterhalt() } else { 0 };
-        if self.zahltag_in() < 2 { soll } else { soll / 2 }
+        if self.zahlt_sold() { self.sold_gesamt() + self.unterhalt() } else { 0 }
     }
     /// So many thalers will be missing then, if nothing comes in.
     pub fn sold_fehlt(&self) -> i32 {
-        if self.zahlt_sold() { (self.sold_gesamt() + self.unterhalt() - self.taler).max(0) } else { 0 }
+        (self.eiserne_taler() - self.taler).max(0)
     }
     fn heute_zahltag(&self) -> bool {
         self.kasse.ab > 0 && self.tag() + 1 >= self.kasse.ab && self.tag() % RUNDE == 0
@@ -237,7 +239,8 @@ impl Welt {
             self.melde(Was::Soldbeginn(SOLD), ort);
         }
         if h == ZU && self.heute_zahltag() {
-            // Whoever lay in bed or stood on the wall gets it brought there.
+            // Whoever lay in bed, stood on the wall or went away empty gets it brought there.
+            self.kasse.warten.clear();
             for i in 0..self.leute.len() {
                 if self.leute[i].sold != tag + 1 && self.im_sold(&self.leute[i]) {
                     let mut m = std::mem::take(&mut self.leute[i]);
@@ -256,6 +259,9 @@ impl Welt {
     /// Line up before the castle.
     pub(crate) fn sold_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         if m.sold == self.tag() + 1 || !self.heute_zahltag() || !(AUF..ZU as f32 - 0.6).contains(&self.stunde()) || self.alarm() || !self.im_sold(m) || !m.tauglich() {
+            return false;
+        }
+        if self.kasse.warten.contains(&m.id) {
             return false;
         }
         let vor = self.leute.iter().filter(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Sold)))).count();
@@ -285,8 +291,13 @@ impl Welt {
         if m.sold == tag {
             return;
         }
-        m.sold = tag;
         let n = self.lohn_von(m, self.tag());
+        // The collectors and the neighbours can still arrive this afternoon.
+        if self.taler < n && self.stunde() < ZU as f32 {
+            self.kasse.warten.push(m.id);
+            return;
+        }
+        m.sold = tag;
         if self.taler >= n {
             self.bucht_innen(Posten::Sold, -n);
             self.in_den_beutel(m.haushalt, n);

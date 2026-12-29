@@ -163,3 +163,28 @@ fn schulden_wachsen_nicht_ins_uferlose() {
     assert!(w.kasse.bruechig > 2);
     assert!(w.unterhalt() == burg && w.sold_gesamt() <= 2 * HALB * wachen(&w), "{} für {} Wachen, Burg {} statt {burg}", w.sold_gesamt(), wachen(&w), w.unterhalt());
 }
+
+/// Nothing at noon. The money reaches the castle just before the table closes.
+#[test]
+fn die_truhe_fuellt_sich_noch_am_zahltag() {
+    let mut w = stadt(Rang::Marktflecken, 0);
+    w.steuer.satz = 0;
+    bis(&mut w, 8, 12.);
+    let erster = w.tag() + w.zahltag_in();
+    let sold = HALB * wachen(&w);
+    assert!(sold > 0);
+    assert_eq!(w.eiserne_taler(), sold + w.unterhalt());
+    let v = bis_ohne_taler(&mut w, erster, 18.7);
+    assert!(!v.iter().any(|x| matches!(x, Was::Soldlos(..))));
+    assert!(!w.sold_offen());
+    let burg = w.unterhalt();
+    w.taler = sold + burg;
+    w.geld_zaehlen();
+    let v = bis(&mut w, erster, 20.);
+    assert!(!v.iter().any(|x| matches!(x, Was::Soldlos(..) | Was::Broeckelt(..))));
+    assert_eq!(w.woche()[Posten::Sold as usize], -sold);
+    assert_eq!(w.woche()[Posten::Burg as usize], -burg);
+    assert!(!w.sold_offen());
+    w.geldbilanz().unwrap();
+    w.bilanz().unwrap();
+}
