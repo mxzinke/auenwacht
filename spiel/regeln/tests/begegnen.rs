@@ -163,6 +163,20 @@ fn tritt(saat: u64) -> Vec<String> {
             } else {
                 (m.ort, 0)
             };
+            if x.1 % 100 == 50 && x.1 > 200 {
+                println!(
+                    "DBG {} {} {:?} stau {} gesucht {:?} pfad {:?} haltung {:?} plan {:?} nah {:?}",
+                    w.takt,
+                    m.name,
+                    m.ort,
+                    m.stau,
+                    m.gesucht,
+                    m.pfad,
+                    m.haltung,
+                    m.plan.iter().take(3).collect::<Vec<_>>(),
+                    w.leute.iter().filter(|y| y.id != m.id && abstand(y.ort, m.ort) < 1.5).map(|y| (&y.name, y.ort, y.haltung)).collect::<Vec<_>>()
+                );
+            }
             if x.1 == 600 {
                 fest.push(format!("{saat}: {} tritt bei {:.1?} auf der Stelle, Ziel {:?}", m.name, m.ort, m.plan.front()));
             }

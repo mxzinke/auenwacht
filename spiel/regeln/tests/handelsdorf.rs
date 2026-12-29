@@ -98,14 +98,18 @@ fn der_karren_faehrt_zum_haendler() {
         m.pfad.clear();
     }
     // More than bare hands get there in a morning, and dealers who never have enough.
-    for x in [Ware::Bier, Ware::Fisch, Ware::Korn, Ware::Bretter] {
-        hinein(&mut w, x, 90);
-        w.kerben[x as usize] = Some(4);
-    }
+    let waren = [Ware::Bier, Ware::Fisch, Ware::Korn, Ware::Bretter];
+    waren.iter().for_each(|&x| w.kerben[x as usize] = Some(4));
     let (mut verkauft, mut karren, mut gelesen) = (0, false, w.gemeldet);
     while w.stunde() < 17. {
         for h in &mut w.haendler {
             (h.taler, h.gehandelt) = (400, Default::default());
+        }
+        // An errand for the Christmas market may keep the carters until ten: bare hands must not have emptied the store by then.
+        for x in waren {
+            if w.bestand(x) < 60 {
+                hinein(&mut w, x, 60);
+            }
         }
         // While the shed was shut they may have taken a stall for the day.
         let fahrer: Vec<u32> = w.leute.iter().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a))).map(|m| m.id).collect();

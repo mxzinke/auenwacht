@@ -107,6 +107,10 @@ fn frage(w: &mut Welt, ab: u8, bis: u8) -> Gelegenheit {
         assert!(w.zeit < ende, "keine Frage {ab} bis {bis}: {:?}", w.vergehen.offen);
     }
 }
+/// Whoever is content with the lord stays awake at his post and tells what he has seen.
+fn zufrieden(w: &mut Welt) {
+    w.haushalte.iter_mut().for_each(|h| h.laune = 0.5);
+}
 fn antwort(w: &mut Welt, g: &Gelegenheit, weg: u8) {
     w.befehl(Befehl::Urteil { frage: g.id, weg }).unwrap();
 }
@@ -182,6 +186,7 @@ fn klaeren() {
         w.begehen(Untat::Mundraub);
         let g = frage(&mut w, SPUR, 5);
         let ab = w.zeit;
+        zufrieden(&mut w);
         antwort(&mut w, &g, weg);
         let g = frage(&mut w, URTEIL, ROCK);
         assert_ne!(g.was, Fall::Vergehen(LEUGNET));
@@ -362,6 +367,7 @@ fn gespeichert_mitten_im_klaeren() {
     let g = frage(&mut w, SPUR, 5);
     let mut x = Welt::laden(&w.speichern()).unwrap();
     assert_eq!(x.vergehen, w.vergehen);
+    zufrieden(&mut x);
     antwort(&mut x, &g, 1);
     let mut y = Welt::laden(&x.speichern()).unwrap();
     assert_eq!(y.vergehen, x.vergehen);

@@ -386,7 +386,7 @@ impl Welt {
         let will = (offen / zeit.max(30.)).ceil().clamp(2., 14.) as usize;
         // In the evening whoever is still there takes something along, by day the village has other work too.
         let abends = f.baut_ab() && self.stunde() > 20.;
-        let will = will.min(if abends { gross } else { (gross / 2).clamp(2, 10) });
+        let will = will.min(if abends { gross } else { (gross / 3).clamp(2, 10) });
         if trupp.len() < will && offen > 0. {
             let aus: Vec<u32> =
                 trupp.iter().copied().chain(f.paar.iter().flat_map(|p| [p.0, p.1])).chain(self.vorfall.iter().flat_map(|v| [Some(v.mensch), v.zweiter]).flatten()).collect();

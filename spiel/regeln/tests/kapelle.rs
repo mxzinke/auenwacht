@@ -82,7 +82,8 @@ fn die_leute_bauen_sie_und_trauern_vor_der_tuer() {
     let mut besucht = std::collections::HashSet::new();
     while w.stunde() < 18. {
         w.schritt();
-        for m in w.dorf().filter(|m| m.haushalt == haus && m.haltung == Haltung::Trauern && abstand(m.ort, tuer) < 1.) {
+        // A horseman may be waiting right before the door: then they stand beside him.
+        for m in w.dorf().filter(|m| m.haushalt == haus && m.haltung == Haltung::Trauern && abstand(m.ort, tuer) < 3.) {
             if (1. ..1. + regeln::SCHRITT).contains(&m.seit) {
                 assert!(besucht.insert(m.id), "Zweiter Besuch am selben Tag");
             }

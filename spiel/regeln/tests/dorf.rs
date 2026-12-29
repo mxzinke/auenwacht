@@ -726,13 +726,18 @@ fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
         w.bauten[0].lager[x] += 1;
         w.buch.rein[x as usize] += 1;
     }
-    schritte(&mut w, 5., false);
+    // Somebody asks for a feast only when the lord has had a rest from questions.
+    let bis = w.zeit + 3. * TAG as f64;
+    while ![Anliegen::Weg, Anliegen::Fest].iter().all(|&a| w.bitten.iter().any(|b| b.was == a && bitte::moeglich(&w, b))) && w.zeit < bis {
+        schritte(&mut w, 1., false);
+    }
     for a in [Anliegen::Weg, Anliegen::Fest] {
         let b = w.bitten.iter().find(|b| b.was == a).unwrap();
         assert!(bitte::moeglich(&w, b));
         w.befehl(Befehl::Versprich(b.id)).unwrap();
     }
-    for _ in 0..30 {
+    // A feast is held in the evening. Promised after five, that is tomorrow's.
+    for _ in 0..80 {
         if let Some(b) = bitte::einloesen(&w) {
             w.befehl(b).unwrap();
         }

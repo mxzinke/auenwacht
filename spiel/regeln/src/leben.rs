@@ -128,6 +128,11 @@ impl Welt {
     pub(crate) fn erwachsenes_kind(&self, m: &Mensch) -> bool {
         m.tauglich() && self.paar(m.haushalt).is_some_and(|(v, a)| !v.fort && !a.fort && v.id != m.id && a.id != m.id)
     }
+    /// How far beside the door of this house there is room for the trestle.
+    fn wiegenplatz(&self, h: u32) -> Option<f32> {
+        let breit = self.bau(self.heim(h))?.art.plan().mass[0] / 2.;
+        [2.3, -2.3, breit, -breit].into_iter().find(|&x| self.karte_frei(self.vor_haus(h, x, 2.1)))
+    }
     /// A glad pair with a bed to spare: he looks for his hammer.
     fn kinderwunsch(&mut self) {
         let tag = self.tag();
@@ -157,6 +162,7 @@ impl Welt {
             .filter(|h| tag + 1 >= h.geburt + JAHR && self.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).count() < BETTEN)
             .filter_map(|h| {
                 let (er, sie) = self.paar(h.id)?;
+                self.wiegenplatz(h.id)?;
                 (er.tauglich() && sie.tauglich() && !sie.alt() && !self.ist_wache(er) && Self::rufbar(er) && !self.am_tor(er)).then_some((h.id, h.name.clone(), er.id, sie.id))
             })
             .collect();
@@ -164,9 +170,8 @@ impl Welt {
             return;
         }
         let (h, name, vater, mutter) = kandidaten[self.zufall.unter(kandidaten.len())].clone();
-        let b = self.bau(self.heim(h)).unwrap();
-        let (dreh, breit) = (b.dreh, b.art.plan().mass[0] / 2.);
-        let Some(x) = [2.3, -2.3, breit, -breit].into_iter().find(|&x| self.karte_frei(self.vor_haus(h, x, 2.1))) else { return };
+        let dreh = self.bau(self.heim(h)).unwrap().dreh;
+        let Some(x) = self.wiegenplatz(h) else { return };
         let (ort, davor, tuer) = (self.vor_haus(h, x, 2.1), self.vor_haus(h, x, 2.95), self.vor_haus(h, 0., 0.7));
         // The boards are cut to size on the trestle, the rest is done on the knees.
         let schlag = |wie, k: f32| Tun::Tu(wie, 13., Wirkung::Wiege(k));

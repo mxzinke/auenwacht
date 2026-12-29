@@ -120,6 +120,8 @@ impl Feier {
 }
 /// Work ends early on such a day: everybody comes while there is still light.
 pub const BEGINN: f32 = 17.;
+/// Below this many people a feast is put up with less.
+const KLEIN: usize = 30;
 pub const SCHLUSS: f32 = 22.4;
 /// How far apart two stand who dance together.
 const PAAR: f32 = 0.85;
@@ -278,9 +280,12 @@ impl Welt {
             seiten.into_iter().for_each(|w| wohin(&mut v, was, w, 5.6, 0.6));
         }
         wohin(&mut v, Festding::Laterne, 0.5, 4.8, 0.4);
-        wohin(&mut v, Festding::Laterne, -0.6, 4.8, 0.4);
-        wohin(&mut v, Festding::Laterne, -2., 4.8, 0.4);
-        wohin(&mut v, Festding::Fahne, 2.4, 6.6, 0.5);
+        // A handful of people have houses to build as well: one lantern and one flag will do.
+        if self.einwohner() >= KLEIN {
+            wohin(&mut v, Festding::Laterne, -0.6, 4.8, 0.4);
+            wohin(&mut v, Festding::Laterne, -2., 4.8, 0.4);
+            wohin(&mut v, Festding::Fahne, 2.4, 6.6, 0.5);
+        }
         wohin(&mut v, Festding::Fahne, -2.3, 6.6, 0.5);
         let musik = [-2.2f32, 2.3, -1.9, 1.7, 0.].map(|w| um(o, w, 3.9)).into_iter().find(|&p| platz(&v, p, 0.6)).unwrap_or(um(o, -2.2, 3.));
         (v, musik)
@@ -313,9 +318,15 @@ impl Welt {
             self.melde(Was::Fest, ort);
             self.nachspiel_fest(matches!(anlass, Anlass::Wein | Anlass::Kirchweih));
         }
-        // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first.
+        // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first. So does the one at the bell rope: it rings the feast in.
+        let am_seil = self.glockenlaeuter().map(|m| m.id);
         let erzaehlt = |m: &Mensch| self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id));
-        for id in self.dorf().filter(|m| m.drin.is_none() && self.gast(m) && !trupp.contains(&m.id) && !erzaehlt(m) && !self.am_hackklotz(m)).map(|m| m.id).collect::<Vec<_>>() {
+        for id in self
+            .dorf()
+            .filter(|m| m.drin.is_none() && self.gast(m) && !trupp.contains(&m.id) && !erzaehlt(m) && Some(m.id) != am_seil && !self.am_hackklotz(m))
+            .map(|m| m.id)
+            .collect::<Vec<_>>()
+        {
             self.rufe(id, vec![]);
         }
     }

@@ -529,10 +529,13 @@ fn sechs_erfolge() {
         let mut gebaut = false;
         let mut fertig = false;
         let mut frei = false;
+        // By night the village sleeps, and time goes by faster. Only the seconds of the day count.
+        let mut hell = vec![0i64];
         for sek in 1..=900 {
             for _ in 0..10 {
                 w.schritt();
             }
+            hell.push(hell[sek - 1] + (6. ..21.).contains(&w.stunde()) as i64);
             if sek == 2 {
                 foto(&w, "0-leiste");
             }
@@ -655,8 +658,8 @@ fn sechs_erfolge() {
                     let _ = (0..3).find(|&k| w.wahl_moeglich(k)).map(|k| w.befehl(Befehl::Entscheide(k)));
                 }
                 for b in &w.bauten[2..] {
-                    // Walls, roof and completion are visible independently of opening the site.
-                    for (i, schwelle) in [0.35, 0.75, 1.].into_iter().enumerate() {
+                    // The house grows before one's eyes; every fifth of it is something new to look at.
+                    for (i, schwelle) in [0.2, 0.4, 0.6, 0.8, 1.].into_iter().enumerate() {
                         if b.fortschritt >= schwelle && !erreicht.contains(&(b.id, i)) {
                             erreicht.push((b.id, i));
                             erfolge.push(sek);
@@ -673,7 +676,7 @@ fn sechs_erfolge() {
         }
         w.bilanz().unwrap();
         erfolge.push(900);
-        let pause = |ab| erfolge[ab..].windows(2).map(|p| p[1] - p[0]).max().unwrap_or(0);
+        let pause = |ab| erfolge[ab..].windows(2).map(|p| hell[p[1]] - hell[p[0]]).max().unwrap_or(0);
         groesste = groesste.max(pause(0));
         if frei {
             danach = danach.max(pause(5));

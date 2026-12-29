@@ -346,7 +346,9 @@ impl Welt {
                 if p == m.ort {
                     continue;
                 }
-                m.ort = p;
+                let vorher = std::mem::replace(&mut m.ort, p);
+                let weg = m.pfad.len();
+                let quer = m.pfad.last().is_some_and(|z| b.lokal(p)[1] * b.lokal(*z)[1] < 0.);
                 if let Some(z) = m.pfad.last_mut() {
                     // A waypoint in the wood is reached at its edge. Otherwise
                     // go past the nearer end instead of pushing against it.
@@ -362,6 +364,11 @@ impl Welt {
                             if self.karte.frei(hier) {
                                 m.pfad.extend(Some(dort).filter(|&o| self.karte.frei(o)));
                                 m.pfad.push(hier);
+                            }
+                            // Sent round for the fifth time: somebody sits beside the end. Then he steps over the log.
+                            if quer && m.irrt() {
+                                m.pfad.truncate(weg);
+                                m.ort = vorher;
                             }
                         }
                     }

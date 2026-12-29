@@ -171,6 +171,10 @@ fn nachts_wird_nichts_auf_einmal_faellig() {
 fn andere_melden_etwas_an() {
     let mut w = Welt::neu(2);
     fragt(&mut w);
+    // At night nobody is called out of bed, whatever the hurry.
+    while !(8. ..12.).contains(&w.stunde()) {
+        w.schritt();
+    }
     let frei: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0 && w.gelegenheit_von(m.id).is_none()).map(|m| m.id).collect();
     let g = Gelegenheit::neu(Fall::Markt(200), frei[0])
         .mit(frei[1])
