@@ -5,6 +5,7 @@ Godot translates ahead only what hangs on a saved material, and all of ours are 
 Written to ORDNER/farben by shaderbacken, never read by the game. What is missing here
 or does not fit any more costs nothing but time: the game translates it at its first start.
 """
+import json
 import pathlib
 import re
 import sys
@@ -53,35 +54,9 @@ if formen.exists():
         aus_text(f"formen{i}", code.replace('\\"', '"').replace("\\n", "\n"))
 
 # Godot's own materials, as the code sets them up. Colours and numbers do not matter, only what makes another shader of it.
-DURCHSICHTIG, AUSGESTANZT = {"transparency": 1}, {"transparency": 2}
-GLATT, HEFT, PLUS = {"shading_mode": 0}, {"billboard_mode": 3}, {"blend_mode": 1}
-BEIDSEITIG, ECKENFARBE, SRGB, KLAR = {"cull_mode": 2}, {"vertex_color_use_as_albedo": "true"}, {"vertex_color_is_srgb": "true"}, {"disable_fog": "true"}
-STOFFE = {
-    "einfach": [],  # reif, faden, raubzeug
-    "flammen": [DURCHSICHTIG, PLUS, GLATT, HEFT, ECKENFARBE],
-    "stoss_weich": [DURCHSICHTIG, HEFT, BEIDSEITIG, ECKENFARBE, SRGB],
-    "stoss_hart": [AUSGESTANZT, HEFT, BEIDSEITIG, ECKENFARBE, SRGB],
-    "stoss_glut": [AUSGESTANZT, HEFT, BEIDSEITIG, ECKENFARBE, GLATT],
-    "stoss_nass": [DURCHSICHTIG, BEIDSEITIG, ECKENFARBE],
-    "stoss_funke": [DURCHSICHTIG, BEIDSEITIG, ECKENFARBE, GLATT],
-    "zeichen": [DURCHSICHTIG, GLATT, ECKENFARBE, KLAR, BEIDSEITIG],
-    "blitz": [DURCHSICHTIG, GLATT, ECKENFARBE, KLAR, BEIDSEITIG, PLUS],
-    "tuch": [ECKENFARBE, SRGB, BEIDSEITIG],
-    "eis": [ECKENFARBE],
-    "glut": [{"emission_enabled": "true"}],
-    "blase": [DURCHSICHTIG, {"rim_enabled": "true"}],
-    "scheibe": [DURCHSICHTIG],
-    "mond": [DURCHSICHTIG, GLATT],
-    "wimpel": [BEIDSEITIG],
-    "tuer": [GLATT],
-    # What the files of people, beasts and tools bring along. It is painted over, but Godot translates it as it reads them.
-    "tracht": [BEIDSEITIG, ECKENFARBE, {"normal_enabled": "true"}],
-    "ding": [BEIDSEITIG, ECKENFARBE],
-    "esse": [ECKENFARBE, {"emission_enabled": "true"}],
-}
-for name, teile in STOFFE.items():
-    werte = {k: v for t in teile for k, v in t.items()}
-    schreibe(f"stoff_{name}", '[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\n' + "".join(f"{k} = {v}\n" for k, v in werte.items()))
+# Shared with the small camera on first startup (bild/src/umzug.rs).
+for name, werte in json.loads(pathlib.Path(__file__).with_name("stoffe.json").read_text()).items():
+    schreibe(f"stoff_{name}", '[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\n' + "".join(f"{k} = {str(v).lower()}\n" for k, v in werte.items()))
 
 # Smoke, flames and splashes: which of these a flight has is what makes another shader.
 VERLAUF, WUCHS = 'color_ramp = SubResource("v")\n', 'scale_curve = SubResource("w")\n'

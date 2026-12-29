@@ -1,8 +1,8 @@
 """What one hears while the title opens, and the piece of music under it.
 
-  auftritt.py [musik] [laden] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
+  auftritt.py [studio] [musik] [laden] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
 
-No village is heard here, no beasts and no people: a deep bell, the wind, the music, and the board. Those come with the game.
+The owl calls over the water. In the morning two roosters answer from the village below.
 
 Every sound is one the game has already (godot/klang), the music is played by the sampler. The times are those of
 bild/src/auftritt.rs: whoever moves one there moves it here.
@@ -168,6 +168,24 @@ def write(wave, path, name):
     print(f'{name}: {len(wave) / RATE:.1f} s, peak {np.abs(wave).max():.2f}, {path.stat().st_size // 1024} kB')
 
 
+def studio():
+    """The moon clears the cloud. A drop in the pond, then its deeper, longer echo."""
+    s = Scene(7.8)
+    s.lay('wind', [(0, 0), (.7, .12), (2.1, .17), (4.8, .075), (6.6, .08), (7.8, 0)])
+    s.lay('brook', [(0, 0), (.65, .21), (1.8, .16), (3.4, .065), (5, 0)], 5.)
+    s.lay('leaves', [(0, 0), (.4, .04), (1.9, .13), (3.85, 0)], 2.)
+    s.shot('owl', .28, .23, -.46, .74, .23, 0)
+    t = np.arange(int(.37 * RATE)) / RATE
+    drop = np.sin(2 * np.pi * (620 * t + 1070 * (t - .042 * (1 - np.exp(-t / .042)))))
+    drop *= np.exp(-27 * t) * (1 - np.exp(-2400 * t))
+    s.put(np.repeat(drop[:, None], 2, axis=1), 2.92, .17, .08, .74)
+    t = np.arange(3 * RATE) / RATE
+    ring = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-b * t) for f, a, b in
+               [(196, .7, 2.1), (392, .55, 1.25), (393.3, .21, 1.6), (784, .17, 1.95), (1175, .15, 3.1), (1991, .06, 5.)])
+    s.put(np.repeat((ring * (1 - np.exp(-32 * t)))[:, None], 2, axis=1), 3.92, .25, far=.48)
+    s.finish('studio', -24)
+
+
 def sign(s, at):
     """The board falls into its chains, jerks, and swings to rest."""
     for k in range(9):
@@ -191,6 +209,13 @@ def lang():
     # The bell of the night, on the beat of the music, each stroke a little nearer to the day.
     for at, loud in [(0.4, 0.30), (4.4, 0.36), (8.4, 0.44)]:
         s.shot('bell', at, loud, 0.35, 0.8, 0.25, 0, BELL)
+    # First sunlight in the lane, then an answer behind the roofs.
+    # In the last half-second of the long take two hens start clucking.
+    ruf = clip('rooster', 0)[:int(2.065 * RATE)].copy()
+    ende = int(.075 * RATE)
+    ruf[-ende:] *= np.linspace(1., 0., ende)[:, None]
+    s.put(ruf, 7.52, .43, -.24, .26, .12)
+    s.shot('rooster', 10.26, .22, .37, .71, .38, 1)
     sign(s, HIT)
     boards(s, 14.15)
     s.finish('auftritt', -22)
@@ -276,13 +301,15 @@ BELL = 0.677
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    was = sys.argv[1:] or ['musik', 'laden', 'lang', 'kurz', 'uebergang']
+    was = sys.argv[1:] or ['studio', 'musik', 'laden', 'lang', 'kurz', 'uebergang']
     if 'glocke' in was:
         wave = clip('bell', 0).mean(axis=1)[4000 : 4000 + 2**17]
         spec = np.abs(np.fft.rfft(wave * np.hanning(len(wave))))
         for i in sorted(np.argsort(spec)[-300:], key=lambda i: -spec[i])[:14]:
             f = i * RATE / 2**17
             print(f'{f:.1f} Hz  {69 + 12 * np.log2(f / 440):.2f}  {spec[i] / spec.max():.2f}')
+    if 'studio' in was:
+        studio()
     if 'musik' in was:
         write(auftakt().render('auftakt', -17.5), GODOT / 'musik/auftakt.mp3', 'auftakt')
     if 'laden' in was:

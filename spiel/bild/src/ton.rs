@@ -39,6 +39,8 @@ impl Buch {
             i += 1;
         }
         let [von, dauer] = *s.cuts.get(i)?;
+        // Stop the longer rooster take before the hens answer (klangwerk/auftritt.py).
+        let dauer = if was == "rooster" { dauer.min(2.065) } else { dauer };
         s.zuletzt = Some(i);
         Some((&s.file, von, dauer))
     }
@@ -132,6 +134,7 @@ pub struct Ton {
     pub musik_laut: f32,
     los: u32,
     naechster_ruf: f32,
+    hahn: Option<Morgenruf>,
     /// What sounded just now, and how long nothing like it may.
     eben: Schlagpause,
     naechstes_eis: f32,
@@ -289,8 +292,21 @@ impl Schlagpause {
         true
     }
 }
+// Only a crossing of sunrise counts. Loading a midday save, pausing, or turning the
+// clock back over this morning must not start another call.
+#[derive(Default)]
+struct Morgenruf {
+    davor: Option<bool>,
+    zuletzt: Option<u32>,
+}
+impl Morgenruf {
+    fn faellig(&mut self, tag: u32, stunde: f32, auf: f32, tempo: f32) -> bool {
+        let vorher = self.davor.replace(stunde < auf);
+        vorher == Some(true) && (auf..auf + 0.5).contains(&stunde) && self.zuletzt.is_none_or(|t| tag.saturating_sub(t) >= if tempo >= 2. { 2 } else { 1 })
+    }
+}
 impl Ton {
-    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, schaustadt: bool) -> Self {
         let [laut, musik_laut, stimmen_laut] = lautstaerken();
         bus("Klang");
         bus("Musik");
@@ -355,6 +371,7 @@ impl Ton {
             musik_laut,
             los: 7,
             naechster_ruf: 5.,
+            hahn: (!schaustadt).then(Morgenruf::default),
             eben: Schlagpause::default(),
             naechstes_eis: 9.,
             laeuten: [0.; 2],
@@ -419,6 +436,9 @@ impl Ton {
         self.ton_bei(was, ort, laut, 0.95 + 0.1 * z);
     }
     fn ton_bei(&mut self, was: &str, ort: Vector3, laut: f32, hoehe: f32) {
+        if matches!(was, "hen" | "geese") && crate::auftritt::morgenruhe() {
+            return;
+        }
         let ohr = self.ohr.get_position();
         let weg = ort.distance_to(ohr);
         if weg > WEITE {
@@ -639,6 +659,7 @@ impl Ton {
                     "wind" => (0.05 + 0.07 * hoch) * (0.45 + 0.9 * brise).min(1.7),
                     "gale" => 0.075 * ((brise - 0.9) / 1.3).clamp(0., 1.) + 0.02 * wetter.schnee,
                     "leaves" => 0.1 * (0.5 + 0.8 * brise).min(1.7) * wald * kurve(&[0., 0.3, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.9, 1., 1., 0.6, 0., 0., 0., 0.], welt.uhr()),
+                    "dawn" | "birds" if crate::auftritt::morgenruhe() => 0.,
                     "dawn" => 0.1 * frueh * leben,
                     "birds" => 0.08 * (1. - nacht) * (1. - frueh) * leben * (0.45 + 0.55 * wald) * (1. - 0.8 * wetter.regen),
                     "crickets" => {
@@ -663,6 +684,26 @@ impl Ton {
                 k.set_volume_db(db(*ist * 3.4));
             }
         }
+        // Hens live in occupied houses, farms and ox sheds (tiere::bestand).
+        // Take the nearest yard, preferring a farm when it is only a little further.
+        if let Some(hahn) = &mut self.hahn
+            && hahn.faellig(welt.tag(), h, auf, tempo)
+        {
+            let ohr = self.ohr.get_position();
+            let hof = welt
+                .bauten
+                .iter()
+                .filter(|b| b.fertig() && (matches!(b.art, Art::Bauernhof | Art::Ochsenstall) || b.art == Art::Wohnhaus && welt.haushalte.iter().any(|h| h.haus == Some(b.id))))
+                .map(|b| {
+                    let ort = Vector3::new(b.ort[0], welt.land.y(b.ort) + 2.1, b.ort[1]);
+                    (ort, ort.distance_to(ohr) + if b.art == Art::Bauernhof { 0. } else { 8. })
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((ort, _)) = hof {
+                hahn.zuletzt = Some(welt.tag());
+                self.ton_bei("rooster", ort, 1.2, 1.);
+            }
+        }
         // Single callers out of the wood.
         self.naechster_ruf -= dt * still;
         if self.naechster_ruf < 0. {
@@ -680,8 +721,6 @@ impl Ton {
                 } else {
                     "owl"
                 }
-            } else if frueh > 0.2 && z < 0.4 {
-                "rooster"
             } else {
                 match (j, (z * 4.) as i32) {
                     (3, _) | (2, 0..=2) => "crow",
@@ -855,6 +894,27 @@ mod tests {
                     assert!(was.contains(',') || was.is_empty() || buch.shots.contains_key(was), "{was} fehlt");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn dem_hahn_genuegt_ein_ruf_bei_sonnenaufgang() {
+        for tempo in [1., 2., 4.] {
+            let mut hahn = Morgenruf::default();
+            assert!(!hahn.faellig(0, 6.1, 6., tempo));
+            let mut tage = vec![];
+            for tag in 1..=6 {
+                let auf = 7. - tag as f32 * 0.3;
+                assert!(!hahn.faellig(tag, auf - 0.1, auf, tempo));
+                if hahn.faellig(tag, auf, auf, tempo) {
+                    tage.push(tag);
+                    hahn.zuletzt = Some(tag);
+                }
+                assert!(!hahn.faellig(tag, auf + 0.01, auf, tempo));
+                assert!(!hahn.faellig(tag, auf - 0.01, auf, tempo));
+                assert!(!hahn.faellig(tag, auf + 0.02, auf, tempo));
+            }
+            assert_eq!(tage, if tempo == 1. { vec![1, 2, 3, 4, 5, 6] } else { vec![1, 3, 5] });
         }
     }
 }

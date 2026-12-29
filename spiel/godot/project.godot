@@ -8,9 +8,9 @@ run/main_scene="res://spiel.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Auenwacht"
-boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/bg_color=Color(0.043137256, 0.14509805, 0.12156863, 1)
 boot_splash/show_image=true
-boot_splash/image="res://bilder/gasse.png"
+boot_splash/image="res://bilder/titelstudio.png"
 boot_splash/stretch_mode=3
 boot_splash/use_filter=true
 
@@ -24,9 +24,14 @@ enabled=PackedStringArray("res://addons/farben/plugin.cfg")
 
 [input]
 
+[threading]
+worker_pool/max_threads=4
+worker_pool/low_priority_thread_ratio=0.75
+
 [rendering]
 
 rendering_device/driver.windows="vulkan"
+rendering_device/pipeline_cache/save_chunk_size_mb=0.25
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="forward_plus"
 anti_aliasing/quality/msaa_3d=2

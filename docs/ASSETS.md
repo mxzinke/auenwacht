@@ -14,6 +14,8 @@ Nichts stammt aus kommerziellen Spielen, weder Formen noch Bilder oder Daten.
 | Tafeln, Knöpfe, Zeichen | siehe [tafel/HERKUNFT.md](../spiel/godot/tafel/HERKUNFT.md) | dort |
 | Wendelin, der Vogt ([Porträts](../spiel/godot/bilder), `vogt*.webp`) | OpenAI ImageGen nach eigener Beschreibung. Das Gesicht ist erfunden. Die vier ersten Bilder (gelassen, froh, ernst, traurig) dienten demselben Bildgenerator als Vorlage für sechs weitere (schelmisch, besorgt, erschrocken, beleidigt, mit Schlafmütze und im Winter). | wie das Projekt |
 | Buch und Siegel, auf der Urkunde auch Wachs, Petschaft und Feder ([Bilder](../spiel/godot/bilder)) | eigene Arbeit, gerechnet von [buchsiegel.py](../spiel/werkzeug/buchsiegel.py) | wie das Projekt |
+| Mondweiher und Studiozeichen von Unclutter | Baumkronen aus der eigenen Landschaft, Mondlicht und Wasser nach dem Profilbild des Studios ([kronen.rs](../spiel/werkzeug/kronen.rs), [studio](../spiel/werkzeug/studio)) | wie das Projekt |
+| Nachtstadt und Morgen, Fenster und Laterne | eigene Aufnahmen der Titelstadt und der Wache ([waechter.gd](../spiel/werkzeug/waechter.gd), [titelbild](../spiel/werkzeug/titelbild), [auftrittbilder.py](../spiel/werkzeug/auftrittbilder.py), [waechterbild.py](../spiel/werkzeug/waechterbild.py)) | wie das Projekt |
 | Schriften Alegreya und Source Sans 3 | [Lizenztexte](../spiel/godot/lizenzen) | SIL OFL 1.1 |
 | Spielwerk | [Godot 4.8](https://godotengine.org/license) mit [gdext](https://github.com/godot-rust/gdext) | MIT und MPL 2.0 |
 
@@ -45,7 +47,7 @@ Kommandos und Jubel stammen aus dem Sprachmodell [Qwen3-TTS](https://huggingface
 
 ### Aufnahmen
 
-[bedienung.py](../spiel/klangwerk/bedienung.py) erzeugt das Rascheln und Reißen des Pergaments aus gefiltertem Rauschen. Für Schnabel, Knöpfe, Tafeln und Buchdeckel nutzt es kurze Ausschnitte der Holzaufnahmen aus `wood.mp3`. Dazu kommen die vorhandenen Münz- und Glockenklänge. Die Schnitte stehen in `sounds.json` unter `bedienung`. Danach mischt `auftritt.py wechsel` die Übergänge beim Laden mit diesen Geräuschen.
+[bedienung.py](../spiel/klangwerk/bedienung.py) erzeugt das Rascheln und Reißen des Pergaments aus gefiltertem Rauschen. Für Schnabel, Knöpfe, Tafeln und Buchdeckel nutzt es kurze Ausschnitte der Holzaufnahmen aus `wood.mp3`. Dazu kommen die vorhandenen Münz- und Glockenklänge. Die Schnitte stehen in `sounds.json` unter `bedienung`. Für das Studiozeichen mischt `auftritt.py studio` Bach, Wind, Blätter und Käuzchen aus dem Bestand mit einem synthetischen Tropfen und dem Nachklang. Bei Sonnenaufgang folgen in `auftritt.py lang` die beiden Aufnahmen des Hahns aus `yard.mp3`. Danach mischt `auftritt.py wechsel` die Übergänge beim Laden mit diesen Geräuschen.
 
 Das Knacken und Knarren des zugefrorenen Sees (`ice.mp3`) rechnet [ice.py](../spiel/klangwerk/ice.py) aus Zahlen, ohne Aufnahme. Ebenso der Donner (`donner_*.mp3`) mit [donner.py](../spiel/klangwerk/donner.py): ein krummer Blitzkanal von einigen Kilometern, von dem jedes Stück so spät ankommt, wie es weit weg ist.
 
