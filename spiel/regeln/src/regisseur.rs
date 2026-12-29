@@ -34,6 +34,9 @@ pub struct Regie {
     pub offen: Vec<Gelegenheit>,
     pub(crate) wartet: Vec<Gelegenheit>,
     pub urteile: Vec<Urteil>,
+    /// Already asked, then overtaken by events. There was no decision to record.
+    #[serde(default)]
+    zurueckgezogen: Vec<(u8, f64)>,
     /// How two houses stand to each other, the smaller number first.
     pub bande: Vec<(u32, u32, f32)>,
     pub leumund: Leumund,
@@ -260,6 +263,7 @@ impl Welt {
                 || eng && f.frist > 0.
                 || zuletzt.contains(&f.thema)
                 || self.regie.urteile.iter().any(neulich)
+                || self.regie.zurueckgezogen.iter().any(|&(nr, zeit)| nr as usize == k && self.spielzeit() - zeit < WIEDER)
                 || self.regie.offen.iter().chain(&self.regie.wartet).any(|g| g.was == was)
                 || !self.fall_passt(f)
             {
@@ -311,6 +315,15 @@ impl Welt {
         let da = |id: u32| self.leute.iter().any(|m| m.id == id && m.tot.is_none() && !m.fort && !m.krank);
         let weg: Vec<u32> = self.regie.offen.iter().filter(|g| !da(g.mensch) || g.zweiter.is_some_and(|z| !da(z)) || !self.frage_gilt(g)).map(|g| g.id).collect();
         if !weg.is_empty() {
+            let jetzt = self.spielzeit();
+            self.regie.zurueckgezogen.retain(|&(_, zeit)| jetzt - zeit < WIEDER);
+            for g in &self.regie.offen {
+                if let Fall::Dorf(nr) = g.was
+                    && weg.contains(&g.id)
+                {
+                    self.regie.zurueckgezogen.push((nr, jetzt));
+                }
+            }
             self.regie.offen.retain(|g| !weg.contains(&g.id));
         }
     }
