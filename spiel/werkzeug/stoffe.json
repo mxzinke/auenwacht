@@ -15,6 +15,7 @@
     "scheibe": {"transparency": 1},
     "mond": {"transparency": 1, "shading_mode": 0},
     "wimpel": {"cull_mode": 2},
+    "eingang": {"shading_mode": 0, "vertex_color_use_as_albedo": true},
     "tuer": {"shading_mode": 0},
     "tracht": {"cull_mode": 2, "vertex_color_use_as_albedo": true, "normal_enabled": true},
     "ding": {"cull_mode": 2, "vertex_color_use_as_albedo": true},

@@ -100,6 +100,7 @@ struct Muster {
     gesehen: std::collections::BTreeSet<(u64, u64, u8)>,
     stoffe: std::collections::BTreeSet<String>,
     boden: std::collections::BTreeMap<u64, Gd<Mesh>>,
+    holz: Option<Gd<Mesh>>,
 }
 impl Muster {
     fn stelle(&mut self, b: &mut Gd<Node3D>, netz: &Gd<Mesh>, nr: i32, stoff: Gd<Material>, art: u8) {
@@ -114,14 +115,22 @@ impl Muster {
             if name.starts_with("res://natur/boden") {
                 self.boden.entry(format).or_insert_with(|| netz.clone());
             }
-            // Bare winter branches in landschaft::wald have no leaf shader at all. The
-            // renderer uses its default material on the same MultiMesh, for shadows only.
-            if art == 1 && name.ends_with("/pflanze.gdshader") {
+            if name.ends_with("/haus.gdshader") && self.holz.is_none() {
+                self.holz = Some(netz.clone());
+            }
+            // The very same wood drawn singly: a falling tree, a sapling in hand or a tool
+            // taken from a stack. None of these needs to be in the village on the first day.
+            let baum = name.ends_with("/pflanze.gdshader");
+            if art & 7 != 0 && (baum || name.ends_with("/schatten.gdshader") || name.ends_with("/ding.gdshader")) {
+                self.stelle(b, netz, nr, stoff.clone(), 0);
+            }
+            // Bare winter branches in landschaft::wald have no leaf shader at all.
+            if art == 1 && baum {
                 self.stelle(b, netz, nr, ShaderMaterial::new_gd().upcast(), art | 16);
             }
             // People disappear through doors and weapons pass from hand to hand.
             // Their intermediate frames use the transparent pass as well.
-            if art == 0 && (name.ends_with("/kleid.gdshader") || name.ends_with("/ding.gdshader")) {
+            if art == 0 && (name.ends_with("/kleid.gdshader") || name.ends_with("/ding.gdshader") || name.ends_with("/brunnen.gdshader")) {
                 self.stelle(b, netz, nr, stoff.clone(), 8);
             }
             self.stoffe.insert(name);
@@ -205,10 +214,17 @@ impl Muster {
                 self.stelle(b, &n, 0, m, 0);
             }
         }
+        // The timber of a house, its doorway and the winter wood all use both UV sets.
+        // No door need stand open, and not a single tree need be bare when we arrive.
+        let holz = self.holz.clone().unwrap_or_else(|| wuerfel.clone());
         let stoffe = standardstoffe();
         for (name, stoff) in &stoffe {
             let art = if name.starts_with("stoss_") || name == "flammen" { 7 } else { 0 };
-            let netz = if matches!(name.as_str(), "eis" | "tuch" | "zeichen" | "blitz") { &tuch } else { &wuerfel };
+            let netz = match name.as_str() {
+                "eis" | "tuch" | "zeichen" | "blitz" => &tuch,
+                "eingang" => &holz,
+                _ => &wuerfel,
+            };
             self.stelle(b, netz, 0, stoff.clone(), art);
             if name == "tuch" {
                 self.stelle(b, netz, 0, stoff.clone(), 8);
@@ -222,7 +238,9 @@ impl Muster {
                     continue;
                 }
                 let grund = pfad.starts_with("res://natur/boden");
-                if self.stoffe.contains(&pfad) && !grund {
+                let pflanze = pfad == "res://natur/pflanze.gdshader";
+                let wehen = pfad == "res://natur/pulver.gdshader";
+                if self.stoffe.contains(&pfad) && !grund && !pflanze && !wehen {
                     continue;
                 }
                 let Some(shader) = formen::lade::<Shader>(&pfad) else {
@@ -233,7 +251,9 @@ impl Muster {
                 }
                 let mut m = ShaderMaterial::new_gd();
                 m.set_shader(&shader);
-                if grund && !self.boden.is_empty() {
+                if pflanze {
+                    self.stelle(b, &holz, 0, m.upcast(), 1);
+                } else if (grund || wehen) && !self.boden.is_empty() {
                     for n in self.boden.clone().values() {
                         self.stelle(b, n, 0, m.clone().upcast(), 0);
                     }
@@ -697,10 +717,8 @@ impl Spiel {
                 atme();
                 lade("Speicher holen", formen::speicher_holen);
                 weit(0.89);
-                if let Some(w) = &mut beiwagen
-                    && (kalt || !schaustadt)
-                {
-                    lade("Malweisen", || w.proben(&b, schaustadt));
+                if let Some(w) = &mut beiwagen {
+                    lade("Malweisen", || w.proben(&b, kalt && schaustadt));
                 }
                 weit(1.);
                 atme();
