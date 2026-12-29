@@ -121,6 +121,10 @@ fn alle_dorffragen_mit_jeder_antwort() {
                         w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
                     }
                 }
+                Wenn::Tochter2 => {
+                    let h = w.haushalte[1].id;
+                    w.leute.iter_mut().find(|m| m.haushalt == h && m.wer == crate::leute::Wer::Kind).unwrap().name = "Agnes".into();
+                }
                 Wenn::ImLager => w.bauten[0].zeltlager = true,
                 Wenn::Ruf(r) => {
                     w.regie.leumund.zieh(r);
@@ -718,4 +722,22 @@ fn schulden_beim_klick_zeigen_den_wirklich_pfaendbaren_betrag() {
     let preis = w.gelegenheit(id).unwrap().wege[2].zuege();
     assert!(w.richte(id, 2));
     assert_eq!(preis, [Zug::Taler(w.taler - vorher)]);
+}
+
+#[test]
+fn ohne_kinder_fragt_niemand_fuer_sein_kind() {
+    let mut w = Welt::neu(2);
+    w.leute.retain(|m| m.wer != crate::leute::Wer::Kind);
+    for k in [9, 13, 38, 46, 70, 77, 84] {
+        assert!(w.fall_besetzt(k).is_none(), "Fall {k}");
+    }
+}
+
+#[test]
+fn wer_von_seiner_kleinen_erzaehlt_hat_eine_tochter() {
+    let mut w = dorf();
+    for m in w.leute.iter_mut().filter(|m| m.wer == crate::leute::Wer::Kind) {
+        m.name = "Konrad".into();
+    }
+    assert!(w.fall_besetzt(13).is_none());
 }

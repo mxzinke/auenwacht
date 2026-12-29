@@ -48,6 +48,7 @@ pub enum Mit {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wenn {
     Hat(Art),
+    Tochter2,
     Ledig,
     /// So many loads in the stores.
     Da(Ware, u32),
@@ -309,6 +310,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Diebstahl,
         wo: Wo::Drueben,
+        wenn: &[Haeuser, Tochter2],
         wege: &[
             w(&[er(0.3), sie(-0.4), T(2), Bund(-0.4), R(Streng), dann(SCHEITE2, 2.)]),
             gibt(Brennholz, 3, w(&[er(0.1), sie(0.4), Bund(0.05), R(Mild), dann(SCHEITE2, 2.)])),
@@ -656,7 +658,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Diebstahl,
         wer: Wer::In(Fischer),
         wo: Wo::Ufer,
-        wenn: &[Hat(Fischer), Ab(1), NACHTS],
+        wenn: &[Hat(Fischer), Ab(1), Kind2, NACHTS],
         wege: &[
             w(&[er(0.3), sie(-0.35), T(2), Bund(-0.3), R(Streng)]),
             w(&[er(-0.25), sie(0.3), G(Fisch, -1), R(Mild)]),
@@ -1588,6 +1590,7 @@ impl Welt {
     pub(crate) fn fall_passt(&self, f: &Klage) -> bool {
         f.wenn.iter().all(|w| match *w {
             Hat(a) => self.hat(a),
+            Tochter2 => true,
             Ledig => true,
             Da(w, n) => self.lieferbar(w) >= n,
             Taler(n) => self.taler >= n,
@@ -1611,15 +1614,18 @@ impl Welt {
             }
         }
         let haus = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some());
-        let kind = |m: &Mensch| self.dorf().any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none());
+        let kind = |m: &Mensch, tochter: bool| {
+            self.dorf()
+                .any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none() && !x.fort && (!tochter || crate::leben::ausgewachsen(&x.name) == Person::Frau))
+        };
         let bund = b.map_or(0., |b| self.bund(a.haushalt, b.haushalt));
         f.wenn.iter().all(|w| match *w {
             Ledig => self.erwachsenes_kind(a) && b.is_some_and(|b| b.wer != a.wer && self.erwachsenes_kind(b)),
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
             Zelt2 => b.is_some_and(|b| !haus(b)),
-            Kind => kind(a),
-            Kind2 => b.is_some_and(kind),
+            Kind => kind(a, false),
+            Kind2 | Tochter2 => b.is_some_and(|m| kind(m, *w == Tochter2)),
             OhneScheuche => !a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.scheuche),
             Feinde => bund <= -crate::gelegenheit::FREUNDE,
             Freunde => bund >= crate::gelegenheit::FREUNDE,
@@ -1650,6 +1656,7 @@ impl Welt {
             let andere = self.dorf().filter(|x| {
                 x.haushalt != m.haushalt
                     && self.ansprechbar(x)
+                    && self.haushalt(x.haushalt).is_some_and(|h| !h.koffer)
                     && match f.mit {
                         Mit::In(a) => self.arbeitet_in(x, a),
                         _ => !self.ist_wache(x),
