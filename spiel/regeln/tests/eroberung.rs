@@ -243,3 +243,16 @@ fn die_eigene_vogtei_ist_kein_angriffsziel() {
     let mensch = w.leute.iter().find(|m| m.rolle == leute::Rolle::Nachbar(0) && m.tauglich()).unwrap().id;
     assert!(w.rottenziel(r, Klick::Mensch(mensch)).is_err());
 }
+
+#[test]
+fn wer_sich_ergibt_treibt_keine_alte_forderung_ein() {
+    let (mut w, _) = besiegt(3);
+    w.herrschaften.forderung = Some(Forderung { nr: 0, taler: 30, gebiet: None, bis: w.zeit + 5. });
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    let taler = w.taler;
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    bis(&mut w, 10. / TAG, |_| false);
+    assert_eq!(w.taler, taler);
+    assert!(w.herrschaften.forderung.is_none());
+    assert_eq!(w.herrschaften.bindung(Seite::Wir, Seite::Herr(0)), 0.);
+}
