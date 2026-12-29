@@ -23,7 +23,21 @@ Die Werkzeuge liegen in [spiel/klangwerk](../spiel/klangwerk), die fertigen Date
 
 ### Musik
 
-Die vierzehn Stücke in [score.py](../spiel/klangwerk/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der VSCO 2 Community Edition, beide von Versilian Studios unter CC0 1.0.
+Die 29 Stücke in [score.py](../spiel/klangwerk/score.py) sind für Auenwacht geschrieben und stehen unter der [MIT-Lizenz](../LICENSE). Sie erklingen auf Instrumenten aus der [Versilian Community Sample Library](https://github.com/sgossner/VCSL) und der VSCO 2 Community Edition, beide von Versilian Studios unter CC0 1.0.
+
+| Wann | Stücke (Dateinamen ohne `.mp3`) |
+| --- | --- |
+| Morgen | morgen, tau, osthang |
+| Werktag | werktag, bach, wanderung, rad und je nach Jahreszeit bluete, heumond oder garben |
+| Abend | abend, heimweg, ofen |
+| Nacht | nacht, wache, sternfall |
+| Winter | winter, reif, spur und zur Weihnachtszeit metten |
+| Fest | fest, saltarello, reigen |
+| Drohender Angriff | gefahr, fehde |
+| Kampf | kampf, bruecke |
+| Sieg oder Niederlage | sieg, fall |
+
+Dazu kommt die Titelmusik `auftakt.mp3` aus [auftritt.py](../spiel/klangwerk/auftritt.py). Die [Musikauswahl](../spiel/bild/src/ton/musik.rs) zieht für jede Lage aus den noch ungespielten Stücken. Für Proben legt `AUENWACHT_MUSIKSAAT` die Startzahl fest.
 
 ### Rufe
 

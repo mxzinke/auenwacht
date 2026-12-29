@@ -1,4 +1,5 @@
 //! What one hears: every blow at its place, the valley around it, music rarely.
+mod musik;
 use crate::formen::lade;
 use crate::kamera::Kamera;
 use crate::leute::Schlag;
@@ -125,8 +126,7 @@ pub struct Ton {
     ruf_rest: f32,
     betten: Vec<(&'static str, Gd<AudioStreamPlayer>, f32)>,
     musik: Gd<AudioStreamPlayer>,
-    stueck: &'static str,
-    musikpause: f32,
+    folge: musik::Folge,
     pub laut: f32,
     pub stimmen_laut: f32,
     pub musik_laut: f32,
@@ -349,8 +349,7 @@ impl Ton {
             knopf_rest: 0.,
             betten,
             musik,
-            stueck: "",
-            musikpause: 6.,
+            folge: musik::Folge::neu(),
             laut,
             stimmen_laut,
             musik_laut,
@@ -776,35 +775,7 @@ impl Ton {
             }
         }
         self.raeuber = r;
-        // Music comes and goes; between the pieces belongs the valley.
-        let kampf = !welt.banden.is_empty() && welt.leute.iter().any(|m| m.gegner.is_some());
-        let soll = if kampf {
-            "kampf"
-        } else if welt.fest > 0. {
-            "fest"
-        } else if self.musik.is_playing() && self.stueck != "kampf" {
-            self.stueck
-        } else if j == 3 {
-            "winter"
-        } else {
-            match h {
-                h if h < auf || h > ab + 1. => "nacht",
-                h if h < 9. => "morgen",
-                h if h > 17. => "abend",
-                _ => ["bach", "werktag", "wanderung"][welt.tag() as usize % 3],
-            }
-        };
-        // The piece from the opening plays to its end first.
-        self.musikpause = if crate::auftritt::musiziert() { self.musikpause.max(25.) } else { self.musikpause - dt };
-        if soll != self.stueck && (kampf || soll == "fest") || !self.musik.is_playing() && self.musikpause < 0. {
-            self.stueck = soll;
-            self.musikpause = 0.;
-            if let Some(s) = lade::<AudioStream>(&format!("res://musik/{soll}.mp3")) {
-                self.musik.set_stream(&s);
-                self.musik.play();
-                self.musikpause = s.get_length() as f32 + 70.;
-            }
-        }
+        self.folge.spiele(&mut self.musik, welt, dt);
     }
 }
 
