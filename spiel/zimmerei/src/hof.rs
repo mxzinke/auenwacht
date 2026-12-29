@@ -149,8 +149,12 @@ fn kran(w: &mut Werk) {
         }
     });
 }
+/// How high the long sides of the store are boarded: rain and snow stay off the lower shelves, and over it one sees what is left.
+const BRUESTUNG: f32 = 1.22;
 fn lager(w: &mut Werk, bau: &mut Bau) {
     for r in [-1., 1.] {
+        let [b, t] = bau.mass;
+        land::schalung(w, V(r * (b / 2. - 0.055), STEINBODEN, 0.), -Z * r, t - 0.2, BRUESTUNG);
         for (j, name) in ["stamm", "brennholz", "bretter", "fisch", "kohl"].iter().enumerate() {
             let ort = V(r * 2.87, 0.18, j as f32 * 1.63 - 3.26);
             for i in 0..3 {
