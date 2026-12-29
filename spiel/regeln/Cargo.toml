@@ -18,3 +18,5 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 [dev-dependencies]
 # Only the tests look at the walls as they are drawn.
 zimmerei = { path = "../zimmerei" }
+# The original JSON saves, compressed only for the test fixtures.
+miniz_oxide = "0.8"

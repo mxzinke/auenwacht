@@ -43,6 +43,10 @@ impl Werk {
             z.add_child(&k);
         }
         tafel.add_child(&z);
+        if welt.fels_verbaut(b.id) {
+            tafel.add_child(&self.satz("Neben dieser Hütte ist kein Platz für einen Steinbruch.", 17, 290.));
+            tafel.add_child(&self.wortknopf("Platz für beide zeigen", 260., rat::baue(Art::Berghuette)));
+        }
         Some(tafel)
     }
 }

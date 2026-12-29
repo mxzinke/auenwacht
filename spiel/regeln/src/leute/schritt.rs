@@ -256,13 +256,30 @@ impl Welt {
                 if !fertig && !m.pfad.is_empty() {
                     fertig = self.gehe(m, matches!(tun, Tun::Renn(_)), dt);
                     // In a story one stops beside whoever stands there and goes on with it.
-                    if !fertig && m.pfad.len() == 1 && m.stau > 12 && abstand(m.ort, z) < 1.4 && self.erzaehlt(m) {
+                    // A carter can load from an arm's length away on the same side of the door.
+                    if !fertig
+                        && m.pfad.len() == 1
+                        && m.stau > 12
+                        && abstand(m.ort, z) < 1.4
+                        && (self.erzaehlt(m)
+                            || m.fuhre != Fuhre::Hand
+                                && self.karte.sieht(m.ort, z)
+                                && m.plan.iter().skip(1).find(|t| !matches!(t, Tun::Schau(_))).is_some_and(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(..) | Wirkung::Nimm(..)))))
+                    {
                         m.pfad.clear();
                         fertig = true;
                     }
-                    // Someone stands in the last step and stays there: think again.
+                    // A long jam in the middle of the way: make room before trying again.
                     if !fertig && m.steckt() {
+                        let weicht = m.kreist();
                         self.verwerfen(m);
+                        if weicht && let Some(o) = self.aus_der_ecke(m) {
+                            m.plan.push_back(Tun::Geh(o));
+                            if self.karte.sieht(m.ort, o) {
+                                m.pfad.push(o);
+                                (m.stau, m.rest) = (0, f32::MAX);
+                            }
+                        }
                         m.plan.push_back(Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts));
                         return;
                     }
@@ -447,6 +464,7 @@ impl Welt {
             }
         }
         if fertig {
+            m.umweg = None;
             if let Some(t) = m.plan.pop_front() {
                 self.merke_eins(&t, -1);
             }

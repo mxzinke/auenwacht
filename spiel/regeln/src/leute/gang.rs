@@ -54,6 +54,7 @@ impl Welt {
         let plan = std::mem::take(&mut m.plan);
         self.merke(&plan, -1);
         m.pfad.clear();
+        m.umweg = None;
         m.seit = 0.;
     }
     pub(super) fn gehe(&mut self, m: &mut Mensch, rennt: bool, dt: f32) -> bool {
@@ -149,6 +150,7 @@ impl Welt {
     }
     pub(crate) fn weitergehen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad.last() else { return true };
+        m.fortschritt();
         // Past a corner without a stop.
         if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12f32.max(m.tempo * dt * 1.1) {
             m.pfad.pop();
@@ -220,8 +222,9 @@ impl Welt {
             // On tiptoe in, in a hurry out.
             v = if m.traegt.is_some() { 1.7 } else { 1.05 };
         }
-        // Behind another wagon one stays behind it.
-        if karre && weg.kolonne(m) {
+        // After twenty seconds in the same bend a carter manoeuvres by hand, even in a queue.
+        let rangiert = karre && m.umweg.is_some_and(|(_, _, n)| n >= 200);
+        if karre && !rangiert && weg.kolonne(m) {
             Self::haltung(m, Haltung::Stehen);
             (m.stau, m.rest) = (0, f32::MAX);
             return false;
@@ -293,6 +296,14 @@ impl Welt {
                 [0, 1].map(|k| m.ort[k] + (p[k] - m.ort[k]) * 0.55)
             } else if kind.is_none() && d > 0.3 {
                 weg.schreite(m, p, schritt, &mut wende)
+            } else {
+                p
+            };
+            // The wheels keep leading back into the corner. Take short steps along the
+            // actual path, even backwards, but never through a wall or across a fence.
+            let p = if rangiert {
+                let q = [0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * schritt / d);
+                if weg.karte.tritt(m.ort, q) { q } else { p }
             } else {
                 p
             };

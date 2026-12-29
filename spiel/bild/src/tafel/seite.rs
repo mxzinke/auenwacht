@@ -17,6 +17,9 @@ impl Tafel {
                 )
                     .hash(h);
                 (s.frage == Some(id), welt.wird_abgerissen(id), s.will, b.weicht()).hash(h);
+                if b.art == Art::Berghuette {
+                    (crate::platzsuche::baustand(welt), welt.land.gestalt).hash(h);
+                }
                 if b.art == Art::Burg {
                     welt.burgbaustelle().map(|x| (bauprozent(x.fortschritt), x.unberuehrt())).hash(h);
                     welt.fehlt_zum_haus().map(|a| a as u8).hash(h);
@@ -140,12 +143,16 @@ impl Tafel {
         {
             faden = rat::neubau(*a, false);
         }
+        if let Some(Spruch::Fels) = spruch {
+            faden = rat::neubau(Art::Berghuette, true);
+            faden.text = "Bei der Berghütte ist kein Platz für einen Steinbruch. Soll ich Euch zeigen, wo beides hinpasst?".into();
+        }
         // He introduces himself in the morning, not after supper.
         if faden.art == Some(Art::Forsthuette) && welt.stunde() > 10. {
             faden.text = faden.text.replace("Gott zum Gruß, Herrschaft! Ich bin Wendelin, Euer Vogt.", "Da ist sie ja wieder, die Herrschaft!");
         }
         let sagt = spruch.map(|s| match s {
-            Spruch::Rat | Spruch::Neu(_) => faden.text.as_str(),
+            Spruch::Rat | Spruch::Fels | Spruch::Neu(_) => faden.text.as_str(),
             Spruch::Baustelle(_, t) | Spruch::Abriss(t) => t.as_str(),
             Spruch::Freude(t) => *t,
         });

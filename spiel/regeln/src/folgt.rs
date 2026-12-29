@@ -27,6 +27,22 @@ impl Welt {
     pub fn kommt_von_allein(&self, art: Art) -> bool {
         eltern(art).is_some_and(|h| self.hat(h)) && !self.gefolgt.contains(&art) && !self.bauten.iter().any(|b| b.art == art)
     }
+    /// The house panel stays helpful even after the steward has spoken.
+    pub fn fels_verbaut(&self, haus: u32) -> bool {
+        self.bau(haus).is_some_and(|b| b.art == Berghuette && b.fertig() && !self.wird_abgerissen(haus))
+            && !self.hat_daneben(haus, Steinbruch)
+            && self.erlaubt(Steinbruch)
+            && self.bester_anbau(Steinbruch, Some(haus)).is_none()
+    }
+    /// Only call this when he can actually speak. A second hut with room already solves it.
+    pub fn mahne_fels(&mut self) -> bool {
+        if self.fels_gemeldet || self.gefecht() || !self.erlaubt(Steinbruch) || self.bauten.iter().any(|b| b.art == Steinbruch) {
+            return false;
+        }
+        let huetten = self.bauten.iter().filter(|b| b.art == Berghuette && !b.abriss && !self.wird_abgerissen(b.id));
+        self.fels_gemeldet = huetten.clone().any(|b| b.fertig()) && huetten.filter(|b| b.fertig()).all(|b| self.fels_verbaut(b.id));
+        self.fels_gemeldet
+    }
     /// There has never been a stone here, and something waits for one.
     pub(crate) fn erster_stein_fehlt(&self) -> bool {
         self.geschichte.gemacht[Stein as usize] == 0 && self.bestand(Stein) == 0 && self.am_bau_fehlt(Stein) > 0

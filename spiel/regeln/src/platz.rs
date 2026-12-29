@@ -60,6 +60,22 @@ impl Welt {
     pub(crate) fn daneben(&self, wer: u32, o: Ort) -> Option<Ort> {
         self.daneben_wo(wer, o, |_| true)
     }
+    /// One pace leaves the wagon in the same bend. Back out as far as the
+    /// nearest straight stretch allows before looking for a way afresh.
+    pub(crate) fn aus_der_ecke(&self, m: &Mensch) -> Option<Ort> {
+        if m.fuhre != Fuhre::Hand {
+            if let Some(o) = self.daneben_wo(m.id, m.ort, |p| abstand(p, m.ort) >= 4. && self.karte.sieht(m.ort, p)) {
+                return Some(o);
+            }
+            // In a narrow lane it may take a turn to get back into the open.
+            if let Some(o) = self
+                .daneben_wo(m.id, m.ort, |p| abstand(p, m.ort) >= 4. && self.karte.suche(m.ort, p).is_some_and(|weg| weg.windows(2).map(|w| abstand(w[0], w[1])).sum::<f32>() < 9.))
+            {
+                return Some(o);
+            }
+        }
+        self.daneben(m.id, m.ort)
+    }
     fn daneben_wo(&self, wer: u32, o: Ort, passt: impl Fn(Ort) -> bool) -> Option<Ort> {
         let frei = self.umkreis(wer, o, 6. * 0.84);
         (1..=6).find_map(|r| {

@@ -110,3 +110,100 @@ fn alte_staedte_wachen_in_derselben_jahreszeit_auf() {
     }
     assert_eq!(Welt::laden(&w.speichern()).err(), None);
 }
+
+/// A long walk across the valley is fine. For three minutes on the same spot
+/// with the same destination it is not, see the watcher in hilfe/waechter.rs.
+fn zwei_tage(text: &str, name: &str) {
+    let mut w = Welt::laden(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let bis = w.zeit + 2. * TAG as f64;
+    let mut wege = std::collections::HashMap::new();
+    w.bilanz().unwrap();
+    while w.zeit < bis {
+        w.schritt();
+        if w.takt % 10 != 0 {
+            continue;
+        }
+        w.bilanz().unwrap_or_else(|e| panic!("{name}: {e}"));
+        for m in &w.leute {
+            let ziel = match m.plan.front() {
+                Some(Tun::Geh(z) | Tun::Renn(z)) if m.tot.is_none() && m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m) => *z,
+                _ => {
+                    wege.remove(&m.id);
+                    continue;
+                }
+            };
+            let (von, nach, seit) = wege.entry(m.id).or_insert((m.ort, ziel, w.takt));
+            if abstand(*von, m.ort) > 4. || abstand(*nach, ziel) > 0.01 {
+                (*von, *nach, *seit) = (m.ort, ziel, w.takt);
+            }
+            assert!(w.takt - *seit < 1800, "{name}: {} steckt bei {:?} auf dem Weg nach {ziel:?} fest", m.id, m.ort);
+        }
+    }
+    w.bilanz().unwrap();
+    let stand = w.speichern();
+    let neu = Welt::laden(&stand).unwrap();
+    neu.bilanz().unwrap();
+    assert!(stand == neu.speichern(), "{name}: Speichern und Laden ändert das Dorf");
+}
+
+#[test]
+fn alte_spielstaende_nach_zwei_tagen() {
+    zwei_tage(&altstadt::geschrieben().to_string(), "Dorf");
+    for (name, daten) in [
+        ("Fassung 0", include_bytes!("alt/vor-kalender.json.zlib").as_slice()),
+        ("Fassung 2", include_bytes!("alt/vorrat-2.json.zlib").as_slice()),
+        ("Build 9", include_bytes!("alt/lager-9.json.zlib").as_slice()),
+    ] {
+        let json = miniz_oxide::inflate::decompress_to_vec_zlib(daten).unwrap();
+        zwei_tage(std::str::from_utf8(&json).unwrap(), name);
+    }
+}
+
+/// Only the ledger of pre-calendar villages needs its opening balance corrected.
+/// Leave the actual goods and all current ledgers alone.
+#[test]
+fn altes_warenbuch_uebernimmt_den_vorrat() {
+    let mut w = Welt::neu(1);
+    w.bauten[0].lager[Ware::Waffen] += 5;
+    w.buch.rein[Ware::Stamm as usize] += 7;
+    let da = w.alles();
+    let heute = w.speichern();
+    assert!(Welt::laden(&heute).unwrap().bilanz().is_err());
+    let mut alt: Value = serde_json::from_str(&heute).unwrap();
+    alt["fassung"] = json!(2);
+    let neu = Welt::laden(&alt.to_string()).unwrap();
+    assert_eq!(da, neu.alles());
+    neu.bilanz().unwrap();
+    assert_eq!(neu.buch.rein[Ware::Waffen as usize], w.buch.rein[Ware::Waffen as usize] + 5);
+    assert_eq!(neu.buch.raus[Ware::Stamm as usize], w.buch.raus[Ware::Stamm as usize] + 7);
+}
+
+#[test]
+fn speichern_gleich_nach_dem_bauauftrag() {
+    let mut w = Welt::neu(1);
+    let ort = (0..1000).map(|k| [k as f32 % 40. - 20., (k / 40) as f32 + 15.]).find(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
+    let jetzt = w.speichern();
+    let neu = Welt::laden(&jetzt).unwrap();
+    assert!(jetzt == neu.speichern());
+    assert_eq!(w.bauten.len(), neu.bauten.len());
+}
+
+/// Even a band that never rested has a place reserved for its fire.
+#[test]
+fn nach_dem_abzug_ist_der_weg_auch_vor_dem_laden_frei() {
+    let mut w = Welt::neu(1);
+    let ort = w.versteck();
+    assert!(w.karte_frei(ort) && w.rastbar(ort));
+    w.ueberfall(ort, 1);
+    w.nach_dem_laden();
+    assert!(!w.karte_frei(ort));
+    let id = w.banden.last().unwrap().id;
+    w.leute.retain(|m| m.rolle != leute::Rolle::Raeuber(id));
+    for _ in 0..10 {
+        w.schritt();
+    }
+    assert!(w.karte_frei(ort));
+    let stand = w.speichern();
+    assert!(Welt::laden(&stand).unwrap().speichern() == stand);
+}

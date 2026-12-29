@@ -219,6 +219,7 @@ impl Welt {
             beistand: vec![],
             muhme: None,
             gefolgt: vec![],
+            fels_gemeldet: false,
             gruendung: None,
             holz_bleibt: false,
             tragen: vec![],
