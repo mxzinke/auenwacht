@@ -106,7 +106,7 @@ impl Welt {
     }
     /// The fight is over: ours stand on the square, and nobody lifts a hand any more.
     fn alle_halten(&mut self, nr: u8, mitte: Ort) {
-        self.forderung_streichen(nr);
+        self.waffenruhe(nr);
         let da: Vec<u32> = self.unsere_rotten().filter(|r| r.im_dienst() && abstand(self.rottenmitte(r), mitte) < 90.).map(|r| r.id).collect();
         let hier = self.karte.nah_ort(mitte).unwrap_or(mitte);
         da.into_iter().for_each(|id| self.beauftrage(id, Auftrag::Halten(hier)));
@@ -135,7 +135,7 @@ impl Welt {
         }
         let (wir, er) = (Seite::Wir, Seite::Herr(nr));
         let anspruch = self.anspruch_auf(nr);
-        self.forderung_streichen(nr);
+        self.waffenruhe(nr);
         match w {
             Siegwahl::Abziehen => self.tat_merken(nr, wir, Tat::Geschenk, 1.5),
             Siegwahl::Loesegeld(t) => self.gilt(er, wir, Angebot::Frieden(t), true),
@@ -175,7 +175,7 @@ impl Welt {
         self.uebel_nehmen(nr, anspruch, 1.5);
     }
     pub(super) fn vogtei_gruenden(&mut self, nr: u8) {
-        self.forderung_streichen(nr);
+        self.waffenruhe(nr);
         let tag = self.tag();
         let gebiete = self.herrschaften.liste[nr as usize].gebiete.clone();
         for &g in &gebiete {
@@ -284,14 +284,11 @@ impl Welt {
         let name = self.herrschaften.liste[nr as usize].name.clone();
         self.melde(Was::Herrschaft(nr, name, Kunde::Forderung(taler)), self.bauten[0].tuer());
     }
-    fn forderung_streichen(&mut self, nr: u8) {
-        self.herrschaften.forderung = self.herrschaften.forderung.filter(|f| f.nr != nr);
-    }
     /// Thalers, or land. If there is neither he takes what is in the chest.
     pub(crate) fn nachgeben(&mut self, zahlt: bool) -> Result<(), Nein> {
         let f = self.herrschaften.forderung.ok_or(Nein::Gesperrt)?;
         if !self.angreifbar(f.nr) {
-            self.forderung_streichen(f.nr);
+            self.herrschaften.forderung = None;
             return Err(Nein::Gesperrt);
         }
         if zahlt && self.taler < f.taler && f.gebiet.is_some() {

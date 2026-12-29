@@ -28,6 +28,7 @@ pub mod tor;
 mod tritte;
 mod ueberfall;
 pub mod vertrag;
+mod waffenruhe;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;

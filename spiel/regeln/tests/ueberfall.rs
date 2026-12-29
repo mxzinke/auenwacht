@@ -75,3 +75,15 @@ fn es_hat_gruende() {
     }
     assert!(wert(&w) < vorher.min(0.), "acht Spieße schrecken nicht: {}", wert(&w));
 }
+
+#[test]
+fn nach_der_niederlage_keine_neue_angriffswelle() {
+    use regeln::herrschaft::eroberung::Siegwahl;
+    let mut w = land(1, Kriegsart::Viehdieb, false);
+    assert!(bis(&mut w, 6., |w| w.herrschaften.zuege.iter().any(|z| z.stand == Zugstand::Ruestet)));
+    w.herrschaften.liste[0].besiegt = true;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Abziehen)).unwrap();
+    w = Welt::laden(&w.speichern()).unwrap();
+    assert!(!bis(&mut w, 3., |w| w.herrschaften.zuege.iter().any(|z| z.stand == Zugstand::Marsch)));
+    assert_eq!(w.herrschaften.liste[0].buch.fort, 0);
+}
