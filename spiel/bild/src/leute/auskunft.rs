@@ -128,6 +128,12 @@ impl Leute {
         let ruhe = (i >= 0).then(|| f.gestell.get_bone_global_rest(i))?;
         Some((f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i) * ruhe.affine_inverse(), ruhe.origin.y))
     }
+    /// The same grip as for the watchman's lantern, measured from the wrist of this body.
+    pub fn linke_faust(&self, id: u32) -> Option<Vector3> {
+        let art = self.clip(id).split('_').next()?;
+        let griff = self.buch.clips.get(&format!("{art}_wache_stehen"))?.zusatz.as_ref()?.ort;
+        Some(self.knochen(id, "hand_l")? * Vector3::from_array(griff))
+    }
     /// In front of the left hip, where a purse hangs.
     pub fn huefte(&self, id: u32) -> Option<Vector3> {
         let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
