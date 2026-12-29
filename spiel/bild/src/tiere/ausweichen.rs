@@ -14,14 +14,7 @@ struct Leib {
 impl Leib {
     fn neu(s: Sorte, groesse: f32, ort: Ort, w: f32) -> Self {
         let (l, r, _) = s.leib();
-        // Hens leave their coop in a group and need room to turn past each other.
-        // The dog often follows someone through a narrow passage. Leave room for his shoulders.
-        let puffer = match s {
-            Sorte::Huhn => 0.16,
-            Sorte::Hund => 0.18,
-            _ => 0.,
-        };
-        Self { ort, vor: [w.sin(), w.cos()], lang: l * groesse, breit: r * groesse, puffer }
+        Self { ort, vor: [w.sin(), w.cos()], lang: l * groesse, breit: r * groesse, puffer: 0. }
     }
     fn bei(self, s: f32) -> Ort {
         [0, 1].map(|i| self.ort[i] + s * self.vor[i])
@@ -78,18 +71,14 @@ impl Nachbarn {
                 if let Some(&z) = m.pfad.last()
                     && m.tempo > 0.2
                 {
-                    // The whole next stride, so a hen steps sideways instead of being chased along the path.
-                    let d = abstand(m.ort, z).max(0.01);
-                    let vor = [0, 1].map(|i| (z[i] - m.ort[i]) / d);
-                    let lang = 0.5 * (0.6 * m.tempo).min(d);
-                    let ort = [0, 1].map(|i| m.ort[i] + lang * vor[i]);
-                    self.alle.push((0, Leib { ort, vor, lang, breit: 0., puffer: 0.34 }));
+                    let k = (0.45 * m.tempo / abstand(m.ort, z).max(0.01)).min(1.);
+                    mensch([0, 1].map(|i| m.ort[i] + k * (z[i] - m.ort[i])), 0., 0.22);
                 }
             }
         }
         // Somebody may step through a door during the very next picture.
         for b in welt.bauten.iter().filter(|b| b.fertig() && !b.art.offen() && !b.art.reihe()) {
-            self.alle.push((0, Leib { ort: b.tuer(), vor: [0.; 2], lang: 0., breit: 0., puffer: 0.5 }));
+            self.alle.push((0, Leib { ort: b.tuer(), vor: [0.; 2], lang: 0., breit: 0.24, puffer: 0.24 }));
         }
         for t in tiere.filter(|t| t.sichtbar && t.hoch <= 0.) {
             self.alle.push((t.knoten.instance_id().to_i64(), Leib::neu(t.sorte, t.groesse, t.ort, t.blick)));
@@ -122,7 +111,7 @@ impl Nachbarn {
         // If a correction would instantly reverse the last step, brake first where there is room.
         if dt > 0. {
             let v = [0, 1].map(|i| (b.ort[i] - von[i]) / dt);
-            if !neu && v[0] * t.stoss[0] + v[1] * t.stoss[1] < 0. && um.luft(Leib { ort: von, ..b }).2 >= 0. {
+            if !neu && v[0] * t.stoss[0] + v[1] * t.stoss[1] < 0. && um.luft(Leib { ort: von, ..b }).2 > 0.02 {
                 b.ort = von;
                 t.stoss = [0.; 2];
             } else {
@@ -169,7 +158,7 @@ impl Platz<'_> {
         for &n in self.nah {
             let (p, q) = b.paar(n);
             let d = abstand(p, q);
-            // The broad circles leave time to react, the segment looks ahead along the path.
+            // The broad circles leave time to react, the smaller ones look ahead along the path.
             if n.breit > 0. {
                 platz = platz.min(d - n.breit);
             }
@@ -179,7 +168,7 @@ impl Platz<'_> {
                 eng = (ab, hin);
             }
         }
-        (eng.0 - b.breit - b.puffer - 0.045, eng.1, platz - b.breit)
+        (eng.0 - b.breit - 0.045, eng.1, platz - b.breit)
     }
     /// Only before the first picture: born by a door, sometimes right inside the stairs.
     fn anfang(&self, b: Leib, frei: impl Fn(Ort) -> bool) -> Ort {
@@ -231,29 +220,21 @@ impl Platz<'_> {
                 // Bouncing between the two normals would send it back into the first obstacle.
                 let wert = |o| {
                     let (weich, _, hart) = luft(o);
-                    1000. * hart.min(0.) + weich.min(0.) - 0.08 * abstand(o, ziel)
+                    12. * hart.min(0.) + weich.min(0.) - 0.08 * abstand(o, ziel)
                 };
                 let mut best = wert(ort);
-                let still = wert(start);
-                if still > best {
-                    ort = start;
-                    best = still;
-                }
+                let mut pruefe = |o| {
+                    let w = wert(o);
+                    if w > best {
+                        best = w;
+                        ort = o;
+                    }
+                };
+                pruefe(start);
                 let weit = weit.min(abstand(start, ziel) + (-luft(start).0).max(0.) + 0.5 * dt / n as f32);
-                // When squeezed between feet and a wall a shorter step may still fit.
-                for (teil, zahl) in [(1., 12), (0.25, 24), (0.5, 24), (0.75, 24), (1., 24)] {
-                    if zahl > 12 && luft(ort).2 >= 0. {
-                        break;
-                    }
-                    for i in 0..zahl {
-                        let (s, c) = (i as f32 * std::f32::consts::TAU / zahl as f32).sin_cos();
-                        let o = [start[0] + s * weit * teil, start[1] + c * weit * teil];
-                        let w = wert(o);
-                        if w > best {
-                            best = w;
-                            ort = o;
-                        }
-                    }
+                for i in 0..12 {
+                    let (s, c) = (i as f32 * std::f32::consts::TAU / 12.).sin_cos();
+                    pruefe([start[0] + s * weit, start[1] + c * weit]);
                 }
             }
         }

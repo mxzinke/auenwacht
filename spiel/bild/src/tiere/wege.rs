@@ -123,11 +123,8 @@ pub(super) fn tritt(welt: &Welt, mauern: &Mauern, t: &Tier, nach: Ort) -> bool {
         _ => 0.5 * t.groesse,
     };
     // Look ahead with the width of the body. The last few centimetres are checked with the actual turn.
-    if t.sorte.frei() && abstand(nach, t.ort) > 0.2 {
-        let (lang, radius, _) = t.sorte.leib();
-        if !mauern.hof.frei(nach, (radius + 0.5 * lang) * t.groesse) {
-            return false;
-        }
+    if t.sorte.frei() && abstand(nach, t.ort) > 0.2 && !mauern.hof.frei(nach, t.sorte.leib().1 * t.groesse) {
+        return false;
     }
     let naeher = |b: &regeln::Bau| abstand(b.ort, nach) < abstand(b.ort, t.ort);
     if welt.karte_frei(nach) {
