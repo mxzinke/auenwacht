@@ -48,13 +48,24 @@ impl Welt {
             _ => {}
         }
     }
-}
 
-impl Welt {
     /// Earlier saves contain the costs and rewards as they were when the question arose.
     pub(crate) fn alte_dorffragen(&mut self) {
         use crate::faelle::{FAELLE, MITGIFT, WIEGE};
         use crate::gelegenheit::Weg;
+        // The old third question could only follow a wedding the player had already agreed to.
+        let paare: Vec<_> = self.regie.offen.iter().chain(&self.regie.wartet).filter(|g| g.was == Fall::Dorf(WIEGE)).filter_map(|g| Some((g.mensch, g.zweiter?))).collect();
+        for (a, b) in paare {
+            if let (Some(x), Some(y)) = (self.wer(a), self.wer(b))
+                && x.haushalt != y.haushalt
+                && x.wer != y.wer
+                && self.erwachsenes_kind(x)
+                && self.erwachsenes_kind(y)
+                && self.grund_bleibt(MITGIFT, a, Some(b))
+            {
+                self.trauung(a, b);
+            }
+        }
         let aktualisieren = |g: &mut Gelegenheit| {
             let Fall::Dorf(nr) = g.was else { return true };
             match nr {
@@ -70,9 +81,7 @@ impl Welt {
         self.regie.offen.retain_mut(aktualisieren);
         self.regie.wartet.retain_mut(aktualisieren);
     }
-}
 
-impl Welt {
     pub(crate) fn grund_bleibt(&self, nr: u8, a: u32, b: Option<u32>) -> bool {
         match nr {
             11 | crate::faelle::MITGIFT => {
@@ -81,14 +90,12 @@ impl Welt {
                     && !self.vorfall.as_ref().is_some_and(|v| v.was == crate::vorfall::Sache::Hochzeit && dabei(v.mensch, v.zweiter.unwrap_or(0)))
             }
             50 => self.abloesung(a).is_some(),
-            68 => !self.erlass_gilt(crate::erlass::Erlass::KleineRationen),
+            68 => !self.erlasse.an(crate::erlass::Erlass::KleineRationen),
             70 => self.reisekind(a).is_some(),
             _ => true,
         }
     }
-}
 
-impl Welt {
     fn reisekind(&self, eltern: u32) -> Option<u32> {
         if self.regie.reise.is_some() {
             return None;
@@ -115,9 +122,7 @@ impl Welt {
         let i = self.leute.iter().position(|x| x.id > m.id).unwrap_or(self.leute.len());
         self.leute.insert(i, *m);
     }
-}
 
-impl Welt {
     pub(crate) fn alte_eiche(&self, a: u32) -> Option<crate::Ort> {
         let revier = self.bau(self.wer(a)?.arbeit?)?.revier;
         self.land
@@ -211,9 +216,7 @@ impl Welt {
         }
         None
     }
-}
 
-impl Welt {
     fn abloesung(&self, alt: u32) -> Option<(u32, u32)> {
         let b = self.bau(self.wer(alt)?.arbeit?)?;
         if b.abriss || b.art != crate::Art::Holzfaeller || !b.fertig() {
@@ -221,9 +224,7 @@ impl Welt {
         }
         self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer)).map(|m| (b.id, m.id))
     }
-}
 
-impl Welt {
     pub(crate) fn hat_frei(&self, id: u32) -> bool {
         self.regie.ruhetag.is_some_and(|(ab, wer)| wer.is_none_or(|x| x == id) && self.tag().checked_sub(ab).is_some_and(|n| n % 7 == 0))
     }
@@ -233,9 +234,7 @@ impl Welt {
     pub fn schankpause(&self) -> bool {
         self.sperrstunde() || self.andacht() || self.hat_frei(0)
     }
-}
 
-impl Welt {
     pub(crate) fn streitzaun(&self, a: u32) -> Option<crate::Ort> {
         let b = self.bau(self.haushalt(self.wer(a)?.haushalt)?.haus?)?;
         if !b.hat_garten() || b.abriss || b.hof_steht != crate::bauen::ALLES {

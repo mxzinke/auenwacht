@@ -1167,16 +1167,21 @@ fn halbe_teller_sparen_beim_schoepfen_und_zaubern_keinen_kohl() {
     }
 }
 
-#[test]
-fn die_mitgift_fuehrt_in_einen_eigenen_haushalt() {
+fn heiratswillige(w: &mut Welt) -> [u32; 2] {
     use crate::leute::{Rolle, Wer};
-    let mut w = dorf();
     let mut kinder = [0; 2];
     for (i, wer) in [Wer::Frau, Wer::Mann].into_iter().enumerate() {
         let id = w.mensch(["Rosa", "Kurt"][i], wer, w.haushalte[i].id, Rolle::Dorf, w.bauten[i + 2].tuer(), 1);
         w.leute.iter_mut().find(|m| m.id == id).unwrap().gross = 1;
         kinder[i] = id;
     }
+    kinder
+}
+
+#[test]
+fn die_mitgift_fuehrt_in_einen_eigenen_haushalt() {
+    let mut w = dorf();
+    let kinder = heiratswillige(&mut w);
     w.zeit = 2.5 * TAG as f64;
     let g = w.fall_mit(11, kinder[0], Some(kinder[1])).unwrap();
     w.regie_zeigt(g);
@@ -1342,4 +1347,31 @@ fn der_zaun_wandert_am_tatsaechlichen_beet() {
         let neu = nach_urteil(&w, k);
         assert!((crate::abstand(frueher, ort(&neu)) - versatz).abs() < 0.01);
     }
+}
+
+#[test]
+fn aus_aelteren_staenden_kommen_weder_die_wohnfrage_noch_ein_zweiter_hausstand() {
+    let mut w = dorf();
+    let paar = heiratswillige(&mut w);
+    let g = w.fall_mit(WIEGE, paar[0], Some(paar[1])).unwrap();
+    w.regie.wartet.push(g.clone());
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    assert!(neu.regie.wartet.is_empty());
+    assert_eq!(neu.wer(paar[0]).unwrap().haushalt, neu.wer(paar[1]).unwrap().haushalt);
+    neu.regie.offen.push(g);
+    let neu = Welt::laden(&neu.speichern()).unwrap();
+    assert_eq!(neu.haushalte.len(), w.haushalte.len() + 1);
+    assert!(neu.regie.offen.is_empty());
+    neu.geldbilanz().unwrap();
+}
+
+#[test]
+fn ein_erlass_ueberholt_die_essensfrage_noch_vor_dem_schoepfen() {
+    let mut w = dorf();
+    w.zeit = 18.5 * TAG as f64;
+    let id = zeige(&mut w, 68);
+    w.verkuende(crate::erlass::Erlass::KleineRationen).unwrap();
+    assert!(!w.richte(id, 1));
+    w.regie_sekunde();
+    assert!(w.gelegenheit(id).is_none());
 }
