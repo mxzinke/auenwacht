@@ -29,7 +29,12 @@ impl Welt {
     }
     /// All loads of a good that lie in stores and workshops, and in houses nobody lives in any more.
     pub fn bestand(&self, w: Ware) -> u32 {
-        self.bauten.iter().filter(|b| b.lager[w] > 0 && b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))).map(|b| b.lager[w] as u32).sum()
+        // A house being taken down can still give out everything inside, including the timber just salvaged.
+        self.bauten
+            .iter()
+            .filter(|b| b.lager[w] > 0 && (b.abriss || b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))))
+            .map(|b| b.lager[w] as u32)
+            .sum()
     }
     pub(crate) fn bewohnt(&self, haus: u32) -> bool {
         self.haushalte.iter().any(|h| h.haus == Some(haus))
@@ -224,4 +229,20 @@ impl Bau {
             _ => None,
         }
     }
+}
+
+#[test]
+fn beim_abriss_bleiben_die_bretter_im_vorrat() {
+    use crate::{Befehl, abbruch::BEDENKZEIT};
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Lager, [30., 28.], 0.);
+    w.bau_mut(id).unwrap().lager[Bretter] = 160;
+    w.buch.rein[Bretter as usize] += 160;
+    let vorher = w.gezaehlt(Bretter);
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    w.zeit += BEDENKZEIT;
+    w.schritt();
+    assert!(w.bau(id).unwrap().abriss);
+    assert_eq!(w.gezaehlt(Bretter), vorher);
+    w.bilanz().unwrap();
 }
