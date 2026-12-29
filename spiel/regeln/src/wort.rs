@@ -638,3 +638,16 @@ fn wer_schon_wohnt_bewirbt_sich_nicht_um_das_naechste_haus() {
     w.haushalte[4].haus = Some(w.stelle_hin(Wohnhaus, [42., 28.], 0.));
     assert!((0..10).all(|_| w.fall_besetzt(77).is_none()));
 }
+
+#[test]
+fn der_feldwechsel_versetzt_keine_vogelscheuche() {
+    let mut w = Welt::neu(1);
+    let a = w.stelle_hin(Acker, [40., 20.], 0.);
+    let b = w.stelle_hin(Acker, [40., -20.], 0.);
+    let [wer, _] = paar(&w);
+    w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(a);
+    let id = zeige(&mut w, KRAEHEN);
+    w.leute.iter_mut().find(|m| m.id == wer).unwrap().arbeit = Some(b);
+    assert!(w.richte(id, 2));
+    assert!(w.bau(a).unwrap().scheuche && !w.bau(b).unwrap().scheuche);
+}

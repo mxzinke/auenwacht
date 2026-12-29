@@ -136,6 +136,9 @@ pub struct Gelegenheit {
     /// The occasion in anlass.rs behind it. Then the ways here are only signs, and the answer goes there.
     #[serde(default)]
     pub quelle: Option<u32>,
+    /// The field in question, even after the farmer changes jobs.
+    #[serde(default)]
+    pub acker: Option<u32>,
 }
 impl Gelegenheit {
     pub fn neu(was: Fall, mensch: u32) -> Self {
@@ -154,6 +157,7 @@ impl Gelegenheit {
             ab: 0.,
             verfaellt: f64::MAX,
             quelle: None,
+            acker: None,
         }
     }
     /// Real seconds left, and all there were.
@@ -287,6 +291,9 @@ impl Welt {
     }
     /// Whether the purse and the stores are up to this way.
     pub fn weg_moeglich(&self, g: &Gelegenheit, k: u8) -> bool {
+        if g.acker.is_some_and(|id| self.bau(id).is_none_or(|b| !b.fertig() || b.art != crate::Art::Acker || b.scheuche)) {
+            return false;
+        }
         if let Some(q) = g.quelle {
             return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
         }
@@ -365,11 +372,11 @@ impl Welt {
         match g.was {
             Fall::Herrschaft(_) => self.nachbar_merkt(g, n),
             Fall::Dorf(crate::faelle::KRAEHEN) => {
-                // On the field of whoever asked, or on the nearest one if they have changed their trade since.
+                // Only older saves need the fallback to the current or nearest field.
                 let acker = |b: &&crate::Bau| b.art == crate::Art::Acker && b.fertig();
                 let seiner = self.wer(g.mensch).and_then(|m| m.arbeit).and_then(|id| self.bau(id)).filter(acker);
                 let nah = || self.bauten.iter().filter(acker).min_by(|a, b| crate::abstand(a.ort, g.ort).total_cmp(&crate::abstand(b.ort, g.ort)));
-                if let Some(id) = seiner.or_else(nah).map(|b| b.id) {
+                if let Some(id) = g.acker.or_else(|| seiner.or_else(nah).map(|b| b.id)) {
                     self.bau_mut(id).unwrap().scheuche = true;
                 }
             }

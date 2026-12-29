@@ -1035,7 +1035,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Land,
         wer: Wer::In(Acker),
-        wo: Wo::Beet,
+        wo: Wo::Arbeit,
         wenn: &[Hat(Acker), Kind2, Jahr(0), OhneScheuche],
         wege: &[w(&[er(0.25), sie(-0.2), G(Kohl, 3), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.15), sie(0.1), Bund(0.1), Folge::Eigen(0)]))],
         sonst: &[Bund(-0.05)],
@@ -1676,6 +1676,9 @@ impl Welt {
         let da = self.wer(a)?.ort;
         let ort = self.wohin(a, b, da, f.wo).map_or(da, |x| x.0);
         let mut g = Gelegenheit::neu(Fall::Dorf(k), a).bei(ort).sonst(f.sonst);
+        if k == KRAEHEN {
+            g.acker = self.wer(a)?.arbeit;
+        }
         g.zweiter = b;
         g.frist = (f.frist > 0.).then_some(f.frist);
         g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
