@@ -320,6 +320,11 @@ impl Welt {
         if matches!(g.was, crate::stunde::KRAEMER | crate::stunde::GRUSS) {
             self.gast_verabschieden(&g, k);
         }
+        if g.was == Fall::Dorf(crate::faelle::HAUS) {
+            let los = if k == 2 { self.zufall.unter(2) as u8 } else { k };
+            let wer = if los == 0 { Some(g.mensch) } else { g.zweiter };
+            self.regie.naechstes_haus = wer.and_then(|id| self.wer(id)).map(|m| m.haushalt);
+        }
         self.beschlossen(&g, Some(k));
         true
     }

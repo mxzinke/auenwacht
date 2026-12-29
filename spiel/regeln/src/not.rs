@@ -1092,7 +1092,14 @@ impl Welt {
         for haus in leer {
             let Some(i) = (0..self.haushalte.len())
                 .filter(|&i| self.haushalte[i].sucht_dach() && !self.wartet_auf_haus(self.haushalte[i].id) && !self.nur_kinder(self.haushalte[i].id))
-                .min_by_key(|&i| (self.vergeben_an(haus) != Some(self.haushalte[i].id), !wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
+                .min_by_key(|&i| {
+                    (
+                        self.vergeben_an(haus) != Some(self.haushalte[i].id),
+                        self.regie.naechstes_haus != Some(self.haushalte[i].id),
+                        !wort.contains(&self.haushalte[i].id),
+                        self.haushalte[i].seit,
+                    )
+                })
             else {
                 break;
             };
@@ -1123,6 +1130,7 @@ impl Welt {
         // What the last of a family leaves behind belongs to everybody.
         self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
+        self.regie.naechstes_haus = self.regie.naechstes_haus.filter(|&id| self.haushalt(id).is_some_and(|h| h.sucht_dach()) && !self.nur_kinder(id));
     }
     /// A winter without need is one that takes nobody away. A cold night or an empty pot is a fright and no more.
     fn not_im_winter(&mut self) {

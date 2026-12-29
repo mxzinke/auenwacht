@@ -150,6 +150,7 @@ pub const SPOTT: u8 = 71;
 pub const WIEGE: u8 = 72;
 /// The third answer puts up a scarecrow, and with one on the field nobody asks any more.
 pub const KRAEHEN: u8 = 84;
+pub const HAUS: u8 = 77;
 
 pub const FAELLE: &[Klage] = &[
     // 0 Both want their tent by the fire.
@@ -969,7 +970,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Haus,
         wo: Wo::Burg,
-        wenn: &[Zelt, Kind2],
+        wenn: &[Zelt, Zelt2, Kind2],
         wege: &[w(&[er(0.35), sie(-0.3), Bund(-0.3), R(Gerecht)]), w(&[er(-0.3), sie(0.35), Bund(-0.3), R(Mild)]), kostet(2, w(&[er(-0.05), sie(-0.05), Bund(0.15), R(Gerecht)]))],
         sonst: &[Bund(-0.25)],
         ..K
@@ -1603,6 +1604,12 @@ impl Welt {
         })
     }
     fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>) -> bool {
+        if f.wenn.contains(&Zelt) && f.wenn.contains(&Zelt2) {
+            let wartet = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.sucht_dach() && !self.wartet_auf_haus(h.id));
+            if self.regie.naechstes_haus.is_some() || !wartet(a) || !b.is_some_and(wartet) {
+                return false;
+            }
+        }
         let haus = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some());
         let kind = |m: &Mensch| self.dorf().any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none());
         let bund = b.map_or(0., |b| self.bund(a.haushalt, b.haushalt));

@@ -614,3 +614,27 @@ fn zwei_elternpaare_warten_nicht_auf_die_erlaubnis_ihrer_eltern() {
     w.leute.retain(|m| eltern.iter().any(|id| m.id == *id || m.id == id + 1));
     assert!(w.fall_besetzt(11).is_none());
 }
+
+#[test]
+fn das_zugesagte_haus_geht_an_die_richtige_familie() {
+    for k in 0..2 {
+        let mut w = Welt::neu(2);
+        for h in w.haushalte.iter_mut().take(2) {
+            h.haus = None;
+        }
+        let id = zeige(&mut w, 77);
+        let erstes = w.bauten[2].id;
+        w.bauten[3].abriss = true;
+        assert!(w.richte(id, k));
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        w.einziehen();
+        assert_eq!(w.haushalte[k as usize].haus, Some(erstes), "Antwort {k}");
+    }
+}
+
+#[test]
+fn wer_schon_wohnt_bewirbt_sich_nicht_um_das_naechste_haus() {
+    let mut w = Welt::neu(1);
+    w.haushalte[4].haus = Some(w.stelle_hin(Wohnhaus, [42., 28.], 0.));
+    assert!((0..10).all(|_| w.fall_besetzt(77).is_none()));
+}

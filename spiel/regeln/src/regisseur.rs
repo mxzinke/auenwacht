@@ -37,6 +37,9 @@ pub struct Regie {
     /// How two houses stand to each other, the smaller number first.
     pub bande: Vec<(u32, u32, f32)>,
     pub leumund: Leumund,
+    /// The family promised the next vacant house.
+    #[serde(default)]
+    pub(crate) naechstes_haus: Option<u32>,
     /// The step of the last new question of any kind, and which story and request that was.
     letzte: u64,
     gesehen: [u32; 2],
