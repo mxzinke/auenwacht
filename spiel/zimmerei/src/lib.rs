@@ -250,6 +250,11 @@ pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
     modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
 }
 
+/// The lookout of the first castle alone, on the ground of the whole castle.
+pub fn burg_ausguck(saat: u64) -> Bau {
+    modell([26., 26.], Los(saat), burg::ausguck)
+}
+
 /// A mast of its own with the arms of another lord, and the same as a long cloth on a board: `fahne` and `behang` are layers of the painted cloths.
 pub fn fahnenmast(hoch: f32, fahne: u8, behang: u8) -> Bau {
     modell([1., 1.], Los(5), |w, _| {

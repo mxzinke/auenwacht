@@ -111,14 +111,21 @@ pub fn grundrisse(stufe: u8) -> Vec<(&'static str, V, f32, [f32; 2])> {
     alle.extend(wandtuerme(stufe).into_iter().map(|(m, t, _)| ("Turm", m, 0., [t.r * 2.; 2])));
     alle
 }
+/// Every part has dice of its own, by number: what stays the same keeps standing when the castle grows.
+fn wuerfel(w: &mut Werk, saat: u64, nr: u64) {
+    w.los = Los(saat.wrapping_mul(31).wrapping_add(nr * 7907));
+    w.los.zw(0., 1.);
+}
+/// The wooden lookout of the first castle by itself, plank for plank the one in `burg`: it goes up before anything else does.
+pub fn ausguck(w: &mut Werk, bau: &mut Bau) {
+    let saat = w.los.0;
+    wuerfel(w, saat, 3);
+    bergfried(w, bau, 0);
+}
 pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     let saat = w.los.0;
     let k = w.los.zw(0.98, 1.09);
-    // Every part has dice of its own, by number: what stays the same keeps standing when the castle grows.
-    let teil = |w: &mut Werk, nr: u64| {
-        w.los = Los(saat.wrapping_mul(31).wrapping_add(nr * 7907));
-        w.los.zw(0., 1.);
-    };
+    let teil = |w: &mut Werk, nr: u64| wuerfel(w, saat, nr);
     teil(w, 1);
     ring(w, bau, stufe);
     teil(w, 2);

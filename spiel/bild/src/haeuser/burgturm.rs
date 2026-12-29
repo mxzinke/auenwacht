@@ -1,9 +1,6 @@
 //! The first tower of the castle: of wood, up before the walls are, for the wall waits for stone. From up there one sees smoke that is not ours.
-//! It is taken down again under the last tiles, when the towers of stone stand.
+//! The same tower in the same place belongs to the finished castle, which then takes over.
 use super::*;
-
-/// So much of the castle is still missing when they begin to take the wooden tower down.
-const ABBAU: f32 = 0.08;
 
 #[derive(Default)]
 pub(super) struct Burgturm {
@@ -17,7 +14,7 @@ pub(super) fn mauern(welt: &Welt, b: &regeln::Bau) -> f32 {
 }
 impl Haeuser {
     pub fn burgturm(&mut self, welt: &Welt) {
-        let stand = welt.burgbaustelle().zip(welt.burgturm()).map(|(b, (ort, wie))| (b.dreh, ort, wie.min(((1. - b.fortschritt) / ABBAU).clamp(0., 1.))));
+        let stand = welt.burgbaustelle().zip(welt.burgturm()).map(|(b, (_, wie))| (b.dreh, b.ort, wie));
         let Some((dreh, ort, wie)) = stand.filter(|s| s.2 > 0.01) else {
             if let Some((mut k, ..)) = self.turm.steht.take() {
                 k.queue_free();
@@ -28,7 +25,7 @@ impl Haeuser {
             return;
         };
         if self.turm.steht.is_none() {
-            let Some(f) = self.form(Art::Wachturm, vorbild(Art::Wachturm), false) else { return };
+            let Some(f) = self.form(Art::Burg, AUSGUCK, false) else { return };
             let mut k = Node3D::new_alloc();
             k.set_transform(lage(ort, welt.land.y(ort), dreh));
             let mut teile = vec![];

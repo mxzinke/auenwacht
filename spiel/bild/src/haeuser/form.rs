@@ -152,6 +152,7 @@ impl Rohform {
                 alt.lichter.retain(|p| bleibt(&neu.lichter, p));
                 alt
             }
+            Art::Burg if saat == AUSGUCK => zimmerei::burg_ausguck(0),
             Art::Burg => zimmerei::burg_stufe(saat as u8, 0),
             // What the next stage has and this one has not.
             _ if art.burgteil() => {
@@ -345,7 +346,7 @@ pub fn vorrat_anlegen(titel: &str) {
         .flat_map(|a| (0..8).map(move |s| schluessel(a, s)))
         .collect();
     wer.extend(Art::BURG.iter().map(|a| schluessel(*a, 0)));
-    wer.extend((0..=Art::BURG.len() as u64).map(|s| schluessel(Art::Burg, s)));
+    wer.extend((0..=Art::BURG.len() as u64).chain([AUSGUCK]).map(|s| schluessel(Art::Burg, s)));
     for w in Welt::laden(titel).into_iter().chain((0..3).map(Welt::neu)) {
         let mut plan = Plan::default();
         plan.frisch(&w, &[]);
@@ -438,6 +439,8 @@ pub(super) fn steht(mut n: zimmerei::Netz) -> zimmerei::Netz {
 }
 /// The castle in between two stages.
 pub(super) const UMBAU: u64 = 10;
+/// Only the wooden lookout of the first castle, see `burgturm`.
+pub(super) const AUSGUCK: u64 = 9;
 /// The triangles of a shape that another one has too, or has not.
 pub(super) fn schnitt(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>, gemeinsam: bool) -> Vec<zimmerei::Netz> {
     let ecken = |n: &zimmerei::Netz, d: &[u32]| {

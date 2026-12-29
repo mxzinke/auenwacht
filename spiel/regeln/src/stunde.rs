@@ -20,7 +20,7 @@ pub const STUNDE: f64 = 3600.;
 /// Wood alone carries the castle this far, see `Burg` in art.rs: then its first tower stands, and what is missing is stone.
 pub const TURM: f32 = 0.5;
 /// Where it stands, seen from the middle of the castle.
-const TURMPLATZ: Ort = [-8.2, 7.6];
+const TURMPLATZ: Ort = [-6.1, -2.85];
 /// Stories by chance in this hour, besides those told here. Six are enough for one evening.
 const GESCHICHTEN: u8 = 3;
 /// Somebody waves so long, then there is work to do. The sign stays.
