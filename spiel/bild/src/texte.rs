@@ -230,9 +230,8 @@ pub const ORTE: [&str; 24] = [
     "Nasenbach",
     "Letztes Bier",
 ];
-pub const KIES: &str = "Für einen Kiesweg brauchst du wenig Stein. Er macht den Weg bei Regen leichter passierbar.";
-pub const PFLASTER: &str = "Auf Pflaster kommen die Karren auch bei Regen gut voran.";
-pub const HAUPTSTRASSE: &str = "Die Hauptstraße verbindet das Burgtor über den Markt mit dem Lager. Händler verlangen dann weniger.";
+pub const KIES: &str = "Kies · Braucht wenig Stein und hilft bei Regen.";
+pub const PFLASTER: &str = "Pflaster · Karren kommen auch bei Regen gut voran.";
 /// Why just this shelf was robbed, and what helps against it.
 pub const VOLL: &str = "Volle Lager locken Diebe an. Bau ein weiteres Lager, um die Vorräte zu verteilen.";
 pub const DUNKEL: &str = "Hier ist es nachts stockfinster. Ein Wachturm oder ein bewohntes Haus macht Licht.";

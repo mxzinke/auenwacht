@@ -19,7 +19,7 @@ pub enum Hand {
     /// Somebody chosen and a house under the mouse: the right button sends them there, perhaps in exchange for another.
     Umsetzen(u32, u32, bool),
     /// A road: metres, price, how much faster on foot and on wheels.
-    Strasse(u32, Vec<(u8, u16, bool)>, [i32; 2], Option<String>),
+    Strasse(u32, Vec<(u8, u16, bool)>, Option<[i32; 2]>, Option<String>),
     Zug(Zugstand),
     /// The house under the axe, and whether it was asked already.
     Abriss(u32, bool),
@@ -276,7 +276,9 @@ impl Tafel {
                             }
                             z.add_child(&p);
                         }
-                        z.add_child(&w.schneller(*schnell, 24., true));
+                        if let Some(schnell) = schnell {
+                            z.add_child(&w.schneller(*schnell, 24., true));
+                        }
                     }
                     if let Some(n) = nein {
                         z.add_child(&w.text(n, 17, true));
@@ -400,9 +402,9 @@ impl Tafel {
         }
     }
     /// What may stand on this spot, right beside the mouse.
-    pub fn platzmenue(&mut self, welt: &Welt, wahl: Wahl, strasse: Option<&Angebot>, wo: Option<Vector2>) {
+    pub fn platzmenue(&mut self, welt: &Welt, wahl: Wahl, wo: Option<Vector2>) {
         let boden = match wahl {
-            Wahl::Platz(o) if strasse.is_none() => Some(boden(welt, o)),
+            Wahl::Platz(o) => Some(boden(welt, o)),
             _ => None,
         };
         let arten = match wahl {
@@ -416,14 +418,11 @@ impl Tafel {
         let st = stempel(|h| {
             arten.iter().for_each(|a| (*a as u8).hash(h));
             boden.hash(h);
-            strasse.hash(h);
         }) | 1;
         if st != self.platz_stempel {
             self.platz_stempel = st;
             leeren(&self.platz);
-            if let Some(s) = strasse {
-                self.platz.add_child(&self.werk.strassenkarte(s));
-            } else if let (Wahl::Platz(o), Some((zeichen, was, _))) = (wahl, boden) {
+            if let (Wahl::Platz(o), Some((zeichen, was, _))) = (wahl, boden) {
                 let w = self.werk.clone();
                 let mut r = w.rahmen("tafel", 17.);
                 let mut s = w.stapel(6);
@@ -520,64 +519,5 @@ impl Tafel {
             p.set_scale(Vector2::ONE * (1. + 0.09 * puls));
             p.set_position(*wo - Vector2::new(38., 38.));
         }
-    }
-}
-impl Werk {
-    /// What can become of the glowing stretch: gravel, stone, the whole main street, or grass again.
-    fn strassenkarte(&self, s: &Angebot) -> Gd<PanelContainer> {
-        let w = self;
-        let mut r = w.rahmen("tafel", 15.);
-        let mut z = w.zeile(8);
-        // The main street counts only what it still lacks, so each price says for how many metres.
-        let meter = |n: u32| {
-            let mut m = w.text(&format!("{n} m"), 16, false);
-            m.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            m
-        };
-        for (p, name, titel) in [(&s.kies, "kiesweg", "Kiesweg"), (&s.pflaster, "pflaster", "Pflasterstraße")] {
-            let Some(p) = p else { continue };
-            let mut v = w.stapel(3);
-            let zu = {
-                let (w, p, text) = (w.clone(), p.clone(), if name == "pflaster" { texte::PFLASTER } else { texte::KIES });
-                move || {
-                    let mut v = w.stapel(5);
-                    v.add_child(&w.titel(titel, 21, false));
-                    v.add_child(&w.text(&umbrich(text), 17, false));
-                    v.add_child(&w.schneller(p.trocken, 28., false));
-                    let mut n = w.zeile(6);
-                    n.add_child(&w.text("Bei Regen", 17, false));
-                    n.add_child(&w.schneller(p.nass, 28., false));
-                    v.add_child(&n);
-                    v.upcast()
-                }
-            };
-            v.add_child(&w.knopf_mit(bild("bau", name), 74., p.erste, titel, Rc::new(zu), Wunsch::Strasse(p.decke)));
-            v.add_child(&w.preiszeile(&p.preis));
-            v.add_child(&meter(p.meter));
-            z.add_child(&v);
-        }
-        if let Some(p) = &s.haupt {
-            let mut v = w.stapel(3);
-            v.add_child(&w.knopf(bild("bau", "hauptstrasse"), 74., false, texte::HAUPTSTRASSE, Wunsch::Hauptstrasse));
-            v.add_child(&w.preiszeile(&p.preis));
-            v.add_child(&meter(p.meter));
-            z.add_child(&v);
-        }
-        if s.fest > 0 {
-            let mut v = w.stapel(3);
-            v.add_child(&w.knopf(bild("knopf", "strasse_weg"), 52., false, "Entferne den Weg. Die meisten Steine bekommst du zurück.", Wunsch::Rueckbau));
-            v.add_child(&meter(s.fest));
-            z.add_child(&v);
-        }
-        // Length and use stand at the pointer.
-        let mut alles = w.stapel(5);
-        alles.add_child(&z);
-        if let Some(n) = &s.nein {
-            let mut t = w.satz(n, 16, 150.);
-            t.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            alles.add_child(&t);
-        }
-        r.add_child(&alles);
-        r
     }
 }

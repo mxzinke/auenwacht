@@ -123,7 +123,7 @@ pub struct Haeuser {
     schneestoff: Gd<ShaderMaterial>,
     turm: burgturm::Burgturm,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
-    steg: Option<(regeln::strasse::Bruecke, Gd<MeshInstance3D>)>,
+    steg: Vec<(regeln::strasse::Bruecke, Gd<MeshInstance3D>)>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
     takt: f32,
     /// Seconds since the horn was blown.
@@ -357,7 +357,7 @@ impl Haeuser {
             gestapelt: Default::default(),
             turm: Default::default(),
             vorschau: None,
-            steg: None,
+            steg: vec![],
             vorschaurand: crate::leute::umriss::strich(Color::from_rgb(0.62, 1.7, 0.2), 0.5, 0., 0.6),
             takt: 0.,
             horn: 0.,

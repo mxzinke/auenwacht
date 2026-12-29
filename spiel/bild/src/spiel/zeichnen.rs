@@ -289,7 +289,7 @@ impl Spiel {
         let frei =
             self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none()) && !t.tafel.auf_leiste(self.maus);
         let anbau = self.anbau_unter_maus();
-        let bruecke = self.bruecke_zeigen(t, frei && !zieht);
+
         let (name, x, y) = match self.modus {
             _ if zieht => ("greifen", 16., 16.),
             _ if !frei && self.gedrueckt.is_none() => ("hand", 3., 3.),
@@ -299,9 +299,8 @@ impl Spiel {
             },
             Modus::Zug if self.unter.is_some_and(|u| self.entwurf.greifbar([u.x, u.z])) => ("greifen", 16., 16.),
             Modus::Schau if anbau.is_some_and(|(_, weg)| !weg) => ("bauen", 6., 11.),
-            Modus::Bruecke(_) if matches!(bruecke, tafel::Hand::Strasse(..)) => ("nein", 16., 16.),
-            Modus::Bruecke(_) | Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
-            Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
+            Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
+
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
             Modus::Heer => self.heerzeiger(t),
@@ -315,13 +314,7 @@ impl Spiel {
         };
         // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
         let maus = std::mem::replace(&mut self.zuletzt, self.maus);
-        let ruhig = frei
-            && self.modus == Modus::Schau
-            && !self.rechts
-            && !zieht
-            && !self.auf_strecke()
-            && !Input::singleton().is_mouse_button_pressed(MouseButton::MIDDLE)
-            && benennen::steht(&t.kamera);
+        let ruhig = frei && self.modus == Modus::Schau && !self.rechts && !zieht && !Input::singleton().is_mouse_button_pressed(MouseButton::MIDDLE) && benennen::steht(&t.kamera);
         if !ruhig {
             self.hinweis = Default::default();
         }
@@ -348,7 +341,7 @@ impl Spiel {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Schau if anbau.is_some() => self.anbau_preis(anbau.unwrap()),
             Modus::Heer => self.heerhand(),
-            Modus::Bruecke(_) => bruecke,
+
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let hand = ort.map(|o| self.hand(a, o));
@@ -368,18 +361,7 @@ impl Spiel {
                     tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
                 }
             }
-            _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
-            Modus::Reihe(Art::Weg) => match self.vorschau() {
-                Some(z) => strecke::hand(&self.welt, &z),
-                None => tafel::Hand::Leer,
-            },
-            Modus::Schau if self.auf_strecke() && matches!(self.treffer(t), Wahl::Platz(_) | Wahl::Mensch(_)) => {
-                self.strecke.as_ref().map_or(tafel::Hand::Leer, |s| match s.angebot.hand() {
-                    // The card beside the stretch says already what is in the way.
-                    tafel::Hand::Strasse(m, preis, wie, _) if m > 0 => tafel::Hand::Strasse(m, preis, wie, None),
-                    h => h,
-                })
-            }
+            Modus::Reihe(Art::Weg) => self.weg.hand.clone(),
             Modus::Reihe(a) => {
                 let (mut n, mut nein) = (1, None);
                 if let (Some(&l), Some(u)) = (self.linie.last(), self.unter) {
@@ -415,10 +397,8 @@ impl Spiel {
             self.ring_ins_bild(&mut t.kamera);
         }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
-        if let Modus::Bruecke(d) = self.modus
-            && self.blatt.is_none()
-        {
-            t.tafel.brueckenleiste(d, self.welt.pflaster_erlaubt());
+        if self.modus == Modus::Reihe(Art::Weg) && self.blatt.is_none() {
+            t.tafel.wegleiste(self.weg.arbeit, if frei { self.weg.belag } else { self.weg.decke }, self.welt.pflaster_erlaubt(), !self.weg.auftraege.is_empty());
         } else {
             t.tafel.zugleiste(leiste.as_ref());
         }
@@ -445,19 +425,8 @@ impl Spiel {
     pub(crate) fn zeichne(&mut self, t: &mut Teile) {
         let puls = 0.75 + 0.25 * (self.uhr * 3.4).sin();
         let hell = |c: Color| Color::from_rgba(c.r, c.g, c.b, c.a * puls);
-        let gemalt = match self.modus {
-            _ if self.pinsel.len() > 1 => Some(self.welt.freihand(&self.pinsel)),
-            Modus::Reihe(Art::Weg) => self.vorschau(),
-            _ => None,
-        };
+        self.weg_zeigen(t);
         let welt = &self.welt;
-        let breit = welt.beste_decke().breite();
-        if let Some(s) = &self.strecke {
-            strecke::leuchte(&mut t.zeichen, welt, &s.zuege, breit, hell(BERNSTEIN), ROT);
-        }
-        if let Some(z) = gemalt {
-            strecke::leuchte(&mut t.zeichen, welt, &[z], breit, GRUEN, ROT);
-        }
         let unter = self.unter.map(|u| [u.x, u.z]);
         if let Some((o, k)) = self.ziel.map(|(o, t)| (o, 1. - (self.uhr - t) / 0.8)).filter(|z| z.1 > 0.) {
             t.zeichen.ring(welt, o, 0.5 + 1.1 * k, 0.22, Color { a: k, ..GOLD });
@@ -534,8 +503,8 @@ impl Spiel {
                     halten = gut.then_some((a, o, d));
                 }
             }
-            Modus::Reihe(a) => {
-                if let Some(o) = unter.filter(|_| self.pinsel.len() < 2 && (a != Art::Weg || self.linie.is_empty())) {
+            Modus::Reihe(a) if a != Art::Weg => {
+                if let Some(o) = unter {
                     match self.linie.last() {
                         Some(&l) => {
                             for (p, d) in welt.reihe(a, &[l, o]) {
@@ -673,7 +642,7 @@ impl Spiel {
                     }
                 }
             }
-            Wahl::Platz(o) if self.strecke.is_none() => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
+            Wahl::Platz(o) => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
             Wahl::Nachbar(id) => {
                 if let Some((_, b)) = welt.fremder_bau(id) {
                     t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.), GOLD);

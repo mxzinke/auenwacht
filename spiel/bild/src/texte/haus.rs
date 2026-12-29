@@ -50,7 +50,7 @@ pub fn wozu(a: Art) -> &'static str {
         Mauer => "Die Mauer schützt dein Dorf. Du kannst sie später von Holz auf Stein ausbauen.",
         Eckturm => "Der Eckturm verstärkt eine Ecke der Mauer.",
         Tor => "Durch das Tor führt der Weg ins Dorf.",
-        Weg => "Zieh den Weg mit der Maus oder klick auf einen Trampelpfad.",
+        Weg => "Klicke von Punkt zu Punkt oder zieh den Weg mit der Maus.",
         Bergfried => "Der steinerne Turm schützt die Burg vor Räubern.",
         Palas => "Der Palas erweitert die Burg um einen Saal und eine Kapelle.",
         Rundtuerme => "Die Türme stehen zu beiden Seiten des Tors.",

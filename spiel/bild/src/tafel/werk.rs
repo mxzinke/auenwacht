@@ -633,19 +633,6 @@ impl Werk {
         }
         z
     }
-    /// What it costs, centred under its button.
-    pub(super) fn preiszeile(&self, preis: &[(u8, u16, bool)]) -> Gd<HBoxContainer> {
-        let mut z = self.zeile(5);
-        z.set_alignment(box_container::AlignmentMode::CENTER);
-        for &(x, n, fehlt) in preis {
-            let p = self.posten_still(Ware::ALLE[x as usize], n, 24., false);
-            if fehlt {
-                knapp(&p);
-            }
-            z.add_child(&p);
-        }
-        z
-    }
     /// The picture, and beside it how things are.
     pub(super) fn kopf(&self, t: Option<Gd<Texture2D>>, daneben: &Gd<VBoxContainer>) -> Gd<HBoxContainer> {
         let mut z = self.zeile(12);

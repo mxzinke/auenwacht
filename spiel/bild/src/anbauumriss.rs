@@ -169,7 +169,7 @@ impl Umrisse {
 
 impl Spiel {
     pub(crate) fn anbau_unter_maus(&self) -> Option<(Platz, bool)> {
-        if self.modus != Modus::Schau || self.anbauten.vorschau || self.welt.gefecht() || self.strecke.is_some() {
+        if self.modus != Modus::Schau || self.anbauten.vorschau || self.welt.gefecht() {
             return None;
         }
         let marken = &self.anbauten.sichtbar;

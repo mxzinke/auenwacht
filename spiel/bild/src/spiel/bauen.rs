@@ -29,10 +29,9 @@ impl Spiel {
         let (Wahl::Platz(o), Some(p)) = (self.wahl, wo) else { return };
         let b = t.kamera.soll;
         let g = t.tafel.wurzel.get_size();
-        let weit = self.strecke.is_none() && abstand(o, [b.x, b.z]) > b.weit * 0.75;
+        let weit = abstand(o, [b.x, b.z]) > b.weit * 0.75;
         if weit || p.x < 0. || p.y < 0. || p.x > g.x || p.y > g.y {
             self.wahl = Wahl::Nichts;
-            self.strecke = None;
         }
     }
     /// The button came up over the world.
@@ -52,33 +51,14 @@ impl Spiel {
             let _ = self.welt.befehl(Befehl::Wache(ids, None));
             return self.klick("command");
         }
-        if !zieht && regeln::strasse::laenge(&gemalt) <= 3. && matches!(self.modus, Modus::Schau | Modus::Heer) && self.heerklick() {
+        if !zieht && matches!(self.modus, Modus::Schau | Modus::Heer) && self.heerklick() {
             return;
         }
-        // A line drawn by hand: a new road, or the glowing one goes on.
-        if regeln::strasse::laenge(&gemalt) > 3. {
-            match (&mut self.strecke, self.modus) {
-                (Some(s), Modus::Schau) => s.weiter(&self.welt, &gemalt),
-                _ => self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![self.welt.freihand(&gemalt)], false)),
-            }
-            self.zeig_strecke(gemalt[gemalt.len() - 1]);
-            return self.klick("knopf");
-        }
         match self.modus {
-            Modus::Bruecke(decke) if !zieht => {
-                if let Some(p) = ort {
-                    self.bruecke_bauen(p, decke);
-                }
-            }
             Modus::Reihe(Art::Weg) => {
-                let Some(o) = ort else { return };
-                if let Some(z) = self.vorschau() {
-                    self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![z], false));
-                    self.zeig_strecke(o);
-                } else {
-                    self.linie = vec![o];
+                if let Some(p) = ort {
+                    self.weg_los(p, &gemalt);
                 }
-                self.klick("knopf");
             }
             Modus::Bau(art) => {
                 let Some(p) = gedrueckt else { return };
@@ -176,7 +156,7 @@ impl Spiel {
                     return;
                 }
                 let Some(t) = self.leihe() else { return };
-                let wahl = if modus == Modus::Schau && !self.auf_strecke() {
+                let wahl = if modus == Modus::Schau {
                     let (wahl, name) = self.benannt(&t);
                     self.hinweis.klick(self.maus, name);
                     wahl
@@ -184,21 +164,12 @@ impl Spiel {
                     self.treffer(&t)
                 };
                 self.teile = t.zurueck();
-                // Whoever happens to walk along the glowing road does not catch the click meant for it.
-                if modus == Modus::Schau && matches!(wahl, Wahl::Platz(_) | Wahl::Mensch(_)) && self.auf_strecke() {
-                    let laut = self.lege_strasse(None);
-                    return self.klick(laut);
-                }
                 let auswahl = if self.blatt_geschlossen { "" } else { "knopf" };
-                if let (Modus::Schau, Wahl::Platz(o)) = (modus, wahl) {
-                    if self.welt.erlaubt(Art::Weg) && self.pfad_bei(o, 1.7) {
-                        self.zeig_strecke(o);
-                        return self.klick(auswahl);
-                    }
-                    if self.strecke.take().is_some() {
-                        self.wahl = Wahl::Nichts;
-                        return self.klick(auswahl);
-                    }
+                if let (Modus::Schau, Wahl::Platz(o)) = (modus, wahl)
+                    && self.welt.erlaubt(Art::Weg)
+                    && self.weg_auswahl(o, 1.7)
+                {
+                    return self.klick(auswahl);
                 }
                 match (modus, wahl) {
                     (Modus::Abriss, Wahl::Bau(id)) => {
@@ -210,13 +181,7 @@ impl Spiel {
                             self.modus = Modus::Schau;
                         }
                     }
-                    // A road: which stretch, and what comes back, stands on its own card.
-                    (Modus::Abriss, Wahl::Platz(o)) if self.pfad_bei(o, 1.7) && self.strecke.as_ref().is_some_and(|s| s.angebot.fest > 0) => {
-                        self.zeig_strecke(o);
-                        self.klick("knopf");
-                    }
                     (Modus::Abriss, w) => {
-                        self.strecke = None;
                         self.rufe(if matches!(w, Wahl::Mensch(_)) { "Wähle zum Abreißen ein Gebäude." } else { "Hier steht kein Gebäude zum Abreißen." });
                         self.klick("fehler");
                     }
@@ -239,10 +204,6 @@ impl Spiel {
             }
         }
     }
-    /// Is the mouse on the road that glows?
-    pub(crate) fn auf_strecke(&self) -> bool {
-        self.strecke.as_ref().zip(self.unter).is_some_and(|(s, u)| s.weit([u.x, u.z]) < 2.)
-    }
     /// Keeps the net at hand, so that a click on a trail need not wait for it. A trail is trodden slowly: every few seconds will do.
     pub(crate) fn netz_pflegen(&mut self) {
         if let Some(Ok(n)) = heil::bote(&mut self.netzbote, false) {
@@ -253,64 +214,10 @@ impl Spiel {
             return;
         }
         let grund = self.welt.wegegrund();
+        let strassen = self.welt.land.strassen.clone();
         let (hin, her) = std::sync::mpsc::channel();
-        std::thread::spawn(move || hin.send(grund.netz()));
+        std::thread::spawn(move || hin.send(strecke::Netz::neu(grund.netz(), &strassen)));
         (self.netz.0, self.netz_uhr, self.netzbote) = (stand, self.uhr, Some(her));
-    }
-    pub(crate) fn netz(&mut self) {
-        if self.netz.0 == 0 {
-            self.netz_pflegen();
-        }
-        if self.netz.1.kanten.is_empty()
-            && let Some(Ok(n)) = heil::bote(&mut self.netzbote, true)
-        {
-            self.netz.1 = n;
-        }
-    }
-    /// Picks the stretch of trail or road that runs past here.
-    pub(crate) fn pfad_bei(&mut self, o: Ort, weit: f32) -> bool {
-        self.netz();
-        let z = self.welt.wegstueck(&self.netz.1, o).filter(|z| regeln::strasse::naechster(z, o).0 < weit);
-        let da = z.is_some();
-        if let Some(z) = z {
-            self.strecke = Some(strecke::Strecke::neu(&self.welt, vec![z], false));
-        }
-        da
-    }
-    pub(crate) fn zeig_strecke(&mut self, o: Ort) {
-        (self.modus, self.wahl) = (Modus::Schau, Wahl::Platz(o));
-        self.linie.clear();
-        self.zeig_hin(self.wahl);
-    }
-    /// With the road tool in hand: the way from the first click to here, or the trail under the mouse.
-    pub(crate) fn vorschau(&mut self) -> Option<Vec<Ort>> {
-        let u = self.unter.map(|u| [u.x, u.z])?;
-        match self.linie.first() {
-            Some(&l) => {
-                if abstand(self.trasse.0, u) > 0.7 || self.trasse.1.is_empty() {
-                    self.trasse = (u, self.welt.trasse(l, &[u]).unwrap_or_default());
-                }
-                Some(self.trasse.1.clone()).filter(|z| regeln::strasse::laenge(z) > 1.5)
-            }
-            None => {
-                self.trasse.1.clear();
-                self.netz();
-                self.welt.wegstueck(&self.netz.1, u).filter(|z| regeln::strasse::naechster(z, u).0 < 1.7)
-            }
-        }
-    }
-    /// The glowing stretch is staked out. Returns the sound.
-    pub(crate) fn lege_strasse(&mut self, decke: Option<regeln::Decke>) -> &'static str {
-        let Some(s) = self.strecke.take() else { return "fehler" };
-        self.wahl = Wahl::Nichts;
-        let decke = decke.or(s.angebot.erste().map(|p| p.decke)).unwrap_or_default();
-        match self.welt.befehl(Befehl::Strasse { zuege: s.zuege, decke }) {
-            Ok(()) | Err(regeln::bauen::Nein::Luecke) => "stone",
-            Err(n) => {
-                self.rufe(texte::nein(n));
-                "fehler"
-            }
-        }
     }
     /// The drawn line becomes a row of sites.
     /// Staking out a whole ring takes the rules several pictures: they do it on a copy, and time stands still meanwhile.

@@ -111,6 +111,8 @@ impl Spiel {
             self.welt.kenner = true;
         }
         self.merkzettel.clear();
+        self.weg.neu(&self.welt);
+        self.pinsel.clear();
         (self.netz, self.netzbote, self.vermesser) = (Default::default(), None, None);
         self.nachtwort = None;
         (self.plaetze, self.plaetze_fuer) = (vec![], (None, 0));

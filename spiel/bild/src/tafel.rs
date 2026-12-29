@@ -2,7 +2,7 @@
 //! Buttons only leave wishes; the game picks them up in the same picture.
 use crate::formen::lade;
 use crate::rat;
-use crate::strecke::Angebot;
+use crate::strecke::Arbeit;
 use crate::texte;
 use crate::wappen;
 use crate::wendelin::{self, Spruch};
@@ -87,7 +87,6 @@ pub enum Modus {
     Schau,
     Bau(Art),
     Reihe(Art),
-    Bruecke(Decke),
     /// Corner after corner of a wall.
     Zug,
     Revier(u32),
@@ -272,12 +271,11 @@ pub enum Wunsch {
     Name(String),
     /// Only a sound.
     Klang(&'static str),
-    /// The stretch that glows gets this surface.
-    Strasse(Decke),
-    /// The street from the castle over the market glows.
+    Belag(Decke),
+    Weg(Arbeit),
+    WegZurueck,
+    WegFertig,
     Hauptstrasse,
-    /// The stones of the glowing stretch come out again.
-    Rueckbau,
     /// Explains what was touched, in few words beside the mouse.
     Sag(String),
 }

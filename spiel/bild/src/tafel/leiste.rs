@@ -603,7 +603,6 @@ impl Tafel {
                     let breit = (122. * SCHRIFT.get()).min((ganz - 28.) / viele - luft as f32);
                     let mut r = w.rahmen("leiste", 14.);
                     let mut z = w.zeile(luft);
-                    let s_modus = s.modus;
                     for a in meine {
                         let mut s = w.stapel(3);
                         s.set_custom_minimum_size(Vector2::new(breit, 0.));
@@ -641,7 +640,7 @@ impl Tafel {
                         w.anbaukarte(&mut s, a, true);
                         z.add_child(&s);
                         if a == Art::Weg {
-                            z.add_child(&w.brueckenkarte(s_modus, breit, karte));
+                            z.add_child(&w.brueckenkarte(breit, karte));
                         }
                     }
                     r.add_child(&z);
