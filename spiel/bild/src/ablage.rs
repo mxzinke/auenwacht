@@ -362,12 +362,12 @@ impl Ablage {
         self.tausch_beenden()
     }
     fn tausch_beenden(&self) -> Result<(), Fehler> {
-        let text = match fs::read_to_string(self.tausch()) {
+        let text = match fs::read(self.tausch()) {
             Ok(t) => t,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(e.into()),
         };
-        let Ok(w) = lies_text(&text) else {
+        let Some(w) = std::str::from_utf8(&text).ok().and_then(|t| lies_text(t).ok()) else {
             let hin = self.freier_platz()?;
             return Ok(self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?);
         };

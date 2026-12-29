@@ -287,3 +287,32 @@ fn zwei_spiele_teilen_sich_keinen_schreibplatz() {
     b.sichere(0, &dorf(8, 6), "", None).unwrap();
     assert_eq!((liegt(&b, 0), liegt(&b, 4)), (Some((8, 6)), Some((7, 5))));
 }
+
+#[test]
+fn auch_fremde_und_zerstoerte_tauschdateien_geben_den_tisch_frei() {
+    for text in [b"\xff\xfe".as_slice(), b"{", br#"{"fassung":200,"rang":"Kaiserpfalz"}"#] {
+        let (r, a) = Regal::neu("fremd");
+        fs::write(a.tausch(), text).unwrap();
+        a.raeume_auf().unwrap();
+        assert!(!a.tausch().exists());
+        a.sichere(0, &dorf(7, 5), "", None).unwrap();
+        assert_eq!(liegt(&a, 0), Some((7, 5)));
+        assert_eq!(fs::read(a.pfad(5)).unwrap(), text);
+        drop(a);
+        r.frisch().raeume_auf().unwrap();
+    }
+}
+
+#[test]
+fn ein_neuerer_stand_bleibt_beim_sichern_unangetastet() {
+    let (_r, a) = Regal::neu("neuer");
+    let mut neu: serde_json::Value = serde_json::from_str(&dorf(7, 5).speichern()).unwrap();
+    neu["fassung"] = 200.into();
+    neu["rang"] = "Kaiserpfalz".into();
+    let text = neu.to_string();
+    fs::write(a.pfad(0), &text).unwrap();
+    assert!(a.lies(0).err().unwrap().contains("neueren Fassung"));
+    a.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert_eq!(liegt(&a, 0), Some((7, 6)));
+    assert!(fs::read_to_string(a.pfad(5)).unwrap() == text);
+}
