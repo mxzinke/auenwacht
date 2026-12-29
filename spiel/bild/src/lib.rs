@@ -265,8 +265,8 @@ struct Spiel {
     maus_fort: bool,
     /// Where it was when it last looked what lies under it.
     zuletzt: Vector2,
-    /// The signs over people: where the tip is, how big, whose.
-    blasen: Vec<(Vector2, f32, u32)>,
+    /// The signs over people and building sites: where the tip is, how big, whose.
+    blasen: Vec<(Vector2, f32, Wahl)>,
     /// The signs on the ground of the first hour, and what a click on one does.
     anbauten: anbauumriss::Umrisse,
     gluehen: Vec<(Vector2, f32, tafel::Wunsch)>,

@@ -242,7 +242,11 @@ impl Spiel {
                 .min_by(|(a, _), (b, _)| abstand([a.x, a.z], mitte).total_cmp(&abstand([b.x, b.z], mitte)));
             let geht_wer = wer.and_then(|x| self.welt.wer(x.1)).map(|m| (m.id, &m.name, m.tempo));
             let wer = wer.map(|x| x.0);
-            let p = if rest == "blase" { self.blasen.first().map(|b| b.0 - Vector2::new(0., b.1 * 0.5)) } else { wer.map(|o| k.unproject_position(o + Vector3::UP)) };
+            let p = if rest == "blase" {
+                self.blasen.iter().find(|b| matches!(b.2, Wahl::Mensch(_))).map(|b| b.0 - Vector2::new(0., b.1 * 0.5))
+            } else {
+                wer.map(|o| k.unproject_position(o + Vector3::UP))
+            };
             godot_print!("SPUR Tipp {p:?} {:?}", geht_wer);
             if let (Some(p), Some(s)) = (p, &mut self.spur) {
                 let p = p / s.mass;

@@ -113,7 +113,7 @@ pub struct Lehren {
     /// Who waves for the present one, where, and which way they look.
     #[serde(default)]
     winkt: Vec<(u32, Ort, Ort)>,
-    /// Where it could be done, found once when it came up.
+    /// Where it could be done, updated when another building takes the spot.
     #[serde(default)]
     orte: Vec<(Art, Ort)>,
     /// Switched off by the player.
@@ -307,6 +307,19 @@ impl Welt {
             Lehre::Bote => self.besucher(l).is_some(),
             Lehre::Steuer => g.lehren.seit(l).is_some(),
             Lehre::Winter => self.jahreszeit() == 2 && (6. ..12.).contains(&h),
+        }
+    }
+    /// Even with the clock stopped, a fulfilled request and its sign go away at once.
+    pub(crate) fn lehre_pruefen(&mut self, neu_gebaut: bool) {
+        let Some((g, l)) = self.gruendung.as_ref().and_then(|g| Some((g, g.lehren.dran?))) else { return };
+        if self.getan(l) {
+            self.lehre_gelernt(l);
+        } else if neu_gebaut && !g.lehren.orte.is_empty() {
+            // Keep the time already spent on this step. Nobody should wave at a site now taken.
+            let orte = self.lehrorte(l);
+            let lehren = &mut self.gruendung.as_mut().unwrap().lehren;
+            lehren.winkt.retain(|(_, _, ziel)| orte.iter().any(|(_, o)| o == ziel));
+            lehren.orte = orte;
         }
     }
     /// Once a second: what has happened is learned, and the next thing gets its turn.

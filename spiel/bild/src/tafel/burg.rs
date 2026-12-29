@@ -342,7 +342,7 @@ impl Werk {
             z.add_child(&self.knopf(baubild(b.art), 46., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
             let fehlt = b.posten().iter().map(|p| p.0).find(|&w| b.fehlt(w) > 0).filter(|_| welt.baustoff_fehlt(b));
             z.add_child(&self.balken(b.fortschritt, if fehlt.is_some() { 150. } else { 190. }, 14., WEISS));
-            z.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, "So viel steht schon"));
+            z.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt)), 16, false, "So viel steht schon"));
             if let Some(w) = fehlt {
                 let p = self.posten_still(w, b.fehlt(w), 28., false);
                 knapp(&p);

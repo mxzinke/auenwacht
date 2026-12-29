@@ -104,7 +104,7 @@ impl Werk {
             z.add_child(&self.titel(if baut || b.stufe != 3 { texte::kirchenteil(a).0 } else { "Turm oder Dach?" }, 21, false));
             z.add_child(&self.luft());
             if baut {
-                z.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 17, false, "So viel steht schon"));
+                z.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt)), 17, false, "So viel steht schon"));
             }
             r.add_child(&z);
         } else {

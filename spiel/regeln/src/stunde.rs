@@ -213,30 +213,33 @@ impl Welt {
     pub fn einzug_freut(&self, m: &Mensch) -> Option<bool> {
         let s = self.erstes()?;
         let f = s.haus?;
-        let wer = f.wer?;
-        (!s.tausch && self.takt < s.anfang.as_ref()?.ab && f.paar.contains(&m.haushalt) && self.sprecher(m.haushalt) == Some(m.id)).then_some(wer == m.haushalt)
+        f.wer?;
+        (!s.tausch && self.takt < s.anfang.as_ref()?.ab && f.paar.contains(&m.haushalt) && self.sprecher(m.haushalt) == Some(m.id))
+            .then(|| self.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some()))
     }
-    /// One family moves in. The other moves its tent beside the house.
+    /// The other family only needs its tent if no second house is free.
     pub(crate) fn vergib(&mut self, haushalt: u32) -> bool {
         let Some(f) = self.hausfrage().filter(|f| f.paar.contains(&haushalt)) else { return false };
         let andere = if f.paar[0] == haushalt { f.paar[1] } else { f.paar[0] };
         self.erstes_mut().unwrap().haus = Some(Hausfrage { wer: Some(haushalt), ..f });
-        self.danke(haushalt, 0.5);
-        self.danke(andere, -0.55);
         self.einziehen();
+        let im_zelt = self.haushalt(andere).is_some_and(|h| h.haus.is_none());
+        self.danke(haushalt, 0.5);
+        self.danke(andere, if im_zelt { -0.55 } else { 0.5 });
         self.zelte_pruefen();
         let jetzt = self.takt;
         if let Some(a) = self.anfang_mut() {
             a.ab = jetzt + 80;
         }
-        for (h, haltung) in [(haushalt, Haltung::Jubeln), (andere, Haltung::OhrenZu)] {
+        for h in f.paar {
             if let Some(id) = self.sprecher(h) {
-                self.rufe(id, vec![Tun::Tu(haltung, 4., Wirkung::Nichts), Tun::Tu(if h == andere { Haltung::Trauern } else { Haltung::Winken }, 3., Wirkung::Nichts)]);
+                let (erst, dann) = if h == andere && im_zelt { (Haltung::OhrenZu, Haltung::Trauern) } else { (Haltung::Jubeln, Haltung::Winken) };
+                self.rufe(id, vec![Tun::Tu(erst, 4., Wirkung::Nichts), Tun::Tu(dann, 3., Wirkung::Nichts)]);
             }
         }
         let ort = self.bau(f.haus).map_or([0.; 2], |b| b.tuer());
         self.merke_entschieden(Tat::Haus, ort);
-        if let Some(o) = self.zelt_neben(andere, f.haus) {
+        if im_zelt && let Some(o) = self.zelt_neben(andere, f.haus) {
             self.merke_entschieden(Tat::Zelt, o);
         }
         true

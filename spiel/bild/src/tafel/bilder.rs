@@ -78,6 +78,11 @@ pub fn kirchenbild(a: regeln::kirche::Abschnitt) -> &'static str {
         Glocken => "kirche_glocken",
     }
 }
+/// The same percentage on every slip and under the mouse. The last percent
+/// belongs to the last stroke of the hammer.
+pub fn bauprozent(fortschritt: f32) -> u8 {
+    if fortschritt >= 1. { 100 } else { ((fortschritt * 100.).round() as u8).min(99) }
+}
 /// How many steps the ring round a building site has.
 const RINGSTUFEN: f32 = 20.;
 pub fn baustufe(fortschritt: f32) -> u32 {

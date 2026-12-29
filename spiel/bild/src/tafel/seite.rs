@@ -9,7 +9,7 @@ impl Tafel {
             Wahl::Bau(id) => stempel(|h| {
                 let Some(b) = welt.bau(id) else { return };
                 welt.bauten.iter().filter(|x| x.an == Some(id)).for_each(|x| (x.art, x.fertig(), x.abriss).hash(h));
-                (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
+                (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, bauprozent(b.fortschritt), format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
                 (
                     b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)),
                     b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.gezaehlt(w)[0].min(n as u32))).collect::<Vec<_>>())),
@@ -18,6 +18,7 @@ impl Tafel {
                     .hash(h);
                 (s.frage == Some(id), welt.wird_abgerissen(id), s.will, b.weicht()).hash(h);
                 if b.art == Art::Burg {
+                    welt.burgbaustelle().map(|x| (bauprozent(x.fortschritt), x.unberuehrt())).hash(h);
                     welt.fehlt_zum_haus().map(|a| a as u8).hash(h);
                     welt.bedingungen().iter().for_each(|x| ((x.ist / x.soll * 40.) as i32).hash(h));
                     let preis = Art::BURG[(b.stufe as usize).min(3)].plan().preis;
@@ -26,13 +27,13 @@ impl Tafel {
                 if b.wehr.is_some() {
                     welt.ausbau_haltbar().hash(h);
                 }
-                welt.bauten.iter().filter(|x| x.art.burgteil()).for_each(|x| ((x.fortschritt * 40.) as i32, x.unberuehrt()).hash(h));
+                welt.bauten.iter().filter(|x| x.art.burgteil()).for_each(|x| (bauprozent(x.fortschritt), x.unberuehrt()).hash(h));
                 if let Some(k) = &b.kirche {
                     let angebot = welt.kirchenangebot();
                     let teuer = angebot.iter().map(|a| a.1).max().unwrap_or(0);
                     (b.stufe, k.bezahlt, k.kasten, k.kamen, k.opfer, k.wer, b.verbaut.0, angebot.len(), welt.taler.min(teuer)).hash(h);
                 }
-                welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, (x.fortschritt * 40.) as i32).hash(h));
+                welt.bauten.iter().filter(|x| x.art.vorhaben()).for_each(|x| (x.id, bauprozent(x.fortschritt)).hash(h));
                 (welt.vorhaben().len(), welt.rang as u8, welt.meister_angebot(), welt.baumeister.da.as_ref().map(|g| (g.wer, g.bau, g.phase as u8))).hash(h);
                 b.art
                     .eq(&Art::Weide)
@@ -162,7 +163,7 @@ impl Tafel {
             let mit = sagt.map_or(!still, |t| t == faden.text);
             // How far the site is he speaks of: whoever waits wants to see it grow.
             let stand = match faden.tu {
-                Wunsch::Wahl(Wahl::Bau(id)) => welt.bau(id).filter(|b| !b.fertig() && !b.abriss).map(|b| (b.fortschritt * 50.) as u8),
+                Wunsch::Wahl(Wahl::Bau(id)) => welt.bau(id).filter(|b| !b.fertig() && !b.abriss).map(|b| bauprozent(b.fortschritt)),
                 _ => None,
             };
             let st = stempel(|h| (st, stand).hash(h));
@@ -546,8 +547,8 @@ impl Werk {
             }
             v.add_child(&weg);
             if let Some(n) = stand {
-                let mut b = self.balken(n as f32 / 50., 2. * px + 40., 10., WEISS);
-                b.hinweis(&format!("Zu {} % gebaut", n * 2));
+                let mut b = self.balken(n as f32 / 100., 2. * px + 40., 10., WEISS);
+                b.hinweis(&format!("Zu {n} % gebaut"));
                 v.add_child(&b);
             }
         }

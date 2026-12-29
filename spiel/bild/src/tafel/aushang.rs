@@ -270,7 +270,10 @@ impl Aushang {
         let nah = self.nah(maus);
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
-        for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
+        // An old invitation cannot announce tonight's feast, even if the pointer held it open overnight.
+        let aktuell = |m: &regeln::welt::Meldung| !matches!(m.was, Was::Fest) || (m.zeit / regeln::TAG as f64) as u32 == welt.tag();
+        self.offen.retain(|z| aktuell(&z.was[0].0));
+        for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu).filter(|m| aktuell(m)) {
             if !matches!(
                 m.was,
                 Was::Herrschaft(_, _, regeln::herrschaft::Kunde::Bote(_) | regeln::herrschaft::Kunde::Forderung(_))
@@ -419,6 +422,9 @@ impl Aushang {
                 if let Some(z) = z {
                     (z.rang as u8, z.frage, baut).hash(h);
                     z.was.iter().for_each(|(m, n)| (format!("{:?}", m.was), n).hash(h));
+                    if matches!(z.was[0].0.was, Was::Fest) {
+                        welt.tag().hash(h);
+                    }
                     (z.frage == Some(GATE)).then(|| (wartende, offene(welt).map(|b| (b.id, antwort::fristen(welt, b).0 as i32)).collect::<Vec<_>>())).hash(h);
                 }
             });
@@ -460,7 +466,7 @@ impl Aushang {
         let passt = ((frei - 86.) / zeile_hoch).clamp(3., 8.) as usize;
         const ZEICHEN: usize = 34;
         let leute = self.leute;
-        self.liste.setze(stempel(|h| (auf, leute, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
+        self.liste.setze(stempel(|h| (auf, leute, passt, auf.then(|| (welt.gemeldet, welt.tag()))).hash(h)) | 1, || {
             auf.then_some(())?;
             let mut s = w.stapel(3);
             let tag = |m: &regeln::welt::Meldung| (m.zeit / regeln::TAG as f64) as u32;

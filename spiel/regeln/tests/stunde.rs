@@ -897,3 +897,80 @@ fn tempo_zeigt_wendelin_beim_ersten_haus_nur_einmal() {
         assert_eq!(w.lehre(), Some(Lehre::Vergabe));
     }
 }
+
+#[test]
+fn erledigte_schritte_verschwinden_auch_in_der_pause() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    for _ in 0..50 {
+        w.schritt();
+    }
+    assert_eq!(w.wendelin_bemerkt(), Some(Lehre::Feuer));
+    w.befehl(Befehl::Anzuenden).unwrap();
+    assert_eq!(w.lehre(), None);
+    assert!(w.gemeint().is_empty());
+    assert_eq!(w.wendelin_bemerkt(), None);
+    for _ in 0..330 {
+        w.schritt();
+    }
+    assert_eq!(w.wendelin_bemerkt(), Some(Lehre::Haus));
+    let ort = w.gemeint()[0].ort;
+    assert!(baue(&mut w, Art::Wohnhaus, ort));
+    assert_ne!(w.lehre(), Some(Lehre::Haus));
+    assert!(w.gemeint().is_empty());
+    assert_eq!(w.wendelin_bemerkt(), None);
+    for _ in 0..1200 {
+        w.schritt();
+    }
+    assert_eq!(w.lehre(), Some(Lehre::Vergabe));
+    w.befehl(Befehl::Vergib(w.hausfrage().unwrap().paar[0])).unwrap();
+    assert_ne!(w.lehre(), Some(Lehre::Vergabe));
+}
+
+#[test]
+fn der_bauhinweis_weicht_einer_anderen_baustelle() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    w.befehl(Befehl::Anzuenden).unwrap();
+    for _ in 0..20 {
+        w.schritt();
+    }
+    assert_eq!(w.lehre(), Some(Lehre::Haus));
+    let ort = w.gemeint()[0].ort;
+    let art = Art::Forsthuette;
+    let dreh = (0..4).map(|k| k as f32 * std::f32::consts::FRAC_PI_4).find(|&d| w.pruefe(art, ort, d).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+    for _ in 0..20 {
+        w.schritt();
+    }
+    let geht = |o| (0..4).any(|k| w.pruefe(Art::Wohnhaus, o, k as f32 * std::f32::consts::FRAC_PI_4).is_ok());
+    assert!(!geht(ort));
+    assert_eq!(w.lehre(), Some(Lehre::Haus));
+    assert!(geht(w.gemeint()[0].ort));
+}
+
+#[test]
+fn zwei_fertige_haeuser_freuen_beide_familien() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    w.befehl(Befehl::Anzuenden).unwrap();
+    let um = w.beim_herrn();
+    for _ in 0..2 {
+        assert!(baue(&mut w, Art::Wohnhaus, um));
+    }
+    for _ in 0..6000 {
+        w.schritt();
+        if w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && b.fertig()).count() == 2 {
+            break;
+        }
+    }
+    assert_eq!(w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && b.fertig()).count(), 2);
+    let f = w.hausfrage().unwrap();
+    let laune = f.paar.map(|h| w.haushalt(h).unwrap().laune);
+    w.befehl(Befehl::Vergib(f.paar[1])).unwrap();
+    assert_eq!(w.haushalt(f.paar[1]).unwrap().haus, Some(f.haus));
+    assert!(w.zelte().is_empty());
+    for (i, h) in f.paar.into_iter().enumerate() {
+        let person = w.wer(w.sprecher(h).unwrap()).unwrap();
+        assert_eq!(w.einzug_freut(person), Some(true));
+        assert!(w.haushalt(h).unwrap().laune >= laune[i]);
+    }
+    w.bilanz().unwrap();
+}

@@ -201,7 +201,7 @@ Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich daf
 
 **So geht es weiter:** In der ersten Viertelstunde kommt etwa jede Minute ein Erfolg, danach alle paar Minuten. Immer laufen drei Dinge zugleich: eines ist in Sekunden fertig, eines in Minuten, eines erst morgen. So gibt es stets einen Grund, noch kurz zu bleiben.
 
-*Heute im Spiel:* Am Karren liegen die Balken für ein Haus zugeschnitten bereit. Beim Bau zeigt Wendelin einmal die Zeitknöpfe oben rechts, sofern du noch nicht selbst beschleunigt hast. Sobald es steht, kannst du am Haus oder bei den Leuten entscheiden, wer einzieht. Der Krämer kauft dir etwas vom Vorrat ab und kommt am nächsten Tag zum Tauschen wieder. Der Gruß an den Reiter verändert das Ansehen beim Nachbarn. Danach kommt eine Familie mit vier Leuten, wenn Platz und Essen reichen. Die Entscheidung über das Haus und die beiden Besucher warten auch über das Speichern hinaus.
+*Heute im Spiel:* Am Karren liegen die Balken für ein Haus zugeschnitten bereit. Erledigte Hinweise und ihre Zeichen verschwinden auch in der Pause sofort. Baust du auf dem vorgeschlagenen Platz etwas anderes, sucht Wendelin einen freien Platz. Beim Bau zeigt Wendelin einmal die Zeitknöpfe oben rechts, sofern du noch nicht selbst beschleunigt hast. Sobald es steht, kannst du am Haus oder bei den Leuten entscheiden, wer einzieht. Ist schon ein zweites Haus frei, ziehen beide Familien ein und freuen sich. Den Krämer erkennst du schon beim ersten Besuch an seiner Kleidung und seinem Händlerbild. Er kauft dir etwas vom Vorrat ab und kommt am nächsten Tag zum Tauschen wieder. Der Gruß an den Reiter verändert das Ansehen beim Nachbarn. Danach kommt eine Familie mit vier Leuten, wenn Platz und Essen reichen. Die Entscheidung über das Haus und die beiden Besucher warten auch über das Speichern hinaus.
 
 ## 8. Alles sehen, nach und nach bauen
 
@@ -247,7 +247,7 @@ Ab 22 Einwohnern kannst du eine Kapelle im Dorf bauen. Du wählst den Platz selb
 - **Zeichen aus einem Guss:** alle gemalt wie die Häuser und Waren. Dinge und Gebäude stehen frei, Zustände stehen im Kreis, Ränge und Wappen im Schild. „Fehlt“ ist immer der rote Strich, und jedes Bild hat nur eine Bedeutung.
 - **Kein vorgegebenes Ziel.** Der Vogt schlägt etwas vor, wenn man ihn fragt.
 
-*Heute im Spiel:* Lass die Maus kurz über einem Ding ruhen, dann siehst du seinen Namen und sein Zeichen. Beim Klick erscheint der Name sofort. Auf einem Holzstapel siehst du auch die Menge, am Dorfbrunnen, ob er zugefroren ist. Bauvorschläge und den Ring gibt es auf freiem Boden. Am Familienzelt erfährst du, wann es verschwindet. Ein Klick zeigt die Familie und bietet „Wohnhaus bauen“ an. Dein Zelt und der Karren werden abgebaut, sobald die Burg steht.
+*Heute im Spiel:* Lass die Maus kurz über einem Ding ruhen, dann siehst du seinen Namen und sein Zeichen. Beim Klick erscheint der Name sofort. Vergangene Feste stehen mit ihrem Datum in der Nachlese und verschwinden vom Aushang. Ein Klick auf das Lagerfeuer öffnet die Tafel des Lagers. Ein Klick auf das Gerüstzeichen oder die fehlende Ware daneben öffnet die Baustelle. Bei Baustellen zeigen Mauszeiger, Haustafel und Wendelin denselben Prozentsatz. Auf einem Holzstapel siehst du auch die Menge, am Dorfbrunnen, ob er zugefroren ist. Bauvorschläge und den Ring gibt es auf freiem Boden. Am Familienzelt erfährst du, wann es verschwindet. Ein Klick zeigt die Familie und bietet „Wohnhaus bauen“ an. Dein Zelt und der Karren werden abgebaut, sobald die Burg steht.
 
 ## 11. Reihenfolge beim Umbau
 

@@ -110,9 +110,8 @@ impl Spiel {
         self.ziel(t, None)
     }
     pub(crate) fn ziel(&self, t: &Teile, name: Option<&mut Option<benennen::Name>>) -> Wahl {
-        let blase = |b: &&(Vector2, f32, u32)| (self.maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - self.maus.y));
-        if let Some(b) = self.blasen.iter().filter(blase).min_by(|a, b| (a.0.x - self.maus.x).abs().total_cmp(&(b.0.x - self.maus.x).abs())) {
-            return Wahl::Mensch(b.2);
+        if let Some(wahl) = zeichen_unter_maus(&self.blasen, self.maus, self.modus) {
+            return wahl;
         }
         let k = &t.kamera.knoten;
         let auge = k.get_position();
@@ -181,6 +180,7 @@ impl Spiel {
             return Wahl::Mensch(id);
         }
         let haus = durch(von, richtung, true);
+        let am_feuer = || self.unter.is_some_and(|u| self.welt.feuerstelle().is_some_and(|f| abstand(f.ort, [u.x, u.z]) < 2.4));
         if let Some(name) = name {
             let familie = strahl.familie;
             *name = strahl.vor(haus.0);
@@ -188,7 +188,8 @@ impl Spiel {
                 return Wahl::Zelt(id);
             }
             if name.is_some() && !haus.1.and_then(|id| self.welt.bau(id)).is_some_and(|b| !b.fertig()) {
-                return Wahl::Nichts;
+                // The fire itself belongs to the camp as much as the ground around it.
+                return if am_feuer() { Wahl::Bau(self.welt.bauten[0].id) } else { Wahl::Nichts };
             }
         }
         let wessen = |id| if self.welt.bau(id).is_some() { Wahl::Bau(id) } else { Wahl::Nachbar(id) };
@@ -197,7 +198,7 @@ impl Spiel {
         }
         let Some(u) = self.unter else { return Wahl::Nichts };
         let o = [u.x, u.z];
-        if self.welt.feuerstelle().is_some_and(|f| abstand(f.ort, o) < 2.4) {
+        if am_feuer() {
             return Wahl::Bau(self.welt.bauten[0].id);
         }
         // The yard belongs to the house, and so does a site where nothing stands yet.
@@ -629,4 +630,22 @@ impl Spiel {
             }
         }
     }
+}
+
+/// Each sign ends at its tip. A building tool still aims at the ground.
+fn zeichen_unter_maus(zeichen: &[(Vector2, f32, Wahl)], maus: Vector2, modus: Modus) -> Option<Wahl> {
+    let trifft =
+        |b: &&(Vector2, f32, Wahl)| (modus == Modus::Schau || matches!(b.2, Wahl::Mensch(_))) && (maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - maus.y));
+    zeichen.iter().filter(trifft).min_by(|a, b| (a.0.x - maus.x).abs().total_cmp(&(b.0.x - maus.x).abs())).map(|b| b.2)
+}
+
+#[test]
+fn bauring_und_fehlende_ware_gehoeren_zur_baustelle() {
+    let ziel = Wahl::Bau(42);
+    let z = [(Vector2::new(100., 90.), 60., ziel), (Vector2::new(128., 90.), 30., ziel)];
+    for maus in [Vector2::new(100., 60.), Vector2::new(138., 75.)] {
+        assert_eq!(zeichen_unter_maus(&z, maus, Modus::Schau), Some(ziel));
+        assert_eq!(zeichen_unter_maus(&z, maus, Modus::Bau(Art::Wohnhaus)), None);
+    }
+    assert_eq!(zeichen_unter_maus(&z, Vector2::new(138., 55.), Modus::Schau), None);
 }

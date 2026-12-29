@@ -22,7 +22,7 @@ const NAMEN: [(&str, Fremd); 8] = [
     ("Leute von", f("wache", "fremd_soldat")),
 ];
 /// The face the rules gave.
-const GESICHTER: [(RangeInclusive<u8>, Fremd); 9] = [
+const GESICHTER: [(RangeInclusive<u8>, Fremd); 10] = [
     (40..=46, f("spielmann", "fremd_spielmann")),
     (47..=53, f("bader", "fremd_bader")),
     (54..=60, f("soldat", "fremd_soldat")),
@@ -30,7 +30,8 @@ const GESICHTER: [(RangeInclusive<u8>, Fremd); 9] = [
     (68..=74, f("gauner", "fremd_gauner")),
     // An aunt looks like everybody's aunt.
     (regeln::beistand::MUHME..=regeln::beistand::MUHME, f("", "frau3_2")),
-    (200..=210, f("bote", "fremd_bote")),
+    (200..=209, f("bote", "fremd_bote")),
+    (210..=210, f("kraemer", "haendler_kraemer")),
     (regeln::kirche::MEISTERKOPF..=regeln::kirche::MEISTERKOPF, f("zimmermann", "mann3")),
     (regeln::bulle::KOPF..=regeln::bulle::KOPF, f("fuhrmann", "")),
 ];
@@ -64,6 +65,7 @@ mod tests {
             (f.kleid, f.bild)
         };
         assert_eq!(kleid("Bote von nebenan", Wer::Mann, 200), ("bote", "fremd_bote"));
+        assert_eq!(kleid("Krämer Knut", Wer::Mann, 210), ("kraemer", "haendler_kraemer"));
         assert_eq!(kleid("Fuhrmann", Wer::Mann, 200), ("fuhrmann", ""));
         assert_eq!(kleid("Muhme Lene", Wer::Frau, regeln::beistand::MUHME), ("", "frau3_2"));
         assert_eq!(kleid("Pilger", Wer::Mann, 61), ("pilger", "fremd_pilger"));

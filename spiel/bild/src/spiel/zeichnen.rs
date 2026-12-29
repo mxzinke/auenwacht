@@ -759,7 +759,8 @@ impl Spiel {
             let baut = !b.fertig() && !b.art.reihe() && (b.kirche.is_none() || b.kirche_baut());
             if baut {
                 use regeln::bauen::Warten;
-                setze(p, "ring", &tafel::baustufe(b.fortschritt).to_string(), 60.);
+                let ring = setze(p, "ring", &tafel::baustufe(b.fortschritt).to_string(), 60.);
+                blasen.extend(ring.map(|(q, px)| (q, px, Wahl::Bau(b.id))));
                 let grund = match self.welt.wartet_auf(b) {
                     Some(Warten::Ware(w)) => Some(("ware", tafel::schluessel(w.name()))),
                     Some(Warten::Haende) => Some(("lage", "keinehand".into())),
@@ -771,7 +772,8 @@ impl Spiel {
                     // Metres to a pixel out there, so that it stays at the rim of the ring near and far.
                     let d = p.distance_to(auge);
                     let px = 60. * (42. / d).clamp(0.62, 1.25) * 2. * d * (k.get_fov().to_radians() / 2.).tan() / gross.y.max(1.);
-                    setze(p + k.get_global_basis().col_a() * (0.46 * px), ordner, &name, 30.);
+                    let fehlt = setze(p + k.get_global_basis().col_a() * (0.46 * px), ordner, &name, 30.);
+                    blasen.extend(fehlt.map(|(q, px)| (q, px, Wahl::Bau(b.id))));
                 }
                 p += Vector3::new(0., 2.4, 0.);
             }
@@ -945,7 +947,7 @@ impl Spiel {
             p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
             // The sign over somebody belongs to them, whatever house stands behind it.
             let px = zeichen.2 * if gemeint.iter().any(|g| g.mensch == Some(m.id)) { puls } else { 1. };
-            blasen.extend(setze(p, zeichen.0, zeichen.1, px).map(|(q, px)| (q, px, m.id)));
+            blasen.extend(setze(p, zeichen.0, zeichen.1, px).map(|(q, px)| (q, px, Wahl::Mensch(m.id))));
         }
         if self.modus == Modus::Zug {
             for o in self.entwurf.tore() {
