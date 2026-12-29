@@ -757,3 +757,11 @@ fn vor_der_dunkelheit_ist_nicht_mitternacht() {
     w.zeit = 2. * TAG as f64;
     assert!(!w.fall_passt(&FAELLE[24]));
 }
+
+#[test]
+fn ohne_tor_klopft_niemand_ans_tor() {
+    let mut w = Welt::neu(1);
+    w.zeit = TAG as f64 * 23. / 24.;
+    assert!(!w.hat(Tor));
+    assert!(!w.fall_passt(&FAELLE[134]));
+}

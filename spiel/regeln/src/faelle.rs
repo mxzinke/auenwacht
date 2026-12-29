@@ -1511,7 +1511,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Fremde,
         mit: Mit::Keiner,
         wo: Wo::Burg,
-        wenn: &[ImDorf, NACHTS],
+        wenn: &[ImDorf, Hat(Tor), NACHTS],
         frist: 120.,
         wege: &[w(&[er(-0.1), Alle(-0.03), T(2), R(Mild)]), gibt(Kohl, 1, w(&[er(0.15), Alle(0.02), R(Freigebig)])), w(&[er(0.1), Alle(0.03), R(Streng)])],
         ..K
