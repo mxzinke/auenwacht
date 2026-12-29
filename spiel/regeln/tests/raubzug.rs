@@ -181,3 +181,19 @@ fn ein_geplanter_raubzug_faellt_nach_der_einnahme_aus() {
     assert!(w.raubrat(&p).is_err());
     assert!(w.befehl(Befehl::Raubzug(p)).is_err());
 }
+
+#[test]
+fn nach_der_niederlage_keine_heimkehr_der_gefallenen() {
+    let mut w = land(4);
+    let r = trupp(&mut w, 6);
+    let p = plan(&w, r, Art::Lager, Tageszeit::Morgen, Beutewunsch::Alles);
+    w.befehl(Befehl::Raubzug(p)).unwrap();
+    assert!(bis(&mut w, 1100., |w| zug(w).stand == Zugstand::Marsch));
+    for id in w.rotte(r).unwrap().leute.clone() {
+        w.sterben(id, welt::Tod::Kampf);
+    }
+    assert!(bis(&mut w, 3., |w| zug(w).stand == Zugstand::Daheim));
+    assert!(!w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Herrschaft(0, _, Kunde::Heimgekehrt(_)))));
+    assert_eq!(zug(&w).ausgang, Ausgang::Geschlagen);
+    w.bilanz().unwrap();
+}

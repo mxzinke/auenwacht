@@ -477,7 +477,7 @@ impl Welt {
         }
         self.liegengebliebenes(nr, &mut z.tiere);
         let gewinn = wert(&z.beute, z.taler, z.tiere.len() as u16);
-        if gewinn == 0 && z.ausgang == Ausgang::Gelungen {
+        if leute.is_empty() || gewinn == 0 && z.ausgang == Ausgang::Gelungen {
             z.ausgang = Ausgang::Geschlagen;
         }
         if gewinn > 0 {
@@ -495,7 +495,7 @@ impl Welt {
             };
             h.laune = (h.laune + dabei * wie - 0.08 * (z.brand == Some(true)) as u8 as f32).clamp(-1., 1.);
         }
-        if z.stand != Zugstand::Ruestet {
+        if z.stand != Zugstand::Ruestet && !leute.is_empty() {
             self.zug_meldet(z, Kunde::Heimgekehrt(gewinn));
         }
         self.zug_stand(z, Zugstand::Daheim);
