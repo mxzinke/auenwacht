@@ -50,6 +50,7 @@ pub enum Mit {
 pub enum Wenn {
     Hat(Art),
     Ernte,
+    Regen,
     Alt,
     Hell,
     AmBach,
@@ -583,7 +584,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Wetter,
         woran: &[Woran::Zeit],
         wo: Wo::Lager,
-        wenn: &[Haeuser, Jahr(2), Da(Korn, 2), Da(Bretter, 2)],
+        wenn: &[Haeuser, Jahr(2), Regen, Da(Korn, 2), Da(Bretter, 2)],
         frist: 150.,
         wege: &[w(&[er(0.3), sie(-0.2), G(Korn, -2)]), w(&[er(-0.25), sie(0.3), G(Bretter, -2)]), kostet(4, w(&[er(0.2), sie(0.2), Alle(0.05), R(Freigebig)]))],
         sonst: &[G(Bretter, -2), G(Korn, -2)],
@@ -873,7 +874,7 @@ pub const FAELLE: &[Klage] = &[
         woran: &[Woran::Haende],
         wer: Wer::In(Acker),
         wo: Wo::Arbeit,
-        wenn: &[Hat(Acker), Jahr(2), Ernte],
+        wenn: &[Hat(Acker), Jahr(2), Ernte, Regen],
         frist: 200.,
         wege: &[
             w(&[er(0.35), sie(-0.25), G(Korn, 4), G(Bretter, -2)]),
@@ -1008,7 +1009,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Fremde,
         woran: &[Woran::Genug],
         wo: Wo::Burg,
-        wenn: &[Jahr(2)],
+        wenn: &[Jahr(2), Hat(Tor)],
         frist: 200.,
         wege: &[
             gibt(Brennholz, 3, w(&[er(0.3), sie(-0.15), G(Fisch, 2), R(Freigebig)])),
@@ -1781,6 +1782,8 @@ impl Welt {
             Da(..) | Taler(_) if offen => true,
             Hat(a) => self.hat(a),
             Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
+            // The rain they see coming must reach the village within three hours.
+            Regen => (0..=6).any(|i| self.himmel().schuettet(self.uhr() + i as f64 * crate::TAG as f64 / 48.)),
             Hell => !self.nacht(),
             AmBach => !self.land.laeufe.is_empty() && !self.himmel().schuettet(self.uhr()),
             Da(w, n) => self.lieferbar(w) >= n,

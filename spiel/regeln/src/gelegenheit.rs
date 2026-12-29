@@ -151,8 +151,11 @@ impl Gelegenheit {
         match (self.was, k) {
             (Fall::Dorf(4 | 48), 0) => Some([0, -3]),       // fence, watch
             (Fall::Dorf(13 | 46 | 47), 0) => Some([0, -2]), // firewood, fishing, young trees
-            (Fall::Dorf(49), 2) => Some([-2, -2]),          // market stalls
-            (Fall::Dorf(54), 0) => Some([2, -2]),           // refund for the oil
+            (Fall::Dorf(15), 0) => Some([3, -3]),           // repayment to the creditor
+            (Fall::Dorf(15), 2) => Some([3, 0]),            // the castle advances the three thalers
+            (Fall::Dorf(crate::faelle::RUECKZAHLUNG), 0) => Some([0, -4]),
+            (Fall::Dorf(49), 2) => Some([-2, -2]), // market stalls
+            (Fall::Dorf(54), 0) => Some([2, -2]),  // refund for the oil
             (Fall::Dorf(54), 2) => Some([2, 0]),
             _ => None,
         }
@@ -325,7 +328,8 @@ impl Welt {
             });
         }
         if let Some([a, b]) = g.beutel(k) {
-            let reicht = |id, n| self.wer(id).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
+            let reicht =
+                |id, n| self.wer(id).filter(|m| m.tot.is_none() && !m.fort).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
             if !reicht(g.mensch, a) || !g.zweiter.is_some_and(|id| reicht(id, b)) {
                 return false;
             }

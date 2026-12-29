@@ -441,9 +441,12 @@ impl Welt {
             Lage::Frostkohl => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Kohl] > 0),
             Lage::Maeuse => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Korn] > 0),
             Lage::Alte => o.mensch.and_then(|id| self.wer(id)).is_some_and(|m| !m.krank),
-            Lage::Winterarbeit => self.hat(Acker) && self.himmel().schneetief(self.uhr()) > 0.1,
+            Lage::Winterarbeit => self.verschneite_aecker(),
             _ => true,
         }
+    }
+    fn verschneite_aecker(&self) -> bool {
+        self.hat(Acker) && self.himmel().schneetief(self.uhr()) > 0.1
     }
     /// Every hour of the day: does something new come up, and who sleeps where tonight?
     pub(crate) fn winterlage_stunde(&mut self, h: u32) {
@@ -604,6 +607,9 @@ impl Welt {
                 Some((self.bau(b)?.tuer(), Some(b), Some(m.id)))
             }
             Lage::Winterarbeit => {
+                if !self.verschneite_aecker() {
+                    return None;
+                }
                 let b = self.bauten.iter().find(|b| b.art == Bauernhof && b.fertig())?;
                 vor(b.id)
             }

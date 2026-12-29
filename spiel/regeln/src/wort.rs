@@ -448,6 +448,15 @@ fn vorfaelle_mit_jeder_antwort() {
                 d.vorgeschichte(k);
                 let x = &KLEIN[k as usize];
                 d.zeit = if x.frage.is_some() { 18.4 } else { 2.4 } * TAG as f64;
+                if x.frage == Some(Frage::Holz) {
+                    // Enough for the rest of the winter including the warmer parlours.
+                    let [(Zug::Ware(Brennholz, mehr), _)] = d.fragezuege(Frage::Holz, 0)[..] else { unreachable!() };
+                    // holz_fehlt truncates towards zero. Leave a whole load to cover the fraction.
+                    let n = (d.holz_fehlt() - mehr + 1).max(0) as u16;
+                    d.bauten[1].lager[Brennholz] += n;
+                    d.mache(Brennholz, n);
+                    assert!(d.frage_geht(Frage::Holz, 0), "Fehlende Scheite {}, Mehrbedarf {}", d.holz_fehlt(), -mehr);
+                }
                 if let crate::klein::Wer::In(art) = x.wer {
                     let ort = d.land.ort((0..d.land.felder()).find(|&f| d.land.nass(d.land.ort(f)) && crate::abstand(d.land.ort(f), [0., 0.]) < 65.).unwrap());
                     let id = d.stelle_hin(art, ort, 0.);
@@ -466,6 +475,15 @@ fn vorfaelle_mit_jeder_antwort() {
             assert!(w.entscheide(k), "{was:?}/{k}");
             assert!(w.vorfall_fragt().is_none());
             if let Klein(_) = was {
+                match Welt::winterfrage(was) {
+                    Some(Frage::Holz) => assert_eq!(w.stuben(), crate::winterfrage::STUBEN[k as usize]),
+                    Some(Frage::Quartier) => assert_eq!(w.nachtgast.is_some(), k == 1),
+                    Some(Frage::Eis) => {
+                        assert_eq!(w.rutschtag(), k == 1);
+                        assert_eq!(w.eisfeuer().len(), usize::from(k == 0));
+                    }
+                    _ => {}
+                }
                 w.klein_aus(None, v.id);
                 assert!(w.vorfall.is_none());
             }
@@ -483,9 +501,57 @@ fn vorfaelle_mit_jeder_antwort() {
                     }
                 }
                 Hochzeit if k == 1 => assert_eq!(w.wer(v.mensch).unwrap().haushalt, w.wer(v.zweiter.unwrap()).unwrap().haushalt),
-                Hochzeit => assert!(w.feier.is_some()),
-                Wette if k != 2 => assert!(w.taler < d.taler),
-                Nachbar | Tausch if (k as usize) + 1 < anzahl => assert_eq!(w.vorfall.as_ref().unwrap().wahl, Some(k)),
+                Hochzeit => {
+                    let f = w.feier.as_ref().unwrap();
+                    assert_eq!(f.paar, Some((v.mensch, v.zweiter.unwrap())));
+                    assert_eq!(f.ware, v.ware);
+                }
+                Wette if k != 2 => assert_eq!(w.taler, d.taler - crate::vorfall::EINSATZ),
+                Herold => {
+                    assert!(w.herren.angebot.is_none());
+                    let preis = d.herren.angebot.as_ref().unwrap().taler;
+                    let auftrag = w.herren.auftrag.as_ref().map(|a| a.taler);
+                    match k {
+                        0 => assert_eq!(auftrag, Some(preis)),
+                        1 => assert_eq!(auftrag, None),
+                        _ => assert!(auftrag.is_none_or(|t| t == preis * 3 / 2)),
+                    }
+                }
+                Nachbar | Tausch if (k as usize) + 1 < anzahl => {
+                    // Finish the delivery without the walk, then wait for the return gift.
+                    assert_eq!(w.vorfall.as_ref().unwrap().wahl, Some(k));
+                    let (x, mut fehlt) = v.ware.unwrap();
+                    let mut traeger = w.wer(a).unwrap().clone();
+                    for i in 0..w.bauten.len() {
+                        let n = w.bauten[i].lager[x].min(fehlt);
+                        if n > 0 {
+                            w.bauten[i].lager[x] -= n;
+                            traeger.traegt = Some((x, n));
+                            w.uebergabe(&mut traeger, v.id);
+                            fehlt -= n;
+                        }
+                    }
+                    assert_eq!(fehlt, 0);
+                    w.vorfall_sekunde();
+                    assert!(w.vorfall.is_none());
+                    if was == Nachbar {
+                        assert_eq!(w.taler, d.taler);
+                        let mut weiter = Welt::laden(&w.speichern()).unwrap();
+                        weiter.zeit = (d.tag() as f64 + 3.5) * TAG as f64;
+                        weiter.vorfall_sekunde();
+                        w = weiter;
+                    }
+                    let mut waren = d.alles();
+                    let mut taler = d.taler;
+                    for (zug, _) in d.zuege(v, k) {
+                        match zug {
+                            Zug::Taler(n) => taler += n,
+                            Zug::Ware(x, n) => waren[x as usize] += n as i64,
+                            Zug::Kopf(_) => unreachable!(),
+                        }
+                    }
+                    assert_eq!((w.alles(), w.taler), (waren, taler));
+                }
                 _ => {}
             }
             w.bilanz().unwrap();
@@ -514,10 +580,20 @@ fn eine_antwort_kann_nicht_mit_mehl_aus_der_backstube_bezahlt_werden() {
     w.bilanz().unwrap();
 }
 
+fn vor_dem_regen(w: &mut Welt) {
+    for h in 240..24 * 100 {
+        w.zeit = h as f64 * TAG as f64 / 24.;
+        if w.jahreszeit() == 2 && !w.himmel().schuettet(w.uhr()) && w.himmel().schuettet(w.uhr() + TAG as f64 / 24.) {
+            return;
+        }
+    }
+    panic!("Kein Herbstregen");
+}
+
 #[test]
 fn ein_sturm_kostet_genau_das_angezeigte_korn() {
     let mut w = Welt::neu(1);
-    w.zeit = 12.5 * TAG as f64;
+    vor_dem_regen(&mut w);
     let id = zeige(&mut w, 31);
     assert!(!w.richte(id, 0));
     w.bauten[0].lager[Korn] = 2;
@@ -822,7 +898,7 @@ fn nur_ein_alter_holzfaeller_muss_die_axt_abgeben() {
 fn ohne_ernte_und_baustelle_kein_wettlauf_um_das_korn() {
     let mut w = dorf();
     let a = w.stelle_hin(Acker, [40., 20.], 0.);
-    w.zeit = 12.5 * TAG as f64;
+    vor_dem_regen(&mut w);
     let [id, _] = paar(&w);
     w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
     assert!(!(w.fall_passt(&FAELLE[56]) && w.fall_besetzt(56).is_some()));
@@ -860,7 +936,7 @@ fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
     let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
     w.bau_mut(b).unwrap().fortschritt = 0.6;
     w.bau_mut(a).unwrap().reif = 5;
-    w.zeit = 12.5 * TAG as f64;
+    vor_dem_regen(&mut w);
     let [id, _] = paar(&w);
     w.leute.iter_mut().find(|m| m.id == id).unwrap().arbeit = Some(a);
     let g = zeige(&mut w, 56);
@@ -966,4 +1042,57 @@ fn alle_geschaefte_bis_zum_schuldspruch() {
             w.geldbilanz().unwrap();
         }
     }
+}
+
+#[test]
+fn wer_den_vorschuss_erhaelt_und_wer_ihn_zurueckzahlt() {
+    let mut w = dorf();
+    w.zeit = 2.5 * TAG as f64;
+    let vorher = w.clone();
+    let id = zeige(&mut w, 15);
+    let mut sofort = w.clone();
+    assert!(sofort.richte(id, 0));
+    assert_eq!(sofort.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
+    assert_eq!(sofort.haushalte[1].beutel, vorher.haushalte[1].beutel - 3 * crate::steuer::PFENNIG);
+    sofort.geldbilanz().unwrap();
+    assert!(w.richte(id, 2));
+    assert_eq!(w.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    let g = w.regie.wartet.pop().unwrap();
+    assert_eq!(g.was, Fall::Dorf(RUECKZAHLUNG));
+    let rueck = g.id;
+    w.regie.offen.push(g);
+    let mut arm = w.clone();
+    arm.haushalte[1].beutel = 0;
+    assert!(!arm.richte(rueck, 0));
+    assert_eq!(arm.taler, vorher.taler - 3);
+    assert!(w.richte(rueck, 0));
+    assert_eq!(w.taler, vorher.taler + 1);
+    assert_eq!(w.haushalte[1].beutel, vorher.haushalte[1].beutel - 4 * crate::steuer::PFENNIG);
+    w.geldbilanz().unwrap();
+}
+
+#[test]
+fn der_alte_soldat_steht_an_einem_tor() {
+    let mut w = dorf();
+    w.zeit = 12.5 * TAG as f64;
+    assert!(!w.hat(Tor));
+    assert!(!w.fall_passt(&FAELLE[69]));
+    w.stelle_hin(Tor, [39., 14.], 0.);
+    assert!(w.fall_passt(&FAELLE[69]));
+}
+
+#[test]
+fn kein_sturm_und_keine_nassen_bretter_bei_trockenem_wetter() {
+    let mut w = dorf();
+    w.stelle_hin(Acker, [40., 20.], 0.);
+    let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
+    w.bau_mut(b).unwrap().fortschritt = 0.6;
+    w.zeit = (10 * 24..15 * 24).map(|h| h as f64 * TAG as f64 / 24.).find(|&t| (0..=12).all(|i| !w.himmel().faellt(t + i as f64 * TAG as f64 / 48.))).unwrap();
+    assert_eq!(w.jahreszeit(), 2);
+    assert!(!w.fall_passt(&FAELLE[31]));
+    assert!(!w.fall_passt(&FAELLE[56]));
+    vor_dem_regen(&mut w);
+    assert!(w.fall_passt(&FAELLE[31]));
+    assert!(w.fall_passt(&FAELLE[56]));
 }
