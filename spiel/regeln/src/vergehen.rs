@@ -844,7 +844,7 @@ impl Welt {
         let da: Vec<u32> = self.vergehen.geht.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tot.is_none() && !m.fort)).collect();
         for &id in &da {
             let Some(m) = self.wer(id) else { continue };
-            if !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort))) {
+            if !m.abgang && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort))) {
                 let rand = self.talrand(m.ort);
                 self.rufe(id, vec![Tun::Geh(rand), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
             }

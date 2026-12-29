@@ -944,6 +944,9 @@ impl Welt {
                     r.lauf[j] = (r.lauf[j] + dt / 6.4 * laune * endspurt).min(if j == r.sieger as usize { 1. } else { 0.93 });
                 }
             }
+            if r.was == Zutat::Fuchs && r.fort && r.bei == Bei::Boden && !self.ausser_sicht(r.ort) {
+                (r.geht, r.fort, r.soll) = (true, false, 1.);
+            }
             self.requisiten[k] = r;
         }
         self.requisiten.retain(|r| !r.fort);
@@ -956,6 +959,17 @@ impl Welt {
         let nachts = crate::schritte::zwischen(self.stunde(), (2.8, 3.4));
         for k in 0..self.requisiten.len() {
             let r = self.requisiten[k].clone();
+            // The fox may have lost its way, or the tree at the end of it.
+            if r.was == Zutat::Fuchs && r.bei == Bei::Boden && r.geht && r.weg.is_empty() && r.flug.is_none() {
+                if self.ausser_sicht(r.ort) {
+                    self.requisiten[k].fort = true;
+                } else if let Some(z) = self.schlupfloch(r.ort, false)
+                    && let Some(weg) = self.karte.suche(r.ort, z)
+                {
+                    self.requisiten[k].weg = weg.into_iter().rev().collect();
+                }
+                continue;
+            }
             if laufend.contains(&r.nr) || r.geht || r.soll <= 0. || r.flug.is_some() {
                 continue;
             }
@@ -988,7 +1002,7 @@ impl Welt {
                     self.requisit_tut(&m, r.nr, r.i, Akt::Geht);
                     // No way home: then at least away from here.
                     let zeit = self.zeit;
-                    if let Some(r) = self.requisiten.get_mut(k).filter(|r| r.weg.is_empty() && r.flug.is_none()) {
+                    if let Some(r) = self.requisiten.get_mut(k).filter(|r| r.was != Zutat::Fuchs && r.weg.is_empty() && r.flug.is_none()) {
                         (r.geht, r.soll) = (false, if zeit - r.gerufen > 40. { 0. } else { r.soll });
                     }
                 }
@@ -1092,4 +1106,28 @@ pub(crate) fn haus_dort(w: &Welt, m: &Mensch, anderer: Option<u32>, wo: Wo) -> u
         Wo::Drueben => anderer.and_then(|a| w.wer(a)).map_or(heim(m.haushalt), |x| heim(x.haushalt)),
         _ => heim(m.haushalt),
     }
+}
+
+#[test]
+fn der_fuchs_laeuft_auch_ohne_seinen_baum_weiter() {
+    let mut w = Welt::neu(97);
+    w.karte_pruefen();
+    let o = w.bauten[0].tuer();
+    let r = w.stelle_auf(Zutat::Fuchs, 77, 0, o, 0);
+    (r.geht, r.weg) = (true, vec![o]);
+    let id = r.id;
+    let mut vorher = o;
+    for i in 0..3600 {
+        w.requisiten_schritt(crate::SCHRITT);
+        if i % 10 == 0 {
+            w.requisiten_sekunde();
+        }
+        let Some(r) = w.requisiten.iter().find(|r| r.id == id) else {
+            assert!(w.ausser_sicht(vorher));
+            return;
+        };
+        assert!(abstand(r.ort, vorher) < 0.5);
+        vorher = r.ort;
+    }
+    panic!("Der Fuchs steht noch bei {vorher:?}");
 }

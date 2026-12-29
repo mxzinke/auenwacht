@@ -20,6 +20,7 @@ mod erlass;
 mod eroberung;
 mod fehde;
 mod fest;
+mod flucht;
 mod folgt;
 mod freischalten;
 mod frieden;

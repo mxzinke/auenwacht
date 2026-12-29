@@ -78,7 +78,7 @@ impl Welt {
         let (name, gesicht) = (NAMEN_M[z.unter(NAMEN_M.len())], z.unter(crate::leute::koepfe(Wer::Mann) as usize) as u8);
         let id = self.mensch(name, Wer::Mann, 0, Rolle::Nachbar(nr), von, gesicht);
         if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
-            m.auswaerts = true;
+            (m.auswaerts, m.abgang) = (true, true);
             m.plan.extend([Tun::Geh(hin), Tun::Schau(burg), Tun::Tu(Haltung::Stehen, 45., Wirkung::Nichts), Tun::Geh(von), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
         }
     }
@@ -190,7 +190,7 @@ impl Welt {
         if !b.flieht && !b.rast {
             return;
         }
-        let am_ziel = |m: &crate::Mensch| m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && !m.fort && m.gegner.is_none() && abstand(m.ort, start) < 15.;
+        let am_ziel = |m: &crate::Mensch| m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && !m.fort && !m.abgang && m.gegner.is_none() && abstand(m.ort, start) < 15.;
         let mut nimmt = vec![];
         for m in self.leute.iter_mut().filter(|m| am_ziel(m)) {
             nimmt.extend(m.traegt.take());

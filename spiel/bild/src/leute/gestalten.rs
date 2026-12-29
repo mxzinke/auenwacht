@@ -4,7 +4,7 @@ use super::*;
 impl Leute {
     /// Dark figures round the fire of the band that is still to come: two on each log, the others stand behind them.
     pub fn lagern(&mut self, welt: &Welt, bande: Option<(Ort, u16)>, auge: Vector3) {
-        let Some((o, n)) = bande.filter(|b| Vector3::new(b.0[0], welt.land.y(b.0), b.0[1]).distance_to(auge) < 170.) else {
+        let Some((o, n)) = bande else {
             self.gestalten.drain(..).for_each(|mut f| f.knoten.queue_free());
             return;
         };

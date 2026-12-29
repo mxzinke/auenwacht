@@ -165,6 +165,7 @@ impl Welt {
         let mut fertig = false;
         match tun {
             Tun::Geh(z) | Tun::Renn(z) => {
+                let abzug = matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Fort))) && (matches!(m.rolle, super::Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id));
                 if m.pfad.is_empty() {
                     // Out of a mountain nobody finds another way than the one he came in by.
                     let allein = !self.leute.iter().any(|n| n.id != 0 && n.drin.is_some() && n.drin == m.drin);
@@ -191,10 +192,16 @@ impl Welt {
                         // At work on a field one goes on across it, not out to the fence and round. Only what is ripe stands in the way.
                         let acker = m.fuhre == Fuhre::Hand && self.bauten.iter().any(|b| b.art == Acker && b.reif == 0 && b.drin(m.ort, -0.4) && b.drin(z, -0.4));
                         let direkt = acker || self.bretter(z) <= 0. && self.offen_dazwischen(m.ort, z) && steg[0] == steg[1];
+                        // On the way out there is no gatekeeper to let a thief through.
                         match if direkt {
                             Some([m.ort].into_iter().chain(um(m.ort, z, 0)).chain([z]).collect())
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
                             self.schleichweg(m.ort, z)
+                        } else if abzug
+                            && matches!(m.rolle, super::Rolle::Raeuber(_))
+                            && let Some(k) = self.raeuberkarte()
+                        {
+                            k.suche(m.ort, z)
                         } else if let Some(p) = self.raeuberweg(m, z) {
                             Some(p)
                         } else {
@@ -246,6 +253,7 @@ impl Welt {
                                 };
                             }
                             None => {
+                                m.abgang |= abzug;
                                 self.verwerfen(m);
                                 m.plan.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
                                 return;
@@ -272,6 +280,7 @@ impl Welt {
                     // A long jam in the middle of the way: make room before trying again.
                     if !fertig && m.steckt() {
                         let weicht = m.kreist();
+                        m.abgang |= abzug;
                         self.verwerfen(m);
                         if weicht && let Some(o) = self.aus_der_ecke(m) {
                             m.plan.push_back(Tun::Geh(o));

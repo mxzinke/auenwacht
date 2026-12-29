@@ -26,6 +26,7 @@ pub mod fehde;
 pub mod fest;
 pub mod festbau;
 pub mod festzeit;
+mod flucht;
 pub mod folgt;
 pub mod freischalten;
 mod fuhre;
