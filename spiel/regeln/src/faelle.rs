@@ -899,7 +899,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Fremde,
         wo: Wo::Burg,
-        wenn: &[Jahr(2)],
+        wenn: &[Jahr(2), Hat(Tor)],
         frist: 200.,
         wege: &[
             gibt(Brennholz, 3, w(&[er(0.3), sie(-0.15), G(Fisch, 2), R(Freigebig)])),
