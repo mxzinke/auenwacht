@@ -316,3 +316,40 @@ fn ein_neuerer_stand_bleibt_beim_sichern_unangetastet() {
     assert_eq!(liegt(&a, 0), Some((7, 6)));
     assert!(fs::read_to_string(a.pfad(5)).unwrap() == text);
 }
+
+#[test]
+fn volle_platte_mitten_im_schreiben() {
+    let (_r, a) = Regal::neu("voll");
+    a.sichere(1, &dorf(7, 5), "", None).unwrap();
+    let gestern = fs::read(a.pfad(1)).unwrap();
+    let neu = a.pfad(1).with_extension("json.neu");
+    // Even a leftover hard link may not truncate the save.
+    fs::hard_link(a.pfad(1), &neu).unwrap();
+    let fehler = schreibe_mit(
+        &a.pfad(1),
+        gestern.len(),
+        |f| {
+            f.write_all(&gestern[..gestern.len() / 2])?;
+            Err(ErrorKind::StorageFull.into())
+        },
+        |tu| tu(),
+    );
+    assert_eq!(fehler.map_err(Fehler::from), Err(Fehler::Voll));
+    assert!(!neu.exists() && fs::read(a.pfad(1)).unwrap() == gestern);
+}
+
+#[test]
+fn eine_halbe_neben_datei_bleibt_beim_neustart_aussen_vor() {
+    let (r, a) = Regal::neu("abbruch");
+    a.sichere(0, &dorf(7, 5), "", None).unwrap();
+    let heute = dorf(7, 6).speichern();
+    let neu = a.tausch().with_extension("json.neu");
+    fs::write(&neu, &heute.as_bytes()[..heute.len() / 2]).unwrap();
+    drop(a);
+    let b = r.frisch();
+    b.raeume_auf().unwrap();
+    assert_eq!(liegt(&b, 0), Some((7, 5)));
+    b.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert!(!neu.exists());
+    assert_eq!(liegt(&b, 0), Some((7, 6)));
+}

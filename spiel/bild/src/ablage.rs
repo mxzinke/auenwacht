@@ -369,7 +369,8 @@ impl Ablage {
         };
         let Some(w) = std::str::from_utf8(&text).ok().and_then(|t| lies_text(t).ok()) else {
             let hin = self.freier_platz()?;
-            return Ok(self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?);
+            self.schritt(|| fs::rename(self.tausch(), self.pfad(hin)))?;
+            return self.ordner_sichern();
         };
         self.ruecke_nach(&Kopf::von(&w, ""), Kommt::VomBrett, None).map_err(|(f, _)| f)
     }
@@ -394,9 +395,10 @@ impl Ablage {
             _ => None,
         };
         if let Some(hin) = weicht {
-            hin.map_or_else(|| self.freier_platz(), Ok).and_then(|j| self.schiebe(j)).map_err(|f| (f, false))?;
+            hin.map_or_else(|| self.freier_platz(), Ok).and_then(|j| self.schiebe(j)).map_err(|f| (f, !self.gibt_es(LAUFENDES)))?;
         }
         self.schritt(|| fs::rename(self.tausch(), self.pfad(LAUFENDES))).map_err(|e| (e.into(), weicht.is_some()))?;
+        self.ordner_sichern().map_err(|f| (f, true))?;
         self.beschrifte(LAUFENDES, k);
         Ok(())
     }
@@ -421,14 +423,27 @@ impl Ablage {
     fn verlege(&self, von: u32, nach: u32) -> Result<(), Fehler> {
         self.schritt(|| fs::rename(self.pfad(von), self.pfad(nach)))?;
         let _ = self.schritt(|| fs::rename(self.zettel(von), self.zettel(nach)));
-        Ok(())
+        self.ordner_sichern()
     }
     fn freier_platz(&self) -> Result<u32, Fehler> {
         ABSEITS.into_iter().find(|&i| !self.gibt_es(i)).ok_or(Fehler::Anders)
     }
+    /// A file sync covers its contents. The name that must survive a crash belongs to the directory.
+    fn ordner_sichern(&self) -> Result<(), Fehler> {
+        #[cfg(unix)]
+        self.schritt(|| match fs::File::open(&self.ordner)?.sync_all() {
+            Err(e) if matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::InvalidInput) => Ok(()),
+            r => r,
+        })?;
+        Ok(())
+    }
     /// Beside it, onto the disk, and only then in place.
     fn schreibe(&self, ziel: &Path, inhalt: &[u8]) -> Result<(), Fehler> {
-        schreibe_mit(ziel, inhalt, |tu| self.schritt(tu)).map_err(Fehler::from)
+        schreibe_mit(ziel, inhalt.len(), |f| f.write_all(inhalt), |tu| self.schritt(tu))?;
+        if ziel.extension().is_some_and(|e| e == "json") {
+            self.ordner_sichern()?;
+        }
+        Ok(())
     }
     /// Every touch of the disk goes through here, so that a test can cut the current between any two.
     fn schritt(&self, tu: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
@@ -447,15 +462,25 @@ enum Kommt {
 fn lies_text(text: &str) -> Result<Welt, String> {
     catch_unwind(AssertUnwindSafe(|| Welt::laden(text))).unwrap_or_else(|_| Err("Spielstand unbrauchbar".into()))
 }
-fn schreibe_mit(ziel: &Path, inhalt: &[u8], schritt: impl Fn(&mut dyn FnMut() -> io::Result<()>) -> io::Result<()>) -> io::Result<()> {
+fn schreibe_mit(
+    ziel: &Path,
+    laenge: usize,
+    schreibe: impl Fn(&mut fs::File) -> io::Result<()>,
+    schritt: impl Fn(&mut dyn FnMut() -> io::Result<()>) -> io::Result<()>,
+) -> io::Result<()> {
     let mut neben = ziel.as_os_str().to_owned();
     neben.push(".neu");
     let neben = PathBuf::from(neben);
     let gut = schritt(&mut || {
-        let mut f = fs::File::create(&neben)?;
-        f.write_all(inhalt)?;
+        // A crash can leave the temporary name pointing to anything. Never truncate its target.
+        match fs::remove_file(&neben) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let mut f = fs::File::create_new(&neben)?;
+        schreibe(&mut f)?;
         f.sync_all()?;
-        if f.metadata()?.len() == inhalt.len() as u64 { Ok(()) } else { Err(ErrorKind::WriteZero.into()) }
+        if f.metadata()?.len() == laenge as u64 { Ok(()) } else { Err(ErrorKind::WriteZero.into()) }
     })
     .and_then(|_| schritt(&mut || fs::rename(&neben, ziel)));
     if gut.is_err() {
@@ -465,7 +490,7 @@ fn schreibe_mit(ziel: &Path, inhalt: &[u8], schritt: impl Fn(&mut dyn FnMut() ->
 }
 /// For everything else that must not be torn, like the settings.
 pub fn schreibe(ziel: &Path, inhalt: &[u8]) -> io::Result<()> {
-    schreibe_mit(ziel, inhalt, |tu| tu())
+    schreibe_mit(ziel, inhalt.len(), |f| f.write_all(inhalt), |tu| tu())
 }
 
 #[cfg(test)]
