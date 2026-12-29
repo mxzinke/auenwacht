@@ -121,13 +121,6 @@ fn plan(mut bau: zimmerei::Bau) -> zimmerei::Bau {
     }
     bau
 }
-// Shorten the borrowed poles and line them up with Bau::rebstock, leaving room downhill for the pickers.
-fn reben(bau: &mut zimmerei::Bau) {
-    for p in bau.nah.iter_mut().chain(&mut bau.fern).flat_map(|n| &mut n.ort) {
-        p[1] *= 0.44;
-        p[2] = p[2] * (2. / 1.8) - 0.58;
-    }
-}
 impl Rohform {
     /// Everything that takes time, for a thread beside the game.
     fn packe(mut self) -> Self {
@@ -149,9 +142,10 @@ impl Rohform {
             return Self { hoehen, ..Self::gebaut(bau, None, true) };
         }
         let bau = match art {
-            Art::Weinberg => {
-                let mut bau = zimmerei::baue(zart(art).unwrap(), saat % 8 * 7919 + art as u64);
-                reben(&mut bau);
+            Art::Weinberg => zimmerei::wein::berg(art.plan().mass, regeln::wein::stockort),
+            Art::Kelter => {
+                let mut bau = zimmerei::wein::kelter(saat % 8 * 7919 + art as u64);
+                bau.schmiege(schmal(saat >> 8));
                 bau
             }
             // While the masons are at work only what the next stage keeps.
@@ -191,10 +185,11 @@ impl Rohform {
     }
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
     pub(super) fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
-        let mut bau = zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne);
-        if b.art == Art::Weinberg {
-            reben(&mut bau);
-        }
+        let mut bau = if b.art == Art::Weinberg {
+            zimmerei::wein::berg(b.art.plan().mass, regeln::wein::stockort)
+        } else {
+            zimmerei::baue_ohne(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, ohne)
+        };
         let null = boden(welt, b.art, b.ort, b.dreh);
         let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
         let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {

@@ -22,6 +22,16 @@ const HOF: f32 = 11.;
 /// So much of the surroundings has to be of the kind before it gets a sign.
 const FLECK: f32 = 0.45;
 
+pub(crate) fn weinfarbe(land: &regeln::Land, o: Ort) -> [u8; 4] {
+    match land.weinlage(o).ertrag() {
+        Ok(_) if land.nass(o) || land.ist_fels(o) => [0; 4],
+        Ok(9) => [22, 185, 56, 192],
+        Ok(7) => [189, 213, 59, 164],
+        Ok(_) => [231, 167, 80, 144],
+        Err(_) => [0; 4],
+    }
+}
+
 pub struct Schau {
     bild: Gd<ImageTexture>,
     stempel: Option<(bool, u64)>,
@@ -67,14 +77,7 @@ impl Schau {
         let mut d = Vec::with_capacity(s * s * 4);
         for k in 0..s * s {
             let o = [0, 1].map(|a| g.ecke[a] + ([k % s, k / s][a] as f32 + 0.5) * je);
-            let farbe = match land.weinlage(o).ertrag() {
-                Ok(_) if land.nass(o) || land.ist_fels(o) => [0; 4],
-                Ok(9) => [255, 202, 36, 255],
-                Ok(7) => [170, 206, 35, 230],
-                Ok(_) => [42, 178, 90, 195],
-                Err(_) => [93, 86, 80, 85],
-            };
-            d.extend(farbe);
+            d.extend(weinfarbe(land, o));
         }
         self.bild.set_image(&Image::create_from_data(s as i32, s as i32, false, Format::RGBA8, &PackedByteArray::from(d)).unwrap());
     }

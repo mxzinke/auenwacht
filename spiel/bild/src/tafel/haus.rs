@@ -476,7 +476,7 @@ impl Werk {
             if !welt.kelter_nah(b) {
                 t.add_child(&self.satz("Zur Lese im Oktober fehlt uns eine Kelter in der Nähe.", 17, 290.));
             } else if b.reif > 0 && welt.kelter_am(b).is_none() {
-                t.add_child(&self.satz("In der Kelter ist kein Platz mehr.", 17, 290.));
+                t.add_child(&self.satz("Die Kelter nimmt gerade keine Trauben an.", 17, 290.));
             }
         }
         if b.art == Art::Kelter {

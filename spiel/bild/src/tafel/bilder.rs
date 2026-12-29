@@ -16,11 +16,6 @@ pub fn vergiss() {
     KAESTEN.take();
 }
 pub fn bild(ordner: &str, name: &str) -> Option<Gd<Texture2D>> {
-    let name = match (ordner, name) {
-        ("bau", "weinberg") => "hopfengarten",
-        ("bau", "kelter") => "brauhaus",
-        _ => name,
-    };
     gemerkt(format!("res://tafel/{ordner}/{name}.png"))
 }
 pub(super) fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {

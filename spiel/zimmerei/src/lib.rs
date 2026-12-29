@@ -51,6 +51,7 @@ mod waesche;
 pub mod wald;
 mod wappen;
 mod weberei;
+pub mod wein;
 mod werk;
 mod wetterhahn;
 mod zier;

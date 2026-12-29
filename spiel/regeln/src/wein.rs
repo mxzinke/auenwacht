@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
 pub const LESE: u32 = kalender::am(10, 1);
+const JE_REIHE: u8 = 5;
+const STOCKE: u8 = JE_REIHE * 3;
 const ENDE: u32 = kalender::am(11, 1);
 
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -33,7 +35,7 @@ pub struct Weinlage {
 }
 impl Land {
     pub fn weinlage(&self, [x, z]: Ort) -> Weinlage {
-        // Mean fall over a whole plot. The midday sun is at +Z, sunrise at +X (landschaft::licht).
+        // Mean fall across the centre of the slope. The midday sun is at +Z, sunrise at +X (landschaft::licht).
         let dx = self.y([x - 3., z]) - self.y([x + 3., z]);
         let dz = self.y([x, z - 3.]) - self.y([x, z + 3.]);
         Weinlage { dreh: dx.atan2(dz), steigung: dx.hypot(dz) / 6. }
@@ -56,18 +58,21 @@ impl Weinlage {
         }
     }
 }
+/// Centre of a vine in the building's own coordinates, uphill row first.
+pub fn stockort(nr: u8) -> Ort {
+    [(nr % JE_REIHE) as f32 * 2.2 - 4.4, (nr / JE_REIHE) as f32 * 2.5 - 2.78]
+}
 impl Bau {
-    /// Nine places to stand. The vine itself is just uphill.
+    /// Fifteen places to stand. The vine itself is just uphill.
     pub fn rebstock(&self, nr: u8) -> (Ort, Ort) {
-        let x = (nr % 3) as f32 * 2. - 2.;
-        let z = (nr / 3) as f32 * 2. - 2.;
-        (self.welt([x, z]), self.welt([x, z - 0.58]))
+        let [x, z] = stockort(nr);
+        (self.welt([x, z + 0.58]), self.welt([x, z]))
     }
     pub fn bottich(&self) -> Ort {
         self.welt([0., 1.4])
     }
     pub fn weinplaetze(&self) -> impl Iterator<Item = Ort> + '_ {
-        let n = if self.art == Weinberg { 9 } else { 1 };
+        let n = if self.art == Weinberg { STOCKE } else { 1 };
         (0..n).map(|k| if self.art == Weinberg { self.rebstock(k).0 } else { self.bottich() }).chain([self.tuer()])
     }
 }
@@ -83,6 +88,36 @@ impl Mensch {
 impl Welt {
     pub fn hangrichtung(&self, art: Art, ort: Ort, dreh: f32) -> f32 {
         if art == Weinberg { self.land.weinlage(ort).dreh } else { dreh }
+    }
+    /// Three separate plots within walking distance. Among slopes of equal yield prefer a short walk.
+    pub fn weinberge(&self) -> Vec<(Ort, f32)> {
+        let mitte = crate::hof::PLATZ;
+        let mut haenge = vec![];
+        for x in -45..=45 {
+            for z in -45..=45 {
+                let p = [mitte[0] + x as f32 * 2., mitte[1] + z as f32 * 2.];
+                let weg = abstand(p, mitte);
+                if weg > 90. {
+                    continue;
+                }
+                let lage = self.land.weinlage(p);
+                if let Ok(ertrag) = lage.ertrag() {
+                    haenge.push((ertrag, weg, p, lage.dreh));
+                }
+            }
+        }
+        haenge.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.total_cmp(&b.1)));
+        let [breit, tief] = Weinberg.plan().mass;
+        let mut gut: Vec<(Ort, f32)> = vec![];
+        for (_, _, p, d) in haenge {
+            if gut.iter().all(|g| abstand(g.0, p) > breit.hypot(tief)) && self.pruefe(Weinberg, p, d).is_ok() && !self.auf_dem_hauptweg(Weinberg, p, d) {
+                gut.push((p, d));
+                if gut.len() == 3 {
+                    break;
+                }
+            }
+        }
+        gut
     }
     /// Read the same weather the village saw, once at harvest. Frost in the preceding winter damages the wood.
     fn weinjahr(&self) -> f32 {
@@ -140,10 +175,11 @@ impl Welt {
         }
     }
     fn keltern_bei(&self, ort: Ort) -> impl Iterator<Item = &Bau> {
-        self.bauten.iter().filter(move |b| b.art == Kelter && b.fertig() && b.heil() && b.betrieb != Betrieb::Steht && abstand(b.ort, ort) <= Kelter.plan().weit)
+        self.bauten.iter().filter(move |b| b.art == Kelter && !b.abriss && abstand(b.ort, ort) <= Kelter.plan().weit)
     }
     pub fn kelter_am(&self, g: &Bau) -> Option<&Bau> {
         self.keltern_bei(g.ort)
+            .filter(|b| b.fertig() && b.heil() && b.betrieb != Betrieb::Steht)
             .filter(|b| {
                 let unterwegs = self.leute.iter().filter(|m| m.traubenkorb() == Some(b.id)).count();
                 b.frei() as usize > b.wein.most as usize + b.wein.trauben as usize + unterwegs
@@ -190,7 +226,10 @@ impl Welt {
                 continue;
             }
             let start = g.garben.saturating_sub(g.reif) as u8;
-            let Some(nr) = (0..9).map(|i| (4 * (i + start)) % 9).find(|&n| belegt & (1 << n) == 0 && (!schnitt || n % 3 == 1 && g.wein.schnitt & (1 << (n / 3)) == 0)) else {
+            let Some(nr) = (0..STOCKE)
+                .map(|i| (7 * (i + start)) % STOCKE)
+                .find(|&n| belegt & (1 << n) == 0 && (!schnitt || n % JE_REIHE == JE_REIHE / 2 && g.wein.schnitt & (1 << (n / JE_REIHE)) == 0))
+            else {
                 continue;
             };
             let (o, ziel) = g.rebstock(nr);
@@ -204,7 +243,7 @@ impl Welt {
         let im = self.im_jahr();
         let Some(g) = self.bau(id).filter(|b| b.fertig() && b.heil()) else { return };
         if im < JAHRESZEIT {
-            self.bau_mut(id).unwrap().wein.schnitt |= 1 << (nr / 3);
+            self.bau_mut(id).unwrap().wein.schnitt |= 1 << (nr / JE_REIHE);
         } else if (LESE..ENDE).contains(&im)
             && g.reif > 0
             && let Some(k) = self.kelter_am(g)
@@ -238,11 +277,18 @@ mod tests {
             while w.einwohner() < 40 {
                 w.familie_hin(4, haus);
             }
+            let gut = w.weinberge();
+            assert_eq!(gut.len(), 3, "Tal {saat}");
+            for (i, &(p, d)) in gut.iter().enumerate() {
+                assert!(w.pruefe(Weinberg, p, d).is_ok() && gut[..i].iter().all(|g| abstand(p, g.0) > 13.));
+                assert_eq!(d, w.land.weinlage(p).dreh);
+            }
             let mut haenge: Vec<_> = (-40..=40).flat_map(|x| (-40..=40).map(move |z| [x as f32 * 2., z as f32 * 2.])).filter(|&p| w.land.weinlage(p).ertrag().is_ok()).collect();
             haenge.sort_by(|&a, &b| w.land.weinlage(b).steigung.total_cmp(&w.land.weinlage(a).steigung));
             let ort = haenge.into_iter().find(|&p| w.pruefe(Weinberg, p, 0.).is_ok()).unwrap();
             let vorher = w.land.hoehe.clone();
             let g = w.stelle_hin(Weinberg, ort, 0.);
+            assert_eq!(w.bau(g).unwrap().weinplaetze().count(), 16);
             assert!(vorher == w.land.hoehe);
             assert_eq!(w.bau(g).unwrap().dreh, w.land.weinlage(ort).dreh);
             w.karte_pruefen();

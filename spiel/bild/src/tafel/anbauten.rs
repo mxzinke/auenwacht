@@ -21,6 +21,9 @@ impl Werk {
     }
 
     pub(super) fn anbaureihe(&self, welt: &Welt, b: &regeln::Bau, s: Stand2) -> Option<Gd<VBoxContainer>> {
+        if b.art == Art::Weinberg && welt.kelter_nah(b) {
+            return None;
+        }
         let wichtig = daneben(b.art);
         let an: Vec<Art> =
             REIHE.into_iter().chain([Art::Hopfengarten, Art::Kelter]).filter(|a| a.anbau() && (welt.erlaubt(*a) || wichtig.contains(a)) && a.plan().an.contains(&b.art)).collect();

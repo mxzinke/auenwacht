@@ -59,7 +59,12 @@ fn weinberg_braucht_sonne_hang_und_vierzig_leute() {
             assert_eq!(tal.hindernis_bei(Weinberg, p, 1.).unwrap().nein, n);
         }
     }
-    let p = hang(&w, 9);
+    // A village may have room for vines only on the shoulders of the hill.
+    let plaetze = w.weinberge();
+    assert_eq!(plaetze.len(), 3);
+    let ertrag = |p| w.land.weinlage(p).ertrag().unwrap();
+    assert!(plaetze.windows(2).all(|paar| ertrag(paar[0].0) >= ertrag(paar[1].0)));
+    let (p, _) = plaetze[0];
     w.befehl(Befehl::Bau { art: Weinberg, ort: p, dreh: 2. }).unwrap();
     let b = w.bauten.iter().find(|b| b.art == Weinberg).unwrap();
     assert_eq!(b.dreh, w.land.weinlage(p).dreh);

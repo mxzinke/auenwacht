@@ -12,6 +12,7 @@ Nichts stammt aus kommerziellen Spielen, weder Formen noch Bilder oder Daten.
 | Tiere | vollständig eigene Formen | MIT |
 | Oberflächen von Holz, Putz, Stein, Ziegel | siehe [stoffe/HERKUNFT.md](../spiel/godot/stoffe/HERKUNFT.md) | dort |
 | Tafeln, Knöpfe, Zeichen | siehe [tafel/HERKUNFT.md](../spiel/godot/tafel/HERKUNFT.md) | dort |
+| [Weinberg](../spiel/godot/tafel/bau/weinberg.png) und [Kelter](../spiel/godot/tafel/bau/kelter.png) | Eigene gemalte Miniaturen mit OpenAI ImageGen | wie das Projekt |
 | [Hopfen](../spiel/godot/tafel/ware/hopfen.png) und [Hopfengarten](../spiel/godot/tafel/bau/hopfengarten.png) | Eigene Bildentwürfe mit OpenAI ImageGen, Korb und Stangen in [brauhaus.rs](../spiel/zimmerei/src/brauhaus.rs) | wie das Projekt |
 | Wendelin, der Vogt ([Porträts](../spiel/godot/bilder), `vogt*.webp`) | OpenAI ImageGen nach eigener Beschreibung. Das Gesicht ist erfunden. Die vier ersten Bilder (gelassen, froh, ernst, traurig) dienten demselben Bildgenerator als Vorlage für sechs weitere (schelmisch, besorgt, erschrocken, beleidigt, mit Schlafmütze und im Winter). | wie das Projekt |
 | Buch und Siegel, auf der Urkunde auch Wachs, Petschaft und Feder ([Bilder](../spiel/godot/bilder)) | eigene Arbeit, gerechnet von [buchsiegel.py](../spiel/werkzeug/buchsiegel.py) | wie das Projekt |

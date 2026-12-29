@@ -463,7 +463,7 @@ impl Spiel {
         if self.plaetze_fuer.0 != art {
             (self.plaetze_fuer, self.plaetze) = ((art, 0), vec![]);
         }
-        if let Some((neu, stand)) = art.filter(|&a| !matches!(a, Art::Burg | Art::Weinberg)).and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
+        if let Some((neu, stand)) = art.filter(|&a| a != Art::Burg).and_then(|a| platzsuche::leuchtet(welt, a)).filter(|x| x.1 != self.plaetze_fuer.1) {
             let erst = std::mem::replace(&mut self.plaetze_fuer.1, stand) == 0;
             self.plaetze = neu.to_vec();
             // None of the good places well in the picture: over to the nearest, instead of glowing at the edge or behind a sheet.
@@ -488,7 +488,14 @@ impl Spiel {
             Modus::Bau(a) => {
                 let mass = a.plan().mass;
                 for (o, d) in &self.plaetze {
-                    t.zeichen.platz(welt, *o, *d, mass, hell(GLUT), if a.anbau() { 0.8 } else { 2.6 });
+                    if a == Art::Weinberg {
+                        // Only the outline glows gold. Keep the colour of the slope inside it.
+                        let [r, g, b, _] = crate::schau::weinfarbe(&welt.land, *o).map(|k| k as f32 / 255.);
+                        t.zeichen.platz(welt, *o, *d, mass, hell(Color::from_rgba(r, g, b, 0.5)), 0.8);
+                        t.zeichen.viereck(welt, *o, *d, mass, hell(GLUT));
+                    } else {
+                        t.zeichen.platz(welt, *o, *d, mass, hell(GLUT), if a.anbau() { 0.8 } else { 2.6 });
+                    }
                 }
                 // Over a panel the hand holds nothing, and where nothing can stand only the red ground says so: no roof before people's faces.
                 let frei = self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none());

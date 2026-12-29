@@ -36,6 +36,7 @@ fn antwort(welt: &Welt, f: Frage) -> Orte {
             }
         }
         Frage::Gut(Art::Acker) => felder(welt),
+        Frage::Gut(Art::Weinberg) => welt.weinberge(),
         Frage::ImWeg => welt.kirche_im_weg().map_or(vec![], |x| x.0.iter().filter_map(|&i| welt.bau(i)).map(|b| (b.ort, 0.)).collect()),
         Frage::Gut(a) => empfohlen(welt, a),
         Frage::Passt(a) => passend(welt, a),
@@ -151,7 +152,7 @@ pub fn leuchtet(welt: &Welt, a: Art) -> Option<(Rc<Orte>, u64)> {
         return frisch(welt, Frage::An(a));
     }
     let gut = frisch(welt, Frage::Gut(a))?;
-    if gut.0.is_empty() && a != Art::Acker { frisch(welt, Frage::Passt(a)) } else { Some(gut) }
+    if gut.0.is_empty() && !matches!(a, Art::Acker | Art::Weinberg) { frisch(welt, Frage::Passt(a)) } else { Some(gut) }
 }
 /// The latest answer, and whether it still holds.
 fn frag(welt: &Welt, f: Frage) -> (Option<Rc<Orte>>, u64, bool) {
