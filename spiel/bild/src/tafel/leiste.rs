@@ -135,22 +135,37 @@ impl Werk {
             p.add_child(&self.bild(baubild(*haus), 26., &texte::einwand(welt, n, a)));
             p.add_child(&self.passend(self.text(if n == regeln::bauen::Nein::OhneHaus { "zuerst" } else { "wartet" }, 16, true), breit - 34.));
         } else {
+            // Never wider than the card: whatever takes four or five things says so in two rows.
             let preis = baupreis(welt, a);
-            let eng = if preis.len() + usize::from(a.taler() > 0) > 2 { 21. } else { 25. };
-            if eng < 25. {
-                p.add_theme_constant_override("separation", 3);
-            }
+            let viele = preis.len() + usize::from(a.taler() > 0);
+            let px = [25., 21., 18.][usize::from(viele > 2) + usize::from(viele > 3)];
+            let je = if viele > 3 { viele.div_ceil(2) } else { viele };
+            let mut posten: Vec<Gd<Control>> = vec![];
             for (x, n, fehlt) in preis {
-                let q = self.posten_still(x, n, eng, true);
+                let mut q = self.zeile(2);
+                q.set_mouse_filter(MouseFilter::PASS);
+                q.hinweis(x.name());
+                q.add_child(&self.bild(ware(x), px, ""));
+                q.add_child(&self.text(&n.to_string(), if px < 25. { 14 } else { 16 }, true));
                 if fehlt {
                     knapp(&q);
                 }
-                p.add_child(&q);
+                posten.push(q.upcast());
             }
             if a.taler() > 0 {
-                p.add_child(&self.bild(bild("ware", "taler"), eng, ""));
-                p.add_child(&self.text(&a.taler().to_string(), 15, true));
+                let mut q = self.zeile(2);
+                q.add_child(&self.bild(bild("ware", "taler"), px, ""));
+                q.add_child(&self.text(&a.taler().to_string(), if px < 25. { 14 } else { 16 }, true));
+                posten.push(q.upcast());
             }
+            let mut reihen = self.stapel(0);
+            for teil in posten.chunks(je.max(1)) {
+                let mut r = self.zeile(if px < 25. { 3 } else { 6 });
+                r.set_alignment(box_container::AlignmentMode::CENTER);
+                teil.iter().for_each(|q| r.add_child(q));
+                reihen.add_child(&r);
+            }
+            p.add_child(&reihen);
         }
         if frei && welt.eben_frei(art) {
             leuchte(&mut b);
