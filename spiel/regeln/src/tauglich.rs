@@ -3,6 +3,8 @@ use crate::bauen::{Nein, STEGE};
 use crate::hof::PLATZ;
 use crate::{Art, Art::*, Ort, Ware, Welt, abstand, tal::Talart};
 
+/// Metres from the square to where the people of a village still go every day.
+const ZU_FUSS: f32 = 90.;
 /// What one finds within reach of the first houses.
 #[derive(Clone, Debug, Default)]
 pub struct Befund {
@@ -127,27 +129,32 @@ impl Welt {
             .or(karg(b.haeuser < if l.wesen.boden < 0.8 { 20 } else { 24 }, "kein Baugrund"))
     }
     pub fn befund(&self) -> Befund {
+        self.befund_bis(f32::INFINITY)
+    }
+    /// The same, but trees, veins and corn count only this far from the square.
+    fn befund_bis(&self, weit: f32) -> Befund {
         let l = &self.land;
+        let nah = |p: Ort| abstand(p, PLATZ) < weit;
         let eigen = |p: Ort| l.gebiete[l.gebiet(p)].eigen;
         let ringsum = |weit: f32, schritt: f32| {
             let n = (weit / schritt).powi(2) as usize;
             (0..n).map(move |k| ((k as f32 + 0.5).sqrt() * schritt, k as f32 * 2.399)).map(|(r, a)| [PLATZ[0] + r * a.sin(), PLATZ[1] - 6. + r * a.cos()])
         };
         let mut b = Befund::default();
-        for t in l.baeume.iter().filter(|t| t.reif()) {
+        for t in l.baeume.iter().filter(|t| t.reif() && nah(t.ort)) {
             let unser = eigen(t.ort);
             b.holz[0] += (unser && abstand(t.ort, PLATZ) < 66.) as usize;
             b.holz[1] += unser as usize;
             b.holz[2] += 1;
         }
-        for a in &self.adern {
+        for a in self.adern.iter().filter(|a| nah(a.ort)) {
             let unser = eigen(a.ort);
             b.erz[!unser as usize] += a.menge as u32;
             b.stollen += (unser && self.stollenplatz(a.ort)) as usize;
         }
         let korn = |f: usize| {
             let p = l.ort(f);
-            if l.raster.xz(f).iter().any(|k| k % 3 != 0) || l.steil(p) > 0.25 || l.y(p) < 0.6 {
+            if l.raster.xz(f).iter().any(|k| k % 3 != 0) || !nah(p) || l.steil(p) > 0.25 || l.y(p) < 0.6 {
                 return None;
             }
             let g = l.gebiet(p);
@@ -167,9 +174,10 @@ impl Welt {
         b.haeuser = self.plaetze(Wohnhaus, 14., 60, ringsum(58., 2.4));
         b
     }
-    /// How plenty bread, wood, ore and fish are here, 0 to 1, measured where they lie.
+    /// How plenty bread, wood, ore and fish are here, 0 to 1, measured where they lie. In a wide land only what a village can reach on foot counts:
+    /// the whole of it has plenty of everything.
     pub fn gaben(&self) -> [(Ware, f32); 4] {
-        let b = self.befund();
+        let b = self.befund_bis(if self.land.raster.klein() { f32::INFINITY } else { ZU_FUSS });
         let voll = |x: f32, viel: f32| (x / viel).clamp(0.06, 1.);
         [
             (Ware::Korn, voll(b.korn[0] + 0.4 * b.korn[1] - 2400., 12000.)),

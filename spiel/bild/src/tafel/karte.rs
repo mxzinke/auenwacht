@@ -244,8 +244,8 @@ pub fn taeler_malen(saat: u64) -> usize {
     f.fertig.len()
 }
 fn male_fernes_tal(saat: u64) -> FernesTal {
-    let w = Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat));
-    let karte = male_karte(&w.land, &daecher(&w));
+    let w = crate::neues_land(saat, &regeln::gruendung::Aufbruch::vorschlag(saat));
+    let karte = karte_von(&w);
     FernesTal { karte, name: w.land.gebiete[0].name.clone(), gaben: w.gaben() }
 }
 pub(super) fn fernes_tal(saat: u64) -> Option<FernesTal> {

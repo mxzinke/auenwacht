@@ -188,11 +188,10 @@ fn zur_wahl_stehen_drei_verschiedene_und_das_sanfte_zuerst() {
     }
     assert_eq!(paare.len(), 6, "jedes Paar kommt einmal dran");
 }
-/// The bars at the start tell the truth: they differ as the valleys do.
-#[test]
-fn die_balken_sagen_was_da_ist() {
+/// The bars at the start tell the truth: they differ as the valleys do, and just as much where a whole land lies around them.
+fn die_balken_stimmen(wie_viele: u64, land: impl Fn(u64) -> Welt + Sync) {
     let mittel = |art: u64| {
-        let v = alle((0..12).map(|k| 9000 + art + k * ARTEN), |s| Welt::neu(s).gaben().map(|g| g.1));
+        let v = alle((0..wie_viele).map(|k| 9000 + art + k * ARTEN), |s| land(s).gaben().map(|g| g.1));
         [0, 1, 2, 3].map(|i| v.iter().map(|x| x.1[i]).sum::<f32>() / v.len() as f32)
     };
     let [aue, feld, stein, fluss, moor] = [0, 1, 2, 3, 4].map(mittel);
@@ -201,6 +200,14 @@ fn die_balken_sagen_was_da_ist() {
     assert!(aue[1] > feld[1] + 0.15 && stein[1] > feld[1], "Holz");
     assert!(stein[2] > aue[2] + 0.2 && stein[2] > fluss[2], "Erz");
     assert!(fluss[3] > aue[3] && moor[3] > stein[3], "Fisch");
+}
+#[test]
+fn die_balken_sagen_was_da_ist() {
+    die_balken_stimmen(12, Welt::neu);
+}
+#[test]
+fn die_balken_stimmen_auch_im_grossen_land() {
+    die_balken_stimmen(6, Welt::gross);
 }
 /// Enemies wade as well as we do: the river does the work of a wall, a ford does not.
 #[test]

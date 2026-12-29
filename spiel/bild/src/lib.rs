@@ -174,11 +174,17 @@ impl Teile {
         self.natur.ruht() && self.haeuser.ruht(self.natur.wetter().schnee > 0.)
     }
 }
+/// What a new game begins with: the first camp in a whole wide land, with the neighbours in their castles.
+fn neues_land(saat: u64, wie: &regeln::gruendung::Aufbruch) -> Welt {
+    let mut w = Welt::gross_gegruendet(saat, wie);
+    w.sitze_beziehen(wie.friedlich);
+    w
+}
 /// A land nobody has played yet, with a village on it or only with the first camp, and either the valley of old or a whole wide land.
 fn frisches_land(saat: u64, gruendung: bool, gross: bool) -> Welt {
     let wie = regeln::gruendung::Aufbruch::vorschlag(saat);
     let mut w = match (gruendung, gross) {
-        (true, true) => Welt::gross_gegruendet(saat, &wie),
+        (true, true) => return neues_land(saat, &wie),
         (true, false) => Welt::gegruendet(saat, &wie),
         (false, true) => Welt::gross(saat),
         (false, false) => Welt::neu(saat),

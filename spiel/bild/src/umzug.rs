@@ -688,7 +688,7 @@ impl Spiel {
             Wunsch::Neu(saat) => {
                 let wie = tafel::aufbruch(saat);
                 Some(std::thread::spawn(move || {
-                    let welt = profil::nebenher("Tal würfeln", || Welt::gegruendet(saat, &wie));
+                    let welt = profil::nebenher("Tal würfeln", || crate::neues_land(saat, &wie));
                     let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
                     ablage().kopf(LAUFENDES);
                     Vorgelesen { stand: None, neu: Some((saat, welt)), karte }
@@ -716,7 +716,7 @@ impl Spiel {
     pub(crate) fn hole_neues(&mut self, saat: u64) -> Welt {
         match self.gelesen.neu.take() {
             Some((s, w)) if s == saat => w,
-            _ => Welt::gegruendet(saat, &tafel::aufbruch(saat)),
+            _ => crate::neues_land(saat, &tafel::aufbruch(saat)),
         }
     }
     /// Whether the thread that reads is through; then what it found is at hand, and the map on the table.

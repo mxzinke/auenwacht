@@ -749,7 +749,19 @@ impl Welt {
     }
     /// The same land with nothing in our home but a cart and a fire, see `gegruendet`.
     pub fn gross_gegruendet(saat: u64, wie: &crate::gruendung::Aufbruch) -> Self {
-        let (_, _, [versuch, wurf]) = Self::gross_geworfen(saat);
+        // The search is the long part of it, and whoever chose this land from the cards has had it searched already.
+        static GEWORFEN: std::sync::Mutex<Vec<(u64, [u64; 2])>> = std::sync::Mutex::new(vec![]);
+        let liste = || GEWORFEN.lock().unwrap_or_else(|e| e.into_inner());
+        let da = liste().iter().find(|g| g.0 == saat).map(|g| g.1);
+        let [versuch, wurf] = da.unwrap_or_else(|| {
+            let g = Self::gross_geworfen(saat).2;
+            let mut l = liste();
+            if l.len() > 30 {
+                l.remove(0);
+            }
+            l.push((saat, g));
+            g
+        });
         let (riss, mut z) = Riss::gross(saat, versuch, wurf);
         let mut w = Self::leeres_tal(&riss, saat, true);
         w.nach_dem_laden();

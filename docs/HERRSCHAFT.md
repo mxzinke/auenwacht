@@ -58,7 +58,7 @@ Der Spieler wird an die Hand genommen und merkt es kaum. **Nicht Wendelin ist de
 
 ## 4. Das große Land
 
-- **Größe:** 1024 × 1024 m, sechzehnmal so viel wie bisher. Die Größe ist eine Eigenschaft des Landes, keine feste Zahl. Alte Spielstände und die drei festen Täler behalten 256.
+- **Größe:** 1024 × 1024 m, sechzehnmal so viel wie bisher. Die Größe ist eine Eigenschaft des Landes, keine feste Zahl. Alte Spielstände und die drei festen Täler behalten 256. Jedes neue Spiel beginnt im großen Land.
 - **Jedes Land ist anders.** Alles folgt aus der Saat, in dieser Reihenfolge: Gebirge und Pässe, Wasser (Flusslauf mit Zuflüssen, Seen, Moor), Boden und Wald, dann Menschen (Orte, Straßen, Furten, Brücken), dann Namen. Eins ergibt das andere: Orte liegen am Wasser und an Straßen, Burgen auf Höhen, Mühlen am Bach, Räuber abseits.
 - **Landstriche** mit eigenem Gesicht: Auwald, Heide, Moor, Nadelwald am Fels, Hügel mit Wacholder, Flussaue, Hochalm, Eichenhain, Karst mit Höhlen, altes Rodungsland. Ein Land hat vier bis sieben davon in jeweils anderer Lage. Zwei Saaten dürfen sich auf der Karte nicht verwechseln lassen.
 - **16 bis 20 Gebiete.** Grenzen folgen Bächen, Graten und Waldrändern, nicht Kreisen. Jedes Gebiet hat einen Grund, es zu wollen: Erz, Salz, Acker, Furt, Aussicht, alter Wald, Fischwasser.

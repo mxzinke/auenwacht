@@ -437,7 +437,7 @@ impl Welt {
     pub(crate) fn in_frieden(&mut self) -> bool {
         let geht = self.frieden_moeglich();
         if geht {
-            (self.friedlich, self.fehden.laeuft) = (true, None);
+            (self.friedlich, self.herrschaften.friedlich, self.fehden.laeuft) = (true, true, None);
         }
         geht
     }
