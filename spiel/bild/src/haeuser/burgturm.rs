@@ -27,7 +27,7 @@ impl Haeuser {
         if self.turm.steht.is_none() {
             let Some(f) = self.form(Art::Burg, AUSGUCK, false) else { return };
             let mut k = Node3D::new_alloc();
-            k.set_transform(lage(ort, welt.land.y(ort), dreh));
+            k.set_transform(lage(ort, boden(welt, Art::Burg, ort, dreh), dreh));
             let mut teile = vec![];
             for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
                 let mut m = MeshInstance3D::new_alloc();
