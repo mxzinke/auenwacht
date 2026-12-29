@@ -77,6 +77,13 @@ impl Welt {
             self.hauptweg_neu();
         }
     }
+    /// Also part of the note beside a save: a newer game must not vouch for a file this one cannot read.
+    pub const STAND_FASSUNG: u8 = super::pruefung::FASSUNG;
+
+    /// Read back what is about to replace a working save. No migrations or rebuilding are needed here.
+    pub fn stand_in_ordnung(text: &str) -> bool {
+        serde_json::from_str::<Self>(text).is_ok_and(|w| w.fassung == Self::STAND_FASSUNG && w.pruefen().is_ok())
+    }
     pub fn speichern(&self) -> String {
         // A save between an order and the next step would keep the old paths.
         // Settle pending changes on the snapshot, just as the next step would.

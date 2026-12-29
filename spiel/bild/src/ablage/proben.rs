@@ -388,3 +388,28 @@ fn bei_zerrissenem_stand_findet_weiter_den_letzten_tag() {
     assert_eq!(fs::read(b.pfad(5)).unwrap(), b"{");
     assert_eq!(b.belegt(), vec![0, 5]);
 }
+
+#[test]
+fn ein_zettel_aus_der_zukunft_bestaetigt_keinen_unlesbaren_stand() {
+    let (_r, a) = Regal::neu("neuerzettel");
+    let w = dorf(7, 5);
+    fs::write(a.pfad(0), br#"{"fassung":200,"rang":"Kaiserpfalz"}"#).unwrap();
+    let zettel = Kopf::von(&w, "").zettel(stempel(&a.pfad(0)).unwrap());
+    for version in ["1404", "1404/200"] {
+        fs::write(a.zettel(0), zettel.replace(&fassung(), version)).unwrap();
+        assert!(Kopf::lies(&fs::read_to_string(a.zettel(0)).unwrap(), stempel(&a.pfad(0)).unwrap()).is_none());
+    }
+    a.sichere(0, &dorf(7, 6), "", None).unwrap();
+    assert!(a.lies(5).err().unwrap().contains("neueren Fassung"));
+}
+
+#[test]
+fn auch_lesbarer_unsinn_ersetzt_keinen_guten_stand() {
+    let (_r, a) = Regal::neu("unsinn");
+    let mut w = dorf(7, 5);
+    a.sichere(0, &w, "", None).unwrap();
+    w.leute[1].id = w.leute[0].id;
+    assert_eq!(a.sichere(0, &w, "", None), Err(Fehler::Anders));
+    assert_eq!(liegt(&a, 0), Some((7, 5)));
+    assert!(!a.tausch().exists());
+}
