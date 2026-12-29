@@ -139,6 +139,12 @@ pub fn meldung_hier(m: &regeln::welt::Meldung, welt: &regeln::Welt) -> Option<(&
     if welt.lagerplatz() {
         x.2 = x.2.replace("am Burgtor", "am Feuer").replace("wartet vor der Burg.", "wartet beim Lager.");
     }
+    if matches!(m.was, Was::Fest) {
+        let tag = (m.zeit / regeln::TAG as f64) as u32;
+        if tag < welt.tag() {
+            x.2 = format!("Am {} war {}.", regeln::kalender::Datum::von(tag), festzeit(tag).name());
+        }
+    }
     // Who has no house yet does not move in: a tent goes up at the fire.
     if let Was::Zuzug(n, k) = &m.was
         && welt.lagerplatz()
@@ -513,6 +519,17 @@ mod tests {
             .join(" ");
             assert_eq!(fremd(&t), None, "{s:?} {f}: {t}");
         }
+    }
+    #[test]
+    fn der_maitanz_von_gestern_ist_nicht_heute_abend() {
+        let mut w = regeln::Welt::neu(2);
+        let tag = (0..60).find(|&t| festzeit(t) == Festzeit::Mai).unwrap();
+        w.zeit = (tag as f64 + 0.8) * regeln::TAG as f64;
+        let m = regeln::welt::Meldung { zeit: w.zeit, was: Was::Fest, ort: [0.; 2], nr: 0 };
+        assert_eq!(meldung_hier(&m, &w).unwrap().2, "Heute Abend ist Maitanz.");
+        w.zeit += regeln::TAG as f64;
+        let gestern = meldung_hier(&m, &w).unwrap().2;
+        assert!(gestern.contains("war Maitanz") && !gestern.contains("Heute"), "{gestern}");
     }
     /// After a big battle the line once ran across the whole screen.
     #[test]
