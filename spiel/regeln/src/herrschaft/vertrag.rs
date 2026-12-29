@@ -221,6 +221,9 @@ impl Welt {
             Angebot::Frieden(t) => {
                 zahlt(self, von, an, t);
                 self.schreiben(von, an, Vertragsart::Frieden, FRIEDEN);
+                if let (Seite::Wir, Seite::Herr(nr)) | (Seite::Herr(nr), Seite::Wir) = (von, an) {
+                    self.waffenruhe(nr);
+                }
             }
             Angebot::Bund => {
                 self.schreiben(von, an, Vertragsart::Bund, JAHR);

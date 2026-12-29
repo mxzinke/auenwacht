@@ -134,7 +134,7 @@ impl Welt {
         let Some(k) = self.herrschaften.zuege.iter().position(|z| z.id == id) else { return };
         let z = self.herrschaften.zuege[k].clone();
         let Seite::Herr(nr) = z.gegen else { return };
-        if self.beladen(&z, m) || m.fuhre != Fuhre::Hand {
+        if !self.angreifbar(nr) || self.beladen(&z, m) || m.fuhre != Fuhre::Hand {
             return;
         }
         let Some(last) = self.zug_last(&z) else { return };

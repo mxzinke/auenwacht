@@ -184,7 +184,7 @@ Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Ta
 - **Der Mut bleibt.** Wer schlecht gelaunt, umzingelt oder in Unterzahl ist, läuft irgendwann weg. Eine gute Aufstellung und Beliebtheit halten sie zusammen.
 - **Vorher weiß man, woran man ist:** Beim Zeigen auf einen Gegner steht, wie es wohl ausgeht.
 
-*Heute im Spiel:* Auswahl, Befehle mit beiden Maustasten, Linie, Haltung, Aufstellung, Rückzug, Mut, Flucht und die Aussicht gibt es. Du kannst Mauern, Tore und Türme besetzen und deine Rotten auf Patrouille schicken. Nach dem Kampf gehen sie ihre Runde weiter. Fehlen Freiwillige, kannst du zahlen oder sie zwingen. Bei Alarm helfen sie nur, bis die Gefahr vorbei ist.
+*Heute im Spiel:* Auswahl, Befehle mit beiden Maustasten, Linie, Haltung, Aufstellung, Rückzug, Mut, Flucht und die Aussicht gibt es. Du kannst Mauern, Tore und Türme besetzen und deine Rotten auf Patrouille schicken. Nach dem Kampf gehen sie ihre Runde weiter. Verwundete bleiben im Bett, bis sie wieder mitgehen können. Fehlen Freiwillige, kannst du zahlen oder sie zwingen. Bei Alarm helfen sie nur, bis die Gefahr vorbei ist.
 
 ## 7. Die ersten drei Minuten
 

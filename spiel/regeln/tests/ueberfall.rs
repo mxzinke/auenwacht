@@ -75,3 +75,32 @@ fn es_hat_gruende() {
     }
     assert!(wert(&w) < vorher.min(0.), "acht Spieße schrecken nicht: {}", wert(&w));
 }
+
+#[test]
+fn nach_der_niederlage_keine_neue_angriffswelle() {
+    use regeln::herrschaft::eroberung::Siegwahl;
+    let mut w = land(1, Kriegsart::Viehdieb, false);
+    assert!(bis(&mut w, 6., |w| w.herrschaften.zuege.iter().any(|z| z.stand == Zugstand::Ruestet)));
+    w.herrschaften.liste[0].besiegt = true;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Abziehen)).unwrap();
+    w = Welt::laden(&w.speichern()).unwrap();
+    assert!(!bis(&mut w, 3., |w| w.herrschaften.zuege.iter().any(|z| z.stand == Zugstand::Marsch)));
+    assert_eq!(w.herrschaften.liste[0].buch.fort, 0);
+}
+
+#[test]
+fn bei_der_einnahme_zieht_auch_die_bande_ab() {
+    use regeln::herrschaft::eroberung::Siegwahl;
+    let mut w = land(2, Kriegsart::Belagerer, false);
+    w.sie_kommen(0, 4);
+    assert!(bis(&mut w, 0.3, |w| w.herrschaften.zuege[0].stand == Zugstand::Kampf));
+    let id = w.herrschaften.zuege[0].bande.unwrap();
+    w.herrschaften.liste[0].besiegt = true;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    bis(&mut w, 2. / TAG, |_| false);
+    assert!(w.banden.iter().all(|b| b.id != id || b.flieht));
+    assert!(bis(&mut w, 0.5, |w| w.banden.iter().all(|b| b.id != id)));
+    assert!(w.herrschaften.forderung.is_none() && !w.anspruch_auf(0));
+    w.bilanz().unwrap();
+}

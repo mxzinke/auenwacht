@@ -90,7 +90,7 @@ impl Welt {
         if p.rotten.is_empty() || !p.rotten.iter().all(gut) {
             return Err(Nein::Gesperrt);
         }
-        let (nr, b) = self.fremder_bau(p.ziel).filter(|(_, b)| b.wehr.is_none() && b.fertig()).ok_or(Nein::Gesperrt)?;
+        let (nr, b) = self.fremder_bau(p.ziel).filter(|(nr, b)| self.angreifbar(*nr) && b.wehr.is_none() && b.fertig()).ok_or(Nein::Gesperrt)?;
         let von = self.rotte(p.rotten[0]).unwrap().sammelplatz;
         let hin = self.karte.nah(b.tuer()).map(|f| self.land.ort(f)).ok_or(Nein::KeinWeg)?;
         let weg = self.fernweg(von, hin).ok_or(Nein::KeinWeg)?;
@@ -246,13 +246,21 @@ impl Welt {
         if self.herrschaften.zuege.is_empty() {
             return;
         }
-        let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
-        for z in zuege.iter_mut().filter(|z| z.im_gang()) {
-            if z.von == Seite::Wir { self.raub_sekunde(z) } else { self.herrenzug_sekunde(z) }
+        // Allies in camp must still see the army they came to fight.
+        for i in 0..self.herrschaften.zuege.len() {
+            if !self.herrschaften.zuege[i].im_gang() {
+                continue;
+            }
+            let mut z = self.herrschaften.zuege.remove(i);
+            if z.von == Seite::Wir {
+                self.raub_sekunde(&mut z)
+            } else {
+                self.herrenzug_sekunde(&mut z)
+            }
+            self.herrschaften.zuege.insert(i, z);
         }
         // For half a day one can still read how it ended.
-        zuege.retain(|z| z.stand != Zugstand::Daheim || self.zeit - z.seit < TAG as f64 / 2.);
-        self.herrschaften.zuege = zuege;
+        self.herrschaften.zuege.retain(|z| z.stand != Zugstand::Daheim || self.zeit - z.seit < TAG as f64 / 2.);
     }
     fn zugleute<'a>(&'a self, z: &'a Zug) -> impl Iterator<Item = &'a Mensch> {
         self.leute.iter().filter(|m| m.rotte.is_some_and(|r| z.rotten.contains(&r)) && m.tauglich() && m.drin.is_none())
@@ -291,6 +299,9 @@ impl Welt {
         z.rotten.retain(|&r| self.rotte(r).is_some_and(|r| r.seite == Seite::Wir));
         if z.rotten.is_empty() {
             return self.zug_daheim(z);
+        }
+        if !self.angreifbar(nr) && z.stand != Zugstand::Rueckweg {
+            z.wort = Some(Zugwort::Umkehren);
         }
         let mitte = {
             let v: Vec<Ort> = self.zugleute(z).map(|m| m.ort).collect();
@@ -470,7 +481,7 @@ impl Welt {
         }
         self.liegengebliebenes(nr, &mut z.tiere);
         let gewinn = wert(&z.beute, z.taler, z.tiere.len() as u16);
-        if gewinn == 0 && z.ausgang == Ausgang::Gelungen {
+        if leute.is_empty() || gewinn == 0 && z.ausgang == Ausgang::Gelungen {
             z.ausgang = Ausgang::Geschlagen;
         }
         if gewinn > 0 {
@@ -488,7 +499,7 @@ impl Welt {
             };
             h.laune = (h.laune + dabei * wie - 0.08 * (z.brand == Some(true)) as u8 as f32).clamp(-1., 1.);
         }
-        if z.stand != Zugstand::Ruestet {
+        if z.stand != Zugstand::Ruestet && !leute.is_empty() {
             self.zug_meldet(z, Kunde::Heimgekehrt(gewinn));
         }
         self.zug_stand(z, Zugstand::Daheim);

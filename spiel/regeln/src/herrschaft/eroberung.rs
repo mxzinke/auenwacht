@@ -106,14 +106,10 @@ impl Welt {
     }
     /// The fight is over: ours stand on the square, and nobody lifts a hand any more.
     fn alle_halten(&mut self, nr: u8, mitte: Ort) {
+        self.waffenruhe(nr);
         let da: Vec<u32> = self.unsere_rotten().filter(|r| r.im_dienst() && abstand(self.rottenmitte(r), mitte) < 90.).map(|r| r.id).collect();
         let hier = self.karte.nah_ort(mitte).unwrap_or(mitte);
         da.into_iter().for_each(|id| self.beauftrage(id, Auftrag::Halten(hier)));
-        for i in 0..self.leute.len() {
-            if self.leute[i].rolle == crate::leute::Rolle::Nachbar(nr) && self.leute[i].gegner.is_some() {
-                self.loesen(i);
-            }
-        }
     }
     /// What he could give, worst for him last. Empty as long as he is not beaten.
     pub fn siegwahlen(&self, nr: u8) -> Vec<Siegwahl> {
@@ -134,6 +130,7 @@ impl Welt {
         }
         let (wir, er) = (Seite::Wir, Seite::Herr(nr));
         let anspruch = self.anspruch_auf(nr);
+        self.waffenruhe(nr);
         match w {
             Siegwahl::Abziehen => self.tat_merken(nr, wir, Tat::Geschenk, 1.5),
             Siegwahl::Loesegeld(t) => self.gilt(er, wir, Angebot::Frieden(t), true),
@@ -173,6 +170,8 @@ impl Welt {
         self.uebel_nehmen(nr, anspruch, 1.5);
     }
     pub(super) fn vogtei_gruenden(&mut self, nr: u8) {
+        self.waffenruhe(nr);
+        self.boten_zurueckrufen(nr);
         let tag = self.tag();
         let gebiete = self.herrschaften.liste[nr as usize].gebiete.clone();
         for &g in &gebiete {
@@ -185,9 +184,9 @@ impl Welt {
         let er = Seite::Herr(nr);
         self.herrschaften.vertraege.retain(|v| v.a != er && v.b != er);
         self.zinspflicht();
-        self.herrschaften.zuege.retain(|z| z.von != er);
+        self.herrschaften.zuege.retain(|z| z.von != er || z.gegen == Seite::Wir && z.im_gang());
         // Spears and bows are taken from them. Not all of them are found.
-        self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && m.waffe).for_each(|m| {
+        self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && (m.waffe || m.rotte.is_some())).for_each(|m| {
             (m.waffe, m.rotte, m.plan) = (false, None, Default::default());
         });
         self.herrschaften.rotten.retain(|r| r.seite != er);
@@ -284,6 +283,10 @@ impl Welt {
     /// Thalers, or land. If there is neither he takes what is in the chest.
     pub(crate) fn nachgeben(&mut self, zahlt: bool) -> Result<(), Nein> {
         let f = self.herrschaften.forderung.ok_or(Nein::Gesperrt)?;
+        if !self.angreifbar(f.nr) {
+            self.herrschaften.forderung = None;
+            return Err(Nein::Gesperrt);
+        }
         if zahlt && self.taler < f.taler && f.gebiet.is_some() {
             return Err(Nein::Taler);
         }

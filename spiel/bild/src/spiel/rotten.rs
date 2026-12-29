@@ -647,7 +647,7 @@ impl Spiel {
                     t.zeichen.fussring(welt, p, 0.75, 0.14, hell(ROT));
                 }
             }
-            Klick::Bau(id) => match welt.fremder_bau(id) {
+            Klick::Bau(id) => match welt.fremder_bau(id).filter(|_| z.gegen.is_some()) {
                 Some((_, b)) if b.art == Art::Burg => t.zeichen.ring(welt, b.ort, 24.5, 0.3, hell(ROT)),
                 Some((_, b)) => t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), hell(ROT)),
                 None if welt.bau(id).is_some_and(|b| b.art.wehr()) => {

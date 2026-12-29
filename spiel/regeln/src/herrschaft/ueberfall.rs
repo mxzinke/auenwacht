@@ -214,6 +214,13 @@ impl Welt {
     }
     /// The last of them is out of our sight.
     fn von_uns_fort(&mut self, z: &mut Zug, nr: u8) {
+        if z.ausgang == Ausgang::Umgekehrt {
+            (z.stand, z.seit) = (Zugstand::Rueckweg, self.zeit);
+            if z.heim == 0 {
+                self.wieder_daheim(z, nr);
+            }
+            return;
+        }
         let wert = z.beute.paare().map(|(w, n)| w.wert() * n as i32).sum::<i32>() + z.taler;
         let tote = z.koepfe.saturating_sub(z.heim);
         z.ausgang = if wert > 0 {

@@ -53,6 +53,8 @@ fn helfer_kommen_vor_dem_feind() {
     assert!(n >= 2 && w.leute.iter().filter(|m| m.hilft.is_some()).all(|m| w.ist_freund(m)));
     w = Welt::laden(&w.speichern()).unwrap();
     assert!(bis(&mut w, 1., |w| kunde(w, |k| matches!(k, Kunde::Angriff(_)))));
+    assert_eq!(hilfe(&w), Some(Zugstand::Lagert), "die Helfer ziehen vor dem Angriff wieder ab");
+    assert_eq!(w.leute.iter().filter(|m| m.hilft.is_some() && !m.fort).count(), n);
     assert!(bis(&mut w, 1.5, |w| w.herrschaften.liste[1].buch.fort == 0), "sie gehen nicht heim: {:?}", hilfe(&w));
     assert!(!w.leute.iter().any(|m| m.hilft.is_some() && m.tot.is_none()));
     w.bilanz().unwrap();
@@ -117,4 +119,27 @@ fn ein_weiler_schliesst_sich_an() {
         assert_eq!(w.herrschaften.liste[0].buch.fort, 0);
         w.bilanz().unwrap();
     }
+}
+
+#[test]
+fn gefallene_auswaertige_zaehlen_nur_einmal() {
+    let mut w = land(2);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 8, zwang: u8::MAX })).unwrap();
+    let r = w.unsere_rotten().last().unwrap().id;
+    let dort = w.herrschaften.liste[1].platz.mitte();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Boden([dort[0] + 6., dort[1] + 24.])))).unwrap();
+    w.ruesten_probe(0, plan(Seite::Herr(1)));
+    assert!(bis(&mut w, 2.5, |w| w.herrschaften.zuege[0].stand == Zugstand::Kampf));
+    let ids: Vec<_> = w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0) && m.auswaerts && m.waffe).map(|m| m.id).collect();
+    assert_eq!(ids.len(), 4);
+    let vorher = w.herrschaften.liste[0].buch.clone();
+    for &id in &ids {
+        w.sterben(id, welt::Tod::Kampf);
+    }
+    w = Welt::laden(&w.speichern()).unwrap();
+    assert!(bis(&mut w, 0.1, |w| w.herrschaften.liste[0].buch.fort == 0));
+    let danach = &w.herrschaften.liste[0].buch;
+    assert_eq!(vorher.einwohner - danach.einwohner, ids.len() as f32);
+    assert_eq!(vorher.waffen - danach.waffen, ids.len() as u16);
+    w.bilanz().unwrap();
 }

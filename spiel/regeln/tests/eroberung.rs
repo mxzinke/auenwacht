@@ -223,3 +223,36 @@ fn wer_verliert_zahlt_oder_gibt_land() {
         w.bilanz().unwrap();
     }
 }
+
+#[test]
+fn auch_der_landsturm_legt_die_waffen_nieder() {
+    let (mut w, _) = besiegt(2);
+    assert!(w.leute.iter().any(|m| m.rolle == leute::Rolle::Nachbar(0) && m.rotte.is_some() && !m.waffe && m.tot.is_none()));
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    let w = Welt::laden(&w.speichern()).unwrap();
+    assert!(w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0)).all(|m| !m.waffe && m.rotte.is_none()));
+}
+
+#[test]
+fn die_eigene_vogtei_ist_kein_angriffsziel() {
+    let (mut w, r) = besiegt(1);
+    let burg = w.herrschaften.liste[0].dorf.bauten[0].id;
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
+    assert!(matches!(w.rotte(r).unwrap().auftrag, regeln::herrschaft::rotte::Auftrag::Halten(_)));
+    let mensch = w.leute.iter().find(|m| m.rolle == leute::Rolle::Nachbar(0) && m.tauglich()).unwrap().id;
+    assert!(w.rottenziel(r, Klick::Mensch(mensch)).is_err());
+}
+
+#[test]
+fn wer_sich_ergibt_treibt_keine_alte_forderung_ein() {
+    let (mut w, _) = besiegt(3);
+    w.herrschaften.forderung = Some(Forderung { nr: 0, taler: 30, gebiet: None, bis: w.zeit + 5. });
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    let taler = w.taler;
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    bis(&mut w, 10. / TAG, |_| false);
+    assert_eq!(w.taler, taler);
+    assert!(w.herrschaften.forderung.is_none());
+    assert_eq!(w.herrschaften.bindung(Seite::Wir, Seite::Herr(0)), 0.);
+}

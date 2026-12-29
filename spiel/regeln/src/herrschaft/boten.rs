@@ -44,7 +44,7 @@ pub struct Bote {
 impl Welt {
     /// What our messenger would be told, as far as one can guess: nought is a shrug. None if nobody can go.
     pub fn botenrat(&self, nr: u8, was: Angebot) -> Result<f32, Nein> {
-        self.herrschaft(nr).ok_or(Nein::Gesperrt)?;
+        self.herrschaft(nr).filter(|h| h.vogtei.is_none()).ok_or(Nein::Gesperrt)?;
         let kostet = match was {
             Angebot::Geschenk(t) | Angebot::Frieden(t) | Angebot::Heirat(t) => t,
             _ => 0,
@@ -126,6 +126,14 @@ impl Welt {
         self.gilt(b.von, b.an, b.was, ja);
         self.bote_kehrt(id, Some(ja));
         Ok(())
+    }
+    /// Letters still on their way no longer have an independent lord to answer them.
+    pub(super) fn boten_zurueckrufen(&mut self, nr: u8) {
+        let offen = |b: &&Bote| b.stand != Botenstand::Zurueck && [b.von, b.an].contains(&Seite::Herr(nr)) && !matches!(b.was, Angebot::Abgabe(..));
+        let ids: Vec<_> = self.herrschaften.boten.iter().filter(offen).map(|b| b.id).collect();
+        for id in ids {
+            self.bote_kehrt(id, None);
+        }
     }
     fn bote_kehrt(&mut self, id: u32, antwort: Option<bool>) {
         let jetzt = self.zeit;
@@ -275,9 +283,9 @@ impl Welt {
                 if b.von == Seite::Wir {
                     m.bote = None;
                     self.herrschaften.boten.remove(k);
-                    if let Seite::Herr(nr) = b.an {
+                    if let (Seite::Herr(nr), Some(ja)) = (b.an, b.antwort) {
                         let name = self.herrschaften.liste[nr as usize].name.clone();
-                        self.melde(Was::Herrschaft(nr, name, Kunde::Antwort(b.was, b.antwort == Some(true))), m.ort);
+                        self.melde(Was::Herrschaft(nr, name, Kunde::Antwort(b.was, ja)), m.ort);
                     }
                     p.push_back(tu(Haltung::Verbeugen, 2.));
                 } else {
