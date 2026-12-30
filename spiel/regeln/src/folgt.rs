@@ -92,7 +92,7 @@ impl Welt {
         };
         // Its sister has its place already, even if nothing stands there.
         let frei = |&(ort, dreh): &(Ort, f32)| {
-            let neu = Bau { ort, dreh, ..self.leer(art) };
+            let neu = Bau::probe(art, ort, dreh);
             !self.bauten.iter().any(|b| b.weicht() && b.beruehrt(&neu))
         };
         // At the wall of its house, or as near as the ground allows, and in the main street only if there is no other place at all.

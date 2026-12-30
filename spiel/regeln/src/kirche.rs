@@ -726,7 +726,7 @@ impl Welt {
             }
             let zum_markt = (m[0] - o[0]).atan2(m[1] - o[1]);
             for dreh in [0., FRAC_PI_4, -FRAC_PI_4, FRAC_PI_2].map(|d| zum_markt + d) {
-                let probe = Bau { ort: o, dreh, ..self.leer(Stadtkirche) };
+                let probe = Bau::probe(Stadtkirche, o, dreh);
                 let punkte = || (0..35).map(|i| probe.welt([w * ((i % 5) as f32 / 2. - 1.), t * ((i / 5) as f32 / 3. - 1.)]));
                 let (tief, hoch) = punkte().map(|p| self.land.y(p)).fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
                 if tief < 0.2 || hoch - tief > 4.5 || !punkte().all(unser) {

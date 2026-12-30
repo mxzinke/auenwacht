@@ -39,7 +39,7 @@ impl Welt {
             return Some(Hindernis { nein, stellen: vec![], bau: None });
         }
         let (nein, wo) = self.grund_passt_mit(art, ort, dreh, None).err()?;
-        let probe = Bau { ort, dreh, ..self.leer(art) };
+        let probe = Bau::probe(art, ort, dreh);
         let [w, t] = art.plan().mass;
         let (a, b) = (w.ceil() as i32, t.ceil() as i32);
         let netz: Vec<Ort> = (0..=b).flat_map(|j| (0..=a).map(move |i| [w * (i as f32 / a as f32 - 0.5), t * (j as f32 / b as f32 - 0.5)])).map(|p| probe.welt(p)).collect();
@@ -65,7 +65,7 @@ impl Welt {
     /// The way from here to the house it belongs to, as somebody would walk it.
     pub fn verbindung(&self, art: Art, ort: Ort, dreh: f32) -> Option<(u32, Vec<Ort>)> {
         let id = self.pruefe(art, ort, dreh).ok().flatten()?;
-        let (von, nach) = (Bau { ort, dreh, ..self.leer(art) }.tuer(), self.bau(id)?.tuer());
+        let (von, nach) = (Bau::probe(art, ort, dreh).tuer(), self.bau(id)?.tuer());
         let mut weg = vec![von];
         weg.extend(self.karte.suche(von, nach).unwrap_or_else(|| vec![nach]));
         Some((id, weg))
@@ -74,7 +74,7 @@ impl Welt {
     fn grund_passt_mit(&self, art: Art, ort: Ort, dreh: f32, dazu: Option<&Bau>) -> Result<Option<u32>, Stoss> {
         let plan = art.plan();
         let dreh = self.hangrichtung(art, ort, dreh);
-        let probe = Bau { ort, dreh, ..self.leer(art) };
+        let probe = Bau::probe(art, ort, dreh);
         if art == Weinberg {
             self.land.weinlage(ort).ertrag().map_err(|n| (n, ort))?;
         }
@@ -360,7 +360,7 @@ impl Welt {
     }
     /// Would this find a place beside a house put up here? The same search as `ringsum`, with the house already standing.
     pub fn taugt(&self, haus: Art, ort: Ort, dreh: f32, art: Art) -> bool {
-        let steht = Bau { ort, dreh, ..self.leer(haus) };
+        let steht = Bau::probe(haus, ort, dreh);
         (0..700).any(|k| {
             let (o, hang) = self.rundum(art, ort, k);
             // The house itself is not there yet, so nothing is near enough.
@@ -371,10 +371,12 @@ impl Welt {
     pub fn traegt_alle(&self, haus: Art, ort: Ort, dreh: f32, an: &[Art]) -> bool {
         let mut w = self.clone();
         (w.offen, w.rang) = (crate::wunsch::REIHE.len() - 1, crate::wunsch::Rang::Stadt);
-        w.bauten.push(Bau { id: u32::MAX, ort, dreh, fortschritt: 1., ..self.leer(haus) });
+        w.bauten.push(Bau::neu(u32::MAX, haus, ort, dreh, 1.));
         an.iter().enumerate().all(|(k, &a)| {
             let Some((ort, dreh)) = w.anbauplaetze(a).into_iter().find(|p| w.grund_passt(a, p.0, p.1) == Ok(Some(u32::MAX))) else { return false };
-            w.bauten.push(Bau { id: u32::MAX - 1 - k as u32, ort, dreh, an: Some(u32::MAX), fortschritt: 1., ..self.leer(a) });
+            let mut b = Bau::neu(u32::MAX - 1 - k as u32, a, ort, dreh, 1.);
+            b.an = Some(u32::MAX);
+            w.bauten.push(b);
             true
         })
     }

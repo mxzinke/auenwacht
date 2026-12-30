@@ -117,7 +117,8 @@ impl Welt {
     fn fremd_setzen(&mut self, nr: usize, art: Art, ort: Ort, dreh: f32, fertig: f32) -> usize {
         self.naechste += 1;
         let saat = (self.herrschaften.wuerfel().zahl() * 1e6) as u64;
-        let mut b = Bau { id: self.naechste, ort, dreh, saat, revier: ort, fortschritt: fertig, ..self.leer(art) };
+        let mut b = Bau::neu(self.naechste, art, ort, dreh, fertig);
+        (b.saat, b.revier) = (saat, ort);
         b.hof_steht = if fertig >= 1. { crate::bauen::ALLES } else { 0 };
         b.dach = b.dachplan();
         self.hof_geaendert();

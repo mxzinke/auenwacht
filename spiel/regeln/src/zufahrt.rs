@@ -219,7 +219,7 @@ fn jeder_steinbruch_ist_von_vorn_zu_erreichen() {
             let ort = [i as f32 * 4., j as f32 * 4.];
             for dreh in (0..8).map(|k| k as f32 * std::f32::consts::FRAC_PI_4) {
                 if matches!(w.grund_passt(crate::Art::Steinbruch, ort, dreh), Ok(_) | Err(crate::bauen::Nein::OhneHaus)) {
-                    let b = crate::Bau { ort, dreh, ..w.leer(crate::Art::Steinbruch) };
+                    let b = crate::Bau::probe(crate::Art::Steinbruch, ort, dreh);
                     assert!((-2..=2).filter(|&k| w.karte.frei(b.welt([k as f32 * 1.5, 6.1]))).count() >= 4, "Tal {saat}, {ort:?}");
                     hier += 1;
                 }

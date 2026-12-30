@@ -146,7 +146,9 @@ impl Welt {
         w.bauten.iter_mut().filter(|b| b.art == Bauernhof).for_each(|b| b.fortschritt = 1.);
         let vorher = w.clone();
         for (i, s) in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur).enumerate() {
-            w.bauten.push(Bau { id: u32::MAX - i as u32, ort: s.ort, dreh: s.dreh, wehr: Some(Wehr { a: s.a, b: s.b, ..Wehr::neu() }), ..w.leer(s.art) });
+            let mut b = Bau::neu(u32::MAX - i as u32, s.art, s.ort, s.dreh, 0.);
+            b.wehr = Some(Wehr { a: s.a, b: s.b, ..Wehr::neu() });
+            w.bauten.push(b);
         }
         hoefe
             .into_iter()
@@ -541,7 +543,11 @@ impl Welt {
         }
         // No roof hangs over the walk, whichever of the two stood there first.
         // A tower turns with the walls beside it, which are not settled yet.
-        let probe = |k: i32| Bau { ort: m, dreh: richtung(a, b) + k as f32 * 0.131, wehr: Some(Wehr { a, b, ..Wehr::neu() }), ..self.leer(art) };
+        let probe = |k: i32| {
+            let mut probe = Bau::probe(art, m, richtung(a, b) + k as f32 * 0.131);
+            probe.wehr = Some(Wehr { a, b, ..Wehr::neu() });
+            probe
+        };
         let proben: Vec<Bau> = (0..if art == Eckturm { 12 } else { 1 }).map(probe).collect();
         let weit = abstand(a, b) / 2. + 13.;
         if self.bauten.iter().any(|x| !x.art.wehr() && x.art != Burg && abstand(x.ort, m) < weit && proben.iter().any(|p| x.dach_zu_nah(p))) {

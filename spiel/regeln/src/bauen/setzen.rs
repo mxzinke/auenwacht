@@ -1,74 +1,11 @@
 //! A site is marked out, the ground levelled.
 use super::Art::*;
-use super::{ALLES, Art, Bau, Betrieb, Nein, REVIER};
-use crate::strasse::Decke;
-use crate::{Ort, Vorrat, Welt, abstand};
+use super::{ALLES, Art, Bau, Nein, REVIER};
+use crate::{Ort, Welt, abstand};
 
 /// What the spades leave of a slope that is too steep for a house, see `Art::krumm`.
 const SANFT: f32 = 0.7;
 impl Welt {
-    pub(crate) fn leer(&self, art: Art) -> Bau {
-        Bau {
-            id: 0,
-            art,
-            ort: [0.; 2],
-            dreh: 0.,
-            saat: 0,
-            an: None,
-            fortschritt: 0.,
-            lager: Vorrat::default(),
-            verbaut: Vorrat::default(),
-            betrieb: Betrieb::Bedarf,
-            revier: [0.; 2],
-            geschirr: 1.,
-            wuchs: 0.,
-            reif: 0,
-            garben: 0,
-            ranken_gepflegt: false,
-            wein: Default::default(),
-            sude: 0,
-            sude_am_tag: None,
-            braupause: 0,
-            brautage: 0,
-            hof_steht: 0,
-            zaunversatz: 0.,
-            korb: 0,
-            gestern: [0; 2],
-            schatz: None,
-            waffen: false,
-            eilig: false,
-            scheuche: false,
-            abriss: false,
-            dach: None,
-            schmuck: None,
-            ruhe: 999.,
-            brand: 0.,
-            schaden: 0.,
-            bretter: 0,
-            kalt_bis: 0,
-            lehre: None,
-            stufe: 0,
-            zug: vec![],
-            decke: Decke::Kies,
-            bruecke: false,
-            wehr: None,
-            burg: None,
-            loch: [0; 2],
-            hoelzer: vec![],
-            tenne: Some(Default::default()),
-            stube: None,
-            waesche: false,
-            gespann: None,
-            pflege: 0,
-            kirche: None,
-            selbst: false,
-            zeltlager: false,
-            gartenlos: false,
-            am_hang: false,
-            ausgeblendet: vec![],
-            vorgemerkt: vec![],
-        }
-    }
     /// The next part of the castle, if there are people enough for it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
         // The first castle still needs the same households and building rights.
@@ -141,7 +78,8 @@ impl Welt {
         let saat = (self.zufall.zahl() * 1e6) as u64;
         let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
         let dreh = self.hangrichtung(art, ort, dreh);
-        let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
+        let mut b = Bau::neu(id, art, ort, dreh, 0.);
+        (b.an, b.saat, b.schatz, b.revier) = (an, saat, schatz, ort);
         if art == Stadtkirche {
             b.kirche = Some(crate::kirche::Kirchenbau::neu(self.tag() + 1, fertig));
             b.stufe = if fertig { crate::kirche::TEILE } else { 0 };

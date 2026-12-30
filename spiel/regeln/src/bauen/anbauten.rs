@@ -137,7 +137,7 @@ impl Abstecken {
         let mut aus = vec![];
         let haeuser = if let Some((art, ort, dreh)) = hand {
             let Some(id) = w.bauten.last().and_then(|b| b.id.checked_add(1)) else { return vec![] };
-            w.bauten.push(Bau { id, ort, dreh, fortschritt: 1., ..w.leer(art) });
+            w.bauten.push(Bau::neu(id, art, ort, dreh, 1.));
             vec![id]
         } else {
             w.bauten.iter().filter(|b| !daneben(b.art).is_empty() && !b.abriss && !w.wird_abgerissen(b.id)).map(|b| b.id).collect()
@@ -169,7 +169,9 @@ impl Abstecken {
                 }
                 let Some(id) = w.bauten.last().and_then(|b| b.id.checked_add(1)) else { break };
                 let selbst = fest.is_none() && w.kommt_von_allein(art);
-                w.bauten.push(Bau { id, ort, dreh, an: Some(haus), selbst, ..w.leer(art) });
+                let mut b = Bau::neu(id, art, ort, dreh, 0.);
+                (b.an, b.selbst) = (Some(haus), selbst);
+                w.bauten.push(b);
             }
             w.bau_mut(haus).unwrap().fortschritt = alt;
         }

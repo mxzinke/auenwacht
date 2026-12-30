@@ -1167,7 +1167,7 @@ impl Welt {
     /// Would it stand in the main street, or so close to it that people squeeze past? Nobody is forbidden to build there, but nobody is told to.
     pub fn auf_dem_hauptweg(&self, art: crate::Art, ort: Ort, dreh: f32) -> bool {
         const GASSE: f32 = 2.5;
-        let b = crate::Bau { ort, dreh, ..self.leer(art) };
+        let b = crate::Bau::probe(art, ort, dreh);
         let weit = crate::laenge(b.mass()[0], b.mass()[1]) / 2. + GASSE;
         self.hauptstrasse().iter().any(|z| naechster(z, ort).0 < weit && gleichmaessig(z, 0.5).iter().any(|&p| abstand(b.am_rand(p), p) < GASSE))
     }

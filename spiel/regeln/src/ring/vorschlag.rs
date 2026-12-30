@@ -42,7 +42,7 @@ impl Welt {
         if !w.bauten.iter().any(|b| b.art == Steinbruch)
             && let Some(&(ort, dreh)) = w.anbauplaetze(Steinbruch).first()
         {
-            w.bauten.push(Bau { id: u32::MAX, ort, dreh, fortschritt: 1., ..w.leer(Steinbruch) });
+            w.bauten.push(Bau::neu(u32::MAX, Steinbruch, ort, dreh, 1.));
         }
         w.ring_vorschlagen()
     }

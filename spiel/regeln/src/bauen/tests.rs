@@ -190,7 +190,7 @@ fn anderer_burgplatz(w: &Welt) -> (Ort, f32) {
                     if w.pruefe(Burg, ort, dreh).is_err() {
                         continue;
                     }
-                    let probe = Bau { ort, dreh, ..w.leer(Burg) };
+                    let probe = Bau::probe(Burg, ort, dreh);
                     frei.get_or_insert((ort, dreh));
                     if w.gefaelle(&probe) > 0.4 && w.zu_roden(&probe).count() <= 8 {
                         return (ort, dreh);
@@ -258,7 +258,7 @@ fn burgplatz_einzug_und_wege() {
         };
         // One trunk deep inside, another in front of the gate. Both have to be reached before the walls rise.
         if saat == 0 {
-            let probe = Bau { ort, dreh, ..w.leer(Burg) };
+            let probe = Bau::probe(Burg, ort, dreh);
             for p in [ort, probe.welt([0., 16.])] {
                 w.land.baeume.push(crate::Baum::neu(p, 0, 0., 1.));
             }
