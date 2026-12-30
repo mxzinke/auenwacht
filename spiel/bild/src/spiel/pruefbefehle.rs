@@ -3,7 +3,7 @@ use crate::*;
 
 /// What somebody is, does and carries, as words to look for.
 pub(crate) fn tat(w: &Welt, m: &regeln::Mensch) -> String {
-    format!("{:?} {:?} {:?} {:?} {}", m.haltung, m.traegt, m.fuhre, m.rolle, if w.ist_wache(m) { "Wache" } else { "" })
+    format!("{:?} {:?} {:?} {:?} {}", m.haltung, m.traegt(), m.fuhre, m.rolle, if w.ist_wache(m) { "Wache" } else { "" })
 }
 impl Spiel {
     /// erzaehler, zweiter, nochmal, a number, a posture, a cart, a trade, a role, or whoever carries this ware.
@@ -19,7 +19,7 @@ impl Spiel {
                 let passt = |m: &&regeln::leute::Mensch| {
                     let art = m.arbeit.and_then(|a| self.welt.bau(a)).map_or(String::new(), |b| tafel::schluessel(b.art.name()));
                     let rolle = format!("{:?}", m.rolle).chars().take_while(|c| c.is_alphabetic()).collect::<String>();
-                    let traegt = m.traegt.map_or(String::new(), |t| format!("{:?}", t.0));
+                    let traegt = m.traegt().map_or(String::new(), |t| format!("{:?}", t.0));
                     m.drin.is_none() && [format!("{:?}", m.haltung), format!("{:?}", m.fuhre), format!("{:?}", m.wer), rolle, traegt, art].iter().any(|x| x.eq_ignore_ascii_case(n))
                 };
                 self.welt.leute.iter().find(passt).map(|m| m.id)
@@ -554,7 +554,7 @@ impl Spiel {
                 m.plan = [regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into();
                 m.pfad.clear();
                 m.drin = None;
-                m.traegt = None;
+                m.hergeben();
                 if l.len() > 5 {
                     (m.ort, m.blick) = ([z(4), z(5)], z(6).to_radians());
                 }
@@ -570,7 +570,7 @@ impl Spiel {
         if l[0] == "wer" {
             let Some(t) = &self.teile else { return };
             for m in self.welt.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, [t.kamera.ist.x, t.kamera.ist.z]) < z(1).max(5.)) {
-                godot_print!("SPUR wer {} {} {:.2?} {:.2} {:?} {:.1} {:?} {:?}", m.id, m.name, m.ort, m.blick, m.haltung, m.seit, m.traegt, m.plan.front());
+                godot_print!("SPUR wer {} {} {:.2?} {:.2} {:?} {:.1} {:?} {:?}", m.id, m.name, m.ort, m.blick, m.haltung, m.seit, m.traegt(), m.plan.front());
             }
             return;
         }
@@ -681,7 +681,7 @@ impl Spiel {
             }
             "dieb" | "hindieb" => {
                 let d = self.welt.leute.iter().find(|m| self.welt.ist_dieb(m));
-                godot_print!("SPUR Dieb {:?}", d.map(|d| (d.ort, d.haltung, d.traegt)));
+                godot_print!("SPUR Dieb {:?}", d.map(|d| (d.ort, d.haltung, d.traegt())));
                 if l[0] == "hindieb" {
                     d.iter().for_each(|d| self.post.borrow_mut().push(Wunsch::Hin(d.ort)));
                     return;
@@ -695,14 +695,14 @@ impl Spiel {
             }
             // Over to the nth cart on its way.
             "hinkarre" => {
-                let o = self.welt.leute.iter().filter(|m| m.fuhre != regeln::leute::Fuhre::Hand).nth(z(1) as usize).map(|m| (m.ort, m.fuhre, m.traegt));
+                let o = self.welt.leute.iter().filter(|m| m.fuhre != regeln::leute::Fuhre::Hand).nth(z(1) as usize).map(|m| (m.ort, m.fuhre, m.traegt()));
                 godot_print!("SPUR Karre {o:?}");
                 o.iter().for_each(|o| self.post.borrow_mut().push(Wunsch::Hin(o.0)));
                 return;
             }
             // Over to the nth one out of doors who does or carries this.
             "hintat" => {
-                let was = |m: &regeln::Mensch| format!("{:?} {:?}", m.haltung, m.traegt);
+                let was = |m: &regeln::Mensch| format!("{:?} {:?}", m.haltung, m.traegt());
                 let o = self.welt.leute.iter().filter(|m| m.drin.is_none() && was(m).contains(&l[1])).nth(z(2) as usize).map(|m| (m.ort, was(m)));
                 godot_print!("SPUR Tat {o:?}");
                 o.iter().for_each(|o| self.post.borrow_mut().push(Wunsch::Hin(o.0)));

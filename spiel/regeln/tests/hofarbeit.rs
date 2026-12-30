@@ -54,7 +54,7 @@ fn im_winter_dreschen_zwei_im_takt_und_kein_korn_entsteht() {
         if stand.last() != Some(&t.lage) {
             stand.push(t.lage);
         }
-        sack |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Korn));
+        sack |= w.leute.iter().any(|m| m.festlast() == Some(regeln::festbau::Festlast::Korn));
     }
     assert!(zu_zweit > 15., "nur {zu_zweit} s zu zweit");
     assert!(stand.starts_with(&[Lage::Leer, Lage::Eine, Lage::Zwei, Lage::Stroh, Lage::Korn, Lage::Leer]), "{stand:?}");
@@ -87,7 +87,7 @@ fn vor_dem_umgraben_wird_nachgelesen() {
     let mut arm_voll = false;
     for _ in 0..(0.4 * TAG / SCHRITT) as u32 {
         w.schritt();
-        arm_voll |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Garbe));
+        arm_voll |= w.leute.iter().any(|m| m.festlast() == Some(regeln::festbau::Festlast::Garbe));
     }
     let gelesen = w.bau(felder[0]).unwrap().tenne.as_ref().unwrap().garben;
     assert!(arm_voll && gelesen == NACHLESE, "{gelesen} Garben gelesen");
@@ -177,7 +177,7 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         if w.himmel().faellt(w.zeit) {
             nass += (da(Haltung::Weben).count() + da(Haltung::Schustern).count()) as f32 * SCHRITT;
         }
-        teppich |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Teppich));
+        teppich |= w.leute.iter().any(|m| m.festlast() == Some(regeln::festbau::Festlast::Teppich));
     }
     assert!(nass < 2., "{nass:.1} s im Regen gewebt und geklopft");
     println!("webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");

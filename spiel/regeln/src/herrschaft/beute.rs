@@ -128,7 +128,7 @@ impl Welt {
     }
     /// Has his share in his hands, on his back or on a rope.
     pub(super) fn beladen(&self, z: &Zug, m: &Mensch) -> bool {
-        m.traegt.is_some() || m.treibt || z.truhe == Some(m.id)
+        m.traegt().is_some() || m.treibt || z.truhe == Some(m.id)
     }
     pub(crate) fn beute_nehmen(&mut self, m: &mut Mensch, id: u32) {
         let Some(k) = self.herrschaften.zuege.iter().position(|z| z.id == id) else { return };
@@ -150,7 +150,7 @@ impl Welt {
                 self.herrschaften.zuege[k].tiere.push(t);
             }
             Last::Ware(w, n) => {
-                m.traegt = Some((w, n));
+                m.aufnehmen(w, n);
                 self.buch.rein[w as usize] += n as i64;
                 self.herrschaften.zuege[k].beute[w] += n;
             }
@@ -163,7 +163,7 @@ impl Welt {
                 continue;
             }
             self.leute[i].treibt = false;
-            if let Some((w, n)) = self.leute[i].traegt.take() {
+            if let Some((w, n)) = self.leute[i].hergeben() {
                 let ort = self.leute[i].ort;
                 self.lege_dazu(ort, w, n);
             }
@@ -223,7 +223,7 @@ impl Welt {
                     && m.rotte.is_some_and(|r| z.rotten.contains(&r))
                     && m.tauglich()
                     && !m.treibt
-                    && m.traegt.is_none()
+                    && m.traegt().is_none()
                     && z.truhe != Some(m.id)
                     && abstand(m.ort, ort) < 25.
             };

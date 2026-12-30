@@ -142,7 +142,7 @@ mod proben {
             w.merke_tat(id, w.bauten[0].id, Ware::Brot, 1);
             w.leute.iter_mut().find(|m| m.id == id).unwrap().fort = true;
         }
-        w.leute[ende - 2].traegt = Some((Ware::Brot, 1));
+        w.leute[ende - 2].aufnehmen(Ware::Brot, 1);
         w.austragen();
         assert!(w.wer(a).is_none() && w.wer(b).is_none());
         assert_eq!(w.geschichte.raubgut, [(Ware::Brot, 1)]);

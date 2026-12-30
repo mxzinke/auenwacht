@@ -137,7 +137,7 @@ impl Welt {
         let raus: Vec<(u32, Ort)> = self
             .dorf()
             .filter(|m| m.id != wer && m.drin.is_none() && matches!(m.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Tanzen | Haltung::Winken | Haltung::Staunen))
-            .filter(|m| self.gast(m) && !self.erzaehlt(m) && !Self::beauftragt(m) && m.festlast.is_none() && !spielt.contains(&Some(m.id)))
+            .filter(|m| self.gast(m) && !self.erzaehlt(m) && !Self::beauftragt(m) && m.festlast().is_none() && !spielt.contains(&Some(m.id)))
             .filter_map(|m| {
                 let (a, b) = (m.ort[0] - o[0], m.ort[1] - o[1]);
                 let (vor, quer) = (a * x + b * y, b * x - a * y);
@@ -172,7 +172,7 @@ impl Welt {
         };
         let alle: Vec<u32> = self
             .dorf()
-            .filter(|m| m.drin.is_none() && abstand(m.ort, o) < 13. && self.gast(m) && !self.erzaehlt(m) && !Self::beauftragt(m) && m.festlast.is_none())
+            .filter(|m| m.drin.is_none() && abstand(m.ort, o) < 13. && self.gast(m) && !self.erzaehlt(m) && !Self::beauftragt(m) && m.festlast().is_none())
             .filter(frei)
             .map(|m| m.id)
             .collect();

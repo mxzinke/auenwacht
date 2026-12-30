@@ -56,7 +56,7 @@ impl Welt {
         let lager: u16 = self.bauten.iter().filter(|b| b.lager[Waffen] > 0 && b.art != Wachturm && self.abgabe(b, Waffen)).map(|b| self.uebrig(b, Waffen)).sum();
         let liegt: u16 = self.dinge.iter().filter(|d| d.ware == Waffen).map(|d| d.menge.saturating_sub(d.verplant)).sum();
         let holt =
-            self.leute.iter().filter(|m| self.holt_waffe(m) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Waffen, _)))) && m.traegt.is_none()).count();
+            self.leute.iter().filter(|m| self.holt_waffe(m) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Waffen, _)))) && m.traegt().is_none()).count();
         (lager + liegt).saturating_sub(holt as u16)
     }
     fn holt_waffe(&self, m: &Mensch) -> bool {
@@ -320,8 +320,8 @@ impl Welt {
             let m = &mut self.leute[i];
             (m.rotte, m.fest, m.ziel, m.posten, m.marsch) = (None, false, None, None, false);
             if std::mem::take(&mut m.waffe) {
-                if m.traegt.is_none() {
-                    m.traegt = Some((Waffen, 1));
+                if m.traegt().is_none() {
+                    m.aufnehmen(Waffen, 1);
                 } else {
                     let o = m.ort;
                     self.lege_dazu(o, Waffen, 1);
@@ -468,7 +468,7 @@ impl Welt {
             return false;
         }
         let anlegen = Tun::Tu(Haltung::Strecken, RUESTEN, Wirkung::Ruesten);
-        if let Some((w, n)) = m.traegt {
+        if let Some((w, n)) = m.traegt() {
             if w == Waffen {
                 p.push_back(anlegen);
             } else if let Some((id, _)) = self.senke(m.ort, w, n) {

@@ -187,7 +187,7 @@ impl Beobachter {
             self.bericht();
             return true;
         };
-        let jetzt = format!("{:?} {:?} {:?}", m.haltung, m.traegt, m.plan.front());
+        let jetzt = format!("{:?} {:?} {:?}", m.haltung, m.traegt(), m.plan.front());
         if self.haltung != jetzt {
             godot_print!("SPUR seh {:5.1} s, Bogen {} Feld {}: {jetzt}", self.zeit, self.blatt, self.n + 1);
             self.haltung = jetzt;

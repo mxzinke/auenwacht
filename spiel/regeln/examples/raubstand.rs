@@ -18,15 +18,15 @@ fn freie_sicht(mut w: Welt, orte: &[Ort], weit: f32) -> Welt {
     Welt::laden(&w.speichern()).unwrap()
 }
 const DIEB: [Blick; 12] = [
-    ("schleicht", |w, m| laeuft(m) && m.haltung == H::Gehen && m.traegt.is_none() && vor_haus(w, m, 12.)),
+    ("schleicht", |w, m| laeuft(m) && m.haltung == H::Gehen && m.traegt().is_none() && vor_haus(w, m, 12.)),
     ("duckt", |_, m| m.haltung == H::Jaeten),
     ("horcht", |_, m| m.haltung == H::Stehen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..))))),
     ("greift", |_, m| m.haltung == H::Heben),
-    ("last", |_, m| laeuft(m) && m.traegt.is_some()),
-    ("rennt-last", |_, m| m.haltung == H::Rennen && m.traegt.is_some()),
-    ("rennt", |_, m| m.haltung == H::Rennen && m.traegt.is_none()),
-    ("erwischt", |_, m| m.haltung == H::Erwischt && m.traegt.is_none()),
-    ("erwischt-last", |_, m| m.haltung == H::Erwischt && m.traegt.is_some()),
+    ("last", |_, m| laeuft(m) && m.traegt().is_some()),
+    ("rennt-last", |_, m| m.haltung == H::Rennen && m.traegt().is_some()),
+    ("rennt", |_, m| m.haltung == H::Rennen && m.traegt().is_none()),
+    ("erwischt", |_, m| m.haltung == H::Erwischt && m.traegt().is_none()),
+    ("erwischt-last", |_, m| m.haltung == H::Erwischt && m.traegt().is_some()),
     ("faellt", |_, m| m.haltung == H::Hinfallen),
     ("fegt", |_, m| m.haltung == H::Fegen),
     ("verbeugt", |_, m| m.haltung == H::Verbeugen),
@@ -34,12 +34,12 @@ const DIEB: [Blick; 12] = [
 const BANDE: [Blick; 9] = [
     ("sucht", |_, m| m.haltung == H::Suchen),
     ("greift", |_, m| m.haltung == H::Heben && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schultern)))),
-    ("last", |_, m| laeuft(m) && m.traegt.is_some()),
+    ("last", |_, m| laeuft(m) && m.traegt().is_some()),
     ("legt", |_, m| m.haltung == H::Ablegen),
     ("sitzt", |_, m| m.haltung == H::Sitzen),
     ("schlaeft", |_, m| m.haltung == H::Liegen),
     ("schultert", |_, m| m.haltung == H::Heben && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schultern)))),
-    ("zieht", |w, m| laeuft(m) && m.traegt.is_some() && w.banden.iter().any(|b| b.rast && b.gemeldet)),
+    ("zieht", |w, m| laeuft(m) && m.traegt().is_some() && w.banden.iter().any(|b| b.rast && b.gemeldet)),
     ("umkehr", |w, m| matches!(m.haltung, H::Erwischt | H::Zeigen) && w.banden.iter().any(|b| b.abgezogen)),
 ];
 const LAGER: [Blick; 5] = [
@@ -100,7 +100,7 @@ fn main() {
                 let Some(m) = w.leute.iter().find(|m| sie(&w, m) && da(&w, m)) else { return true };
                 let t = frueher.front().cloned().unwrap_or_else(|| w.speichern());
                 std::fs::write(format!("{}-{name}.json", a[2]), t).unwrap();
-                println!("{name}: Mensch {}, Saat {saat}, {:.1} Uhr, sicht {:.1} {:.1}, {:?}", m.id, w.stunde(), m.ort[0], m.ort[1], m.traegt);
+                println!("{name}: Mensch {}, Saat {saat}, {:.1} Uhr, sicht {:.1} {:.1}, {:?}", m.id, w.stunde(), m.ort[0], m.ort[1], m.traegt());
                 false
             });
             frueher.push_back(w.speichern());

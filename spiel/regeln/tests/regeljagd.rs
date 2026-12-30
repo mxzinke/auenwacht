@@ -273,7 +273,8 @@ fn im_haus((saat, seite, hinein): (u64, usize, f32)) -> u32 {
     let ziel = b.welt([x + 1.6, 9.]);
     for (k, &id) in ids.iter().enumerate() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-        (m.drin, m.hoch, m.traegt) = (None, 0., None);
+        (m.drin, m.hoch) = (None, 0.);
+        m.hergeben();
         m.ort = b.welt([[x - hinein, -3.], [x - 0.3, -3.2], [x - 0.3, -2.2], [x - 0.3, -1.2]][k]);
         (m.plan, m.pfad, m.rest) = ([Tun::Geh(ziel)].into(), vec![ziel], 20.);
     }
@@ -322,7 +323,8 @@ fn am_brunnen_kommt_jeder_an() {
     for k in 0..8 {
         for n in 0..8 {
             let m = &mut w.leute[i];
-            (m.drin, m.ort, m.traegt, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), None, n as f32);
+            (m.drin, m.ort, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), n as f32);
+            m.hergeben();
             m.pfad.clear();
             m.plan = [Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into();
             let da = (0..120).any(|_| {
@@ -363,7 +365,8 @@ fn wer_schon_da_ist_tritt_nicht_auf_der_stelle() {
     let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
     let geht = |w: &mut Welt| {
         let m = &mut w.leute[i];
-        (m.drin, m.traegt) = (None, None);
+        m.drin = None;
+        m.hergeben();
         m.pfad.clear();
         m.plan = [Tun::Geh(ziel)].into();
     };
@@ -518,7 +521,8 @@ fn niemand_legt_etwas_ins_wasser() {
     let nass = (0..9000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&o| w.land.nass(o)).unwrap();
     w.buch.rein[Ware::Fisch as usize] += 2;
     let m = &mut w.leute[i];
-    (m.drin, m.ort, m.traegt) = (None, nass, Some((Ware::Fisch, 2)));
+    (m.drin, m.ort) = (None, nass);
+    m.aufnehmen(Ware::Fisch, 2);
     m.pfad.clear();
     m.plan = [Tun::Tu(Haltung::Ablegen, 0.1, leute::Wirkung::Gib(Stelle::Ding(0), Ware::Fisch, 2))].into();
     lauf(&mut w, 1.);
@@ -695,14 +699,15 @@ fn vor_dem_lager_warten_nicht_alle_aufeinander() {
     w.schritt();
     for (k, id) in alle.iter().enumerate() {
         let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
-        (m.ort, m.drin, m.traegt) = (gasse[k], None, Some((Ware::Stamm, 1)));
+        (m.ort, m.drin) = (gasse[k], None);
+        m.aufnehmen(Ware::Stamm, 1);
         m.pfad.clear();
         m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 1.8, leute::Wirkung::Gib(Stelle::Bau(haus), Ware::Stamm, 1))].into();
         w.buch.rein[Ware::Stamm as usize] += 1;
     }
     // One after the other through one door, seventeen times: the last is still on his way after six minutes.
     lauf(&mut w, 420.);
-    let steht: Vec<_> = alle.iter().filter_map(|&id| w.wer(id)).filter(|m| m.traegt == Some((Ware::Stamm, 1)) && abstand(m.ort, tuer) < 9.).map(|m| (&m.name, m.ort)).collect();
+    let steht: Vec<_> = alle.iter().filter_map(|&id| w.wer(id)).filter(|m| m.traegt() == Some((Ware::Stamm, 1)) && abstand(m.ort, tuer) < 9.).map(|m| (&m.name, m.ort)).collect();
     assert!(steht.is_empty(), "{steht:?}");
 }
 

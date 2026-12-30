@@ -85,7 +85,7 @@ impl Welt {
                 && m.rotte.is_none()
                 && m.bote.is_none()
                 && !self.ist_wache(m)
-                && m.traegt.is_none()
+                && m.traegt().is_none()
                 && m.gegner.is_none()
                 && m.fuhre == Fuhre::Hand
                 && m.miliz == 0
@@ -220,7 +220,8 @@ impl Welt {
         let m = self.leute.iter_mut().find(|m| m.id == id).unwrap();
         (m.auswaerts, m.bote) = (true, Some(b.id));
         if let Some((w, n)) = b.was.ladung() {
-            (m.fuhre, m.traegt) = (Fuhre::Karre, Some((w, n)));
+            m.fuhre = Fuhre::Karre;
+            m.aufnehmen(w, n);
             self.buch.rein[w as usize] += n as i64;
         }
         self.herrschaften.boten[k].mensch = Some(id);
@@ -260,7 +261,7 @@ impl Welt {
         };
         let ziel = self.karte.nah_ort(ziel).unwrap_or(ziel);
         // What was sold comes off the cart first.
-        if zurueck && b.antwort == Some(true) && b.was.ladung().is_some() && m.traegt.is_some() {
+        if zurueck && b.antwort == Some(true) && b.was.ladung().is_some() && m.traegt().is_some() {
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Abladen));
             return true;
         }
@@ -306,7 +307,7 @@ impl Welt {
                     p.push_back(tu(Haltung::Verbeugen, 2.));
                 } else {
                     // What nobody wanted to buy goes home with him.
-                    if let Some((w, n)) = m.traegt.take() {
+                    if let Some((w, n)) = m.hergeben() {
                         self.verbrauche(w, n);
                     }
                     m.fort = true;

@@ -25,7 +25,7 @@ impl Welt {
     /// Ordered, unloaded on the square, in somebody's arms, or in a rack that is not a tower's.
     pub fn waffen_unterwegs(&self) -> u16 {
         let liegt: u16 = self.dinge.iter().filter(|d| d.ware == Waffen).map(|d| d.menge).sum();
-        let getragen: u16 = self.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == Waffen).map(|t| t.1).sum();
+        let getragen: u16 = self.leute.iter().filter_map(|m| m.traegt()).filter(|t| t.0 == Waffen).map(|t| t.1).sum();
         let regal: u16 = self.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Waffen]).sum();
         self.bestellt[Waffen as usize] + liegt + getragen + regal
     }

@@ -92,7 +92,7 @@ fn der_karren_faehrt_zum_haendler() {
     }
     // The shed was shut, so its people are strolling at the far end of the valley. Here they stand at its door.
     let tuer = w.bauten.iter().find(|b| schuppen.contains(&b.id)).unwrap().tuer();
-    for (i, m) in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a)) && m.traegt.is_none()).enumerate() {
+    for (i, m) in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a)) && m.traegt().is_none()).enumerate() {
         (m.ort, m.drin, m.seit) = ([tuer[0] + i as f32, tuer[1]], None, 0.);
         m.plan.clear();
         m.pfad.clear();

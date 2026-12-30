@@ -458,7 +458,7 @@ impl Welt {
         }
     }
     pub(crate) fn meister_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if !(6.5..19.).contains(&self.stunde()) || m.traegt.is_some() || m.krank() {
+        if !(6.5..19.).contains(&self.stunde()) || m.traegt().is_some() || m.krank() {
             return false;
         }
         let Some(k) = self.meister.iter().filter(|x| self.fragt_noch(x)).position(|x| x.mensch == m.id && self.zeit < x.bis - FRIST + AM_TOR) else { return false };

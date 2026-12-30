@@ -132,7 +132,7 @@ fn ohne_bretter_wartet_der_bau_auf_nachschub() {
         let mut buendel = false;
         for _ in 0..1800 {
             w.schritt();
-            for m in w.dorf().filter(|m| m.traegt == Some((Bretter, 6))) {
+            for m in w.dorf().filter(|m| m.traegt() == Some((Bretter, 6))) {
                 assert_ne!(m.haltung, Haltung::Rennen);
                 buendel |= m.haltung == Haltung::Gehen;
             }

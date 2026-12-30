@@ -486,8 +486,8 @@ impl Welt {
         }
         let frei = |m: &&Mensch| {
             taugt(m)
-                && m.traegt.is_none()
-                && m.festlast.is_none()
+                && m.traegt().is_none()
+                && m.festlast().is_none()
                 && m.fuhre == Fuhre::Hand
                 && m.posten.is_none()
                 && m.hoch == 0.

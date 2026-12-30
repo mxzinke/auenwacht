@@ -43,7 +43,8 @@ fn main() {
             let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
             m.ort = [o[0] + weit * s, o[1]];
             m.blick = -s * std::f32::consts::FRAC_PI_2;
-            (m.drin, m.traegt, m.seit, m.tempo, m.haltung) = (None, None, 0., 0., Haltung::Stehen);
+            (m.drin, m.seit, m.tempo, m.haltung) = (None, 0., 0., Haltung::Stehen);
+            m.hergeben();
             m.plan.clear();
             m.pfad.clear();
             m.stelle_leben(if s < 0. { zahl(6, 1.) } else { 1. });

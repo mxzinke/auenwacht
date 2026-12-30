@@ -335,7 +335,7 @@ impl Welt {
                 if let Tun::Tu(_, _, Wirkung::Verkauf(h, x, k)) = *t {
                     if h == id && x == w {
                         n.0 += k;
-                        n.1 += if m.traegt.is_none() { k } else { 0 };
+                        n.1 += if m.traegt().is_none() { k } else { 0 };
                     }
                 }
             }

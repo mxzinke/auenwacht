@@ -39,7 +39,7 @@ fn alle_daheim(w: &Welt, wo: &str) {
     let heim = |m: &&Mensch| m.plan.iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Rein(_))));
     let draussen = w.dorf().filter(|m| m.drin.is_none() && m.tot().is_none() && !m.krank() && !heim(m)).count();
     for m in w.dorf().filter(|_| std::env::var("LAUT").is_ok()).filter(|m| m.drin.is_none()) {
-        println!("  {wo} {} {:?} {:?} {:?} {:?}", m.name, m.haltung, m.festlast, m.plan, m.ort);
+        println!("  {wo} {} {:?} {:?} {:?} {:?}", m.name, m.haltung, m.festlast(), m.plan, m.ort);
     }
     assert!(w.feiert().is_none() && draussen * 5 <= w.einwohner(), "{wo}: um {:.1} sind noch {draussen} draußen", w.stunde());
 }
@@ -212,7 +212,7 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
             }
         }
         baum |= w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Maibaum && a.fertig());
-        traegt = traegt.max(w.leute.iter().filter(|m| m.festlast.is_some()).count());
+        traegt = traegt.max(w.leute.iter().filter(|m| m.festlast().is_some()).count());
         oben += w.leute.iter().any(|m| m.hoch >= 1. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..))))) as u32;
         hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
         let teil = jetzt.iter().map(|x| x.1).sum::<f32>() / jetzt.len().max(1) as f32;
@@ -244,7 +244,7 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
     assert!(baum == (tag == 2) && (hebt >= 2) == baum, "{wo}: Baum {baum}, {hebt} heben");
     assert!(!baum && reigen == 0 || reigen >= 3 && (5..=8).contains(&am_band) && eng > 1.2, "{wo}: {reigen} Reigen mit {am_band}, {eng} auseinander");
     assert!(traegt > 0 && leer.is_some(), "{wo}: {leer:?}");
-    assert!(w.leute.iter().all(|m| m.festlast.is_none() && (m.hoch <= 0. || w.ist_wache(m))), "{wo}: noch etwas in der Hand");
+    assert!(w.leute.iter().all(|m| m.festlast().is_none() && (m.hoch <= 0. || w.ist_wache(m))), "{wo}: noch etwas in der Hand");
     w.bilanz().unwrap();
 }
 #[test]
@@ -350,7 +350,7 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                     }
                     w.schritt();
                     let (tag, h) = ((w.tag() - kalender::im_jahre(0, kalender::JAHRMARKT)) as usize, w.stunde());
-                    schleift += w.leute.iter().any(|m| m.festlast == Some(Festlast::Tanne)) as u32;
+                    schleift += w.leute.iter().any(|m| m.festlast() == Some(Festlast::Tanne)) as u32;
                     hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
                     gefaellt = gefaellt.max(vorher.saturating_sub(tannen(&w)));
                     let fertig = |was| w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == was && a.fertig());

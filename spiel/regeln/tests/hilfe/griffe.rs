@@ -29,7 +29,7 @@ fn bild(w: &Welt) -> Bild {
     }
     for m in &w.leute {
         let mut v = [0; WAREN];
-        if let Some((g, n)) = m.traegt {
+        if let Some((g, n)) = m.traegt() {
             v[g as usize] = n;
         }
         // Strangers leave the valley with what they carry, by the road or into the wood.

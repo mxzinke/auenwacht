@@ -427,7 +427,7 @@ impl Tiere {
             Sorte::Katze
                 if !nacht
                     && z < 0.8
-                    && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt.is_some_and(|x| x.0 == Ware::Fisch)) =>
+                    && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt().is_some_and(|x| x.0 == Ware::Fisch)) =>
             {
                 let l = abstand(p, t.ort);
                 let hin =

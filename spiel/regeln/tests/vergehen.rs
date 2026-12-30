@@ -225,7 +225,7 @@ fn sechs_urteile() {
         w.geldbilanz().unwrap();
         // One sees it too: at the pillory for a day, or gone for good.
         // Even who has a load in their arms at that moment.
-        w.leute.iter_mut().filter(|m| m.id == v.taeter && m.traegt.is_none()).for_each(|m| m.traegt = Some((Ware::Stamm, 1)));
+        w.leute.iter_mut().filter(|m| m.id == v.taeter && m.traegt().is_none()).for_each(|m| m.aufnehmen(Ware::Stamm, 1));
         w.buch.rein[Ware::Stamm as usize] += 1;
         if weg == PRANGER {
             let platz = Some(w.schandplatz().0);

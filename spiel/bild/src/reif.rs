@@ -22,8 +22,8 @@ pub fn hat(m: &Mensch, haende_voll: bool) -> bool {
         && m.tot().is_none()
         && m.hand.is_none()
         && !m.gefasst
-        && m.traegt.is_none()
-        && m.festlast.is_none()
+        && m.traegt().is_none()
+        && m.festlast().is_none()
         && m.fuhre == Fuhre::Hand
         && m.hoch <= 0.
         && !matches!(m.haltung, Liegen | Nickerchen | Umarmen | Essen | Trauern | Tanzen | Abschlagen | Hinfallen | Aufrappeln | Heben | Ablegen)

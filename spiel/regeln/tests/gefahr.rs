@@ -56,7 +56,8 @@ fn wer_mit_dem_eimer_rennt_zappelt_nicht_hinter_dem_raeuber() {
     w.ueberfall([z[0] + 3., z[1]], 1);
     w.banden[0].verkuendet = true;
     let (l, r) = w.leute.split_at_mut(1);
-    (l[0].guss, l[0].haltung) = (true, Haltung::Rennen);
+    l[0].zum_giessen(true);
+    l[0].haltung = Haltung::Rennen;
     l[0].plan = [Tun::Renn([z[0] + 30., z[1]])].into();
     r[0].plan = [Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into();
     let duckt = |w: &Welt| matches!(w.leute[0].plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))));

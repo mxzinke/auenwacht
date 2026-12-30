@@ -12,7 +12,7 @@ fn wiese(n: usize) -> (Welt, Vec<u32>) {
         m.pfad.clear();
         m.drin = None;
         m.fuhre = Fuhre::Hand;
-        m.traegt = None;
+        m.hergeben();
     }
     (w, ids)
 }
@@ -27,7 +27,7 @@ fn bretter_schwenken_nicht_und_treffen_niemanden() {
             // The goal lies behind: with boards on the shoulder one turns round slowly.
             m.ort = [28., 16.];
             m.blick = std::f32::consts::FRAC_PI_2;
-            m.traegt = Some((Ware::Bretter, 2));
+            m.aufnehmen(Ware::Bretter, 2);
             m.plan = [Tun::Geh([18., 16.]), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         } else {
             m.ort = [21. + k as f32 * 1.1, 15.4 + 1.2 * (k % 2) as f32];

@@ -26,7 +26,10 @@ fn was_zuerst_ausgeht_kommt_zuerst() {
     for x in Ware::ESSEN.into_iter().chain([Ware::Kohle, Ware::Brennholz]) {
         setze(&mut w, x, 0);
     }
-    w.leute.iter_mut().for_each(|m| (m.plan, m.traegt) = (Default::default(), None));
+    w.leute.iter_mut().for_each(|m| {
+        m.plan = Default::default();
+        m.hergeben();
+    });
     let am_tag = w.haushalte.len() as u16 * 2;
     setze(&mut w, Ware::Kohl, 6 * am_tag);
     assert!(w.feuer_reicht() < 0.5 && w.essen_reicht() > 5., "{} und {}", w.feuer_reicht(), w.essen_reicht());

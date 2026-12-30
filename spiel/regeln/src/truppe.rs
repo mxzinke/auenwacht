@@ -237,7 +237,7 @@ impl Welt {
     /// Puts the load down at the edge of the wood and goes back for more.
     pub(crate) fn beiseite(&mut self, m: &mut Mensch) {
         let Rolle::Raeuber(b) = m.rolle else { return };
-        let Some((w, n)) = m.traegt.take() else { return };
+        let Some((w, n)) = m.hergeben() else { return };
         if self.banden.iter().any(|x| x.id == b && self.rastbar(x.start)) {
             return self.zum_hort(m, b, w, n);
         }
@@ -452,7 +452,7 @@ impl Welt {
         let traeger = self.mutige(6);
         let mut wer = false;
         for id in traeger {
-            let Some(i) = self.leute.iter().position(|m| m.id == id && m.traegt.is_none() && m.drin.is_none() && m.hand.is_none()) else { continue };
+            let Some(i) = self.leute.iter().position(|m| m.id == id && m.traegt().is_none() && m.drin.is_none() && m.hand.is_none()) else { continue };
             let mut m = std::mem::take(&mut self.leute[i]);
             self.verwerfen(&mut m);
             let mut p = VecDeque::new();

@@ -66,7 +66,7 @@ fn wer(m: &Mensch) -> String {
         m.hoch,
         m.drin,
         m.arbeit,
-        m.traegt,
+        m.traegt(),
         m.fuhre,
         m.pfad.last(),
         m.stau,
@@ -121,7 +121,7 @@ impl Waechter {
     /// What everything else is built of must be there or to be had: from a trunk of their own, or from rock with room for a quarry.
     fn sackgasse(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
         for (k, g) in [Ware::Stamm, Ware::Stein].into_iter().enumerate() {
-            let da = w.bauten.iter().any(|b| b.lager[g] > 0) || w.dinge.iter().any(|d| d.ware == g) || w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == g));
+            let da = w.bauten.iter().any(|b| b.lager[g] > 0) || w.dinge.iter().any(|d| d.ware == g) || w.leute.iter().any(|m| m.traegt().is_some_and(|t| t.0 == g));
             if da || w.alarm() || w.dorf().filter(|m| m.tauglich()).count() < 3 {
                 self.ohne[k] = w.zeit;
             }
@@ -364,7 +364,7 @@ impl Waechter {
             sag(m.gegner.is_none_or(mensch), "Gegner", &hier);
             sag(m.hand.is_none_or(|h| w.wer(h).is_some_and(|k| k.hand == Some(m.id))), "Hand", &hier);
             sag(m.ziel.is_none_or(mensch), "Ziel der Wache", &hier);
-            sag(m.traegt.is_none_or(|t| t.1 > 0), "trägt null", &hier);
+            sag(m.traegt().is_none_or(|t| t.1 > 0), "trägt null", &hier);
             match m.rolle {
                 Rolle::Raeuber(b) if m.tot().is_none() => sag(w.banden.iter().any(|x| x.id == b), "Räuber ohne Bande", &hier),
                 _ => {}

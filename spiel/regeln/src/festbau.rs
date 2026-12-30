@@ -311,7 +311,7 @@ impl Welt {
     pub(crate) fn festtanne_auf(&mut self, m: &mut Mensch, i: u32) -> bool {
         let Some(b) = self.land.baeume.get_mut(i as usize).filter(|b| b.liegt()) else { return false };
         b.arbeit = crate::land::laengst();
-        m.festlast = Some(Tanne);
+        m.festlast_nehmen(Some(Tanne));
         self.gelaende_neu = true;
         true
     }
@@ -466,11 +466,11 @@ impl Welt {
             return false;
         }
         // Once the feast is on, flute and juggler play, and the others drive in the nails.
-        if self.fest > 0. && !f.baut_ab() && m.festlast.is_none() && self.spielleute_mit(Some(m)).contains(&Some(m.id)) {
+        if self.fest > 0. && !f.baut_ab() && m.festlast().is_none() && self.spielleute_mit(Some(m)).contains(&Some(m.id)) {
             return false;
         }
         let ab = f.baut_ab();
-        let mit_leiter = m.festlast == Some(Leiter);
+        let mit_leiter = m.festlast() == Some(Leiter);
         let leitern = |k: usize| self.dabei(f.id, k, |w| matches!(w, Wirkung::Festleiter(..)));
         // Up the ladder first: that is what the others wait for.
         let hoch = f.dinge.iter().enumerate().filter(|(k, a)| (a.steigt(ab).is_some() && self.dran(&f, a) || a.leiter.is_some()) && leitern(*k) == 0);
@@ -492,7 +492,7 @@ impl Welt {
             p.push_back(tu(Haltung::Heben, 1.8, Wirkung::Festleiter(id, k8, nr, false)));
             return true;
         }
-        if m.festlast.is_some() {
+        if m.festlast().is_some() {
             self.festlast_weg(m, p);
             return true;
         }
@@ -555,7 +555,7 @@ impl Welt {
             _ => {
                 let nr = (a.geholt as usize + self.dabei(id, k, |w| matches!(w, Wirkung::Stellen(..)))).min(a.was.lasten().len() - 1);
                 let was = a.was.lasten()[nr];
-                if was != Tanne || m.festlast.is_some() || !self.hole_tanne(m, p, a.ort) {
+                if was != Tanne || m.festlast().is_some() || !self.hole_tanne(m, p, a.ort) {
                     self.hole_last(m, p, a.ort, k + nr, was);
                 }
                 let hin = self.neben(m, &a, nr as u8 + 1);
@@ -566,7 +566,7 @@ impl Welt {
     }
     fn hole_last(&self, m: &Mensch, p: &mut VecDeque<Tun>, o: Ort, nr: usize, was: Festlast) {
         let b = self.festlager(o, nr);
-        if m.festlast.is_none() {
+        if m.festlast().is_none() {
             p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), tu(Haltung::Heben, 1.4, Wirkung::Festlast(was))]);
         }
     }
@@ -581,10 +581,10 @@ impl Welt {
     }
     /// The feast went on without it, or there was an alarm: back to where it came from.
     pub(crate) fn festlast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
-        if m.festlast.is_some_and(Festlast::vom_hof) {
+        if m.festlast().is_some_and(Festlast::vom_hof) {
             return self.hoflast_weg(m, p);
         }
-        self.trage_heim(p, m.ort, 0, m.festlast.unwrap_or(Korb));
+        self.trage_heim(p, m.ort, 0, m.festlast().unwrap_or(Korb));
     }
     /// Where a load is put down beside what it is for.
     pub fn ablage(&self, a: &Aufbau, nr: u8) -> Ort {
@@ -730,7 +730,7 @@ impl Welt {
     /// A load has arrived. Barrels do not come up under somebody's feet.
     pub(crate) fn stell_hin(&mut self, m: &mut Mensch, id: u32, k: u8) -> bool {
         let Some(a) = self.feier.as_mut().filter(|f| f.id == id && !f.baut_ab()).and_then(|f| f.dinge.get_mut(k as usize)) else { return false };
-        if m.festlast.take().is_none() || a.geholt as usize >= a.was.lasten().len() {
+        if m.festlast_abgeben().is_none() || a.geholt as usize >= a.was.lasten().len() {
             return false;
         }
         a.geholt += 1;
@@ -741,20 +741,26 @@ impl Welt {
         let Some(f) = self.feier.as_mut().filter(|f| f.id == id) else { return false };
         let last = f.dinge.get(k as usize).and_then(|a| f.last(a, a.geholt.checked_sub(1)?));
         let Some(a) = f.dinge.get_mut(k as usize) else { return false };
-        if a.geholt <= a.was.verbaut(a.stand) || m.festlast.is_some() {
+        if a.geholt <= a.was.verbaut(a.stand) || m.festlast().is_some() {
             return false;
         }
         a.geholt -= 1;
         a.da = a.geholt > 0;
-        m.festlast = last;
+        m.festlast_nehmen(last);
         true
     }
     pub(crate) fn leiter_um(&mut self, m: &mut Mensch, id: u32, k: u8, nr: u8, hin: bool) -> bool {
         let Some(a) = self.feier.as_mut().filter(|f| f.id == id).and_then(|f| f.dinge.get_mut(k as usize)) else { return false };
-        if hin == a.leiter.is_some() || hin != (m.festlast == Some(Leiter)) {
+        if hin == a.leiter.is_some() || hin != (m.festlast() == Some(Leiter)) {
             return false;
         }
-        (a.leiter, m.festlast) = if hin { (Some(nr), None) } else { (None, Some(Leiter)) };
+        if hin {
+            a.leiter = Some(nr);
+            m.festlast_abgeben();
+        } else {
+            a.leiter = None;
+            m.festlast_nehmen(Some(Leiter));
+        }
         true
     }
     /// What stands in the way of others.

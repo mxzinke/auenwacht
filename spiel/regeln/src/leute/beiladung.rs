@@ -18,7 +18,7 @@ impl Welt {
     /// Puts a load before the errand if one lies on the way to it.
     pub(super) fn beiladung(&self, m: &Mensch, p: &mut Plan) {
         let Some(&Tun::Geh(ziel)) = p.front() else { return };
-        if m.fuhre != Fuhre::Hand || m.rolle != Rolle::Dorf || m.wer == Wer::Kind || m.drin.is_some() || m.traegt.is_some() || m.festlast.is_some() || m.eimer || m.buendel {
+        if m.fuhre != Fuhre::Hand || m.rolle != Rolle::Dorf || m.wer == Wer::Kind || m.drin.is_some() || m.traegt().is_some() || m.festlast().is_some() || m.eimer() || m.buendel {
             return;
         }
         if abstand(m.ort, ziel) < LOHNT || !m.tauglich() || !self.arbeitszeit() || self.alarm() || self.ist_wache(m) || m.bote.is_some() || self.erzaehlt(m) {
@@ -95,7 +95,7 @@ impl Welt {
     /// In a Rotte everybody fetches the own spear.
     pub(super) fn gibt_weiter(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let (Some(&Tun::Geh(ziel)), true) =
-            (p.front(), m.arbeit.is_none() && m.rotte.is_none() && m.bote.is_none() && m.fuhre == Fuhre::Hand && m.rolle == Rolle::Dorf && m.traegt.is_none())
+            (p.front(), m.arbeit.is_none() && m.rotte.is_none() && m.bote.is_none() && m.fuhre == Fuhre::Hand && m.rolle == Rolle::Dorf && m.traegt().is_none())
         else {
             return false;
         };
@@ -178,7 +178,7 @@ mod tests {
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), Brennholz, _)) if *id == lager.0)), "{p:?}");
         assert!(matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Bauen(_)))), "Der eigentliche Gang ist weg: {p:?}");
         let (mut voll, mut p) = (m, gang());
-        voll.traegt = Some((Bretter, 1));
+        voll.aufnehmen(Bretter, 1);
         w.beiladung(&voll, &mut p);
         assert_eq!(p.len(), 2, "{p:?}");
     }

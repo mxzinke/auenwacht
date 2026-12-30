@@ -14,7 +14,8 @@ fn winter(saat: u64) -> (Welt, Vec<u32>) {
     leeren(&mut w);
     let ids: Vec<u32> = w.haushalte.iter().map(|h| h.id).collect();
     for m in &mut w.leute {
-        (m.plan, m.pfad, m.traegt, m.fuhre) = (Default::default(), vec![], None, Fuhre::Hand);
+        (m.plan, m.pfad, m.fuhre) = (Default::default(), vec![], Fuhre::Hand);
+        m.hergeben();
     }
     (w, ids)
 }
@@ -25,8 +26,8 @@ fn leeren(w: &mut Welt) {
         }
         w.dinge.retain(|d| d.ware != x);
         for m in &mut w.leute {
-            if m.traegt.is_some_and(|t| t.0 == x) {
-                m.traegt = None;
+            if m.traegt().is_some_and(|t| t.0 == x) {
+                m.hergeben();
             }
         }
         w.buch.raus[x as usize] = w.buch.rein[x as usize];
@@ -78,9 +79,9 @@ fn kranke_bekommen_holz_und_suppe_gebracht() {
     let koepfe = w.einwohner();
     stunden(&mut w, 96., |w| {
         w.bilanz().unwrap();
-        for m in w.leute.iter().filter(|m| m.haushalt != h && m.traegt.is_some_and(|t| matches!(t.0, Ware::Brennholz | Ware::Kohl))) {
+        for m in w.leute.iter().filter(|m| m.haushalt != h && m.traegt().is_some_and(|t| matches!(t.0, Ware::Brennholz | Ware::Kohl))) {
             if m.plan.iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Gib(welt::Stelle::Bau(b), ..)) if *b == id)) {
-                traeger.insert(m.traegt.unwrap().0);
+                traeger.insert(m.traegt().unwrap().0);
             }
         }
     });

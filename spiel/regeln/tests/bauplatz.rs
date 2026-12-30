@@ -404,7 +404,8 @@ fn auf_dem_geplanten_steg_liegt_noch_nichts() {
     let lege = |w: &mut Welt| {
         w.buch.rein[Ware::Fisch as usize] += 1;
         let m = &mut w.leute[wer];
-        (m.ort, m.drin, m.traegt) = (kopf, None, Some((Ware::Fisch, 1)));
+        (m.ort, m.drin) = (kopf, None);
+        m.aufnehmen(Ware::Fisch, 1);
         m.pfad.clear();
         m.plan = [leute::Tun::Tu(Haltung::Ablegen, 0.2, leute::Wirkung::Fallen)].into();
         let da = w.dinge.len();

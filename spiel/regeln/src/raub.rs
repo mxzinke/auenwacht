@@ -252,7 +252,7 @@ impl Welt {
     }
     /// The heap somebody of the band bends down for, and what of it he takes on his back.
     pub fn schultert(&self, m: &Mensch) -> Option<(crate::Ware, Ort, u16)> {
-        let (Rolle::Raeuber(b), Some(Tun::Tu(_, _, Wirkung::Schultern)), None) = (m.rolle, m.plan.front(), m.traegt) else { return None };
+        let (Rolle::Raeuber(b), Some(Tun::Tu(_, _, Wirkung::Schultern)), None) = (m.rolle, m.plan.front(), m.traegt()) else { return None };
         self.greift(m, b).filter(|x| abstand(x.1, m.ort) < 1.5)
     }
     fn greift(&self, m: &Mensch, bande: u32) -> Option<(crate::Ware, Ort, u16)> {
@@ -272,11 +272,11 @@ impl Welt {
         let fort = |w: &Self| if b.herr.is_some() { w.talrand(b.start) } else { b.start };
         if !self.rastbar(b.start) {
             p.extend([Tun::Renn(fort(self)), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
-        } else if m.traegt.is_some() {
+        } else if m.traegt().is_some() {
             self.zum_haufen(m, b, p, true);
         } else if abstand(m.ort, b.start) > 9. {
             p.extend([Tun::Renn(platz), Tun::Schau(b.start), tu(Haltung::Stehen, 0.4)]);
-        } else if b.hort.summe() == 0 && b.truhe <= 0 && !self.leute.iter().any(|x| x.rolle == m.rolle && x.traegt.is_some()) {
+        } else if b.hort.summe() == 0 && b.truhe <= 0 && !self.leute.iter().any(|x| x.rolle == m.rolle && x.traegt().is_some()) {
             p.extend(b.herr.map(|_| Tun::Geh(fort(self))));
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
         } else {
@@ -307,7 +307,7 @@ impl Welt {
         }
         let h = self.stunde();
         if b.gemeldet && !b.bleibt && (b.entlassen && !b.verfolgt || !(4. ..if b.verfolgt { 20. } else { 18.3 }).contains(&h)) {
-            if m.traegt.is_none() && b.hort.summe() > 0 {
+            if m.traegt().is_none() && b.hort.summe() > 0 {
                 // The dearest first, and nobody bends down where another one does already.
                 let vergeben = self.haufen_vergeben(m);
                 let wert = |w: crate::Ware| w.wert() * b.hort[w].min(w.last() * SACK) as i32;
@@ -321,7 +321,7 @@ impl Welt {
             }
             return;
         }
-        if m.traegt.is_some() {
+        if m.traegt().is_some() {
             return self.zum_feuer(m, b, p);
         }
         // It has been a long night.
@@ -341,7 +341,7 @@ impl Welt {
         }
     }
     pub(crate) fn schultern(&mut self, m: &mut Mensch) {
-        let (Rolle::Raeuber(b), None) = (m.rolle, m.traegt) else { return };
+        let (Rolle::Raeuber(b), None) = (m.rolle, m.traegt()) else { return };
         let Some((w, o, n)) = self.greift(m, b) else { return };
         let vergeben = self.haufen_vergeben(m);
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b) else { return };
@@ -355,7 +355,7 @@ impl Welt {
             (h.2, rest) = (h.2 - teil, rest - teil);
         }
         b.haufen.retain(|h| h.2 > 0);
-        m.traegt = Some((w, n));
+        m.aufnehmen(w, n);
     }
     /// The hoard lies in the grass, for whoever comes.
     pub(crate) fn hort_liegt(&mut self, b: &mut Bande) -> (u16, i32) {
@@ -419,7 +419,7 @@ impl Welt {
                 .filter(|d| d.menge > d.verplant && abstand(d.ort, b.start) < 12.)
                 .max_by_key(|d| (d.ware.wert(), d.id))
                 .map(|d| (d.id, d.ort, d.ware, d.menge - d.verplant));
-            if let Some((id, o, w, n)) = ding.filter(|_| m.traegt.is_none())
+            if let Some((id, o, w, n)) = ding.filter(|_| m.traegt().is_none())
                 && let Some((ziel, _)) = self.senke(ort, w, n)
             {
                 let mut q = VecDeque::new();
@@ -539,7 +539,7 @@ impl Welt {
         // Whoever has frightened them off has his hands full already, and nobody laughs with a robber's nose in his face.
         let frei = m.drin.is_none()
             && m.hoch <= 0.
-            && m.traegt.is_none()
+            && m.traegt().is_none()
             && m.fuhre == Fuhre::Hand
             && (7. ..45.).contains(&abstand(m.ort, ort))
             && !matches!(m.plan.front(), Some(Tun::Renn(_)));
@@ -557,7 +557,7 @@ impl Welt {
             return false;
         }
         let sie: Vec<usize> = (0..self.leute.len()).filter(|&i| self.leute[i].rolle == rolle && self.leute[i].tot().is_none()).collect();
-        if sie.is_empty() || sie.iter().any(|&i| self.leute[i].gegner.is_some() || self.leute[i].traegt.is_some()) {
+        if sie.is_empty() || sie.iter().any(|&i| self.leute[i].gegner.is_some() || self.leute[i].traegt().is_some()) {
             return false;
         }
         // Where a spear is near it is up to him.
@@ -601,7 +601,7 @@ impl Welt {
             if !b.rast {
                 let alle = lebt > 0
                     && (b.hort.summe() > 0 || b.truhe > 0)
-                    && self.leute.iter().filter(|m| m.rolle == rolle && m.tot().is_none()).all(|m| m.gegner.is_none() && m.traegt.is_none() && abstand(m.ort, start) < 11.);
+                    && self.leute.iter().filter(|m| m.rolle == rolle && m.tot().is_none()).all(|m| m.gegner.is_none() && m.traegt().is_none() && abstand(m.ort, start) < 11.);
                 if alle && (b.flieht || !self.ungestoert(id)) {
                     let gefallen = self.leute.iter().filter(|m| m.rolle == rolle && m.tot().is_some()).count();
                     let b = &mut self.banden[k];
@@ -667,7 +667,7 @@ impl Welt {
     }
     /// The comrade close by who needs somebody at his side, and the one he fights with.
     fn bedraengt(&self, m: &Mensch) -> Option<(Ort, Ort)> {
-        if m.gegner.is_some() || m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || m.loest > 0. || matches!(m.haltung, Haltung::Ramme | Haltung::Heben) {
+        if m.gegner.is_some() || m.traegt().is_some() || m.drin.is_some() || m.hoch > 0. || m.loest > 0. || matches!(m.haltung, Haltung::Ramme | Haltung::Heben) {
             return None;
         }
         self.leute
@@ -724,7 +724,7 @@ impl Welt {
         }
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            let frei = m.id != gefallen.id && m.rolle == gefallen.rolle && m.tot().is_none() && m.gegner.is_none() && m.traegt.is_none() && m.drin.is_none() && m.hoch <= 0.;
+            let frei = m.id != gefallen.id && m.rolle == gefallen.rolle && m.tot().is_none() && m.gegner.is_none() && m.traegt().is_none() && m.drin.is_none() && m.hoch <= 0.;
             if !frei
                 || abstand(m.ort, gefallen.ort) > 6.
                 || !matches!(m.haltung, Haltung::Stehen | Haltung::Rufen | Haltung::Schlag | Haltung::Gehen | Haltung::Rennen)
@@ -853,7 +853,7 @@ impl Welt {
                     && m.leben() > 0.9
                     && !self.ist_wache(m)
                     && m.miliz == 0
-                    && m.traegt.is_none()
+                    && m.traegt().is_none()
                     && m.fuhre == Fuhre::Hand
                     && m.hand.is_none()
                     && m.drin.is_some()
@@ -963,7 +963,7 @@ impl Welt {
     }
     /// Out of bed and to the well, the nearest first. Not under the clubs of robbers; whoever carries our barrel has no hand free for one.
     fn loeschkette(&mut self, id: u32, ort: Ort) {
-        if self.feinde().any(|f| !self.raeuber_rastet(f) && f.traegt.is_none() && abstand(f.ort, ort) < 9.) {
+        if self.feinde().any(|f| !self.raeuber_rastet(f) && f.traegt().is_none() && abstand(f.ort, ort) < 9.) {
             return;
         }
         let loescht = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(i)) if *i == id));
@@ -981,8 +981,8 @@ impl Welt {
                     && m.tauglich()
                     && m.gegner.is_none()
                     && m.hoch <= 0.
-                    && m.traegt.is_none()
-                    && m.festlast.is_none()
+                    && m.traegt().is_none()
+                    && m.festlast().is_none()
                     && !m.buendel
                     && m.fuhre == Fuhre::Hand
                     && m.hand.is_none()
@@ -991,7 +991,7 @@ impl Welt {
                     && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(_) | Wirkung::Bahre(_))))
             })
             .min_by(|&a, &b| {
-                let weit = |i: usize| abstand(self.leute[i].ort, ort) - if self.leute[i].guss { 60. } else { 0. };
+                let weit = |i: usize| abstand(self.leute[i].ort, ort) - if self.leute[i].guss() { 60. } else { 0. };
                 weit(a).total_cmp(&weit(b))
             });
         let Some(i) = wer.filter(|&i| abstand(self.leute[i].ort, ort) < 110.) else { return };
@@ -1008,10 +1008,11 @@ impl Welt {
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
         (m.drin, m.schlaf) = (None, false);
-        if !m.guss {
+        if !m.guss() {
             m.plan.push_back(tu(Haltung::Aufschrecken, 1.2));
         }
-        (m.eimer, m.guss) = (true, true);
+        m.zum_giessen(true);
+        m.eimer_nehmen();
         m.plan.extend([
             Tun::Renn(w),
             Tun::Schau(brunnen),
@@ -1049,7 +1050,7 @@ impl Welt {
             return;
         }
         for i in 0..self.leute.len() {
-            if !self.leute[i].guss
+            if !self.leute[i].guss()
                 || self.leute[i].rolle != Rolle::Dorf
                 || self.vorfall.as_ref().is_some_and(|v| v.mensch == self.leute[i].id || v.zweiter == Some(self.leute[i].id))
             {
@@ -1103,11 +1104,11 @@ impl Welt {
     /// First the boards leave the hands, then the hammer is done with them.
     pub(crate) fn ausgebessert(&mut self, m: &mut Mensch, id: u32, legt: bool) -> bool {
         if legt {
-            let Some((w, n)) = m.traegt.filter(|t| t.0 == Bretter) else { return false };
+            let Some((w, n)) = m.traegt().filter(|t| t.0 == Bretter) else { return false };
             if self.bau(id).is_none_or(|b| b.schaden <= 0.) {
                 return false;
             }
-            m.traegt = None;
+            m.hergeben();
             self.verbrauche(w, n);
             if let Some(b) = self.bau_mut(id) {
                 b.bretter += n;

@@ -157,7 +157,7 @@ impl Welt {
                     self.rufe(id, plan)
                 });
                 if let Some(m) = self.leute.iter_mut().find(|m| Some(m.id) == geht) {
-                    m.guss = k == 2;
+                    m.zum_giessen(k == 2);
                 }
             }
             (Sache::Schlafwandler | Sache::Nachtsuche, 0) => {
@@ -429,20 +429,20 @@ impl Welt {
         true
     }
     pub(crate) fn uebergabe(&mut self, m: &mut Mensch, id: u32) {
-        let Some((w, n)) = m.traegt else { return };
+        let Some((w, n)) = m.traegt() else { return };
         if let Some(a) = self.herren.auftrag.as_mut().filter(|a| a.id == id && matches!(a.ziel, crate::herren::Ziel::Waren(x, _) if x == w)) {
             a.gebracht += n;
-            m.traegt = None;
+            m.hergeben();
             return self.verbrauche(w, n);
         }
         if let Some(f) = self.feier.as_mut().filter(|f| f.id == id && f.ware.is_some_and(|x| x.0 == w)) {
             f.gebracht += n;
-            m.traegt = None;
+            m.hergeben();
             return self.verbrauche(w, n);
         }
         if let Some(v) = self.vorfall.as_mut().filter(|v| v.id == id && v.ware.is_some_and(|x| x.0 == w)) {
             v.gebracht += n;
-            m.traegt = None;
+            m.hergeben();
             self.verbrauche(w, n);
         }
     }

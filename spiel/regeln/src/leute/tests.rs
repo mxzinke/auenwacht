@@ -363,7 +363,7 @@ fn im_saegewerk_schwenkt_kein_brett() {
         while w.bau(id).unwrap().lager[Bretter] < 2 && w.zeit < ab + 120. {
             w.schritt();
             let m = w.wer(wer).unwrap();
-            if !matches!(m.traegt, Some((Stamm | Bretter, _))) {
+            if !matches!(m.traegt(), Some((Stamm | Bretter, _))) {
                 blick.clear();
                 continue;
             }
@@ -506,7 +506,7 @@ fn am_stand_nur_kaufen_was_da_ist() {
     for _ in 0..1200 {
         w.schritt();
         w.bilanz().unwrap();
-        if w.leute[0].traegt == Some((Brot, 1)) {
+        if w.leute[0].traegt() == Some((Brot, 1)) {
             hand = true;
             assert_eq!(w.bau(id).unwrap().lager[Brot] + w.bau(heim).unwrap().lager[Brot], 0);
         }
@@ -545,7 +545,8 @@ fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
     w.dinge.last_mut().unwrap().seit = w.zeit - 5. * crate::TAG as f64;
     // The boards lie there and nobody builds yet: whoever is free would go to one of the sites.
     let mut m = w.dorf().find(|m| m.wer == Wer::Mann && m.id != 0 && m.arbeit.is_none()).unwrap().clone();
-    (m.plan, m.pfad, m.traegt) = (Default::default(), vec![], None);
+    (m.plan, m.pfad) = (Default::default(), vec![]);
+    m.hergeben();
     let mut plan = Plan::new();
     assert!(w.helfen(&mut m, &mut plan));
     let holt = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(i), ..)) if *i == id);
@@ -646,7 +647,8 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     w.lege_hin(fern, crate::Ware::Stamm, 1);
     assert!(w.arbeitszeit() && w.bestand(crate::Ware::Stamm) < w.ziel(crate::Ware::Stamm));
     for m in &mut w.leute {
-        (m.plan, m.pfad, m.traegt) = (Default::default(), vec![], None);
+        (m.plan, m.pfad) = (Default::default(), vec![]);
+        m.hergeben();
     }
     // One more than there is room for at the site.
     let platz = w.bauten.last().unwrap().bauplaetze();
@@ -714,7 +716,7 @@ fn dauerlauf_karre_sucht_auch_auf_dem_letzten_stueck() {
     assert!(!w.karte.sieht(m.ort, ziel));
     m.drin = None;
     m.fuhre = Fuhre::Karre;
-    m.traegt = Some((crate::Ware::Brennholz, 2));
+    m.aufnehmen(crate::Ware::Brennholz, 2);
     m.plan = [Tun::Geh(ziel)].into();
     m.pfad = vec![ziel];
     m.stau = 1000;
@@ -727,7 +729,7 @@ fn dauerlauf_karre_sucht_auch_auf_dem_letzten_stueck() {
         }
     }
     assert!(m.pfad.len() > 1 && m.pfad[0] == ziel);
-    assert_eq!(m.traegt, Some((crate::Ware::Brennholz, 2)));
+    assert_eq!(m.traegt(), Some((crate::Ware::Brennholz, 2)));
 }
 
 #[test]

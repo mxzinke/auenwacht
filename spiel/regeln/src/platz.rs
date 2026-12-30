@@ -471,7 +471,7 @@ fn traglast(m: &Mensch) -> Option<(f32, f32, f32, f32)> {
     if m.fuhre != Fuhre::Hand {
         return None;
     }
-    Some(match m.traegt?.0 {
+    Some(match m.traegt()?.0 {
         Ware::Stamm => (-0.22, -1.2, 1.18, 0.14),
         Ware::Bretter => (-0.18, -0.92, 1., 0.1),
         Ware::Bier | Ware::Mehl | Ware::Korn if m.wer != crate::Wer::Kind => (-0.27, 0.05, 0.4, 0.2),
@@ -480,7 +480,7 @@ fn traglast(m: &Mensch) -> Option<(f32, f32, f32, f32)> {
 }
 /// Closer than this two of them may touch within a step.
 fn fuehlung(m: &Mensch, n: &Mensch) -> f32 {
-    let lang = |m: &Mensch| match m.traegt {
+    let lang = |m: &Mensch| match m.traegt() {
         Some((Ware::Stamm | Ware::Bretter, _)) => 1.45,
         Some(_) => 0.85,
         None => 0.25,
@@ -488,7 +488,7 @@ fn fuehlung(m: &Mensch, n: &Mensch) -> f32 {
     lang(m) + lang(n) + 0.15
 }
 fn langes_holz(m: &Mensch) -> bool {
-    m.fuhre == Fuhre::Hand && matches!(m.traegt, Some((Ware::Stamm | Ware::Bretter, _)))
+    m.fuhre == Fuhre::Hand && matches!(m.traegt(), Some((Ware::Stamm | Ware::Bretter, _)))
 }
 /// Circles that cover the load, for somebody who looks there.
 fn lastkreise(m: &Mensch, ort: Ort, blick: f32) -> impl Iterator<Item = (Ort, f32)> {
@@ -503,13 +503,13 @@ fn lastkreise(m: &Mensch, ort: Ort, blick: f32) -> impl Iterator<Item = (Ort, f3
 }
 /// How fast one turns on one's feet: a step at a time, and slower the longer what one carries.
 pub(crate) fn wendig(m: &Mensch) -> f32 {
-    match m.traegt {
+    match m.traegt() {
         // Its wheel is two metres ahead: that takes a walk round the feet, not a jerk.
         _ if m.fuhre == Fuhre::Karre => 2.2,
         _ if m.fuhre == Fuhre::Ochse => 4.,
         Some((Ware::Stamm | Ware::Bretter, _)) => 1.55,
         Some(_) => 4.,
-        _ if m.eimer => 3.,
+        _ if m.eimer() => 3.,
         _ if m.wer == crate::Wer::Kind => 5.,
         _ if m.haltung == crate::Haltung::Rennen => 7.,
         _ => 4.5,
@@ -518,7 +518,7 @@ pub(crate) fn wendig(m: &Mensch) -> f32 {
 fn breite(m: &Mensch) -> f32 {
     if m.fuhre != Fuhre::Hand {
         0.85
-    } else if m.eimer {
+    } else if m.eimer() {
         0.48
     } else if langes_holz(m) {
         0.42
@@ -609,7 +609,7 @@ pub(crate) fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
                 v[0].1 = 0.75;
             }
             let mut n = 1;
-            if m.traegt.is_some() {
+            if m.traegt().is_some() {
                 for (p, (o, r)) in v[1..].iter_mut().zip(lastkreise(m, m.ort, m.blick)) {
                     *p = (o, r + 0.04);
                     n += 1;
@@ -646,7 +646,7 @@ pub(crate) const DURCH: u16 = 60;
 /// The same circle by circle, and quick for all those who are just bodies.
 #[inline]
 fn je_kreis(m: &Mensch, mut f: impl FnMut(Ort, f32)) {
-    if m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.gegner.is_none() && !matches!(m.haltung, crate::Haltung::Haemmern | crate::Haltung::Tanzen) {
+    if m.fuhre == Fuhre::Hand && m.traegt().is_none() && m.gegner.is_none() && !matches!(m.haltung, crate::Haltung::Haemmern | crate::Haltung::Tanzen) {
         f(m.ort, breite(m))
     } else {
         umriss(m).for_each(|(o, r)| f(o, r))
@@ -969,7 +969,7 @@ impl Weg<'_> {
         let w = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
         // Those who meet both go to their right.
         let seite = if m.weicht < -0.1 { -1. } else { 1. };
-        let weg = weg * if m.traegt.is_some() { 0.5 } else { 0.75 };
+        let weg = weg * if m.traegt().is_some() { 0.5 } else { 0.75 };
         let seiten: &[f32] = if m.stau < 9 { &[-0.4, -0.8, -1.3] } else { &[-0.4, -0.8, -1.3, -1.9, 0.6, 1.2, -2.6, 1.9, 2.6] };
         for &d in seiten {
             // To the other side only now and then: nobody sways from one foot to the other.
@@ -988,7 +988,7 @@ impl Weg<'_> {
     /// Would this step or turn bring the body or its load into somebody, or somebody's load into it? Whoever is that close already may leave.
     pub(crate) fn trifft(&self, m: &Mensch, ort: Ort, blick: f32) -> bool {
         let mut da = false;
-        let ich = (m.traegt.is_some(), if m.wer == crate::Wer::Kind { 0.14 } else { 0.18 });
+        let ich = (m.traegt().is_some(), if m.wer == crate::Wer::Kind { 0.14 } else { 0.18 });
         self.umstehende(|n| {
             if da || !nah(m.ort, n.ort, fuehlung(m, n)) || n.id == 0 || n.id == m.id || n.fuhre != Fuhre::Hand || m.hand == Some(n.id) || n.drin.is_some() || n.tot().is_some() {
                 return;
@@ -1000,10 +1000,10 @@ impl Weg<'_> {
             da |= zu(m.ort, ort, n.ort, ich.1 + er + if m.stau < 20 { 0.05 } else { -0.03 });
             if ich.0 {
                 for ((neu, r), (alt, _)) in lastkreise(m, ort, blick).zip(lastkreise(m, m.ort, m.blick)) {
-                    da |= zu(alt, neu, n.ort, r + er) || n.traegt.is_some() && lastkreise(n, n.ort, n.blick).any(|(o, q)| zu(alt, neu, o, (r + q) * 0.8));
+                    da |= zu(alt, neu, n.ort, r + er) || n.traegt().is_some() && lastkreise(n, n.ort, n.blick).any(|(o, q)| zu(alt, neu, o, (r + q) * 0.8));
                 }
             }
-            if n.traegt.is_some() {
+            if n.traegt().is_some() {
                 da |= lastkreise(n, n.ort, n.blick).any(|(o, r)| zu(m.ort, ort, o, r + ich.1));
             }
         });

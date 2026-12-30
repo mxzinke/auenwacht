@@ -85,7 +85,7 @@ impl Welt {
         // A robber right in front of somebody with a basket: down with it.
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            let voll = m.traegt.is_some() || m.eimer;
+            let voll = m.traegt().is_some() || m.eimer();
             if voll
                 && m.fuhre == Fuhre::Hand
                 && m.hoch <= 0.
@@ -134,10 +134,10 @@ impl Welt {
     }
     /// The load is put down where one stands, and fetched another time.
     fn hand_frei(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
-        if m.eimer {
+        if m.eimer() {
             p.push_back(tu(Haltung::Ablegen, 1.2, Wirkung::Eimer(false)));
         }
-        if let Some((w, _)) = m.traegt {
+        if let Some((w, _)) = m.traegt() {
             p.push_back(tu(Haltung::Ablegen, if matches!(w, Stamm | Stein | Bier | Wein) { 1.8 } else { 1.2 }, Wirkung::Fallen));
         }
     }
@@ -209,7 +209,7 @@ impl Welt {
             // With a bucket in hand and the roof on fire one is braver than usual.
             let scheu = if m.wer == Wer::Kind {
                 1.5 * SCHEU
-            } else if m.guss {
+            } else if m.guss() {
                 4.
             } else if werk.is_some() {
                 AM_WERK
@@ -217,12 +217,12 @@ impl Welt {
                 SCHEU
             };
             // At the horn everybody makes for home, one a moment after the other.
-            let heim = !m.guss && werk.is_none() && d < NACHTS && nachtalarm && self.zufall.zahl() < 0.25;
+            let heim = !m.guss() && werk.is_none() && d < NACHTS && nachtalarm && self.zufall.zahl() < 0.25;
             if d > scheu && !heim {
                 continue;
             }
             // The one with the bucket lets them pass and keeps the water. Running away would be the end of the roof.
-            if m.guss && m.wer != Wer::Kind {
+            if m.guss() && m.wer != Wer::Kind {
                 if self.bedroht(m.ort, 4.).is_some() {
                     self.ducken(i);
                 }
@@ -278,7 +278,7 @@ impl Welt {
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, id, tuer)) = tuer else { return };
         let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
-        let (ruft, wagen) = (m.id % 4 == 0 && m.traegt.is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);
+        let (ruft, wagen) = (m.id % 4 == 0 && m.traegt().is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);
         let mut p = VecDeque::new();
         if wagen {
             // Not without the cart, but an ox does not run.
@@ -296,8 +296,8 @@ impl Welt {
         m.tempo = 0.;
         // Too near to bend down: it just falls.
         if p.is_empty() {
-            m.eimer = false;
-            if let Some((w, n)) = m.traegt.take() {
+            m.eimer_verlieren();
+            if let Some((w, n)) = m.hergeben() {
                 let o = m.ort;
                 self.lege_dazu(o, w, n);
             }

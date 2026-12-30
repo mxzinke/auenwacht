@@ -187,7 +187,7 @@ impl Welt {
         self.erlass_gilt(Sperrstunde) && !(5.5..19.).contains(&self.stunde())
     }
     pub(crate) fn gassen_leeren(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if !self.sperrstunde() || self.alarm() || self.ist_wache(m) || m.traegt.is_some() || m.fuhre != crate::leute::Fuhre::Hand {
+        if !self.sperrstunde() || self.alarm() || self.ist_wache(m) || m.traegt().is_some() || m.fuhre != crate::leute::Fuhre::Hand {
             return false;
         }
         self.heimwaerts(m, p);

@@ -355,7 +355,7 @@ impl Welt {
                     if self.rufe(id, plan)
                         && let Some(m) = self.leute.iter_mut().find(|m| m.id == id)
                     {
-                        m.guss = k == 2;
+                        m.zum_giessen(k == 2);
                     }
                 }
             }
@@ -593,7 +593,7 @@ impl Welt {
         let Some(f) = self.feuer.as_ref().filter(|f| f.gaeste.contains(&m.id)) else { return false };
         let o = f.ort;
         // Whoever is in bed stays there.
-        if nacht && abstand(m.ort, o) > 9. || m.traegt.is_some() {
+        if nacht && abstand(m.ort, o) > 9. || m.traegt().is_some() {
             return false;
         }
         let sitz = STAEMME.into_iter().flat_map(|w| {

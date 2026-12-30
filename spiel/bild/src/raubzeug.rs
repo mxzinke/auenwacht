@@ -23,7 +23,7 @@ pub fn traegt_waffe(m: &Mensch) -> &'static str {
 }
 /// Both hands are taken, or there is no hand left for a torch.
 fn beschaeftigt(m: &Mensch) -> bool {
-    m.traegt.is_some()
+    m.traegt().is_some()
         || matches!(m.haltung, Haltung::Sitzen | Haltung::Liegen)
         || m.drin.is_some()
         || m.hoch > 0.

@@ -510,7 +510,7 @@ impl Welt {
             return true;
         }
         // The beer the lord has given his word for comes before the dance: tomorrow nobody would think of it.
-        if !jung && m.fuhre == Fuhre::Hand && m.traegt.is_none() && self.wort_bier(m) && self.schankplatz(m, p) {
+        if !jung && m.fuhre == Fuhre::Hand && m.traegt().is_none() && self.wort_bier(m) && self.schankplatz(m, p) {
             return true;
         }
         if !jung && self.fest_traegt(p) {

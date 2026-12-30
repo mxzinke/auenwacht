@@ -636,7 +636,7 @@ impl Welt {
         let ziel = r.verfolgt.and_then(|id| self.wer(id)).map(|m| m.ort);
         for &(i, _) in da {
             let m = &self.leute[i];
-            if m.gegner.is_some() || m.hoch > 0. || m.traegt.is_some() || matches!(m.haltung, Haltung::Schuss | Haltung::Getroffen) {
+            if m.gegner.is_some() || m.hoch > 0. || m.traegt().is_some() || matches!(m.haltung, Haltung::Schuss | Haltung::Getroffen) {
                 continue;
             }
             if posten {
@@ -701,7 +701,7 @@ impl Welt {
             return true;
         }
         let raub = if wir { self.im_raub(r.id).cloned() } else { None };
-        if wir && raub.is_none() && (m.traegt.is_some() || m.buendel || m.eimer) {
+        if wir && raub.is_none() && (m.traegt().is_some() || m.buendel || m.eimer()) {
             return false;
         }
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);

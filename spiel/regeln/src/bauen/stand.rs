@@ -52,7 +52,7 @@ impl Welt {
     pub fn gezaehlt(&self, w: Ware) -> [u32; 2] {
         let mut n = [self.bestand(w), self.daheim(w)];
         for m in &self.leute {
-            let Some((_, k)) = m.traegt.filter(|t| t.0 == w) else { continue };
+            let Some((_, k)) = m.traegt().filter(|t| t.0 == w) else { continue };
             let Some(id) = m.plan.iter().find_map(|t| if let Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), x, _)) = t { (*x == w).then_some(*id) } else { None }) else { continue };
             match self.bau(id).filter(|b| b.fertig()).map(|b| b.art) {
                 Some(Wohnhaus) => n[1] += k as u32,

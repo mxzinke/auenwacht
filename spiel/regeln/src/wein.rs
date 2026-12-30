@@ -192,7 +192,7 @@ impl Welt {
     pub(crate) fn weingang(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let im = self.im_jahr();
         let schnitt = im < JAHRESZEIT;
-        if (!schnitt && !(LESE..WINTER).contains(&im)) || m.traegt.is_some() {
+        if (!schnitt && !(LESE..WINTER).contains(&im)) || m.traegt().is_some() {
             return false;
         }
         if !schnitt {

@@ -63,7 +63,7 @@ fn im_september_von_der_stange_ins_lager() {
         while w.zeit < tag(am(10, 10)) && w.bau(g).unwrap().reif > 0 {
             w.schritt();
             gepflueckt |= w.leute.iter().any(|m| m.arbeit == Some(id) && m.haltung == Haltung::Schirren);
-            getragen |= w.leute.iter().any(|m| matches!(m.traegt, Some((Hopfen, _))));
+            getragen |= w.leute.iter().any(|m| matches!(m.traegt(), Some((Hopfen, _))));
         }
         for _ in 0..500 {
             w.schritt();

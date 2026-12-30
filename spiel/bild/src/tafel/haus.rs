@@ -208,7 +208,7 @@ impl Werk {
             let (wort, warum) = texte::brandlage(b).filter(|_| lage == Lage::Kaputt).unwrap_or((texte::lage_um(lage, welt.stunde()), texte::lage_warum(lage)));
             z.add_child(&self.bild(bild("lage", l), 30., warum));
             z.add_child(&self.text(wort, 18, false));
-            let eimer = welt.dorf().filter(|m| m.guss).count();
+            let eimer = welt.dorf().filter(|m| m.guss()).count();
             if b.brand > 0. && eimer > 0 {
                 z.add_child(&self.luft());
                 z.add_child(&self.bild(bild("knopf", "leute"), 30., "So viele laufen mit Eimern"));

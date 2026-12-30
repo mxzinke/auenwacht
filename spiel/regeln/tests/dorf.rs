@@ -315,7 +315,7 @@ fn handel_geht_durch_haende() {
     let (mut getragen, mut alt, start) = (false, geld(&w), geld(&w));
     while w.stunde() < 16.5 && w.tag() == jahrmarkt {
         w.schritt();
-        getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && w.haendler.iter().any(|h| abstand(m.ort, h.platz) < 3.));
+        getragen |= w.leute.iter().any(|m| m.traegt().is_some_and(|t| t.0 == Ware::Bretter) && w.haendler.iter().any(|h| abstand(m.ort, h.platz) < 3.));
         assert!(geld(&w) == alt || getragen, "paid before anybody came");
         alt = geld(&w);
         w.bilanz().unwrap();
@@ -437,7 +437,7 @@ fn der_dieb_laesst_alles_fallen() {
         for _ in 0..(TAG / SCHRITT) as usize {
             w.schritt();
             let Some(m) = w.wer(id) else { break };
-            if m.traegt.is_some() {
+            if m.traegt().is_some() {
                 nahm = true;
                 if erwischt {
                     let geld = w.taler;
@@ -446,14 +446,14 @@ fn der_dieb_laesst_alles_fallen() {
                     let turm = w.stelle_hin(Art::Wachturm, [30., -30.], 0.);
                     w.bau_mut(turm).unwrap().lager[Ware::Waffen] = 1;
                     w.buch.rein[Ware::Waffen as usize] += 1;
-                    let i = w.leute.iter().position(|m| m.rolle == leute::Rolle::Dorf && m.tauglich() && m.traegt.is_none()).unwrap();
+                    let i = w.leute.iter().position(|m| m.rolle == leute::Rolle::Dorf && m.tauglich() && m.traegt().is_none()).unwrap();
                     let m = &mut w.leute[i];
                     (m.arbeit, m.fest, m.ort, m.drin) = (Some(turm), true, [ort[0] + 3., ort[1]], None);
                     m.plan.clear();
                     m.pfad.clear();
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
                     schritte(&mut w, 3.5, false);
-                    assert!(w.wer(id).unwrap().traegt.is_none() && w.taler > geld);
+                    assert!(w.wer(id).unwrap().traegt().is_none() && w.taler > geld);
                     assert!(w.befehl(Befehl::Haltet(id)).is_err());
                 }
             }
@@ -948,7 +948,7 @@ fn weite_wege_brauchen_einen_karren() {
                 w.bilanz().unwrap();
                 voll += (w.lage(id) == Lage::Voll) as u32;
                 for m in w.dorf() {
-                    if let Some((Ware::Stein, n)) = m.traegt {
+                    if let Some((Ware::Stein, n)) = m.traegt() {
                         assert!(m.fuhre != leute::Fuhre::Hand || n == 1);
                         last = last.max(n);
                     }

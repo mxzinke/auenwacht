@@ -634,7 +634,7 @@ impl Leute {
             let m = ersatz.as_ref().unwrap_or(m);
             // Grapes are no good of their own: they are carried like hops, and `waehle` puts the right basket into the arms.
             let last = handlast(m).or_else(|| m.traubenkorb().map(|_| regeln::Ware::Hopfen));
-            let beladen = last.map(|w| m.anders(|x| x.traegt = Some((w, 1))));
+            let beladen = last.map(|w| m.anders(|x| x.aufnehmen(w, 1)));
             let m = beladen.as_ref().unwrap_or(m);
             uhr.bis("L Schwelle");
             let tracht = self.tracht(welt, m, &huete, &im_hemd);
@@ -800,7 +800,7 @@ impl Leute {
                 f.spieler.seek(0.);
             }
             // Also while turning round before the first step: the buckets do not go down once more.
-            let haelt_eimer = m.eimer && !matches!(m.haltung, Haltung::Ablegen | Haltung::Giessen) && ["_eimer_ab", "_giessen"].iter().any(|x| f.clip.ends_with(x));
+            let haelt_eimer = m.eimer() && !matches!(m.haltung, Haltung::Ablegen | Haltung::Giessen) && ["_eimer_ab", "_giessen"].iter().any(|x| f.clip.ends_with(x));
             let wartet = haelt_eimer || am_karren;
             // Down in a hurry, and hands and feet still find every rung.
             let lauf = if wand { lauf * f.ausguck.as_ref().map_or(1., |a| a.eile) } else { lauf };
@@ -903,7 +903,7 @@ mod tests {
 impl Figur {
     /// Bundled goods follow the first layer through lifting, walking and putting down.
     fn baulast(&mut self, m: &Mensch, haelt: &str) {
-        let last = m.traegt.or_else(|| match m.plan.front() {
+        let last = m.traegt().or_else(|| match m.plan.front() {
             Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(_, w, n))) if m.haltung == Haltung::Heben => Some((*w, *n)),
             _ => None,
         });

@@ -78,7 +78,7 @@ fn wer_umzieht_nimmt_das_abendessen_mit() {
 fn kinder_allein_essen_in_der_burg() {
     let mut w = Welt::neu(7);
     bis(&mut w, 0, 10., false);
-    w.leute.retain(|m| m.wer == Wer::Kind || m.traegt.is_some());
+    w.leute.retain(|m| m.wer == Wer::Kind || m.traegt().is_some());
     // Nobody fishes any more: what they need is there from the start.
     w.bauten[0].lager[Ware::Kohl] += 60;
     w.buch.rein[Ware::Kohl as usize] += 60;

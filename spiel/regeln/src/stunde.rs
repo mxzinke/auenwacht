@@ -613,7 +613,7 @@ impl Welt {
     /// Somebody stands where something is to be done and waves, for a while. Whoever carries something finishes that first.
     pub(crate) fn winker_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some((_, ort, blick)) = self.winkende().into_iter().find(|w| w.0 == m.id) else { return false };
-        if m.traegt.is_some() || m.krank() || !(6. ..20.5).contains(&self.stunde()) || self.alarm() {
+        if m.traegt().is_some() || m.krank() || !(6. ..20.5).contains(&self.stunde()) || self.alarm() {
             return false;
         }
         if abstand(m.ort, ort) > 0.8 {
