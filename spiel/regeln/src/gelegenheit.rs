@@ -432,7 +432,7 @@ impl Welt {
                         self.geholfen(h, wie);
                     }
                 }
-                Folge::DankAllen(wie) => self.haushalte.iter_mut().for_each(|h| h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.))),
+                Folge::DankAllen(wie) => self.haushalte.iter_mut().for_each(|h| h.entscheidung(|h| h.dank_oder_groll(wie))),
                 Folge::Bund(wie) => {
                     if let (Some(a), Some(b)) = (er, sie) {
                         self.verbinde(a, b, wie);

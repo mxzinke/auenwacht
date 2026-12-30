@@ -100,7 +100,7 @@ impl Welt {
                 let ledig: Vec<_> = self
                     .dorf()
                     .filter(|m| {
-                        m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer() && h.hunger() <= 0.)
+                        m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer() <= 0. && !h.koffer() && h.hunger() <= 0.)
                     })
                     .filter(|m| self.erwachsenes_kind(m))
                     .collect();

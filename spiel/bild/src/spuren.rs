@@ -40,7 +40,7 @@ pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
     let jahr = kurve(&[0., 0.3, 0.7, 0.9, 1., 1., 1., 1., 0.8, 0.6, 0.4, 0.05, 0., 0., 0., 0.], welt.uhr());
     let laune = match b.art {
         Art::Wohnhaus => {
-            welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer() || h.hunger() >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) })
+            welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer() || h.hunger() >= 1. { 0. } else { (0.62 + h.laune() * 0.6).clamp(0.12, 1.) })
         }
         _ => 0.8,
     };
@@ -62,7 +62,7 @@ fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3
     let heim = b.art == Wohnhaus;
     let familie = welt.haushalte.iter().find(|h| h.haus == Some(b.id));
     let fremd = welt.bau(b.id).is_none();
-    let not = heim && !fremd && familie.is_none_or(|h| h.koffer() || h.hunger() >= 1. || h.trauer > 0.1);
+    let not = heim && !fremd && familie.is_none_or(|h| h.koffer() || h.hunger() >= 1. || h.trauer() > 0.1);
     // Side and back walls: the front belongs to the door, and at its corners stand the turrets.
     let mut orte =
         vec![(-w, -0.68 * t, -FRAC_PI_2), (w, -0.68 * t, FRAC_PI_2), (-0.55 * w, -t, PI), (0.55 * w, -t, PI), (0., -t, PI), (-w, 0.02 * t, -FRAC_PI_2), (w, 0.02 * t, FRAC_PI_2)];
@@ -142,8 +142,8 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand, obst: &[(u32, Ort)
         Art::Wohnhaus => {
             let Some(h) = welt.haushalte.iter().find(|h| h.haus == Some(b.id)) else { return v };
             let not = h.koffer() || h.hunger() >= 1. || h.kalt() >= 1.5;
-            let trauer = h.trauer > 0.1;
-            let froh = h.laune > 0.15 && !not && !trauer;
+            let trauer = h.trauer() > 0.1;
+            let froh = h.laune() > 0.15 && !not && !trauer;
             let x = plan.tuer[0];
             let aussen = x + x.signum() * 1.13;
             let innen = x - x.signum() * 1.13;

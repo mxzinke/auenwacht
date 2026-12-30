@@ -660,7 +660,7 @@ impl Welt {
         } else {
             self.fehden.niederlagen += 1;
             for h in &mut self.haushalte {
-                h.dank = (h.dank - 0.2).max(-1.);
+                h.niederlage();
             }
             self.kasse.bruechig = self.kasse.bruechig.max(1);
             let ort = self.bauten[0].tuer();

@@ -709,11 +709,11 @@ impl Welt {
                         self.melde(Was::Gesund(name), ort);
                     }
                 }
-                Dorf(wie) => self.haushalte.iter_mut().for_each(|h| h.dank = (h.dank + wie).clamp(-1., 1.)),
+                Dorf(wie) => self.haushalte.iter_mut().for_each(|h| h.dank_oder_groll(wie)),
                 Haus(wie) => familie(self).into_iter().for_each(|h| self.geholfen(h, wie)),
                 Zank(tage) => {
                     let v = familie(self);
-                    self.haushalte.iter_mut().filter(|h| v.contains(&h.id)).for_each(|h| h.zank = h.zank.max(tage));
+                    self.haushalte.iter_mut().filter(|h| v.contains(&h.id)).for_each(|h| h.streit_verlaengern(tage));
                 }
                 Gibt(w, n) => {
                     self.buch.rein[w as usize] += n as i64;

@@ -118,7 +118,7 @@ fn die_laune_folgt_ueber_tage() {
         w.ohne_vorfaelle = true;
         w.befehl(Befehl::Steuersatz(satz)).unwrap();
         bis(&mut w, tage, |_| false);
-        let g = w.haushalte[0].gruende.iter().find(|g| matches!(g.0, Grund::Steuer | Grund::Milde)).copied();
+        let g = w.haushalte[0].gruende().iter().find(|g| matches!(g.0, Grund::Steuer | Grund::Milde)).copied();
         (w.steuer.gefuehlt, g)
     };
     assert_eq!(nach(ZEHNT, 1.).1, None);

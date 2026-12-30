@@ -62,7 +62,8 @@ impl Haushalt {
         } else if !wartet {
             // The word was kept, and that is remembered on both sides.
             if self.gestundet > 0 {
-                (self.gestundet, self.dank) = (0, (self.dank + 0.2).min(1.));
+                self.gestundet = 0;
+                self.danken(0.2);
             }
             self.saeumig = 0;
         }
@@ -113,6 +114,6 @@ mod proben {
         assert_eq!((h.schuldet(), h.saeumig(), h.besteuert(), h.verdient()), (220, 0, 5, 0));
         h.ausgeben(220);
         h.steuer_abrechnen(9, 220, 220);
-        assert_eq!((h.schuldet(), h.gestundet(), h.dank), (0, 0, 0.2));
+        assert_eq!((h.schuldet(), h.gestundet(), h.dank()), (0, 0, 0.2));
     }
 }

@@ -58,7 +58,7 @@ pub fn ueber(w: &Welt, m: &Mensch, nah: bool, vorschlaege: &[Handgriff]) -> Opti
         Dieb
     } else if let Some(&h) = vorschlaege.iter().find(|h| h.wer == m.id) {
         Vorschlag(h)
-    } else if nah && m.rolle == Rolle::Dorf && w.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.1) {
+    } else if nah && m.rolle == Rolle::Dorf && w.haushalt(m.haushalt).is_some_and(|h| h.trauer() > 0.1) {
         Trauer
     } else if nah && m.arbeit.and_then(|a| w.bau(a)).and_then(|b| b.lehre).is_some_and(|l| l.0 == m.id && w.tag() < l.1 + 2) {
         Lehre

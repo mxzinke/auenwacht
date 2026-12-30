@@ -297,7 +297,7 @@ impl Hebel {
                     stempel(|h| {
                         (s.satz, s.gefuehlt.to_bits(), welt.steuerbasis(), welt.einwohner()).hash(h);
                         for f in &welt.haushalte {
-                            (f.id, &f.name, f.laune.to_bits(), f.dank.to_bits()).hash(h);
+                            (f.id, &f.name, f.laune().to_bits(), f.dank().to_bits()).hash(h);
                         }
                     }),
                 )],
@@ -368,7 +368,7 @@ impl Familien {
             "Unzufriedene Familien zuerst"
         });
         let mut reihe: Vec<_> = welt.haushalte.iter().collect();
-        let wert = |f: &regeln::Haushalt| if krank { d.haeuser[&f.id].gesundheit } else { f.laune };
+        let wert = |f: &regeln::Haushalt| if krank { d.haeuser[&f.id].gesundheit } else { f.laune() };
         reihe.sort_by(|a, b| wert(a).total_cmp(&wert(b)));
         let mut namen = std::collections::HashMap::new();
         for m in welt.dorf().filter(|m| m.tot().is_none()) {
@@ -397,7 +397,7 @@ impl Familien {
             r.set_h_size_flags(SizeFlags::EXPAND_FILL);
             let mut s = w.familienansicht(f, namen.get(&f.id).map(Vec::as_slice).unwrap_or_default());
             let mut z = w.zeile(4);
-            let mag = regeln::beliebt::punkte(f.laune);
+            let mag = regeln::beliebt::punkte(f.laune());
             for (zeichen, n, wort) in [(if mag < 40. { "groll" } else { "dank" }, mag, "Beliebtheit"), ("gesund", b.gesundheit, "Gesundheit")] {
                 z.add_child(&w.bild(bild("grund", zeichen), 21., wort));
                 z.add_child(&w.zahl(&format!("{n:.0}"), 17, false, wort));

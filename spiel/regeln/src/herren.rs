@@ -233,7 +233,7 @@ impl Welt {
             self.herr_zahlt(a.herr, a.taler, if let Ziel::Waren(w, n) = a.ziel { Some((w, n)) } else { None });
             self.herren.erfuellt += 1;
             for h in &mut self.haushalte {
-                h.dank = (h.dank + 0.15).min(1.);
+                h.danken(0.15);
             }
         }
         self.anlass();

@@ -11,7 +11,7 @@ fn dorf() -> Welt {
     w.zeit = (4. + 7. / 24.) * TAG as f64;
     w.haushalte.iter_mut().for_each(|h| {
         h.stelle_not(0., h.kalt());
-        h.laune = 0.2
+        h.stelle_stimmung(0.2, h.dank(), h.verdrossen())
     });
     let leer = w.bauten.iter().filter(|b| b.art == Art::Wohnhaus).count();
     for k in 0..(w.haushalte.len() + 1).saturating_sub(leer) {
@@ -73,8 +73,9 @@ fn die_kammer_nennt_ihre_grenze() {
 #[test]
 fn der_finsterste_steht_fuer_den_groll() {
     let mut w = dorf();
-    w.haushalte.iter_mut().for_each(|h| h.laune = -0.2);
-    w.haushalte[1].laune = -0.9;
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(-0.2, h.dank(), h.verdrossen()));
+    let h = &mut w.haushalte[1];
+    h.stelle_stimmung(-0.9, h.dank(), h.verdrossen());
     assert_eq!(w.zuzug_haelt(), Some(Haelt::Groll(w.haushalte[1].id)));
 }
 #[test]

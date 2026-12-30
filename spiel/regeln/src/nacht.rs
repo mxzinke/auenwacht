@@ -124,7 +124,7 @@ impl Welt {
         match h {
             0 => {
                 for h in &mut self.haushalte {
-                    h.zank = (h.zank - 1.).max(0.);
+                    h.streittag_vorbei();
                 }
             }
             18 => self.dunkle_plaene(),
@@ -376,7 +376,7 @@ impl Welt {
         match was {
             Klatsch::Zank(a, b, _) => {
                 for h in self.haushalte.iter_mut().filter(|h| h.id == a || h.id == b) {
-                    h.zank = 3.;
+                    h.streiten(3.);
                 }
             }
             Klatsch::Markt(g, w, t) => self.gesucht = Some((g, w, t)),
@@ -404,8 +404,8 @@ impl Welt {
         })
     }
     fn streit(&mut self) -> Option<Klatsch> {
-        let v: Vec<u32> = self.haushalte.iter().filter(|h| h.zank <= 0. && !h.koffer() && h.trauer <= 0.).map(|h| h.id).collect();
-        if v.len() < 4 || self.haushalte.iter().any(|h| h.zank > 0.) {
+        let v: Vec<u32> = self.haushalte.iter().filter(|h| h.zank() <= 0. && !h.koffer() && h.trauer() <= 0.).map(|h| h.id).collect();
+        if v.len() < 4 || self.haushalte.iter().any(|h| h.zank() > 0.) {
             return None;
         }
         let a = self.zufall.unter(v.len());
@@ -432,7 +432,7 @@ impl Welt {
     /// Ends the quarrel somebody told about.
     pub(crate) fn schlichten(&mut self, u: Urteil) -> bool {
         let Some(Klatsch::Zank(a, b, _)) = self.gehoertes().map(|g| g.was.clone()) else { return false };
-        if !self.haushalte.iter().any(|h| (h.id == a || h.id == b) && h.zank > 0.) {
+        if !self.haushalte.iter().any(|h| (h.id == a || h.id == b) && h.zank() > 0.) {
             return false;
         }
         let ziel = match u {
@@ -449,7 +449,7 @@ impl Welt {
         };
         for (id, z) in ziel {
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == id) {
-                h.entscheidung(|h| h.zank = z);
+                h.entscheidung(|h| h.streiten(z));
             }
         }
         if let Some(g) = &mut self.geruecht {

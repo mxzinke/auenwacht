@@ -141,7 +141,7 @@ impl Welt {
             return;
         }
         // The dead are not forgotten the next day.
-        if self.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.2) && self.zufall.zahl() < 0.35 {
+        if self.haushalt(m.haushalt).is_some_and(|h| h.trauer() > 0.2) && self.zufall.zahl() < 0.35 {
             if let Some(g) = self.graeber.last().map(|g| g.ort) {
                 p.push_back(Tun::Geh([g[0] + self.zufall.zwischen(-1.2, 1.2), g[1] + 1.7]));
                 p.push_back(Tun::Schau(g));

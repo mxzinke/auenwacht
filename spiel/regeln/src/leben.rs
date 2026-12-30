@@ -170,10 +170,10 @@ impl Welt {
                 h.haus.is_some_and(|b| self.bau(b).is_some_and(|b| b.art == Wohnhaus && b.fertig() && !b.abriss))
                     && !h.koffer()
                     && h.kind.is_none()
-                    && h.trauer <= 0.1
+                    && h.trauer() <= 0.1
                     && h.hunger() <= 0.
                     && h.kalt() <= 0.
-                    && h.laune > 0.25
+                    && h.laune() > 0.25
             })
             .filter(|h| tag + 1 >= h.geburt + JAHR && self.dorf().filter(|m| m.haushalt == h.id && m.tot().is_none()).count() < BETTEN)
             .filter_map(|h| {
@@ -256,7 +256,7 @@ impl Welt {
         let Some(h) = self.haushalte.iter_mut().find(|h| h.id == w.haushalt) else { return };
         h.kind = Some(Saeugling { name: name.clone(), tag, mutter: w.mutter });
         h.geburt = tag;
-        h.dank = h.dank.max(0.) + 0.8;
+        h.geburtsfreude();
         let familie = h.name.clone();
         self.melde(Was::Geboren(name, familie), ort);
     }
@@ -404,7 +404,7 @@ impl Welt {
             // Nobody is left alone with the children, and nobody who has just buried someone.
             .filter(|m| {
                 gross(m.haushalt) >= if kinder(m.haushalt) { 2 } else { 1 }
-                    && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && h.kind.is_none() && !h.koffer() && h.hunger() <= 0.)
+                    && self.haushalt(m.haushalt).is_some_and(|h| h.trauer() <= 0. && h.kind.is_none() && !h.koffer() && h.hunger() <= 0.)
             })
             .map(|m| (m.id, m.name.clone(), m.ort))
             .collect();

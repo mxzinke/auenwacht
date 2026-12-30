@@ -125,7 +125,7 @@ fn spaetes_urteil(vor: &Welt, nach: &Welt, nr: u8, k: u8) {
         let haus = vor.wer(id).unwrap().haushalt;
         let h = neu.haushalt(haus).unwrap();
         assert_eq!(h.beutel() - vor.haushalt(haus).unwrap().beutel(), beutel[i] * crate::steuer::PFENNIG, "{nr}/{k}");
-        let dank = h.dank - vor.haushalt(haus).unwrap().dank;
+        let dank = h.dank() - vor.haushalt(haus).unwrap().dank();
         let ansage = vor.weg_nachhall(g, k as usize).into_iter().find(|r| r.wer == crate::wirkt::Wen::Mensch(id)).unwrap();
         assert_eq!(ansage.wie, [dank; 2], "{nr}/{k}");
         assert_eq!(dank > 0., froh[i], "{nr}/{k}");
@@ -231,7 +231,7 @@ fn alle_dorffragen_mit_jeder_antwort() {
                 }
                 Woran::Abgabe => w.haushalte.iter_mut().for_each(|h| h.stelle_beutel(h.beutel(), 1500, h.schuldet(), h.besteuert())),
                 Woran::Ruecklage => w.steuer.ruecklage = w.taler + 1,
-                Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.zank = 0.4),
+                Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.streiten(0.4)),
                 Woran::Voll => {
                     let h = w.haushalte[0].id;
                     for name in ["Ida", "Hugo"] {
@@ -556,7 +556,7 @@ fn bitten_ja_und_nein() {
             if ja {
                 assert_eq!(b.bis, seit + was.frist(false) * TAG as f64);
             } else {
-                assert_eq!(w.haushalte[0].abgewiesen, 1.);
+                assert_eq!(w.haushalte[0].abgewiesen(), 1.);
             }
         }
     }
@@ -783,7 +783,7 @@ fn beim_fest_bittet_niemand_mehr_um_ein_fest() {
     w.bitten_pruefen();
     assert_eq!(w.bitten[0].stand, Stand::Vorbei);
     spaet.versprich(1, false);
-    assert_eq!(spaet.haushalte[0].abgewiesen, 0.);
+    assert_eq!(spaet.haushalte[0].abgewiesen(), 0.);
 }
 
 #[test]
@@ -797,9 +797,9 @@ fn wer_die_truhe_bekam_freut_sich_ueber_die_taler() {
         let id = g.id;
         w.regie_zeigt(g);
         let mut w = Welt::laden(&w.speichern()).unwrap();
-        let vorher = w.haushalte[k as usize].dank;
+        let vorher = w.haushalte[k as usize].dank();
         assert!(w.richte(id, 0));
-        assert!(w.haushalte[k as usize].dank > vorher, "Truhe an Seite {k}");
+        assert!(w.haushalte[k as usize].dank() > vorher, "Truhe an Seite {k}");
     }
 }
 

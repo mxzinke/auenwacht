@@ -173,7 +173,7 @@ fn wer_gewinnt_findet_etwas() {
         assert!(w.beutel.is_empty(), "Saat {saat}: {gefallen} Beutel, {} liegen noch", w.beutel.len());
         taler += da;
         // A raid that brought them nothing is something to be proud of.
-        assert!(w.haushalte.iter().all(|h| h.gruende.iter().all(|g| g.0 != regeln::welt::Grund::Angst)), "Saat {saat}: Angst nach dem Sieg");
+        assert!(w.haushalte.iter().all(|h| h.gruende().iter().all(|g| g.0 != regeln::welt::Grund::Angst)), "Saat {saat}: Angst nach dem Sieg");
         w.bilanz().unwrap();
     }
     assert!(taler >= 9, "nur {taler} Taler");

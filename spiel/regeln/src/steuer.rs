@@ -563,7 +563,7 @@ impl Welt {
         }
     }
     pub(crate) fn steuer_verleidet(&self, h: &Haushalt) -> bool {
-        self.steuer.gefuehlt >= FLUCHT && h.laune < 0.
+        self.steuer.gefuehlt >= FLUCHT && h.laune() < 0.
     }
     /// The tax alone drives them out: so many days they have looked for something better.
     pub(crate) fn geht_wegen_steuer(&self, h: &Haushalt) -> bool {
@@ -582,17 +582,17 @@ fn groll_aendert_die_vorschau_auch_mit_vollen_buechern() {
     let mut w = Welt::neu(3);
     w.steuer.tage = vec![[10000, 0]; STEUERTAGE as usize + 1].into();
     for h in &mut w.haushalte {
-        (h.laune, h.dank) = (0.5, 0.5);
+        h.stelle_stimmung(0.5, 0.5, h.verdrossen());
     }
     let ganz = w.steuer_vorschau(ZEHNT).taler;
     for h in &mut w.haushalte {
-        h.dank = -0.5;
+        h.stelle_stimmung(h.laune(), -0.5, h.verdrossen());
     }
     assert!(ganz > 0. && w.steuer_vorschau(ZEHNT).taler <= ganz * 0.5);
     let mut w = Welt::laden(&w.speichern()).unwrap();
     assert_eq!(w.steuer.tage.len(), STEUERTAGE as usize + 1);
     for h in &mut w.haushalte {
-        h.laune = -1.;
+        h.stelle_stimmung(-1., h.dank(), h.verdrossen());
     }
     assert_eq!(w.steuer_vorschau(ZEHNT).taler, 0.);
 }

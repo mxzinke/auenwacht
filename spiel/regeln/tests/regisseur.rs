@@ -195,7 +195,7 @@ fn andere_melden_etwas_an() {
     assert!(w.befehl(Befehl::Urteil { frage: id, weg: 0 }).is_err(), "schon entschieden");
     assert_eq!(w.urteil(Fall::Markt(200)).unwrap().weg, Some(0));
     assert!(a == b || w.bund(a, b) < 0.);
-    assert!(w.haushalt(a).unwrap().dank > 0.);
+    assert!(w.haushalt(a).unwrap().dank() > 0.);
 }
 /// Nobody answers: they settle it among themselves, and nobody bears the lord a grudge for it.
 #[test]

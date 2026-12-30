@@ -88,7 +88,7 @@ fn zufriedene_sammeln_fuer_den_naechsten_teil() {
     setze_auf(&mut w, id, 1);
     let teuer = w.kirchenangebot()[1].1;
     for h in &mut w.haushalte {
-        h.laune = 1.;
+        h.stelle_stimmung(1., h.dank(), h.verdrossen());
     }
     tage(&mut w, 1.);
     let kasten = w.bau(id).unwrap().kirche.as_ref().unwrap().kasten;

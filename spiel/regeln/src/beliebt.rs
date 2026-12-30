@@ -44,7 +44,7 @@ pub(crate) fn anspruch(leute: usize) -> f32 {
 }
 impl Haushalt {
     fn aussicht(&self) -> f32 {
-        if self.gruende.is_empty() { 0. } else { self.gruende.iter().map(|g| g.1).sum::<f32>().clamp(-1., 1.) - self.laune }
+        if self.gruende().is_empty() { 0. } else { self.gruende().iter().map(|g| g.1).sum::<f32>().clamp(-1., 1.) - self.laune() }
     }
     fn befinden(&self, n: usize, krank: usize, brunnen: bool) -> f32 {
         (100. - 17. * self.hunger().min(2.) - 17. * self.kalt().min(2.) - 45. * krank as f32 / n.max(1) as f32 - if brunnen { 10. } else { 0. }).max(0.)
@@ -53,53 +53,53 @@ impl Haushalt {
     /// Apply just the change in this family's reasons, never another evening of drift.
     pub(crate) fn entscheidung(&mut self, tu: impl FnOnce(&mut Self)) {
         let gewicht = |h: &Self| {
-            let dank = if h.dank > MERKT {
-                Grund::Dank.wiegt(h.dank)
-            } else if h.dank < -MERKT {
-                Grund::Groll.wiegt(h.dank)
+            let dank = if h.dank() > MERKT {
+                Grund::Dank.wiegt(h.dank())
+            } else if h.dank() < -MERKT {
+                Grund::Groll.wiegt(h.dank())
             } else {
                 0.
             };
-            let wort = if h.versprechen > crate::wunsch::WORT.1 {
-                Grund::Wort.wiegt(h.versprechen)
-            } else if h.versprechen < -crate::wunsch::WORT.1 {
-                Grund::Wortbruch.wiegt(h.versprechen)
+            let wort = if h.versprechen() > crate::wunsch::WORT.1 {
+                Grund::Wort.wiegt(h.versprechen())
+            } else if h.versprechen() < -crate::wunsch::WORT.1 {
+                Grund::Wortbruch.wiegt(h.versprechen())
             } else {
                 0.
             };
-            let nein = if h.abgewiesen > crate::wunsch::ABSAGE.1 { Grund::Abgewiesen.wiegt(h.abgewiesen) } else { 0. };
-            dank + wort + nein + if h.zank > 0. { Grund::Zank.wiegt(1.) } else { 0. }
+            let nein = if h.abgewiesen() > crate::wunsch::ABSAGE.1 { Grund::Abgewiesen.wiegt(h.abgewiesen()) } else { 0. };
+            dank + wort + nein + if h.zank() > 0. { Grund::Zank.wiegt(1.) } else { 0. }
         };
         let vorher = gewicht(self);
         tu(self);
-        self.laune = (self.laune + (gewicht(self) - vorher)).clamp(-1., 1.);
+        self.laune_aendern(gewicht(self) - vorher);
     }
     /// Whom the lord has helped pays, whoever holds something against him keeps half of it behind the oven.
     fn zahlt_bei(&self, laune: f32) -> f32 {
-        if self.dank > MERKT {
+        if self.dank() > MERKT {
             1.
-        } else if self.dank < -MERKT {
+        } else if self.dank() < -MERKT {
             zahlwille(laune).min(0.5)
         } else {
             zahlwille(laune)
         }
     }
     pub fn zahlt(&self) -> f32 {
-        self.zahlt_bei(self.laune)
+        self.zahlt_bei(self.laune())
     }
     fn zieht_mit(&self, mensch: u32) -> bool {
-        if self.dank.abs() > MERKT {
-            return self.dank > 0.;
+        if self.dank().abs() > MERKT {
+            return self.dank() > 0.;
         }
         // The same ones every time, so that nobody changes his mind from one look to the next.
-        (mensch.wrapping_mul(7919) % 1009) as f32 / 1009. < mut_zum_dienst(self.laune)
+        (mensch.wrapping_mul(7919) % 1009) as f32 / 1009. < mut_zum_dienst(self.laune())
     }
     pub(crate) fn sucht_dach(&self) -> bool {
-        self.haus.is_none() && !self.zieht_fort() && (!self.koffer() || self.hat_genug() && self.gruende.iter().any(|g| g.0 == Grund::KeinDach))
+        self.haus.is_none() && !self.zieht_fort() && (!self.koffer() || self.hat_genug() && self.gruende().iter().any(|g| g.0 == Grund::KeinDach))
     }
     /// Out of humour for so long that they look for another lord.
     pub fn hat_genug(&self) -> bool {
-        self.verdrossen >= GENUG && self.laune < WIEDER_GUT
+        self.verdrossen() >= GENUG && self.laune() < WIEDER_GUT
     }
 }
 /// One survey for both numbers, their explanations and the household sheet.
@@ -152,7 +152,7 @@ impl Welt {
         d.gefahr = self.alle_wehren_sich();
         for (index, h) in self.haushalte.iter().enumerate() {
             d.haeuser.insert(h.id, Befinden { index, ..Default::default() });
-            d.beliebtheit += h.laune;
+            d.beliebtheit += h.laune();
             d.zieht += h.aussicht();
             d.koffer += h.koffer() as usize;
             d.hunger += (h.hunger() > 0.) as usize;
@@ -160,7 +160,7 @@ impl Welt {
             let zahlt = h.zahlt();
             d.ehrlich &= zahlt == 1.;
             d.verstecken += (zahlt < VERSTECKT) as usize;
-            for g in &h.gruende {
+            for g in h.gruende() {
                 match d.gruende.iter_mut().find(|x| x.0 == g.0) {
                     Some(x) => x.1 += g.1,
                     None => d.gruende.push(*g),
@@ -226,7 +226,7 @@ impl Welt {
     }
     /// From 0 to 100.
     pub fn beliebtheit(&self) -> f32 {
-        punkte(self.mittel(|h| h.laune))
+        punkte(self.mittel(|h| h.laune()))
     }
     /// Where it is going, in points: what weighs on them today has not all arrived yet.
     pub fn beliebtheit_zieht(&self) -> f32 {
@@ -235,7 +235,7 @@ impl Welt {
     /// What lifts and what presses the whole village, in points, the heaviest first.
     pub fn beliebt_weil(&self) -> Vec<(Grund, f32)> {
         let mut v: Vec<(Grund, f32)> = vec![];
-        for g in self.haushalte.iter().flat_map(|h| &h.gruende) {
+        for g in self.haushalte.iter().flat_map(|h| h.gruende()) {
             match v.iter_mut().find(|x| x.0 == g.0) {
                 Some(x) => x.1 += g.1,
                 None => v.push(*g),
@@ -261,7 +261,7 @@ impl Welt {
         self.mittel(|h| {
             // Today's thanks do not last until everyone is used to a much higher rate.
             // A grudge already held, on the other hand, is visible in the receipts at once.
-            if anders < -0.02 && h.dank > MERKT { zahlwille(h.laune + anders - Grund::Dank.wiegt(h.dank)) } else { h.zahlt_bei(h.laune + anders) }
+            if anders < -0.02 && h.dank() > MERKT { zahlwille(h.laune() + anders - Grund::Dank.wiegt(h.dank())) } else { h.zahlt_bei(h.laune() + anders) }
         })
     }
     /// Would come without being told twice.
@@ -306,7 +306,7 @@ impl Welt {
         }
         if !wer.is_empty() {
             for h in self.haushalte.iter_mut().filter(|h| widerwillig.iter().any(|x| x.1 == h.id)) {
-                h.entscheidung(|h| h.dank = (h.dank.min(0.) - ZWANG).max(-1.));
+                h.entscheidung(|h| h.gezwungen(ZWANG));
             }
             self.launen();
         }
@@ -319,10 +319,10 @@ impl Welt {
     /// Once an evening.
     pub(crate) fn verdruss(&mut self) {
         for h in &mut self.haushalte {
-            if h.laune < VERDROSSEN {
-                h.verdrossen = h.verdrossen.saturating_add(1);
+            if h.laune() < VERDROSSEN {
+                h.verdruss_zaehlen();
             } else {
-                h.verdrossen = 0;
+                h.besaenftigen();
             }
         }
     }
@@ -331,7 +331,7 @@ impl Welt {
         h.hat_genug()
             && self.haushalte.iter().filter(|x| x.koffer() && x.gepackt() >= self.tag()).count() < 1 + self.haushalte.len() / 15
             && self.dorf().any(|m| m.haushalt == h.id && m.tot().is_none() && m.wer != Wer::Kind)
-            && self.haushalte.iter().filter(|x| x.hat_genug() && !x.koffer() && !self.nur_kinder(x.id)).all(|x| x.laune >= h.laune)
+            && self.haushalte.iter().filter(|x| x.hat_genug() && !x.koffer() && !self.nur_kinder(x.id)).all(|x| x.laune() >= h.laune())
     }
 }
 
@@ -364,10 +364,11 @@ mod proben {
         let mut w = Welt::neu(3);
         let alt = w.handgeld();
         for h in &mut w.haushalte {
-            h.laune = -1.;
+            h.stelle_stimmung(-1., h.dank(), h.verdrossen());
         }
         let haus = w.wer(w.aufgebot()[0]).unwrap().haushalt;
-        w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().dank = 1.;
+        let h = w.haushalte.iter_mut().find(|h| h.id == haus).unwrap();
+        h.stelle_stimmung(h.laune(), 1., h.verdrossen());
         assert!(alt < w.handgeld() && (1..4).contains(&w.freiwillige()));
         let preis = (4 - w.freiwillige() as i32) * w.handgeld();
         let ruf = |bis| Befehl::Rotte(R::Anwerben { art: Truppenart::Landsturm, zahl: 4, bis });
@@ -391,7 +392,7 @@ mod proben {
         for ruf in [landsturm(4), Befehl::Rotte(R::Anwerben { art: Truppenart::Landsturm, zahl: 4, bis: 100 })] {
             let mut w = Welt::neu(3);
             for h in &mut w.haushalte {
-                h.laune = -1.;
+                h.stelle_stimmung(-1., h.dank(), h.verdrossen());
             }
             w.ueberfall([20., 40.], 4);
             let alt = w.taler;
@@ -409,10 +410,11 @@ mod proben {
     fn nach_alarm_bleiben_nur_freiwillige() {
         let mut w = Welt::neu(3);
         for h in &mut w.haushalte {
-            h.laune = -1.;
+            h.stelle_stimmung(-1., h.dank(), h.verdrossen());
         }
         let haus = w.wer(w.aufgebot()[0]).unwrap().haushalt;
-        w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().dank = 1.;
+        let h = w.haushalte.iter_mut().find(|h| h.id == haus).unwrap();
+        h.stelle_stimmung(h.laune(), 1., h.verdrossen());
         w.ueberfall([20., 40.], 4);
         assert!(w.alle_wehren_sich());
         w.befehl(landsturm(0)).unwrap();
@@ -425,45 +427,46 @@ mod proben {
         w.rotten_sekunde();
         assert_eq!(w.unsere_rotten().next().unwrap().leute, bleibt);
         assert!(not.iter().all(|&id| w.wer(id).unwrap().rotte.is_none()));
-        assert!(w.haushalte.iter().all(|h| h.dank >= 0.));
+        assert!(w.haushalte.iter().all(|h| h.dank() >= 0.));
     }
     #[test]
     fn aufstellen_und_ergaenzen_nur_wie_angekuendigt() {
         let mut w = Welt::neu(3);
         for h in &mut w.haushalte {
-            h.laune = -1.;
+            h.stelle_stimmung(-1., h.dank(), h.verdrossen());
         }
         assert_eq!(w.befehl(landsturm(3)), Err(Nein::MehrZwang));
-        assert!(w.haushalte.iter().all(|h| h.dank == 0.) && w.unsere_rotten().next().is_none());
+        assert!(w.haushalte.iter().all(|h| h.dank() == 0.) && w.unsere_rotten().next().is_none());
         w.befehl(landsturm(4)).unwrap();
         let r = w.unsere_rotten().next().unwrap().id;
         let id = w.aufgebot()[0];
         assert_eq!(w.befehl(Befehl::Rotte(R::Dazu(r, vec![id], 0))), Err(Nein::MehrZwang));
         w.befehl(Befehl::Rotte(R::Dazu(r, vec![id], 1))).unwrap();
         assert_eq!(w.rotte(r).unwrap().zwang, 1.);
-        assert!(w.haushalt(w.wer(id).unwrap().haushalt).unwrap().dank < 0.);
+        assert!(w.haushalt(w.wer(id).unwrap().haushalt).unwrap().dank() < 0.);
     }
     #[test]
     fn kein_weiterer_abend_beim_aufstellen() {
         let mut w = Welt::neu(3);
         for h in &mut w.haushalte {
-            h.laune = -0.7;
+            h.stelle_stimmung(-0.7, h.dank(), h.verdrossen());
         }
         w.befehl(landsturm(4)).unwrap();
-        let alt: Vec<_> = w.haushalte.iter().map(|h| h.laune).collect();
-        assert!(w.haushalte.iter().any(|h| h.dank < 0. && h.laune < -0.7));
-        assert!(w.haushalte.iter().any(|h| h.dank == 0. && h.laune == -0.7));
+        let alt: Vec<_> = w.haushalte.iter().map(|h| h.laune()).collect();
+        assert!(w.haushalte.iter().any(|h| h.dank() < 0. && h.laune() < -0.7));
+        assert!(w.haushalte.iter().any(|h| h.dank() == 0. && h.laune() == -0.7));
         for _ in 0..5 {
             w.bitten_pruefen();
             w.launen();
         }
-        assert_eq!(alt, w.haushalte.iter().map(|h| h.laune).collect::<Vec<_>>());
+        assert_eq!(alt, w.haushalte.iter().map(|h| h.laune()).collect::<Vec<_>>());
     }
     #[test]
     fn stand_zaehlt_wie_das_aufgebot() {
         let mut w = Welt::neu(3);
         w.haushalte[0].packen(0);
-        w.haushalte[1].laune = -0.8;
+        let h = &mut w.haushalte[1];
+        h.stelle_stimmung(-0.8, h.dank(), h.verdrossen());
         let d = w.dorfstand();
         let wer = w.aufgebot();
         assert_eq!(d.verfuegbar, wer.len());
@@ -486,19 +489,21 @@ mod proben {
         let mut w = Welt::neu(3);
         w.zeit += 3. * crate::TAG as f64;
         w.haushalte[0].packen(1);
-        w.haushalte[1].laune = -0.7;
-        w.haushalte[1].verdrossen = GENUG;
+        let h = &mut w.haushalte[1];
+        h.stelle_stimmung(-0.7, h.dank(), GENUG);
         assert!(w.geht_aus_unmut(&w.haushalte[1]));
     }
     #[test]
     fn nur_aufeinanderfolgende_abende() {
         let mut w = Welt::neu(3);
-        w.haushalte[0].laune = -0.5;
+        let h = &mut w.haushalte[0];
+        h.stelle_stimmung(-0.5, h.dank(), h.verdrossen());
         for _ in 0..4 {
             w.verdruss();
         }
-        w.haushalte[0].laune = -0.2;
+        let h = &mut w.haushalte[0];
+        h.stelle_stimmung(-0.2, h.dank(), h.verdrossen());
         w.verdruss();
-        assert_eq!(w.haushalte[0].verdrossen, 0);
+        assert_eq!(w.haushalte[0].verdrossen(), 0);
     }
 }

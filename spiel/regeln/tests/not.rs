@@ -328,7 +328,7 @@ fn verlassen(saat: u64) {
     assert!(da.einwohner() >= n, "{} von {n}", da.einwohner());
     assert_eq!(bleiben(&da), familien.len(), "Eine Familie ist trotz Befehl gegangen");
     for h in &da.haushalte {
-        assert!(!h.koffer(), "Saat {saat}: {} packt trotz Befehl: {:?}", h.name, h.gruende);
+        assert!(!h.koffer(), "Saat {saat}: {} packt trotz Befehl: {:?}", h.name, h.gruende());
     }
 }
 /// Everybody lies in bed. Eight fish lie in the houses of two families that have gone, and the people next door starved.

@@ -17,7 +17,7 @@ fn bis(w: &mut Welt, h: f32) {
     }
 }
 fn grund(w: &Welt, g: Grund) -> f32 {
-    w.haushalte.iter().flat_map(|h| h.gruende.iter()).filter(|(x, _)| *x == g).map(|p| p.1).sum()
+    w.haushalte.iter().flat_map(|h| h.gruende().iter()).filter(|(x, _)| *x == g).map(|p| p.1).sum()
 }
 
 #[test]

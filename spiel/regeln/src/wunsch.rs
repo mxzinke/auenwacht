@@ -582,7 +582,7 @@ impl Welt {
                 // Never the same twice in a row: while one waits for it, and the evening after, another family has something else to say.
                 let eben = self.bitten.iter().any(|b| b.was == a && (matches!(b.stand, Stand::Offen | Stand::Versprochen) || self.zeit - b.seit < NOCHMAL));
                 if !eben && !self.bitten.iter().any(|b| b.was == a && (b.haushalt == h.id || !eilt) && self.zeit - b.bis < ruhe) {
-                    neu.push((w - h.laune, h.id, a));
+                    neu.push((w - h.laune(), h.id, a));
                 }
             }
         }
@@ -645,7 +645,7 @@ impl Welt {
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
             let (haushalt, dach) = (x.haushalt, x.was == Anliegen::Dach);
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt && !ja) {
-                h.entscheidung(|h| h.abgewiesen = 1.);
+                h.entscheidung(crate::Haushalt::absage);
                 self.launen();
             }
             if let Some((_, zelt)) = self.zelteingang(haushalt).filter(|_| ja && dach) {
@@ -724,7 +724,7 @@ impl Welt {
             }
             self.bitten[i].stand = if gut { Stand::Gehalten } else { Stand::Gebrochen };
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
-                h.entscheidung(|h| h.versprechen = if gut { 1. } else { -1. });
+                h.entscheidung(|h| h.wort_gehalten(gut));
             }
             let ort = self.wer(b.mensch).map_or(self.bauten[0].tuer(), |m| m.ort);
             // Whoever brings thalers says thank you when they are there.

@@ -405,7 +405,7 @@ fn die_taverne_weiss_etwas() {
                 Klatsch::Ader(i) => assert!(w.adern[i as usize].wissen >= gebiet::Wissen::Wahrscheinlich),
                 Klatsch::Markt(gast, _, tag) => assert!(w.gaeste(tag).contains(&gast)),
                 Klatsch::Zank(a, b, _) => {
-                    let zank = |w: &Welt| [a, b].map(|x| w.haushalt(x).unwrap().zank > 0.);
+                    let zank = |w: &Welt| [a, b].map(|x| w.haushalt(x).unwrap().zank() > 0.);
                     assert_eq!(zank(&w), [true, true]);
                     assert!(w.befehl(Befehl::Schlichten(Urteil::Recht(a))).is_ok());
                     assert_eq!(zank(&w), [false, true]);
@@ -911,7 +911,7 @@ fn das_gewand_bleibt_warm_auch_wenn_es_nicht_mehr_neu_ist() {
     w.bau_mut(haus).unwrap().lager[Ware::Tuch] = 1;
     w.buch.rein[Ware::Tuch as usize] += 1;
     bis_um(&mut w, 23.1);
-    let neu = |w: &Welt| w.haushalte[0].gruende.iter().any(|&(g, _)| g == Grund::Tuch);
+    let neu = |w: &Welt| w.haushalte[0].gruende().iter().any(|&(g, _)| g == Grund::Tuch);
     assert!(neu(&w));
     schritte(&mut w, (JAHRESZEIT + 1) as f32 * TAG, false);
     assert!(!neu(&w));

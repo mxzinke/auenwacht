@@ -353,7 +353,7 @@ fn wer_nichts_tut_wird_hoechstens_einmal_erinnert() {
             assert_eq!(a.geredet.iter().filter(|x| x.0 == *l).count(), 1, "Saat {k}: {l:?} zweimal gemahnt: {:?}", a.geredet);
             assert!((t - kam) * 60. >= geduld(*l) - 2., "Saat {k}: {l:?} nach {:.0} s", (t - kam) * 60.);
         }
-        assert!(w.geschichte.tote == 0 && w.haushalte.iter().all(|h| h.abgewiesen == 0.), "Saat {k}: Schweigen nimmt niemand übel");
+        assert!(w.geschichte.tote == 0 && w.haushalte.iter().all(|h| h.abgewiesen() == 0.), "Saat {k}: Schweigen nimmt niemand übel");
     }
 }
 #[test]
@@ -577,11 +577,11 @@ fn sechs_erfolge() {
             }
             if let Some(f) = w.hausfrage().filter(|_| vergabe == Some(sek)) {
                 foto(&w, "2-haus");
-                let [a, b] = f.paar.map(|h| w.haushalt(h).unwrap().laune);
+                let [a, b] = f.paar.map(|h| w.haushalt(h).unwrap().laune());
                 let k = saat as usize % 2;
                 w.befehl(Befehl::Vergib(f.paar[k])).unwrap();
-                assert!(w.haushalt(f.paar[k]).unwrap().laune > [a, b][k]);
-                assert!(w.haushalt(f.paar[1 - k]).unwrap().laune < [a, b][1 - k]);
+                assert!(w.haushalt(f.paar[k]).unwrap().laune() > [a, b][k]);
+                assert!(w.haushalt(f.paar[1 - k]).unwrap().laune() < [a, b][1 - k]);
                 assert_eq!(w.haushalt(f.paar[k]).unwrap().haus, Some(f.haus));
                 for (i, h) in f.paar.into_iter().enumerate() {
                     let person = w.wer(w.sprecher(h).unwrap()).unwrap();
@@ -985,14 +985,14 @@ fn zwei_fertige_haeuser_freuen_beide_familien() {
     }
     assert_eq!(w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && b.fertig()).count(), 2);
     let f = w.hausfrage().unwrap();
-    let laune = f.paar.map(|h| w.haushalt(h).unwrap().laune);
+    let laune = f.paar.map(|h| w.haushalt(h).unwrap().laune());
     w.befehl(Befehl::Vergib(f.paar[1])).unwrap();
     assert_eq!(w.haushalt(f.paar[1]).unwrap().haus, Some(f.haus));
     assert!(w.zelte().is_empty());
     for (i, h) in f.paar.into_iter().enumerate() {
         let person = w.wer(w.sprecher(h).unwrap()).unwrap();
         assert_eq!(w.einzug_freut(person), Some(true));
-        assert!(w.haushalt(h).unwrap().laune >= laune[i]);
+        assert!(w.haushalt(h).unwrap().laune() >= laune[i]);
     }
     w.bilanz().unwrap();
 }

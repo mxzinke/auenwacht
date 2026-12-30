@@ -64,7 +64,7 @@ fn main() {
             println!("        gemacht {} | frei {frei}, Krank {}, müßig {:.0}%", g.join(", "), w.dorf().filter(|m| m.krank()).count(), mus * 100. / alle.max(1.));
             (mus, alle) = (0., 0.);
             let mut warum: std::collections::BTreeMap<String, f32> = Default::default();
-            for (g, x) in w.haushalte.iter().flat_map(|h| h.gruende.iter()) {
+            for (g, x) in w.haushalte.iter().flat_map(|h| h.gruende().iter()) {
                 *warum.entry(format!("{g:?}")).or_default() += x / w.haushalte.len() as f32;
             }
             println!("        Laune {}", warum.iter().map(|(g, x)| format!("{g} {x:+.2}")).collect::<Vec<_>>().join(", "));

@@ -203,7 +203,7 @@ impl Welt {
         for f in &weg.folgen {
             match *f {
                 Folge::Gunst(wer, n) => self.gunst_bei(wer, n),
-                Folge::Laune(n) if n != 0 => self.haushalte.iter_mut().for_each(|h| h.laune = (h.laune + LAUNE * n as f32).clamp(-1., 1.)),
+                Folge::Laune(n) if n != 0 => self.haushalte.iter_mut().for_each(|h| h.laune_aendern(LAUNE * n as f32)),
                 _ => {}
             }
         }

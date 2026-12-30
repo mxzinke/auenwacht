@@ -77,8 +77,8 @@ impl Welt {
         if self.verlassen() {
             return Some(Haelt::Allein);
         }
-        let truebster = self.haushalte.iter().min_by(|a, b| a.laune.total_cmp(&b.laune))?;
-        (self.haushalte.iter().map(|h| h.laune).sum::<f32>() < 0.).then_some(Haelt::Groll(truebster.id))
+        let truebster = self.haushalte.iter().min_by(|a, b| a.laune().total_cmp(&b.laune()))?;
+        (self.haushalte.iter().map(|h| h.laune()).sum::<f32>() < 0.).then_some(Haelt::Groll(truebster.id))
     }
     pub fn zuzug_scheut(&self) -> Option<Grund> {
         self.zuzug_haelt().map(|h| h.grund())
