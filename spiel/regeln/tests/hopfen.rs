@@ -224,52 +224,59 @@ fn neues_brauhaus_bis_zum_naechsten_september() {
 // Keep supplies and sales steady. The hands fetch their ingredients and brew
 // at their own pace. Measure the next full year independently of the forecast.
 #[test]
-fn vorrat_in_sechs_taelern() {
+fn vorrat_in_zwoelf_taelern() {
+    // How often somebody brews is up to chance, so twelve valleys count together.
+    const TAELER: u64 = 12;
+    let faeden: Vec<_> = (0..4).map(|f| std::thread::spawn(move || (1..=TAELER).filter(|s| s % 4 == f).map(vorrat_im_tal).collect::<Vec<_>>())).collect();
     let mut abweichung = 0;
     let mut bedarf = [0; 2];
-    for saat in 1..=6 {
-        let mut w = dorf(saat);
-        let id = brauer(&mut w);
-        let lager = w.stelle_hin(Lager, [14., 26.], 0.);
-        w.steuer.von_hand = false;
-        w.haushalten();
-        let durst = (saat % 2) as usize;
-        let ernte = kalender::im_jahre(0, am(9, 8));
-        let mut vorrat = 0;
-        let mut vorher = 0;
-        for tag in 0..ernte + kalender::JAHR {
-            if tag == ernte {
-                eprintln!("Einwohner {}, bisher {} Sude", w.einwohner(), w.buch.raus[Hopfen as usize]);
-                w.haushalten();
-                vorrat = w.kerbe_gilt(Hopfen).unwrap();
-                vorher = w.buch.raus[Hopfen as usize];
-            }
-            for (ware, soll) in [(Korn, 10), (Brennholz, 20), (Brot, 30), (Hopfen, 12)] {
-                let da = w.bau(lager).unwrap().lager[ware];
-                if da < soll {
-                    dazu(&mut w, lager, ware, soll - da);
-                }
-            }
-            let mut weg = [3, 6][durst];
-            for b in w.bauten.iter_mut().filter(|b| b.art.lager()) {
-                let n = weg.min(b.lager[Bier]);
-                b.lager[Bier] -= n;
-                w.buch.raus[Bier as usize] += n as i64;
-                weg -= n;
-            }
-            while w.tag() <= tag {
-                w.schritt();
-            }
-        }
-        let gebraucht = (w.buch.raus[Hopfen as usize] - vorher) as u32;
-        eprintln!("Tal {saat}, Vorrat {vorrat}, gebraucht {gebraucht}, Hände {}", w.haende(id));
-        assert!(gebraucht > 0);
+    for (durst, vorrat, gebraucht) in faeden.into_iter().flat_map(|f| f.join().unwrap()) {
         bedarf[durst] += vorrat;
         abweichung += vorrat.abs_diff(gebraucht);
-        w.bilanz().unwrap();
     }
     assert!(bedarf[1] > bedarf[0]);
-    assert!(abweichung <= 6 * 5, "{abweichung}");
+    assert!(abweichung <= 5 * TAELER as u32, "{abweichung}");
+}
+/// How thirsty the valley is, the hops kept back at the harvest, and what the year then took.
+fn vorrat_im_tal(saat: u64) -> (usize, u32, u32) {
+    let mut w = dorf(saat);
+    let id = brauer(&mut w);
+    let lager = w.stelle_hin(Lager, [14., 26.], 0.);
+    w.steuer.von_hand = false;
+    w.haushalten();
+    let durst = (saat % 2) as usize;
+    let ernte = kalender::im_jahre(0, am(9, 8));
+    let mut vorrat = 0;
+    let mut vorher = 0;
+    for tag in 0..ernte + kalender::JAHR {
+        if tag == ernte {
+            eprintln!("Einwohner {}, bisher {} Sude", w.einwohner(), w.buch.raus[Hopfen as usize]);
+            w.haushalten();
+            vorrat = w.kerbe_gilt(Hopfen).unwrap();
+            vorher = w.buch.raus[Hopfen as usize];
+        }
+        for (ware, soll) in [(Korn, 10), (Brennholz, 20), (Brot, 30), (Hopfen, 12)] {
+            let da = w.bau(lager).unwrap().lager[ware];
+            if da < soll {
+                dazu(&mut w, lager, ware, soll - da);
+            }
+        }
+        let mut weg = [3, 6][durst];
+        for b in w.bauten.iter_mut().filter(|b| b.art.lager()) {
+            let n = weg.min(b.lager[Bier]);
+            b.lager[Bier] -= n;
+            w.buch.raus[Bier as usize] += n as i64;
+            weg -= n;
+        }
+        while w.tag() <= tag {
+            w.schritt();
+        }
+    }
+    let gebraucht = (w.buch.raus[Hopfen as usize] - vorher) as u32;
+    eprintln!("Tal {saat}, Vorrat {vorrat}, gebraucht {gebraucht}, Hände {}", w.haende(id));
+    assert!(gebraucht > 0);
+    w.bilanz().unwrap();
+    (durst, vorrat, gebraucht)
 }
 
 #[test]

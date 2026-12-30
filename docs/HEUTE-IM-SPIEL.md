@@ -54,7 +54,7 @@ Für Brunnenhaus, Glockenturm, Gästehaus und Marktkreuz bezahlst du einen Meist
 
 ## Jahreslauf und Not
 
-Von jedem Monat spielst du zwei Tage. Das Wirtschaftsjahr beginnt im März, damit der Winter zusammenbleibt. Feste haben ihren Platz im Kalender. Bei der Schur im Mai und Juni fällt Wolle an. Vor dem Frost müssen Vorräte in die Häuser und genug Holz an die Öfen.
+Von jedem Monat spielst du zwei Tage. Das Wirtschaftsjahr beginnt im März, damit der Winter zusammenbleibt. Feste haben ihren Platz im Kalender. Bei der Schur im Mai und Juni fällt Wolle an. Vor dem Frost müssen Vorräte in die Häuser und genug Holz an die Öfen. Geht das Brennholz aus, holt sich jede Familie einen Stamm und hackt ihn am eigenen Haus. Das lindert die Kälte, ersetzt aber keinen Vorrat, und ohne Stämme im Lager hilft es nichts.
 
 Die Winterrechnung zählt Mehl als künftiges Brot, wenn die Backstube besetzt ist. Für Korn muss auch jemand in der Mühle arbeiten. Ein Keller bremst den Verderb. Friert der Brunnen zu oder bricht ein Dach unter dem Schnee ein, müssen die Leute auch im Winter hinaus.
 

@@ -18,10 +18,10 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, abends
 - [ ] **Neue Spiele beginnen im großen Land** mit zwei bis vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
 - [ ] **Freigaben fühlen sich richtig an.** Gebäude hängen nur noch an der Zahl der Einwohner, nie mehr an einem Rang. Ob die Stufen passen, zeigt das Spielen.
 - [ ] **Neue Musik angehört.** 15 Stücke sind dazugekommen, kein Stück kommt vor den anderen derselben Lage wieder. Ob sie gefallen, sagt der Auftraggeber.
-- [ ] **Der erste Zahltag tut nicht weh.** Die Truhe legt den Lohn jetzt zurück, und wer mittags leer ausgeht, bekommt ihn abends. Bei 10 % blieb in den verglichenen Ländern kein Lohn mehr aus. Offen: In einem Land froren die Leute danach länger, weil weniger Geld für Brennholz übrig war. Das gehört zur Abstimmung des Winters.
+- [ ] **Der erste Zahltag tut nicht weh.** Die Truhe legt den Lohn jetzt zurück, und wer mittags leer ausgeht, bekommt ihn abends. Bei 10 % blieb in den verglichenen Ländern kein Lohn mehr aus. Gefroren wurde nicht wegen des Lohns: Es lagen Stämme im Lager, und niemand hackte sie. Das tun die Familien jetzt selbst.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.
-- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Wer fleißig Häuser baut, hat nach zwei Jahren über hundert Leute. Wer den Winter nicht vorbereitet, kann das halbe Dorf verlieren. Ob das so hart bleiben soll, zeigt das Spielen.
+- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Wer fleißig Häuser baut, hat nach zwei Jahren über hundert Leute. Wer vorsorgt, friert nicht. Liegen wenigstens Stämme da, hacken die Familien selbst, und es wird nur ungemütlich. Wer gar kein Holz hat, kann das halbe Dorf verlieren. Ob das so passt, zeigt das Spielen.
 
 ## Aussehen
 

@@ -10,13 +10,14 @@ fn auf_dem_markt_wird_gekauft_geschaut_und_geredet() {
     // for a hundred families: three of them say little.
     let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(7);
     let faeden: Vec<_> = taeler.map(|saat| std::thread::spawn(move || sechzig_tage(saat))).collect();
-    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt, mut eigen) = (vec![], 0, 0, vec![], 0, 0, vec![]);
+    let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt, mut weg, mut eigen) = (vec![], 0, 0, vec![], 0, 0, 0, vec![]);
     for f in faeden {
-        let (k, t, h, v, r, g, e) = f.join().unwrap();
+        let (k, t, h, v, r, g, x, e) = f.join().unwrap();
         eigen.extend(e);
         kaeufe.extend(k);
         voll.extend(v);
         (tage, haushalte, redet, gepackt) = (tage + t, haushalte + h, redet + r, gepackt + g);
+        weg += x;
     }
     let summe = kaeufe.iter().sum::<u32>() as usize;
     println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {voll:?}");
@@ -24,14 +25,16 @@ fn auf_dem_markt_wird_gekauft_geschaut_und_geredet() {
     // The market is on every day now, and on some a hamlet has other things to do.
     assert!(redet * 3 > tage * 2);
     assert!(gepackt > 20, "nur {gepackt} Stände abgebaut");
+    // Now and then a seller dies or is called away. In a single valley that is chance.
+    assert!(weg * 30 <= gepackt, "{gepackt} Stände abgebaut, {weg} von selbst weg");
     // The fisher's family sells the fish. A single valley has too few such stalls to tell.
     let n = eigen.iter().filter(|x| **x).count();
     println!("{n} von {} Ständen verkauft, wer die Ware auch macht", eigen.len());
     assert!(eigen.len() > 3 && n * 3 >= eigen.len() * 2, "{n} von {}", eigen.len());
 }
-/// Purchases, market days, households, how full the square was, days with talk, stalls taken down, whether each was
+/// Purchases, market days, households, how full the square was, days with talk, stalls taken down, stalls gone by themselves, whether each was
 /// sold from by those who make the goods.
-fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize, Vec<bool>) {
+fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize, usize, Vec<bool>) {
     let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet) = (vec![], 0, 0, vec![], 0);
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
@@ -94,9 +97,8 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
         }
     }
     println!("Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
-    assert!(weg * 20 <= gepackt, "Saat {saat}: {gepackt} Stände abgebaut, {weg} von selbst weg");
     w.bilanz().unwrap();
-    (kaeufe, tage, haushalte, voll, redet, gepackt, eigen)
+    (kaeufe, tage, haushalte, voll, redet, gepackt, weg, eigen)
 }
 
 /// On a day without a stall the square is not empty: whoever has time comes by, sits, talks or draws water, and children run there.

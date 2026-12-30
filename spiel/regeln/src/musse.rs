@@ -303,6 +303,12 @@ impl Welt {
         let b = self.haushalt(m.haushalt)?.haus.and_then(|id| self.bau(id)).filter(|b| b.fertig() && abstand(b.ort, m.ort) < 2. * NAH)?;
         self.hof(b).into_iter().find(|s| s.was == was).map(|s| (b.id, s))
     }
+    /// Where one stands at the block of a home, and the block.
+    pub(crate) fn hackplatz(&self, haus: u32) -> Option<(Ort, Ort)> {
+        let b = self.bau(haus).filter(|b| b.fertig())?;
+        let s = self.hof(b).into_iter().find(|s| s.was == Zeug::Hackklotz)?;
+        Some((s.welt([0., 1.05]), s.ort)).filter(|h| self.karte.gut(h.0))
+    }
     /// Kindling for the morning, at the block beside the rack.
     fn kleinholz(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, s)) = self.vom_haus(m, Zeug::Hackklotz) else { return false };
@@ -310,10 +316,7 @@ impl Welt {
         if self.bau(id).is_none_or(|b| b.lager[crate::Ware::Brennholz] == 0) {
             return false;
         }
-        let o = s.welt([0., 1.05]);
-        if !self.karte.gut(o) || !self.frei_fuer(m.id, o) {
-            return false;
-        }
+        let Some((o, _)) = self.hackplatz(id).filter(|h| self.frei_fuer(m.id, h.0)) else { return false };
         let t = self.zufall.zwischen(10., 16.);
         p.extend([Tun::Geh(o), Tun::Schau(s.ort), tu(Haltung::Hacken, t), tu(Haltung::Strecken, 3.7)]);
         true

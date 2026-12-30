@@ -515,9 +515,40 @@ impl Welt {
                 return true;
             }
         }
-        false
+        self.selbst_hacken(m, id, p)
+    }
+    /// Not a billet to be had and the hearth is going out, but trunks lie about: then the family splits one in its own yard.
+    /// It takes them longer than the woodcutter, and it is one trunk at a time.
+    fn selbst_hacken(&mut self, m: &Mensch, haus: u32, p: &mut Plan) -> bool {
+        let friert = self.haushalt(m.haushalt).is_some_and(|h| h.kalt > 0.3);
+        // In spring and summer every trunk goes to the houses first.
+        if !self.ofen_leer(m.haushalt)
+            || self.jahreszeit() < 2 && !friert
+            || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Spalten(i)) if *i == haus)))
+        {
+            return false;
+        }
+        let Some(platz) = self.hackplatz(haus) else { return false };
+        let Some(b) = self.bau(haus) else { return false };
+        if self.uebrig(b, Stamm) > 0 {
+            let (o, klotz) = platz;
+            if !self.frei_fuer(m.id, o) {
+                return false;
+            }
+            p.extend([Tun::Geh(o), Tun::Schau(klotz), Tun::Tu(Haltung::Hacken, super::SPALTEN.0 * UNGELERNT, Wirkung::Spalten(haus))]);
+            return true;
+        }
+        if self.kommt(haus, Stamm) > 0 {
+            return false;
+        }
+        let Some((s, ort, _)) = self.quelle(b.tuer(), Stamm, 1, Some(haus)) else { return false };
+        self.hole(p, s, ort, Stamm, 1);
+        self.bringe(p, haus, Stamm, 1);
+        true
     }
 }
+/// So much longer somebody takes for a trunk who does not do it every day.
+const UNGELERNT: f32 = 1.5;
 
 /// Casks are taken down the stairs of a cellar, not handed to its door, and whoever is down there comes up again.
 #[test]

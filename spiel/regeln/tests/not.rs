@@ -241,14 +241,14 @@ fn erst_das_essen_dann_das_holz() {
     w.steuer.von_hand = true;
     w.bestellt[Ware::Brennholz as usize] = 40;
     w.bestellt[Ware::Kohl as usize] = 40;
-    let holz = w.buch.rein[Ware::Brennholz as usize];
     let kohl = w.buch.rein[Ware::Kohl as usize];
     let ende = w.zeit + 5. * TAG as f64;
     while w.buch.rein[Ware::Kohl as usize] < kohl + 5 && w.zeit < ende {
         w.schritt();
     }
     assert!(w.buch.rein[Ware::Kohl as usize] >= kohl + 5, "no cabbage");
-    assert_eq!(w.buch.rein[Ware::Brennholz as usize], holz, "the purse went into firewood");
+    // Meanwhile the families may split a trunk of their own.
+    assert_eq!(w.bestellt[Ware::Brennholz as usize], 40, "the purse went into firewood");
 }
 /// Recovery is checked once per household and day, even when the clock speeds up after dusk.
 #[test]

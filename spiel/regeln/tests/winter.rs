@@ -274,3 +274,29 @@ fn ein_dorf_bleibt_verschont() {
         assert!(!w.strenger_winter() && w.gaensezug().next().is_none());
     }
 }
+/// Nineteen families froze beside a hundred and thirty trunks, because splitting was the woodcutter's business.
+#[test]
+fn neben_vollen_stapeln_friert_keine_familie_lange() {
+    let tag = |saat: u64, staemme: u16| {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        w.zeit += kalender::im_jahre(0, kalender::am(12, 24)) as f64 * TAG as f64;
+        holz(&mut w, staemme);
+        let (vorher, start) = (w.buch.rein[Ware::Brennholz as usize], w.zeit);
+        while w.zeit < start + 1.5 * TAG as f64 {
+            w.schritt();
+        }
+        w.bilanz().unwrap();
+        assert!(w.bauten.iter().all(|b| b.art != Art::Holzfaeller));
+        let kalt = w.haushalte.iter().map(|h| h.kalt).sum::<f32>() / w.haushalte.len() as f32;
+        (w.buch.rein[Ware::Brennholz as usize] - vorher, kalt)
+    };
+    let (mut mit, mut ohne) = (0., 0.);
+    for saat in 1..=8 {
+        let ((bund, kalt), (nichts, frost)) = (tag(saat, 40), tag(saat, 0));
+        println!("Tal {saat}: {bund} Bund, Kälte {kalt:.2} statt {frost:.2}");
+        assert!(bund >= nichts + 12, "Tal {saat}: {bund} und {nichts} Bund am Hackklotz");
+        (mit, ohne) = (mit + kalt / 8., ohne + frost / 8.);
+    }
+    assert!(mit < 0.6 * ohne, "Kälte {mit} gegen {ohne}");
+}

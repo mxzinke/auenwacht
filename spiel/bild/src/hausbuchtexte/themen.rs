@@ -101,7 +101,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Hilft", vec![w(Ware::Kohle, "3×"), wort("so lange"), w(Ware::Tuch, "½"), wort("so viel Holz")]),
                 reihe("Ohne Feuer", jahreszeiten(|i| if BISS[i] > 0. { format!("+{} Tag", komma(BISS[i])) } else { "–".into() })),
             ],
-            "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter mehr als ein Tag je Tag. Am warmen Ofen geht sie wieder weg, im Winter langsamer als sonst. Ein strenger Winter braucht noch mehr. Leg das Holz im Herbst zurück, denn im Winter bringen die Wagen kaum etwas davon.".into(),
+            "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter mehr als ein Tag je Tag. Am warmen Ofen geht sie wieder weg, im Winter langsamer als sonst. Ein strenger Winter braucht noch mehr. Leg das Holz im Herbst zurück, denn im Winter bringen die Wagen kaum etwas davon. Ist es alle, hacken die Familien am Haus ein paar Stämme klein. Warm genug wird es davon nicht.".into(),
             "Wie gern würd ich im Winter den Ofen umarmen, wenn ich mir dabei nicht den Bauch versengte!",
         ),
         T::Not => (
