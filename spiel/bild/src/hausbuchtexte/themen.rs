@@ -109,7 +109,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             vec![reihe("Nach", {
                 let folge = |n: &str, i: usize, was: &'static str| [Bild(z(if i == 2 { "knopf" } else { "grund" }, n), String::new(), was), wort(format!("{} Tagen: {was}", komma(FOLGEN[i])))];
                 let mut v = vec![];
-                for (n, i, was) in [("krank", 0, "jemand kann krank werden"), ("koffer", 1, "die Familie packt"), ("weg", 2, "sie zieht fort"), ("trauer", 3, "Kranke sterben")] {
+                for (n, i, was) in [("krank", 0, "jemand kann krank werden"), ("koffer", 1, "die Familie packt"), ("trauer", 3, "Kranke können sterben"), ("weg", 2, "sie zieht fort")] {
                     if !v.is_empty() {
                         v.push(Zeile);
                     }
@@ -117,7 +117,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 }
                 v
             })],
-            format!("Jeder Abend ohne Essen zählt einen Tag Hunger, ein sattes Abendessen nimmt {ERHOLT:.0} wieder weg. Kranke arbeiten nicht. Sind Hunger und Kälte unter einem Tag, werden alle gesund. Wer nur deshalb fortwollte, packt wieder aus."),
+            format!("Jeder Abend ohne Essen zählt einen Tag Hunger, ein sattes Abendessen nimmt {ERHOLT:.0} wieder weg. Kranke arbeiten nicht. Sterben kann nur, wer krank ist und für wen es im ganzen Dorf weder Feuer noch Essen gibt. Alte und Kinder trifft es zuerst. Sind Hunger und Kälte unter einem Tag, werden alle gesund. Wer nur deshalb fortwollte, packt wieder aus."),
             "Als ich neulich zwei Tage krank im Bett lag, ging im Dorf alles ein wenig besser als sonst.",
         ),
         T::Laune => {

@@ -21,7 +21,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, abends
 - [ ] **Der erste Zahltag tut nicht weh.** Die Truhe legt den Lohn jetzt zurück, und wer mittags leer ausgeht, bekommt ihn abends. Bei 10 % blieb in den verglichenen Ländern kein Lohn mehr aus. Gefroren wurde nicht wegen des Lohns: Es lagen Stämme im Lager, und niemand hackte sie. Das tun die Familien jetzt selbst.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.
-- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Wer fleißig Häuser baut, hat nach zwei Jahren über hundert Leute. Wer vorsorgt, friert nicht. Liegen wenigstens Stämme da, hacken die Familien selbst, und es wird nur ungemütlich. Wer gar kein Holz hat, kann das halbe Dorf verlieren. Ob das so passt, zeigt das Spielen.
+- [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt. Wer fleißig Häuser baut, hat nach zwei Jahren über hundert Leute. Wer vorsorgt, friert nicht. Liegen wenigstens Stämme da, hacken die Familien selbst, und es wird nur ungemütlich. Wer gar kein Holz hat, kann das halbe Dorf verlieren: Die meisten ziehen weg, im Schnitt sterben vier Leute im ersten Winter. Ob das so passt, zeigt das Spielen.
 
 ## Aussehen
 

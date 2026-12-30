@@ -598,19 +598,19 @@ fn leerer_winter(k: usize) -> bool {
         hilfe.befehl(Befehl::Betrieb(id, Betrieb::Bedarf)).unwrap();
         schritte(&mut hilfe, 20., false);
     }
-    // Families pack on the third hungry evening and go; who stays dies two evenings later.
-    let mut vor_dem_tod = 0;
+    // Families pack on the third hungry evening, and from then on whoever is ill may die.
+    let mut gepackt = false;
     let anfangs = w.dorf().count();
     for dorf in [&mut w, &mut hilfe] {
         while dorf.tag() < winter + 5 {
             schritte(dorf, 20., false);
             dorf.bilanz().unwrap();
             if dorf.geschichte.tote == 0 {
-                vor_dem_tod = vor_dem_tod.max(anfangs.saturating_sub(dorf.dorf().count()));
+                gepackt |= dorf.haushalte.iter().any(|h| h.koffer) || dorf.dorf().count() < anfangs;
             }
         }
     }
-    assert!(vor_dem_tod > 0, "niemand ging, bevor der Erste starb");
+    assert!(gepackt, "niemand packte, bevor der Erste starb");
     // The long light of the last day may still bring a basket to those who stayed: then more than half are gone all the same.
     assert!((w.geschichte.tote > 0 || w.dorf().count() * 2 < anfangs) && w.dorf().any(|m| m.tot.is_none()));
     println!("Tote im Winter ohne Eingriff {}, mit Eingriff {}", w.geschichte.tote, hilfe.geschichte.tote);

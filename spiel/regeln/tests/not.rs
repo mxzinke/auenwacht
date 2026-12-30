@@ -398,7 +398,7 @@ fn die_brueder_kommen_ehe_jemand_stirbt() {
     assert!(w.haushalte[0].kalt < kalt - 0.3, "am Tag darauf {} statt {kalt}", w.haushalte[0].kalt);
     assert!(w.beistand.is_empty(), "und dann gehen sie wieder heim");
 }
-/// The monastery makes up for one bad week, not for a lord who never does anything: from the fifth day on somebody dies, and in the end the village is empty.
+/// The monastery makes up for one bad week, not for a lord who never does anything: after half a week somebody dies, and in the end the village is empty.
 #[test]
 fn wer_nie_etwas_tut_verliert_sein_dorf() {
     let mut w = alle_im_bett(4.);

@@ -60,7 +60,7 @@ Die Winterrechnung zählt Mehl als künftiges Brot, wenn die Backstube besetzt i
 
 Ab dem Marktflecken wachsen Kinder heran und alte Leute können eines natürlichen Todes sterben. Vor der Geburt eines Kindes stellen die Eltern eine Wiege auf. Am ersten Morgen des neuen Jahres bekommen die Herangewachsenen neue Kleider.
 
-Hunger und Kälte können töten. Auch im Kampf sterben Menschen. Ihre Arbeit fehlt und ihre Familie trauert. Der Besuch einer Kapelle hilft den Hinterbliebenen. Ein Dorf kann aussterben.
+Hunger und Kälte können töten. Nach zwei Tagen kann jemand krank werden, nach dreieinhalb können Kranke sterben, Alte und Kinder zuerst. Es stirbt niemand, solange im Dorf noch Holz und Essen zu holen sind. Auch im Kampf sterben Menschen. Ihre Arbeit fehlt und ihre Familie trauert. Der Besuch einer Kapelle hilft den Hinterbliebenen. Ein Dorf kann aussterben.
 
 ## Beliebtheit, Gesundheit und Ansehen
 

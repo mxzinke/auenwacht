@@ -111,7 +111,7 @@ fn rodungsholz_bleibt_auf_dem_bauplatz() {
     assert!(holz > 0, "kein Stamm blieb liegen");
     w.bilanz().unwrap();
 }
-/// First a warning, then the suitcase, then the road, and death last.
+/// First somebody falls ill, then the suitcase, and death never without a day to act in between.
 #[test]
 fn wer_gehen_kann_geht_vorher() {
     let mut w = Welt::neu(7);
@@ -134,7 +134,7 @@ fn wer_gehen_kann_geht_vorher() {
                     koffer.push(tag)
                 }
                 Was::Wegzug(_) => weg += 1,
-                Was::Tot(..) => _ = tot.get_or_insert(tag),
+                Was::Tot(..) => _ = tot.get_or_insert(m.zeit),
                 _ => {}
             }
         }
@@ -143,8 +143,8 @@ fn wer_gehen_kann_geht_vorher() {
     println!("krank {krank:?}, Koffer {koffer:?}, weg {weg}, tot {tot:?}, übrig {}", w.dorf().filter(|m| m.tot.is_none()).count());
     assert!(krank.unwrap() < packt.unwrap(), "krank {krank:?}, gepackt {packt:?}");
     assert!(weg >= 2 && koffer.iter().filter(|t| **t == koffer[0]).count() >= 2, "nur {weg} gingen, Koffer {koffer:?}");
-    // A full day between the suitcase and the first grave, and the end stays possible.
-    assert!(tot.is_some_and(|t| t >= koffer[0] + 2), "tot {tot:?}");
+    // The first grave comes a full day after the first in bed, and after the first suitcase.
+    assert!(tot.is_some_and(|t| t >= krank.unwrap() + TAG as f64 && t > packt.unwrap()), "krank {krank:?}, gepackt {packt:?}, tot {tot:?}");
 }
 #[test]
 fn im_kreis_handeln_bringt_nichts() {

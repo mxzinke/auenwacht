@@ -30,8 +30,10 @@ fn schurlang(tag: u32) -> f32 {
 }
 /// The hours at which strangers arrive; small villages see them twice a day.
 pub const ANKUNFT: [u32; 2] = [8, 15];
-/// From this need on they fall ill, pack, leave; from the last on they die.
-pub const FOLGEN: [f32; 4] = [2., 3., 3.6, 5.];
+/// From this need on they fall ill, pack, leave; from the last on whoever is ill may die.
+pub const FOLGEN: [f32; 4] = [2., 3., 3.6, 3.5];
+/// How likely that is on the first such day, and the need from which on it is certain.
+const STIRBT: (f32, f32) = (0.35, 5.);
 /// Hunger that grows in a day without supper, what a full supper takes away again, and the thaw of a day by the fire.
 pub const HUNGERT: f32 = 1.;
 pub const ERHOLT: f32 = 2.;
@@ -509,9 +511,14 @@ impl Welt {
                 self.melde(Was::Krank(name), ort);
             }
         }
-        // The weakest first, one a day, and nobody for whom there is a fire or a bowl.
+        // The old first, then the children, one a day, and nobody for whom there is a fire or a bowl.
         let woran = [(hunger, ohne_essen, Tod::Hunger), (kalt, ohne_feuer, Tod::Kaelte)].into_iter().filter(|w| w.0 >= FOLGEN[3] && w.1).max_by(|a, b| a.0.total_cmp(&b.0));
-        let toter = woran.and_then(|w| Some((self.leute.iter().find(|m| m.haushalt == id && m.krank && m.tot.is_none())?.id, w.2)));
+        let toter = woran.and_then(|w| {
+            let schwach = |m: &&Mensch| if m.alt() { 0 } else { 2 - (m.wer == Wer::Kind) as u8 };
+            let wer = self.leute.iter().filter(|m| m.haushalt == id && m.krank && m.tot.is_none()).min_by_key(schwach)?.id;
+            let droht = STIRBT.0 + (1. - STIRBT.0) * (w.0 - FOLGEN[3]) / (STIRBT.1 - FOLGEN[3]);
+            (self.zufall.zahl() < droht).then_some((wer, w.2))
+        });
         // Even who is ill drags himself to the road.
         let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot.is_none());
         let ort = self.bau(self.heim(id)).map_or([0.; 2], |b| b.tuer());
@@ -1608,6 +1615,65 @@ fn hopfen_nach_korn_und_kohl() {
     w.bilanz().unwrap();
 }
 
+#[cfg(test)]
+mod todesproben {
+    use super::*;
+    /// A sick family of three ages in deep cold, and what lies in store for it.
+    fn frost(holz: u16) -> (Welt, u32, [u32; 3]) {
+        let mut w = Welt::neu(3);
+        w.ohne_vorfaelle = true;
+        w.zeit = kalender::im_jahre(0, kalender::WINTER + 2) as f64 * TAG as f64;
+        for b in &mut w.bauten {
+            (b.lager[Kohle], b.lager[Brennholz]) = (0, 0);
+        }
+        w.dinge.clear();
+        w.bauten[0].lager[Brennholz] = holz;
+        let id = w.haushalte.iter().map(|h| h.id).find(|&id| w.dorf().filter(|m| m.haushalt == id).count() >= 3 && !w.nur_kinder(id)).unwrap();
+        let ids: Vec<u32> = w.dorf().filter(|m| m.haushalt == id).map(|m| m.id).collect();
+        let v = [ids[0], ids[1], ids[2]];
+        for m in w.leute.iter_mut().filter(|m| m.haushalt == id) {
+            (m.krank, m.wer, m.gesicht) = (true, if m.id == v[1] { Wer::Kind } else { Wer::Mann }, if m.id == v[2] { 3 } else { 0 });
+        }
+        let h = w.haushalte.iter_mut().find(|h| h.id == id).unwrap();
+        (h.kalt, h.glut) = (5., 0.);
+        (w, id, v)
+    }
+    #[test]
+    fn die_alten_zuerst_dann_die_kinder() {
+        let (mut w, id, [mann, kind, greis]) = frost(0);
+        let lebt = |w: &Welt, i: u32| w.wer(i).is_some_and(|m| m.tot.is_none());
+        w.folge(id);
+        assert!(!lebt(&w, greis) && lebt(&w, kind) && lebt(&w, mann), "einer am Tag, und der Alte zuerst");
+        w.folge(id);
+        assert!(!lebt(&w, kind) && lebt(&w, mann));
+    }
+    #[test]
+    fn wo_holz_liegt_erfriert_niemand() {
+        let (mut w, id, v) = frost(8);
+        for _ in 0..5 {
+            w.folge(id);
+        }
+        assert!(v.iter().all(|&i| w.wer(i).is_some_and(|m| m.tot.is_none())));
+    }
+    #[test]
+    fn frueh_ist_der_tod_nur_moeglich() {
+        // Below the limit never, on it every third time, in the end always.
+        let (tal, id, v) = frost(0);
+        let tote = |kalt: f32| {
+            (0..200u64)
+                .filter(|&n| {
+                    let mut w = tal.clone();
+                    w.zufall = crate::Zufall((n + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+                    w.haushalte.iter_mut().find(|h| h.id == id).unwrap().kalt = kalt;
+                    w.folge(id);
+                    v.iter().any(|&i| w.wer(i).is_none_or(|m| m.tot.is_some()))
+                })
+                .count()
+        };
+        let [nie, manchmal, immer] = [3.4, 3.5, 5.].map(tote);
+        assert!(nie == 0 && (45..95).contains(&manchmal) && immer == 200, "{nie}, {manchmal}, {immer}");
+    }
+}
 #[cfg(test)]
 mod unmut_proben {
     use super::*;

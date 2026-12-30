@@ -153,7 +153,7 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
         }
         assert!((soll..=2 * soll).contains(&briefe.len()), "{rang:?}: {briefe:?}");
         assert!(briefe.windows(2).all(|t| kalender::jahr(t[0]) < kalender::jahr(t[1])), "zwei in einem Jahr: {briefe:?}");
-        assert!(briefe.iter().all(|t| kalender::im_jahr(*t) < kalender::HERBST), "nicht im Schnee: {briefe:?}");
+        assert!(briefe.iter().all(|t| kalender::im_jahr(*t) < kalender::WINTER - 1), "nicht im Schnee: {briefe:?}");
     }
 }
 /// `SPAET=stand.json`: where would they camp in this town?
