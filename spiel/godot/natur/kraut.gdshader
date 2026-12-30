@@ -35,8 +35,8 @@ varying flat float bluht;
 varying flat float weissdorn;
 varying flat float zweig;
 // A bare bush. The same as trieb() in baum.gdshaderinc: snow lies on top of the twigs, and from afar they carry their own light.
-vec4 reiser(vec2 uv,vec3 farbe) {
-    vec3 daten=texture(reisig,uv).rgb;
+vec4 reiser(vec2 uv,vec2 quer,vec2 laengs,vec3 farbe) {
+    vec3 daten=textureGrad(reisig,uv,quer,laengs).rgb;
     vec2 stoff=daten.gb/max(.015,daten.r);
     vec3 g=vec3(.80,.755,.72)*(.31+stoff.x*stoff.x*1.43)*mix(1.,.60,schnee);
     return vec4(mix(g*farbe,vec3(.86,.92,1.),.92*schnee*smoothstep(.34,.70,stoff.y)),daten.r*mix(1.55,2.29,smoothstep(.25,.7,daten.r)));
@@ -225,25 +225,29 @@ void fragment(){
     c*=laub;
     c=mix(c,vec3(.56,.54,.43)*(.4+.9*f.g),weissdorn*smoothstep(.26,.40,f.g));
     float kahl=0.;
+    // Measured out here: within the branch the chip may take another size for the depth than for the colour.
+    vec2 quer=dFdx(UV)*2., laengs=dFdy(UV)*2.;
     if (art==3 && bluht>0. && f.a<.4) {
         vec2 feld_=fract(UV*4.);
-        vec4 z=reiser(.5*vec2(zweig<.5 ? feld_.x : 2.-feld_.x,feld_.y),vec3(.150,.098,.056)*(.8+.5*zweig));
+        vec4 z=reiser(.5*vec2(zweig<.5 ? feld_.x : 2.-feld_.x,feld_.y),quer,laengs,vec3(.150,.098,.056)*(.8+.5*zweig));
         f.a=z.a*smoothstep(.0,.3,bluht);
         c=z.rgb;
         kahl=1.;
     }
-    // Mostly holes, these need no light.
-    if (f.a<.12) discard;
-    NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
-    if (art==1) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
-    vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
-    float oben=n.y;
-    FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
-    // Rime takes the tips of the grass first, on a bush the leaves that look up.
-    float spitze=1.-fract(UV.y*4.);
-    ALBEDO=mond(mix(c,schneeton(),art==3 ? (1.-kahl)*schnee*smoothstep(.0,.7,oben)*mix(smoothstep(.12,.5,f.g),1.,.8*schnee) : min(.7,schnee*1.4)*smoothstep(.1,.9,spitze)*(1.-.92*schilf)));
     ALPHA=f.a;
     BLATTRAND(.38,.26,UV*vec2(textureSize(blatt,0)))
-    ROUGHNESS=art==3 ? .55 : 0.;
-    BELICHTE_LAUB
+    // Mostly holes, these need no light. Not thrown away here but by Godot at the end: it still measures the edge, and beside a point
+    // that is gone depth and colour did not agree on it. What had depth and no colour was a black dot.
+    if (f.a>=.12) {
+        NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
+        if (art==1) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
+        vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
+        float oben=n.y;
+        FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
+        // Rime takes the tips of the grass first, on a bush the leaves that look up.
+        float spitze=1.-fract(UV.y*4.);
+        ALBEDO=mond(mix(c,schneeton(),art==3 ? (1.-kahl)*schnee*smoothstep(.0,.7,oben)*mix(smoothstep(.12,.5,f.g),1.,.8*schnee) : min(.7,schnee*1.4)*smoothstep(.1,.9,spitze)*(1.-.92*schilf)));
+        ROUGHNESS=art==3 ? .55 : 0.;
+        BELICHTE_LAUB
+    }
 }
