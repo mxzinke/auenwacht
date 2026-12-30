@@ -1,0 +1,268 @@
+lager 0 @5003
+ohne
+uhr heute 6.05
+lauf 3
+blick -3 -23 201 36 .34 .2
+warte 15
+fahrt 6 -3 -23 181 22 .245
+warte 23
+
+baum W0 /hand
+ohne
+tempo 0
+uhr heute 7
+lauf 29.9
+blick -49.5 -57.2 -24 8.6 .26 .33
+warte 14
+fahrt 5 -49.7 -57.3 -5 9.3 .25
+tempo 1
+warte 20
+
+saege W2 /hand
+ohne
+tempo 0
+uhr heute 7
+bis Saegen @ -35.8 -47.7 2
+lauf 6.8
+blick -35.8 -47.7 84 5.4 .24 .45
+warte 15
+fahrt 3 -35.8 -47.7 74 5.1 .23
+tempo 1
+warte 14
+
+haus W3 b1-tag6
+film
+uhr heute 8
+blick -13.85 -26.6 165 44 .76
+zeiger 600 385
+warte 18
++nimm wohnhaus
++zeiger 800 473
++warte 27
++klick 800 473
++rechts 800 473
++zeiger 980 440
+
+balken W5 +trailer-haus
+ohne
+blick -13.85 -26.6 150 23 .54 .65
+warte 14
+fahrt 3 -13.85 -26.6 137 20 .49
+tempo 9
+warte 18
+
+dorf W6 stufe4
+ohne
+uhr 1 7.5 1
+lauf 45
+blick -10 -22 0 98 .52
+warte 18
+fahrt 5.2 -4 -18 17 64 .49
+warte 22
+
+ernte W8 /dorf2
+ohne
+uhr 1 6 3
+lauf 120
+bis Sicheln
+begleite Sicheln 0
+blick 0 0 229 7.6 .37 .42
+warte 11
+fahrt 3 0 0 245 7.2 .32
+warte 12
+
+muehle W9 hand
+ohne
+uhr 1 8 3
+lauf 12
+blick 3.8 29.3 218 32 .34 5
+warte 15
+fahrt 3 3.8 29.3 237 29 .32
+warte 15
+
+brot W10 hand
+ohne
+uhr heute 16.4
+blick -35.8 36.7 136 5.9 .24 .37
+warte 14
+fahrt 3 -35.8 36.7 158 5.4 .22
+warte 13
+
+markt W11 hand
+ohne
+uhr heute 16.4
+blick -28 42 220 16 .25 .38
+warte 20
+fahrt 3 -27.5 42 209 13 .23
+warte 12
+
+hopfen W12 +hopfenlese-0
+ohne
+tempo 0
+uhr heute 16.9
+blick -46.8 -20 285 13 .61 1.2
+warte 15
+fahrt 3 -46.8 -20 253 12 .57
+tempo 1
+warte 13
+
+krug W13 johanni-fackel
+ohne
+blick -35.6 36.1 215 7.7 .3 .25
+warte 12
+fahrt 3 -35.6 36.1 231 7.1 .28
+warte 11
+
+tanz W14 johanni-fackel
+ohne
+lauf 48
+blick -31 36 311 23 .42 .65
+warte 18
+fahrt 5 -31 36 325 18 .37
+warte 20
+
+hochzeit W16 stufe4
+film
+uhr heute 16.5
+geschichte hochzeit 0
+blick -4.5 -29 -14 22 .53 .3
+zeiger 1010 525
+warte 24
++warte 10
++klick 1380 586
++warte 86
++knopf Mit Fest
++warte 3
++zeiger 570 596
+
+steuer W20 hand
+film
+uhr heute 17
+blick -10 -23 20 72 .56
+zeiger 930 330
+warte 28
++klick 886 33
++warte 17
++zieh 546 {steuer_y} 729 {steuer_y}
+
+abend W22 hand
+ohne
+uhr 2 19.3 2
+lauf 60
+blick 4 2 -65 72 .45
+warte 18
+fahrt 5 2 -2 -52 58 .42
+warte 22
+
+holz W24 hand
+ohne
+tempo 0
+uhr 3 8.5 2
+lauf 15
+blick 3.5 -20.2 42 8 .26 .24
+warte 17
+fahrt 5 3.5 -20.2 26 7 .25
+tempo 1
+warte 22
+
+schnee 48 stufe4
+ohne
+uhr 3 9.5 1
+lauf 52
+blick 0 -10 26 65 .46
+warte 25
+fahrt 6 -5 -36 10 54 .4
+warte 25
+
+trupp K0 /hand
+film
+tempo 0
+uhr heute 15.6
+rotte spiess 8 0 0
+lauf 220
+sturm
+uhr 0 18.6 1
+blick 0 0 115 30 .74
+tempo 1
+zeiger 780 580
+warte 25
++warte 8
++rechts 867 307
++warte 16
++zeiger 1020 490
+
+tor K2 /wacht
+ohne
+blick 53.5 -12.6 84 17 .3
+lauf 24
+warte 25
+fahrt 5.6 53.5 -12.6 80 13 .27
+warte 22
+
+sturm K4 +trailer-sturm
+ohne
+tempo 0
+lauf 14
+blick 65 -10 15 13 .35 .35
+warte 17
+fahrt 5.6 58 -11 36 12 .30
+tempo 1
+warte 24
+
+bogen K6 +trailer-sturm
+ohne
+tempo 0
+lauf 85.1
+blick 51 -10 217 8 .31 2.85
+warte 17
+fahrt 5.6 51 -10 230 7 .26
+tempo 1
+warte 24
+
+ramme K8 +trailer-sturm
+ohne
+lauf 31
+blick 55 -12 54 9 .3 .35
+warte 17
+fahrt 3 55 -12 61 8.2 .29
+warte 12
+
+pfeil K9 +trailer-sturm
+ohne
+tempo 0
+lauf 36.1
+blick 51 -10 206 8 .3 1.8
+warte 14
+fahrt 3 51 -10 224 7.3 .27
+tempo 1
+warte 10
+
+schlag K10 +trailer-sturm
+ohne
+lauf 25.3
+blick 55 -12 126 8 .31 .3
+warte 14
+fahrt 3 55 -12 119 7.3 .29
+warte 12
+
+klinge K11 /hand
+tempo 0
+ohne
+uhr 1 19 0
+lauf 60
+raub 2 0 4
+lauf 2
+blick 1.8 1 246 10 .34 .25
+warte 14
+fahrt 3 1.6 1 257 9 .29
+tempo 1
+warte 10
+
+stadt K12 kirche-fertig
+ohne
+uhr 1 6.9 1
+lauf 30
+blick -46 -32 319 119 .34 7
+warte 20
+fahrt 10 -46 -32 302 173 .45
+warte 32
