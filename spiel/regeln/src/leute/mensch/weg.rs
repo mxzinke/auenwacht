@@ -135,8 +135,8 @@ impl Mensch {
         }
     }
     /// Every new way led back here: once with the shoulder through.
-    pub(crate) fn nach_der_suche(&mut self) {
-        let irrt = self.irrt();
+    pub(crate) fn nach_der_suche(&mut self, ziel: Ort) {
+        let irrt = self.irrt(ziel);
         (self.stau, self.rest) = match self.pfad.last() {
             Some(n) if irrt => (crate::platz::DURCH + 20, crate::abstand(self.ort, *n)),
             Some(n) if self.rest < 0. => (27, crate::abstand(self.ort, *n)),
@@ -147,10 +147,12 @@ impl Mensch {
     pub fn stelle_stau(&mut self, stau: u16, rest: f32) {
         (self.stau, self.rest) = (stau, rest);
     }
-    /// A way was looked for from here. Again and again from the same spot means that each one found leads straight back to it.
-    fn irrt(&mut self) -> bool {
+    /// A way to the same place was looked for from here. Again and again means that each one found leads straight back.
+    /// Many short errands from one spot are no such thing.
+    fn irrt(&mut self, ziel: Ort) -> bool {
+        let dahin = self.sucht.replace(ziel).is_some_and(|z| crate::abstand(z, ziel) < 0.5);
         let (von, n) = match self.gesucht {
-            Some((von, n)) if crate::abstand(von, self.ort) < 1.2 => (von, n.saturating_add(1)),
+            Some((von, n)) if dahin && crate::abstand(von, self.ort) < 1.2 => (von, n.saturating_add(1)),
             _ => (self.ort, 1),
         };
         self.gesucht = Some((von, n));
@@ -207,13 +209,15 @@ mod proben {
         assert!(m.pfad().is_empty());
         assert_eq!(m.umweg(), Some((m.ort, ziel, 1)));
         for _ in 0..5 {
-            assert!(!m.irrt());
+            assert!(!m.irrt(ziel));
         }
         m.weg_abbrechen();
         assert_eq!(m.umweg(), None);
-        assert!(m.irrt() && m.irrt_schon());
+        assert!(m.irrt(ziel) && m.irrt_schon());
+        // Off to somewhere else: a new count.
+        assert!(!m.irrt([0., 4.]) && !m.irrt_schon());
         m.ort = [2., 0.];
-        assert!(!m.irrt());
+        assert!(!m.irrt([0., 4.]));
         assert_eq!(m.gesucht(), Some((m.ort, 1)));
     }
     #[test]
@@ -221,10 +225,10 @@ mod proben {
         let mut m = Mensch::default();
         m.am_zaun_umkehren();
         m.pfad_gefunden(vec![[3., 4.]], [3., 4.]);
-        m.nach_der_suche();
+        m.nach_der_suche([3., 4.]);
         assert_eq!((m.stau(), m.rest()), (27, 5.));
         for _ in 0..4 {
-            m.nach_der_suche();
+            m.nach_der_suche([3., 4.]);
             assert_eq!((m.stau(), m.rest()), (0, f32::MAX));
         }
         m.ausweichen(1., 0.1);
@@ -232,7 +236,7 @@ mod proben {
         assert_eq!(m.weicht(), 0.3);
         m.pfad_gefunden(vec![], [0., 2.]);
         assert_eq!(m.weicht(), 0.);
-        m.nach_der_suche();
+        m.nach_der_suche([3., 4.]);
         assert_eq!((m.stau(), m.rest()), (crate::platz::DURCH + 20, 2.));
     }
     #[test]

@@ -857,3 +857,25 @@ fn dauerlauf_nach_dem_bruch_zu_fuss_aus_dem_schutt() {
     }
     assert_eq!(m.ort, fuss);
 }
+#[test]
+fn um_den_stamm_und_nicht_hindurch() {
+    let ziele = [1.4, 0.1, -0.1];
+    for (hin, viele_wege) in ziele.into_iter().flat_map(|z| [(z, false), (z, true)]) {
+        let mut w = Welt::neu(1);
+        w.schritt();
+        let baum = w.land.baeume.iter().find(|b| b.gefaellt.is_none() && b.wuchs > 0.5 && (-4..=4).all(|k| w.karte.frei([b.ort[0] + k as f32 * 0.4, b.ort[1]]))).unwrap().ort;
+        let mut m = std::mem::take(w.leute.iter_mut().find(|m| m.tauglich()).unwrap());
+        (m.ort, m.drin) = ([baum[0] - 0.7, baum[1]], None);
+        if viele_wege {
+            // Short errands from one spot are no reason to push through whatever stands there.
+            (0..9).for_each(|k| m.nach_der_suche([baum[0] - 3., baum[1] + k as f32]));
+        }
+        m.weg_abbrechen();
+        m.plan = Plan::from([Tun::Geh([baum[0] + hin, baum[1]]), Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)]);
+        for _ in 0..80 {
+            w.mensch_schritt(&mut m, 0.1);
+            assert!(abstand(m.ort, baum) > 0.27, "{hin} {viele_wege}: {:?} an {baum:?}", m.ort);
+        }
+        assert!(matches!(m.plan.front(), Some(Tun::Tu(..))), "{hin} {viele_wege}: {:?}", m.plan);
+    }
+}

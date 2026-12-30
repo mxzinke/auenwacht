@@ -254,6 +254,14 @@ impl Land {
     pub fn umstand(&self, o: Ort) -> Vec<String> {
         self.umher(o, REICH).filter(|k| self.steht(k)).map(|k| (k.abstand(o).1, k)).filter(|(d, _)| *d < 3.).map(|(d, k)| format!("{d:.2} {k:.2?}")).collect()
     }
+    /// Closer than `weit` to the bark of a tree: the spot right before it on the same side.
+    pub(crate) fn aus_dem_stamm(&self, o: Ort, weit: f32) -> Option<Ort> {
+        let k = self.umher(o, weit).find(|k| matches!(k.was, Was::Baum(_)) && k.abstand(o).1 < weit && self.steht(k))?;
+        let (n, d) = k.abstand(o);
+        // Right in the heart of it every side is as good.
+        let n = if n == [0.; 2] { [1., 0.] } else { n };
+        Some([0, 1].map(|i| o[i] + n[i] * (weit + 0.02 - d)))
+    }
     /// How much a walker towards `z`, who lies `d` off in the direction `hin`, steers round bushes and trunks. And whether anything is so near that `aussen` has to look.
     pub(crate) fn umrunden(&self, o: Ort, z: Ort, [x, y]: Ort, d: f32) -> (f32, bool) {
         let feld = self.feld(o).and_then(|f| self.dickicht.nahe.get(f)).copied().unwrap_or(0);
@@ -279,16 +287,20 @@ impl Land {
         for _ in 0..3 {
             let mut klemmt = false;
             for k in self.umher(von, LEIB + weg) {
-                // Rather some twigs on the sleeve than turning before them for ever.
-                if !geduld && !matches!(k.was, Was::Haus(..)) {
+                let stamm = matches!(k.was, Was::Baum(_));
+                // Rather some twigs on the sleeve than turning before them for ever. A trunk has no twigs.
+                if !geduld && !stamm && !matches!(k.was, Was::Haus(..)) {
                     continue;
                 }
                 let (n, d) = k.abstand(p);
-                if d >= LEIB || k.abstand(z).1 < LEIB || d >= k.abstand(von).1 || !self.steht(k) {
+                // Whoever wants to stand close to a trunk still does not walk through it.
+                let ziel = k.abstand(z).1;
+                let leib = if stamm { LEIB.min(ziel - 0.02) } else { LEIB };
+                if d >= leib || ziel < leib || leib <= 0. || d >= k.abstand(von).1 || !self.steht(k) {
                     continue;
                 }
                 klemmt = true;
-                p = [p[0] + n[0] * (LEIB - d), p[1] + n[1] * (LEIB - d)];
+                p = [p[0] + n[0] * (leib - d), p[1] + n[1] * (leib - d)];
                 // Head on nobody gets anywhere: along it, towards the end that is nearer to the goal.
                 let vorn = [p[0] - von[0], p[1] - von[1]];
                 if vorn[0].hypot(vorn[1]) < weg * 0.6 {
@@ -303,7 +315,7 @@ impl Land {
                         hin + 0.01
                     };
                     *seite = 1f32.copysign(s);
-                    p = [0, 1].map(|i| von[i] + quer[i] * weg.copysign(s) + n[i] * (LEIB - k.abstand(von).1).clamp(0., weg));
+                    p = [0, 1].map(|i| von[i] + quer[i] * weg.copysign(s) + n[i] * (leib - k.abstand(von).1).clamp(0., weg));
                     // Wedged between two of them.
                     if halt.is_some_and(|h| h[0] * quer[0] * s.signum() + h[1] * quer[1] * s.signum() < -0.5) {
                         *seite = -*seite;

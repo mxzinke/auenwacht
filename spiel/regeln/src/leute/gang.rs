@@ -30,6 +30,8 @@ impl Welt {
             drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 4.);
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
         }
+        // Drawn along beside the grown-up it still has to go round the trees.
+        m.ort = self.land.aus_dem_stamm(m.ort, 0.05).unwrap_or(m.ort);
         true
     }
     pub(crate) fn haltung(m: &mut Mensch, h: Haltung) {
@@ -367,6 +369,10 @@ impl Welt {
             let p = if k < 1. { [0, 1].map(|i| m.ort[i] + (p[i] - m.ort[i]) * k) } else { p };
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau() > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
+            // Elbowed aside by others, he still ends up beside a trunk and not in it.
+            if nah.was && m.fuhre == Fuhre::Hand && m.stau() <= crate::platz::DURCH {
+                m.ort = weg.land.aus_dem_stamm(m.ort, 0.).unwrap_or(m.ort);
+            }
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.
             let weiter = m.pfad().iter().rev().nth((m.pfad().len() > 1 && weg.karte.frei(z)) as usize);
             if (26..crate::platz::DURCH).contains(&m.stau()) && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {

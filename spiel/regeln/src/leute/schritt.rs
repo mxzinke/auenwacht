@@ -246,14 +246,20 @@ impl Welt {
                                     }
                                 }
                                 p.pop();
-                                m.pfad_gefunden(p, if hin { ende } else { z });
+                                let mut letzter = if hin { ende } else { z };
+                                // The map does not know the trees, so a corner or the end may lie in one.
+                                for (i, o) in p.iter_mut().chain([&mut letzter]).enumerate() {
+                                    let weit = if i == 0 { 0.05 } else { 0.2 };
+                                    *o = self.land.aus_dem_stamm(*o, weit).filter(|&o| self.karte.frei(o)).unwrap_or(*o);
+                                }
+                                m.pfad_gefunden(p, letzter);
                                 // The way ends where one stands already: stay a moment, or the same plan comes again with every step.
                                 if hin && m.plan.len() == 1 && abstand(m.ort, ende) < 0.01 {
                                     m.pfad_verwerfen();
                                     m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
                                     Self::haltung(m, Haltung::Stehen);
                                 }
-                                m.nach_der_suche();
+                                m.nach_der_suche(z);
                             }
                             None => {
                                 m.abgang |= abzug;

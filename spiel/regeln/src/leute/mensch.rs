@@ -41,6 +41,9 @@ pub struct Mensch {
     /// Where the way was last looked for, and how often running from there: see `irrt`.
     #[serde(default)]
     gesucht: Option<(Ort, u8)>,
+    /// And where to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sucht: Option<Ort>,
     /// Where this stretch began, the destination and how many steps without getting away.
     #[serde(default)]
     umweg: Option<(Ort, Ort, u16)>,
