@@ -96,7 +96,7 @@ impl Pruefer {
                         hier(m),
                         s.zuletzt,
                         m.ort,
-                        m.weicht,
+                        m.weicht(),
                         &m.pfad()[m.pfad().len().saturating_sub(4)..],
                         k.1,
                         k.2
@@ -130,8 +130,8 @@ impl Pruefer {
                     "{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}",
                     m.ort,
                     m.blick,
-                    m.stau,
-                    m.weicht,
+                    m.stau(),
+                    m.weicht(),
                     m.tempo,
                     m.pfad().last(),
                     m.haltung
@@ -189,7 +189,7 @@ impl Pruefer {
                     hier(m),
                 );
             }
-            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau >= 30 {
+            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.stau() >= 30 {
                 if dreht && *steckt < 12 && std::env::var("DREHT").ok().and_then(|n| n.parse::<u32>().ok()).is_none_or(|n| n < 2 || n == m.id) {
                     *steckt += 1;
                     let v = &spuren[&m.id].schritte;

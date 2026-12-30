@@ -170,7 +170,7 @@ fn tritt(saat: u64) -> Vec<String> {
                     m.ort,
                     m.plan.front(),
                     m.pfad().last(),
-                    m.stau,
+                    m.stau(),
                     m.haltung
                 ));
             }
@@ -202,14 +202,14 @@ fn seitwaerts(saat: u64) -> [f32; 2] {
                 m.ort,
                 m.haltung,
                 m.fuhre,
-                m.stau,
+                m.stau(),
                 m.pfad(),
                 m.plan
             );
             if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
                 // The last step of a run counts for the run.
                 assert!(d < 0.16 || v.3, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
-            } else if m.stau >= GEDRAENGE {
+            } else if m.stau() >= GEDRAENGE {
                 eng += d;
             } else {
                 quer += (d * ((m.ort[0] - v.1[0]).atan2(m.ort[1] - v.1[1]) - m.blick).sin()).abs();
@@ -283,7 +283,7 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
                 m.haltung,
                 m.plan,
                 m.pfad(),
-                m.stau
+                m.stau()
             );
             gespielt += (y > 0.7 && matches!(m.haltung, Haltung::Musizieren | Haltung::Jonglieren)) as u32;
         }
@@ -337,7 +337,7 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
                         abstand(m.ort, dort) < 1.9,
                         "Tag {tag}: {ware:?} liegt {:.1} m weit weg: {:?} nach {dort:?}, Markt {:?}, {:?}",
                         abstand(m.ort, dort),
-                        (&m.name, m.ort, &m.plan, m.pfad(), m.stau),
+                        (&m.name, m.ort, &m.plan, m.pfad(), m.stau()),
                         b.ort,
                         w.staende.iter().map(|s| (s.ware, s.platz, s.da)).collect::<Vec<_>>()
                     );

@@ -359,7 +359,7 @@ impl Welt {
                 }
             }
             let rand = freiraum(m.haltung, self.feier.as_ref(), m.ort);
-            let gehalten = m.am_holz;
+            let gehalten = m.am_holz();
             let kaempft = m.rotte.is_some() || m.gegner.is_some() || matches!(m.rolle, crate::leute::Rolle::Nachbar(_)) && m.waffe_oder_gabel();
             for b in &holz {
                 let p = b.ausweichen(m.ort, rand);
@@ -376,7 +376,7 @@ impl Welt {
                 let weit = abstand(vorher, p);
                 let hoechstens = if kaempft {
                     9.
-                } else if m.am_holz > DRUEBER && !m.pfad().is_empty() {
+                } else if m.am_holz() > DRUEBER && !m.pfad().is_empty() {
                     0.12
                 } else {
                     0.12 + (-b.abstand(vorher)).max(0.)
@@ -397,8 +397,8 @@ impl Welt {
                     continue;
                 }
                 // Two and a half seconds at the same log: somebody sits beside the end, or there is no room. Then one steps over it.
-                m.am_holz = m.am_holz.saturating_add(1);
-                if m.am_holz > DRUEBER {
+                m.an_der_bank();
+                if m.am_holz() > DRUEBER {
                     m.ort = vorher;
                     continue;
                 }
@@ -443,8 +443,8 @@ impl Welt {
                         // Walk round the barrel even on a path straight through its centre.
                         let [x, y] = [frei[0] - o[0], frei[1] - o[1]];
                         // More than a second at the same rim: somebody stands on this side. Then round the other one, and all the way.
-                        m.am_holz = if m.am_holz == 12 { 60 } else { m.am_holz.saturating_add(1) };
-                        let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1])) * if m.am_holz > 12 { -1. } else { 1. };
+                        m.am_fass();
+                        let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1])) * if m.am_holz() > 12 { -1. } else { 1. };
                         let q = [frei[0] + y * seite, frei[1] - x * seite];
                         if self.karte.frei(q) && holz.iter().all(|b| b.abstand(q) > 0.19) {
                             m.zwischenziel(q);
@@ -452,9 +452,7 @@ impl Welt {
                     }
                 }
             }
-            if m.am_holz == gehalten {
-                m.am_holz = gehalten.saturating_sub(1);
-            }
+            m.am_holz_vorbei(gehalten);
         }
     }
 }
@@ -467,7 +465,9 @@ fn ueber_die_bank_ohne_sprung_auf_der_anderen_seite() {
     let m = &mut w.leute[0];
     m.drin = None;
     m.haltung = Haltung::Gehen;
-    m.am_holz = 30;
+    for _ in 0..30 {
+        m.an_der_bank();
+    }
     m.pfad_nehmen(vec![bank.welt(0., 2.)]);
     m.ort = bank.welt(0., -0.13);
     for k in 0..3 {

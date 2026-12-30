@@ -278,7 +278,7 @@ fn im_haus((saat, seite, hinein): (u64, usize, f32)) -> u32 {
         m.ort = b.welt([[x - hinein, -3.], [x - 0.3, -3.2], [x - 0.3, -2.2], [x - 0.3, -1.2]][k]);
         m.plan = [Tun::Geh(ziel)].into();
         m.pfad_nehmen(vec![ziel]);
-        m.rest = 20.;
+        m.stelle_stau(m.stau(), 20.);
     }
     (0..80)
         .filter(|_| {

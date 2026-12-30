@@ -241,29 +241,19 @@ impl Welt {
                                 if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < nah && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                     // Turned back at a fence, and this is as near as the way leads: over it, or he would come back here for ever.
-                                    if m.rest < 0. && abstand(m.ort, ende) < 1.5 {
+                                    if m.rest() < 0. && abstand(m.ort, ende) < 1.5 {
                                         p.drain(1..p.len() - 1);
                                     }
                                 }
                                 p.pop();
-                                m.pfad_nehmen(p);
-                                m.weicht = 0.;
-                                if m.pfad().is_empty() {
-                                    m.zwischenziel(if hin { ende } else { z });
-                                }
+                                m.pfad_gefunden(p, if hin { ende } else { z });
                                 // The way ends where one stands already: stay a moment, or the same plan comes again with every step.
                                 if hin && m.plan.len() == 1 && abstand(m.ort, ende) < 0.01 {
                                     m.pfad_verwerfen();
                                     m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
                                     Self::haltung(m, Haltung::Stehen);
                                 }
-                                let irrt = m.irrt();
-                                (m.stau, m.rest) = match m.pfad().last() {
-                                    // Every new way has led back here: once with the shoulder through, or he would tread this spot for ever.
-                                    Some(n) if irrt => (crate::platz::DURCH + 20, abstand(m.ort, *n)),
-                                    Some(n) if m.rest < 0. => (27, abstand(m.ort, *n)),
-                                    _ => (0, f32::MAX),
-                                };
+                                m.nach_der_suche();
                             }
                             None => {
                                 m.abgang |= abzug;
@@ -280,7 +270,7 @@ impl Welt {
                     // A carter can load from an arm's length away on the same side of the door.
                     if !fertig
                         && m.pfad().len() == 1
-                        && m.stau > 12
+                        && m.stau() > 12
                         && abstand(m.ort, z) < 1.4
                         && (self.erzaehlt(m)
                             || m.fuhre != Fuhre::Hand
@@ -299,7 +289,7 @@ impl Welt {
                             m.plan.push_back(Tun::Geh(o));
                             if self.karte.sieht(m.ort, o) {
                                 m.zwischenziel(o);
-                                (m.stau, m.rest) = (0, f32::MAX);
+                                m.freie_bahn();
                             }
                         }
                         m.plan.push_back(Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts));

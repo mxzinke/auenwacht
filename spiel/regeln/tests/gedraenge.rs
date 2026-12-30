@@ -76,7 +76,8 @@ fn durch_den_busch_geht_niemand() {
             w = morgen.clone();
         }
         let m = w.leute.iter_mut().find(|m| m.id == ids[0]).unwrap();
-        (m.ort, m.drin, m.stau) = (*a, None, 0);
+        (m.ort, m.drin) = (*a, None);
+        m.stau_vorbei();
         m.pfad_verwerfen();
         m.plan = [Tun::Geh(*b), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         // One of these ways leads round a slope and takes 32 seconds.

@@ -69,7 +69,7 @@ fn wer(m: &Mensch) -> String {
         m.traegt(),
         m.fuhre,
         m.pfad().last(),
-        m.stau,
+        m.stau(),
         m.plan.iter().take(4).collect::<Vec<_>>()
     )
 }

@@ -187,7 +187,8 @@ fn um_die_hausecke_und_nicht_durch() {
         let ziel = w.karte.nah_ort(ziel).unwrap();
         w.leute.retain(|m| m.id == 0 || m.id == id);
         let m = w.leute.last_mut().unwrap();
-        (m.ort, m.drin, m.rest, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, 50., None);
+        (m.ort, m.drin, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, None);
+        m.stelle_stau(m.stau(), 50.);
         m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         m.pfad_nehmen(vec![ziel]);
         let mut tief = 0;
@@ -218,7 +219,8 @@ fn an_der_hausecke_haengt_keiner_fest() {
         zahl += 1;
         let mut w = w.clone();
         let m = w.leute.last_mut().unwrap();
-        (m.ort, m.drin, m.rest, m.arbeit) = (von, None, 0., None);
+        (m.ort, m.drin, m.arbeit) = (von, None, None);
+        m.stelle_stau(m.stau(), 0.);
         m.pfad_nehmen(vec![ziel]);
         m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         let da = (0..100).any(|_| {
@@ -249,7 +251,8 @@ fn aus_dem_neuen_haus_findet_jeder_hinaus() {
             zahl += 1;
             let mut w = w.clone();
             let m = w.leute.last_mut().unwrap();
-            (m.ort, m.drin, m.rest, m.arbeit) = (von, None, 0., None);
+            (m.ort, m.drin, m.arbeit) = (von, None, None);
+            m.stelle_stau(m.stau(), 0.);
             m.pfad_nehmen(vec![ziel]);
             m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
             let mut still = 0;
@@ -293,7 +296,8 @@ fn am_saegebock_kommt_jeder_vorbei() {
         zahl += 1;
         let mut w = w.clone();
         let m = &mut w.leute[1];
-        (m.ort, m.drin, m.rest, m.arbeit, m.blick) = (von, None, 0., None, 0.);
+        (m.ort, m.drin, m.arbeit, m.blick) = (von, None, None, 0.);
+        m.stelle_stau(m.stau(), 0.);
         m.pfad_verwerfen();
         m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         let (mut still, mut lang) = (0, 0);
@@ -688,7 +692,7 @@ fn auch_bei_wechselnden_ecken_merkt_der_karren_dass_er_festsitzt() {
     for i in 0..605 {
         m.ort = [63., (i % 2) as f32];
         m.ecke_verlegen([65., (i % 2) as f32]);
-        m.stau = 0;
+        m.stau_vorbei();
         m.fortschritt();
     }
     assert!(m.steckt());
@@ -724,8 +728,7 @@ fn dauerlauf_karre_sucht_auch_auf_dem_letzten_stueck() {
     m.aufnehmen(crate::Ware::Brennholz, 2);
     m.plan = [Tun::Geh(ziel)].into();
     m.pfad_nehmen(vec![ziel]);
-    m.stau = 1000;
-    m.rest = 1.;
+    m.stelle_stau(1000, 1.);
     w.verkehr.erfasse(&w.leute);
     for _ in 0..10 {
         w.mensch_schritt(&mut m, crate::SCHRITT);

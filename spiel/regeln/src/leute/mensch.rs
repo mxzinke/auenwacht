@@ -31,7 +31,7 @@ pub struct Mensch {
     /// Metres a second right now.
     pub tempo: f32,
     #[serde(default)]
-    pub weicht: f32,
+    weicht: f32,
     /// Which way round the bush or the corner, 0 as long as none is chosen.
     #[serde(default)]
     seite: f32,
@@ -46,11 +46,11 @@ pub struct Mensch {
     umweg: Option<(Ort, Ort, u16)>,
     /// For so many steps held up by a bench or a barrel table.
     #[serde(default)]
-    pub am_holz: u8,
+    am_holz: u8,
     #[serde(default)]
-    pub stau: u16,
+    stau: u16,
     #[serde(default)]
-    pub rest: f32,
+    rest: f32,
     pub drin: Option<u32>,
     traegt: Option<(Ware, u16)>,
     /// What tree the trunk on the shoulder comes from, see Ding.

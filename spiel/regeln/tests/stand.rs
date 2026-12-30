@@ -66,7 +66,8 @@ fn wer_umkehrt_wo_er_steht_geht_nicht_verloren() {
     (0..10).for_each(|_| w.schritt());
     let id = w.leute[0].id;
     let m = &mut w.leute[0];
-    (m.drin, m.ort, m.rest, m.stau) = (None, [-1.5, -7.5], -1., 3);
+    (m.drin, m.ort) = (None, [-1.5, -7.5]);
+    m.stelle_stau(3, -1.);
     m.pfad_verwerfen();
     m.plan = [Tun::Geh([-1.5, -6.5])].into();
     w.schritt();

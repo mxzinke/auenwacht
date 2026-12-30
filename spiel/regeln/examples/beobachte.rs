@@ -55,8 +55,8 @@ fn main() {
                     m.ort,
                     m.blick,
                     m.tempo,
-                    m.stau,
-                    m.weicht,
+                    m.stau(),
+                    m.weicht(),
                     m.haltung,
                     m.plan.iter().take(2).collect::<Vec<_>>(),
                     m.pfad()
