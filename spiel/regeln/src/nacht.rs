@@ -100,7 +100,7 @@ impl Welt {
         self.banden.iter().any(|b| b.id == bande && b.dieb)
     }
     pub fn ist_dieb(&self, m: &Mensch) -> bool {
-        matches!(m.rolle, Rolle::Raeuber(b) if self.dieb(b)) && m.tot.is_none()
+        matches!(m.rolle, Rolle::Raeuber(b) if self.dieb(b)) && m.tot().is_none()
     }
     /// How the raid went, told once it is over: at six for whoever slept through it, by day within the hour.
     /// What lies at their fire is missing, whatever the others came home with.
@@ -112,7 +112,7 @@ impl Welt {
         let am_tag = std::mem::take(&mut self.geschichte.tagwerk);
         let feuer = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.entlassen);
         let im_wald = feuer.clone().fold((0, 0), |s, b| {
-            let traegt: u16 = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_none()).filter_map(|m| m.traegt).map(|x| x.1).sum();
+            let traegt: u16 = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot().is_none()).filter_map(|m| m.traegt).map(|x| x.1).sum();
             (s.0 + b.hort.summe() + traegt, s.1 + b.truhe.max(0))
         });
         let ort = feuer.max_by_key(|b| b.hort.summe() as i32 + b.truhe.max(0)).filter(|_| im_wald != (0, 0)).map_or(self.bauten[0].ort, |b| b.start);

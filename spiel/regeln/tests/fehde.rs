@@ -92,13 +92,13 @@ fn freunde_kommen_zu_fuss_und_essen_mit() {
             lager = lager.max(w.leute.iter().filter(|m| w.herr_von(m) == Some(Herr::Kuno) && abstand(m.ort, w.fehde().unwrap().feld) < 12.).count());
         }
         // Some valleys are done with the siege before each has found his man: then they stand right before the enemy.
-        let feinde: Vec<_> = w.leute.iter().filter(|m| m.tot.is_none() && matches!(m.rolle, leute::Rolle::Raeuber(_))).map(|m| m.ort).collect();
+        let feinde: Vec<_> = w.leute.iter().filter(|m| m.tot().is_none() && matches!(m.rolle, leute::Rolle::Raeuber(_))).map(|m| m.ort).collect();
         kaempft |= w.alarm() && w.leute.iter().any(|m| w.ist_freund(m) && (m.gegner.is_some() || feinde.iter().any(|&f| abstand(m.ort, f) < 5.)));
     });
     assert!(lager >= 6 && kaempft, "{lager} im Lager, kämpft {kaempft}");
     assert!(sagt(&v, |k| *k == Kunde::Sturm) && sagt(&v, |k| matches!(k, Kunde::Sieg | Kunde::Besiegt)), "{v:?}");
     bis(&mut w, ab + 11, 9., |_| {});
-    let noch: Vec<_> = w.leute.iter().filter(|m| m.tot.is_none() && (m.name.contains(" von ") || w.herr_von(m).is_some())).map(|m| (&m.name, m.ort)).collect();
+    let noch: Vec<_> = w.leute.iter().filter(|m| m.tot().is_none() && (m.name.contains(" von ") || w.herr_von(m).is_some())).map(|m| (&m.name, m.ort)).collect();
     assert!(w.fehde().is_none() && noch.is_empty(), "{noch:?}");
     w.bilanz().unwrap();
 }

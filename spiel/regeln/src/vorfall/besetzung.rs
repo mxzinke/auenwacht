@@ -35,7 +35,7 @@ impl Welt {
                 self.rufe(v.mensch, vec![]).then_some(v)
             }
             Sache::Verlaufen => {
-                let kinder: Vec<_> = self.dorf().filter(|m| m.wer == Wer::Kind && Self::rufbar(m) && m.drin.is_none() && !m.krank).collect();
+                let kinder: Vec<_> = self.dorf().filter(|m| m.wer == Wer::Kind && Self::rufbar(m) && m.drin.is_none() && !m.krank()).collect();
                 let kind = kinder.get(los % kinder.len().max(1))?;
                 let mutter = self.dorf().find(|m| m.haushalt == kind.haushalt && frei(m))?;
                 let (mut v, kind, heim) = (leer(mutter, kind.ort), kind.id, kind.ort);

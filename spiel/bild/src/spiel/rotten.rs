@@ -127,7 +127,7 @@ impl Spiel {
             return Some(r);
         }
         let Wahl::Mensch(id) = self.treffer(t) else { return None };
-        let r = self.welt.wer(id).filter(|m| m.tot.is_none())?.rotte.and_then(|r| self.welt.rotte(r))?;
+        let r = self.welt.wer(id).filter(|m| m.tot().is_none())?.rotte.and_then(|r| self.welt.rotte(r))?;
         // While nobody leads, a guard is somebody one talks to.
         (r.seite == Seite::Wir && (self.modus == Modus::Heer || r.art != Truppenart::Wache)).then_some(r.id)
     }

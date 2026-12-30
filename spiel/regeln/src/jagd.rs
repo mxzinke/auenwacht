@@ -183,8 +183,8 @@ impl Welt {
         let zeuge = |x: &Mensch| {
             x.rolle == Rolle::Dorf
                 && x.drin.is_none()
-                && x.tot.is_none()
-                && !x.krank
+                && x.tot().is_none()
+                && !x.krank()
                 && x.traegt.is_none()
                 && x.hand.is_none()
                 && x.fuhre == crate::leute::Fuhre::Hand

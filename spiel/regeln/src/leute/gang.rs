@@ -9,7 +9,7 @@ const STAPFT: f32 = 0.3;
 impl Welt {
     /// The child runs up, takes the hand and keeps to the side of the grown-up.
     pub(super) fn an_der_hand(&self, m: &mut Mensch, e: u32, dt: f32) -> bool {
-        let Some(a) = self.wer(e).filter(|a| a.hand == Some(m.id) && a.drin.is_none() && a.tot.is_none()) else { return false };
+        let Some(a) = self.wer(e).filter(|a| a.hand == Some(m.id) && a.drin.is_none() && a.tot().is_none()) else { return false };
         let z = an_seite(a);
         let d = abstand(m.ort, z);
         if d < 0.12 || m.gefasst && d < 0.6 {
@@ -164,7 +164,7 @@ impl Welt {
             let d = abstand(m.ort, platz);
             let mut frei = m.fuhre == Fuhre::Hand;
             // The nearest one knocks: two who each wait for the other to step back stand there until the morning.
-            weg.nachbarn(platz, 0.72, |n| frei &= n.id == m.id || n.tot.is_some() || abstand(n.ort, platz) > 0.72f32.min(d));
+            weg.nachbarn(platz, 0.72, |n| frei &= n.id == m.id || n.tot().is_some() || abstand(n.ort, platz) > 0.72f32.min(d));
             m.stau = 0;
             if frei && d > 0.05 {
                 let k = (1.1 * dt / d).min(1.);
@@ -216,9 +216,9 @@ impl Welt {
                 2.03
             };
         }
-        if m.krank {
+        if m.krank() {
             v *= 0.5;
-        } else if m.wund > 0 {
+        } else if m.wund() > 0 {
             v *= 0.72;
         }
         if !rennt && dieb {

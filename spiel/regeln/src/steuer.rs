@@ -269,7 +269,7 @@ impl Welt {
     /// Heads and shares of each household.
     fn koepfe_und_haende(&self) -> (HashMap<u32, i32>, HashMap<u32, i32>) {
         let (mut koepfe, mut teile) = (HashMap::new(), HashMap::new());
-        for m in self.dorf().filter(|m| m.tot.is_none() && !m.fort) {
+        for m in self.dorf().filter(|m| m.tot().is_none() && !m.fort) {
             *koepfe.entry(m.haushalt).or_insert(0) += 1;
             if m.wer != Wer::Kind {
                 // A guard has his pay, and whoever lies ill is not forgotten.
@@ -394,7 +394,7 @@ impl Welt {
         }
         for i in 0..self.steuer.sammler.len() {
             let s = &self.steuer.sammler[i];
-            let m = self.wer(s.mensch).filter(|m| m.tauglich() && m.tot.is_none() && !m.fort);
+            let m = self.wer(s.mensch).filter(|m| m.tauglich() && m.tot().is_none() && !m.fort);
             if m.is_some_and(Self::auf_der_runde) {
                 continue;
             }
@@ -493,7 +493,7 @@ impl Welt {
     /// At the door: what is due, as far as the purse bears it.
     pub(crate) fn einfordern(&mut self, sammler: u32, haushalt: u32) {
         let (tag, satz) = (self.tag() + 1, self.steuer.satz);
-        let koepfe = self.dorf().filter(|m| m.haushalt == haushalt && m.tot.is_none()).count() as i32;
+        let koepfe = self.dorf().filter(|m| m.haushalt == haushalt && m.tot().is_none()).count() as i32;
         let Some(i) = self.haushalte.iter().position(|h| h.id == haushalt) else { return };
         let ehrlich = if self.haushalte[i].besteuert == tag { 1. } else { self.nachspiel_an_der_tuer(haushalt, self.haushalte[i].zahlt()) };
         let Some(s) = self.steuer.sammler.iter_mut().find(|s| s.mensch == sammler) else { return };
@@ -538,7 +538,7 @@ impl Welt {
         for i in 0..self.steuer.sammler.len() {
             let s = &self.steuer.sammler[i];
             let Some(m) = self.wer(s.mensch).filter(|_| s.geld >= PFENNIG) else { continue };
-            let nah = |r: &&Mensch| matches!(r.rolle, Rolle::Raeuber(_)) && r.tot.is_none() && abstand(r.ort, m.ort) < ARMLANG;
+            let nah = |r: &&Mensch| matches!(r.rolle, Rolle::Raeuber(_)) && r.tot().is_none() && abstand(r.ort, m.ort) < ARMLANG;
             let Some((dieb, Rolle::Raeuber(bande))) = self.leute.iter().find(nah).map(|r| (r.id, r.rolle)) else { continue };
             let (name, ort, taler) = (m.name.clone(), m.ort, s.geld / PFENNIG);
             let Some(b) = self.banden.iter_mut().find(|b| b.id == bande && b.truhe >= 0) else { continue };

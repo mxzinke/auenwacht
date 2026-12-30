@@ -309,7 +309,7 @@ impl Welt {
         }
     }
     pub fn rottenmacht(&self, r: &Rotte) -> Macht {
-        let (n, k) = self.rottenleute(r).fold((0., 0.), |(n, k), m| (n + 1., k + self.staerke(m) * m.leben * self.treffsicher(m) / self.treffsicher(&Default::default())));
+        let (n, k) = self.rottenleute(r).fold((0., 0.), |(n, k), m| (n + 1., k + self.staerke(m) * m.leben() * self.treffsicher(m) / self.treffsicher(&Default::default())));
         let (koepfe, kraft) = Self::zaehlt(r.art);
         Macht { koepfe: n * koepfe, kraft: k / f32::max(n, 1.) * kraft, lage: 1. }
     }

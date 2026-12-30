@@ -34,7 +34,7 @@ fn main() {
                             m.rolle,
                             m.hoch,
                             m.haltung,
-                            m.tot,
+                            m.tot(),
                             m.gegner,
                             m.plan.front()
                         );

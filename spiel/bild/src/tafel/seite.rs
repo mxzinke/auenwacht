@@ -70,7 +70,7 @@ impl Tafel {
             }),
             Wahl::Zelt(id) => stempel(|h| {
                 (6, id).hash(h);
-                welt.dorf().filter(|m| m.haushalt == id && m.tot.is_none()).for_each(|m| m.id.hash(h));
+                welt.dorf().filter(|m| m.haushalt == id && m.tot().is_none()).for_each(|m| m.id.hash(h));
             }),
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
@@ -80,7 +80,7 @@ impl Tafel {
                 letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
-                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, m.tot.is_some(), format!("{:?}", s.modus)).hash(h);
+                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank(), m.traegt, m.fest, m.tot().is_some(), format!("{:?}", s.modus)).hash(h);
                 if let Some(f) = welt.haushalt(m.haushalt) {
                     beliebt::familie(f, h);
                 }
@@ -472,7 +472,7 @@ impl Tafel {
             let ruht = |id: u32| welt.banden.iter().any(|b| b.id == id && b.ruht() && !b.verfolgt);
             let feind = |m: &regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(b) if m.gegner.is_some() || !ruht(b)) && !welt.ist_dieb(m);
             wer.extend(
-                welt.leute.iter().filter(|m| m.tot.is_none() && (feind(m) || gefecht && welt.ist_wache(m))).map(|m| (m.ort, if feind(m) { Punkt::Feind } else { Punkt::Wache })),
+                welt.leute.iter().filter(|m| m.tot().is_none() && (feind(m) || gefecht && welt.ist_wache(m))).map(|m| (m.ort, if feind(m) { Punkt::Feind } else { Punkt::Wache })),
             );
         }
         if gefecht {

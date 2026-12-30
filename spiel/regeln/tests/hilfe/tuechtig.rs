@@ -85,10 +85,10 @@ fn lager(w: &Welt) -> Option<Befehl> {
     let hell = (6. ..13.).contains(&w.stunde());
     let Some(ort) = ort else { return unterwegs.then(|| Befehl::Wache(alle(), None)) };
     if unterwegs {
-        let schwach = wachen.iter().map(|m| m.leben).sum::<f32>() < 0.4 * wachen.len() as f32;
+        let schwach = wachen.iter().map(|m| m.leben()).sum::<f32>() < 0.4 * wachen.len() as f32;
         return (schwach || w.stunde() > 18.).then(|| Befehl::Wache(alle(), None));
     }
-    let bereit = wachen.len() >= 7 && wachen.iter().all(|m| m.leben > 0.95) && w.bestand(Ware::Waffen) as usize >= wachen.len();
+    let bereit = wachen.len() >= 7 && wachen.iter().all(|m| m.leben() > 0.95) && w.bestand(Ware::Waffen) as usize >= wachen.len();
     (hell && bereit).then(|| Befehl::Wache(alle(), Some(ort)))
 }
 /// Lords get a yes; everything else is a matter of mood.

@@ -50,7 +50,7 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         let (text, ort) = match welt.muhme.as_ref().and_then(|a| welt.wer(a.mensch)) {
             Some(m) if welt.muhme.as_ref().is_some_and(|a| a.gehen) => (format!("{} geht mit den Kindern fort. Winken wir ihnen zum Abschied.", m.name), m.ort),
             Some(m) => (format!("{} ist auf dem Weg, um die Kinder abzuholen. Ich warte hier bei ihnen.", m.name), m.ort),
-            None => ("Nur die Kinder sind noch hier. Ich bleib bei ihnen, bis ihre Tante sie abholt.".into(), welt.dorf().find(|m| m.tot.is_none())?.ort),
+            None => ("Nur die Kinder sind noch hier. Ich bleib bei ihnen, bis ihre Tante sie abholt.".into(), welt.dorf().find(|m| m.tot().is_none())?.ort),
         };
         return rat(text, "wort", suche(), Wunsch::Hin(ort));
     }
@@ -73,7 +73,7 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         return rat(text, "groll", ("knopf", "wunsch".into()), Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)));
     }
     // Only who has been lying for a while, and nobody is on the way.
-    let mut liegt = welt.dorf().filter(|m| m.tot.is_some_and(|t| t > 60.) && !m.fort && !welt.tragen.iter().any(|t| t.wen == Some(m.id)));
+    let mut liegt = welt.dorf().filter(|m| m.tot().is_some_and(|t| t > 60.) && !m.fort && !welt.tragen.iter().any(|t| t.wen == Some(m.id)));
     let toter = liegt.next().filter(|_| !welt.alarm());
     let traeger = welt.dorf().filter(|m| m.tauglich()).count();
     if let Some(m) = toter {
@@ -90,8 +90,8 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         }
     }
     // Nobody can get up any more: telling them to work helps nobody.
-    let gross = || welt.dorf().filter(|m| m.tot.is_none() && m.wer != regeln::Wer::Kind);
-    if gross().next().is_some() && gross().all(|m| m.krank || m.wund > 0) {
+    let gross = || welt.dorf().filter(|m| m.tot().is_none() && m.wer != regeln::Wer::Kind);
+    if gross().next().is_some() && gross().all(|m| m.krank() || m.wund() > 0) {
         // Whatever runs out sooner is ordered first: with cabbage for a week and cold ovens nobody buys cabbage.
         let mut fehlt = [(Ware::Kohl, welt.essen_reicht() < 4.), (Ware::Brennholz, welt.feuer_reicht() < 4.)];
         if welt.holz_vor_essen() {

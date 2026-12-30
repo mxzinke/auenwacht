@@ -111,7 +111,7 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
     // Water is fetched in spare time. Allow a third day for the first free hands after the building rush.
     for _ in 0..(3. * TAG / SCHRITT) as usize {
         w.schritt();
-        for m in w.leute.iter().filter(|m| m.tot.is_none()) {
+        for m in w.leute.iter().filter(|m| m.tot().is_none()) {
             let alt = vorher.iter().find(|x| x.0 == m.id).map(|x| x.1);
             if alt == Some(!m.eimer) && m.drin.is_none() {
                 // In the open the buckets are only put down and taken up at the well.
@@ -153,7 +153,7 @@ fn tritt(saat: u64) -> Vec<String> {
     for _ in 0..3000 {
         w.schritt();
         for m in &w.leute {
-            let geht = m.drin.is_none() && m.tot.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
+            let geht = m.drin.is_none() && m.tot().is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
             let x = seit.entry(m.id).or_insert((m.ort, 0));
             // Those who stop for a breath in between are at it all the same.
             *x = if geht && abstand(x.0, m.ort) < 1.5 {
@@ -190,7 +190,7 @@ fn seitwaerts(saat: u64) -> [f32; 2] {
     for _ in 0..3000 {
         let vor: Vec<_> = w.leute.iter().map(|m| (m.id, m.ort, m.drin, matches!(m.haltung, Haltung::Gehen | Haltung::Rennen))).collect();
         w.schritt();
-        for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && !Welt::oben(m)) {
+        for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && m.gegner.is_none() && !Welt::oben(m)) {
             let Some(v) = vor.iter().find(|v| v.0 == m.id && v.2.is_none()) else { continue };
             let d = abstand(v.1, m.ort);
             assert!(

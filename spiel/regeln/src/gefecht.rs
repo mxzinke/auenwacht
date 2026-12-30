@@ -73,14 +73,14 @@ impl Welt {
     /// Lets go, a few steps back, a gulp and a look at the hole in the sleeve. Not where nobody could step in: that would only open the way.
     pub(crate) fn verschnaufen(&mut self, i: usize) -> bool {
         let m = &self.leute[i];
-        if m.hoch > 0.5 || m.tot.is_some() || schnauft(m) {
+        if m.hoch > 0.5 || m.tot().is_some() || schnauft(m) {
             return false;
         }
         let (id, ort, gegner) = (m.id, m.ort, m.gegner);
         let f = gegner.and_then(|g| self.wer(g)).map(|f| f.ort);
         if gegner.is_some()
             && !self.leute.iter().any(|x| {
-                x.id != id && x.gegner.is_none() && x.loest <= 0. && x.hoch <= 0. && x.drin.is_none() && x.leben >= BLUTET && abstand(x.ort, ort) < SPRUNG && self.ist_wache(x)
+                x.id != id && x.gegner.is_none() && x.loest <= 0. && x.hoch <= 0. && x.drin.is_none() && x.leben() >= BLUTET && abstand(x.ort, ort) < SPRUNG && self.ist_wache(x)
             })
         {
             return false;
@@ -172,7 +172,7 @@ impl Welt {
             }
             let rolle = Rolle::Raeuber(b.id);
             if b.atem > 0. {
-                let steht = self.leute.iter().filter(|m| m.rolle == rolle && m.tot.is_none()).all(|m| m.gegner.is_none() && abstand(m.ort, b.sammelplatz) < 7.);
+                let steht = self.leute.iter().filter(|m| m.rolle == rolle && m.tot().is_none()).all(|m| m.gegner.is_none() && abstand(m.ort, b.sammelplatz) < 7.);
                 let gestellt = self.leute.iter().any(|m| m.rolle == rolle && m.gegner.is_some());
                 let b = &mut self.banden[k];
                 // The breath begins when all of them are there; whoever is caught at it fights.
@@ -183,7 +183,7 @@ impl Welt {
                 }
                 continue;
             }
-            let lebt = self.leute.iter().filter(|m| m.rolle == rolle && m.tot.is_none()).count() as u16;
+            let lebt = self.leute.iter().filter(|m| m.rolle == rolle && m.tot().is_none()).count() as u16;
             if b.gesammelt || b.koepfe < 4 || lebt * 4 > b.koepfe * 3 {
                 continue;
             }
@@ -194,7 +194,7 @@ impl Welt {
                 continue;
             }
             let vorn =
-                self.leute.iter().filter(|m| m.rolle == rolle && m.tot.is_none()).map(|m| m.ort).fold([0.; 2], |s, o| [s[0] + o[0] / lebt as f32, s[1] + o[1] / lebt as f32]);
+                self.leute.iter().filter(|m| m.rolle == rolle && m.tot().is_none()).map(|m| m.ort).fold([0.; 2], |s, o| [s[0] + o[0] / lebt as f32, s[1] + o[1] / lebt as f32]);
             let mitte = b.tor.and_then(|t| self.bau(t)).map_or(vorn, |t| t.ort);
             let d = abstand(b.start, mitte).max(1.);
             let r = ABSTAND.min(d);
@@ -210,7 +210,7 @@ impl Welt {
     }
     fn neu_bande(&mut self, rolle: Rolle) {
         for i in 0..self.leute.len() {
-            if self.leute[i].rolle == rolle && self.leute[i].tot.is_none() && !self.drinnen(self.leute[i].ort) {
+            if self.leute[i].rolle == rolle && self.leute[i].tot().is_none() && !self.drinnen(self.leute[i].ort) {
                 self.losreissen(i);
             }
         }

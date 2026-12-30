@@ -135,7 +135,7 @@ impl Welt {
     /// Once an hour: wages in the morning, and whoever is gone is gone.
     pub(crate) fn meister_stunde(&mut self, h: u32) {
         let Some(g) = self.baumeister.da.clone() else { return };
-        let Some(ort) = self.wer(g.mensch).filter(|m| m.tot.is_none() && !m.fort).map(|m| m.ort) else {
+        let Some(ort) = self.wer(g.mensch).filter(|m| m.tot().is_none() && !m.fort).map(|m| m.ort) else {
             self.baumeister.da = None;
             self.baumeister.fort = self.tag() + 1;
             return;

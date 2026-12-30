@@ -241,7 +241,7 @@ impl Welt {
         self.bitten.iter().any(|b| b.stand == crate::wunsch::Stand::Offen && b.mensch == m.id) || self.meister_wartet().any(|x| x.mensch == m.id)
     }
     pub(crate) fn rufbar(m: &Mensch) -> bool {
-        m.tot.is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
+        m.tot().is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
     }
     /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
     /// Without this the dead and a captured banner once called the same woman back and forth all day.
@@ -328,7 +328,7 @@ impl Welt {
             self.vielleicht();
             return;
         };
-        let da = |id: u32| self.wer(id).is_some_and(|m| m.tot.is_none() && !m.fort && !m.krank);
+        let da = |id: u32| self.wer(id).is_some_and(|m| m.tot().is_none() && !m.fort && !m.krank());
         let gefahr = self.banden.iter().any(|b| !b.dieb && b.lager.is_none() && !b.haust());
         if !da(v.mensch) || v.zweiter.is_some_and(|z| !da(z)) || gefahr {
             self.ende();
@@ -647,7 +647,7 @@ impl Welt {
         let ab = if self.tag() < 8 { 3.6 } else { 13. };
         if (ab..17.5).contains(&h) && self.nachtgast.is_none() {
             wenn(true, Sache::Fremder(Fremd::Spielmann));
-            wenn(self.leute.iter().any(|m| m.krank), Sache::Fremder(Fremd::Bader));
+            wenn(self.leute.iter().any(|m| m.krank()), Sache::Fremder(Fremd::Bader));
             wenn(self.rang >= Rang::Hofdorf && self.dorf().all(|m| m.name != "Humpel"), Sache::Fremder(Fremd::Soldat));
             wenn(self.adern.iter().any(|a| a.wissen == crate::gebiet::Wissen::Vielleicht && a.menge > 0), Sache::Fremder(Fremd::Pilger));
             wenn(self.rang >= Rang::Hofdorf && self.verlockung() > 50., Sache::Fremder(Fremd::Gauner));

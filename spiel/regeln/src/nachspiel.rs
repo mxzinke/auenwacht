@@ -84,7 +84,7 @@ impl Welt {
     }
     pub(crate) fn rege(&mut self, haus: u32, froh: bool) {
         let bis = self.spielzeit() + REGUNG;
-        let wer: Vec<u32> = self.dorf().filter(|m| m.haushalt == haus && m.tot.is_none()).map(|m| m.id).collect();
+        let wer: Vec<u32> = self.dorf().filter(|m| m.haushalt == haus && m.tot().is_none()).map(|m| m.id).collect();
         self.regie.regungen.retain(|r| r.bis > bis - REGUNG && !wer.contains(&r.mensch));
         self.regie.regungen.extend(wer.into_iter().map(|mensch| Regung { mensch, froh, bis }));
     }
@@ -197,7 +197,7 @@ impl Welt {
         }
         for mut n in dran {
             // Whoever has died since then has left it to the family, or it is over.
-            if self.wer(n.mensch).is_none_or(|m| m.tot.is_some() || m.fort) {
+            if self.wer(n.mensch).is_none_or(|m| m.tot().is_some() || m.fort) {
                 let Some(e) = self.erbe_im(n.haus, n.mensch) else { continue };
                 self.regie.nachspiele.iter_mut().filter(|x| x.haus == n.haus).for_each(|x| x.mensch = e);
                 let name = self.wer(e).map_or(String::new(), |m| m.name.clone());

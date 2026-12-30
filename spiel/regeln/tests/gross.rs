@@ -52,7 +52,7 @@ fn ein_tag_im_grossen_land() {
         w.schritt();
     }
     w.bilanz().unwrap();
-    assert!(w.leute.iter().filter(|m| m.tot.is_none()).count() >= 24);
+    assert!(w.leute.iter().filter(|m| m.tot().is_none()).count() >= 24);
 }
 /// Whoever founds a village finds the land that was on the map before.
 #[test]

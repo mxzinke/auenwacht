@@ -25,13 +25,13 @@ fn ein_jahr_unterwegs() {
         if i % 10800 == 0 {
             w = Welt::laden(&w.speichern()).unwrap();
         }
-        let leute: Vec<_> = w.leute.iter().filter(|m| m.tot.is_none() && m.drin.is_none() && !Welt::oben(m) && m.gegner.is_none()).collect();
+        let leute: Vec<_> = w.leute.iter().filter(|m| m.tot().is_none() && m.drin.is_none() && !Welt::oben(m) && m.gegner.is_none()).collect();
         for (k, m) in leute.iter().enumerate() {
             let eintrag = stand.entry(m.id).or_insert((m.ort, 0));
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && abstand(m.ort, eintrag.0) < 0.02 {
                 eintrag.1 += 1;
                 if eintrag.1 > still && eintrag.1 >= 9 {
-                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad, m.stau, m.krank, m.tempo)
+                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad, m.stau, m.krank(), m.tempo)
                 }
                 still = still.max(eintrag.1);
                 if eintrag.1 == 16 {

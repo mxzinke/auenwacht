@@ -569,7 +569,7 @@ fn fehde(welt: &Welt, staemme: &impl Fn(Ort) -> Vec<(f32, Ort)>, her: &mut impl 
     if f.truhe {
         her(NR | 2, Was::Zier(Zier::Zahltruhe), 1, welt.truhenplatz(), welt.pfahlplatz().1, 0.1, 1.);
     }
-    let nah = |o: Ort, r: f32, wer: &dyn Fn(&regeln::leute::Mensch) -> bool| welt.leute.iter().filter(|m| m.tot.is_none() && wer(m) && regeln::abstand(m.ort, o) < r).count();
+    let nah = |o: Ort, r: f32, wer: &dyn Fn(&regeln::leute::Mensch) -> bool| welt.leute.iter().filter(|m| m.tot().is_none() && wer(m) && regeln::abstand(m.ort, o) < r).count();
     // Nothing stands before those who carry it have come.
     if let Some(b) = welt.banden.iter().find(|b| b.id == f.bande && f.bande > 0) {
         let seins = |m: &regeln::leute::Mensch| m.rolle == regeln::leute::Rolle::Raeuber(b.id);

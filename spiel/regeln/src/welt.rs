@@ -8,7 +8,7 @@ use crate::bauen::{Art, Bau};
 use crate::gebiet::Ader;
 use crate::kampf::Bande;
 use crate::land::Land;
-use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
+use crate::leute::{Mensch, Rolle};
 use crate::markt::Haendler;
 use crate::weg::Karte;
 use crate::wunsch::{Bitte, Rang};
@@ -888,7 +888,7 @@ impl Welt {
     }
     /// Who lives here. Whoever still waits for a grave is mourned, not counted.
     pub fn einwohner(&self) -> usize {
-        self.dorf().filter(|m| m.tot.is_none()).count() + usize::from(self.regie.reise.is_some())
+        self.dorf().filter(|m| m.tot().is_none()).count() + usize::from(self.regie.reise.is_some())
     }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
@@ -964,7 +964,7 @@ impl Welt {
     }
     pub fn sterben(&mut self, id: u32, woran: Tod) {
         let Some(i) = self.leute.iter().position(|m| m.id == id) else { return };
-        if self.leute[i].tot.is_some() {
+        if self.leute[i].tot().is_some() {
             return;
         }
         if self.leute[i].hoch > 0. {
@@ -992,11 +992,8 @@ impl Welt {
             self.lege_dazu(m.ort, w, n);
         }
         let p = &mut self.leute[i];
-        (p.traegt, p.arbeit, p.tot, p.haltung) = (None, None, Some(0.), Haltung::Tot);
-        p.plan.clear();
-        p.pfad.clear();
-        p.fuhre = Fuhre::Hand;
-        (p.ort, p.blick, p.seit, p.tempo, p.gegner) = (bahre.ursprung, bahre.blick, 0., 0., None);
+        p.verscheiden();
+        (p.ort, p.blick) = (bahre.ursprung, bahre.blick);
         // Who dies in bed stays there until the stretcher comes.
         if m.rolle != Rolle::Dorf || woran == Tod::Kampf || im_haus.is_none() {
             p.drin = None;

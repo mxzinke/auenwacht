@@ -62,7 +62,7 @@ impl Figur {
         let laterne = traegt_licht.is_none() && c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
         let verloren = match m.rolle {
             // Until they lift him it lies beside him.
-            Rolle::Raeuber(b) if m.tot.is_some() && m.bahre.as_ref().is_none_or(|b| b.hub <= 0.) && self.fackel.is_some() => Some(b),
+            Rolle::Raeuber(b) if m.tot().is_some() && m.bahre.as_ref().is_none_or(|b| b.hub <= 0.) && self.fackel.is_some() => Some(b),
             _ => None,
         };
         if let Some(bande) = traegt_licht.or(verloren) {
@@ -90,7 +90,7 @@ impl Figur {
         }
         let an = laterne && (nacht > 0.02 || wacht != Wacht::Keine);
         // Both hands busy with something else, the lamp goes to the belt.
-        let am_gurt = nacht > 0.02 && !laterne && m.tot.is_none() && welt.ist_wache(m) && (horn || u.licht && wacht != Wacht::Keine);
+        let am_gurt = nacht > 0.02 && !laterne && m.tot().is_none() && welt.ist_wache(m) && (horn || u.licht && wacht != Wacht::Keine);
         if laterne && self.ding2.is_visible() != an {
             self.ding2.set_visible(an);
         }

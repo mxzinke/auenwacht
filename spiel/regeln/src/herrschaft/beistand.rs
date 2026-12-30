@@ -66,17 +66,17 @@ impl Welt {
             Zugstand::Lagert => {
                 let droht = self.alarm() || self.herrschaften.kommt_bald(z.gegen, self.zeit) || self.banden.iter().any(|b| b.land.is_some());
                 if !droht && self.her(z.seit) > 60. {
-                    z.heim = self.leute.iter().filter(|m| m.hilft == Some(z.id) && m.tot.is_none()).count() as u16;
+                    z.heim = self.leute.iter().filter(|m| m.hilft == Some(z.id) && m.tot().is_none()).count() as u16;
                     z.ausgang = Ausgang::Gelungen;
                     (z.stand, z.seit) = (Zugstand::Rueckweg, self.zeit);
                     for i in 0..self.leute.len() {
-                        if self.leute[i].hilft == Some(z.id) && self.leute[i].tot.is_none() {
+                        if self.leute[i].hilft == Some(z.id) && self.leute[i].tot().is_none() {
                             self.neu_planen(i);
                         }
                     }
                 }
             }
-            Zugstand::Rueckweg if !self.leute.iter().any(|m| m.hilft == Some(z.id) && m.tot.is_none() && !m.fort) => {
+            Zugstand::Rueckweg if !self.leute.iter().any(|m| m.hilft == Some(z.id) && m.tot().is_none() && !m.fort) => {
                 z.gelaufen -= TEMPO * 0.8;
                 z.wo = punkt(&z.strecke, z.gelaufen.max(0.));
                 if z.gelaufen <= 0. || z.heim == 0 {
@@ -166,12 +166,12 @@ impl Welt {
         let bis = self.spaeter(5.);
         self.herrschaften.liste[nr as usize].offen_bis = bis;
         let unsere = self.unsere_dort(z);
-        let leben = self.leute.iter().filter(|m| m.rotte == Some(id) && m.tot.is_none()).count() as u16;
+        let leben = self.leute.iter().filter(|m| m.rotte == Some(id) && m.tot().is_none()).count() as u16;
         let flieht = self.rotte(id).is_none_or(|r| r.stand == Stand::Flieht || self.rottenleute(r).next().is_none());
         if !flieht && !unsere.is_empty() && self.her(z.seit) < ZAEH {
             // Always at the nearest of us.
             let r = self.rotte(id).unwrap();
-            let hat = matches!(r.auftrag, Auftrag::Angreifen(m) if self.wer(m).is_some_and(|m| m.tot.is_none() && m.tauglich()));
+            let hat = matches!(r.auftrag, Auftrag::Angreifen(m) if self.wer(m).is_some_and(|m| m.tot().is_none() && m.tauglich()));
             if !hat || r.stand == Stand::Fertig {
                 let mitte = self.rottenmitte(r);
                 let mann = unsere
@@ -194,7 +194,7 @@ impl Welt {
                 self.losreissen(i);
                 let m = &mut self.leute[i];
                 m.rotte = None;
-                if m.tot.is_none() {
+                if m.tot().is_none() {
                     m.plan = [Tun::Renn(z.ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into();
                 }
             }

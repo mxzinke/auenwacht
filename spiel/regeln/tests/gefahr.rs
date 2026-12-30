@@ -102,11 +102,11 @@ fn wechselschlag_im_richtigen_bild() {
         for _ in 0..800 {
             w.schritt();
             // Badly hurt he limps home, and the fight is over.
-            if w.leute.len() < 2 || w.leute[0].wund > 0 {
+            if w.leute.len() < 2 || w.leute[0].wund() > 0 {
                 break;
             }
             let (a, b) = (&w.leute[0], &w.leute[1]);
-            if a.tot.is_some() || b.tot.is_some() {
+            if a.tot().is_some() || b.tot().is_some() {
                 w.schritt();
                 assert!(w.leute[..2].iter().all(|m| m.gegner.is_none()));
                 break;
@@ -118,7 +118,7 @@ fn wechselschlag_im_richtigen_bild() {
                 assert_eq!(x.stich, i == 0 || x.id % 3 == 2);
                 assert_eq!(x.seit, y.seit);
                 assert!((abstand(x.ort, y.ort) - 1.35).abs() < 0.011);
-                if y.leben < leben[1 - i] {
+                if y.leben() < leben[1 - i] {
                     treffer += 1;
                     assert_eq!(x.seit, TREFFER);
                     for tempo in [1., 1.5, 2.] {
@@ -128,7 +128,7 @@ fn wechselschlag_im_richtigen_bild() {
                     }
                 }
             }
-            leben = [a.leben, b.leben];
+            leben = [a.leben(), b.leben()];
         }
         w.bilanz().unwrap();
     }
@@ -155,10 +155,10 @@ fn pfeil_und_schaden_im_selben_schritt() {
             w.schritt();
             let Some(p) = w.pfeile.first() else { continue };
             if p.seit < p.flug {
-                assert_eq!(w.leute[1].leben, 1.);
+                assert_eq!(w.leute[1].leben(), 1.);
             } else if p.sitzt {
                 assert_eq!(p.seit, p.flug);
-                assert!(w.leute[1].leben < 1.);
+                assert!(w.leute[1].leben() < 1.);
                 assert_eq!(w.leute[1].haltung, Haltung::Getroffen);
                 assert!((w.leute[1].blick + std::f32::consts::FRAC_PI_2).abs() < 0.01);
                 treffer += 1;
@@ -268,8 +268,11 @@ fn um_einen_kampf_ist_platz() {
             w.schritt();
             for (i, a) in w.leute.iter().enumerate().filter(|(_, m)| m.gegner.is_some() && m.hoch < 0.5) {
                 alle += 1;
-                if let Some(m) =
-                    w.leute.iter().enumerate().find(|&(k, m)| k != i && a.gegner != Some(m.id) && m.drin.is_none() && m.tot.is_none() && m.hoch < 0.5 && abstand(m.ort, a.ort) < 1.)
+                if let Some(m) = w
+                    .leute
+                    .iter()
+                    .enumerate()
+                    .find(|&(k, m)| k != i && a.gegner != Some(m.id) && m.drin.is_none() && m.tot().is_none() && m.hoch < 0.5 && abstand(m.ort, a.ort) < 1.)
                 {
                     eng += 1;
                     *wer.entry(format!("{:?} {:?} {}", m.1.haltung, m.1.rolle == regeln::leute::Rolle::Dorf, m.1.gegner.is_some())).or_insert(0) += 1;

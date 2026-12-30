@@ -192,7 +192,7 @@ impl Welt {
         let abend = g.tag == self.tag() && h > 6.;
         if g.wer == Fremd::Bader && abend {
             // From door to door while somebody lies ill.
-            if let Some(k) = self.leute.iter().find(|k| k.krank && k.tot.is_none()).map(|k| (k.id, k.haushalt)) {
+            if let Some(k) = self.leute.iter().find(|k| k.krank() && k.tot().is_none()).map(|k| (k.id, k.haushalt)) {
                 let haus = self.heim(k.1);
                 let [tuer, mitte] = self.bau(haus).map_or([m.ort; 2], |b| b.klopfplatz());
                 p.extend([
@@ -253,7 +253,7 @@ impl Welt {
     }
     pub(crate) fn heile(&mut self, id: u32) {
         let Some(k) = self.leute.iter_mut().find(|m| m.id == id) else { return };
-        k.krank = false;
+        k.genesen();
         let (h, name, ort) = (k.haushalt, k.name.clone(), k.ort);
         self.danke(h, 0.6);
         self.melde(Was::Gesund(name), ort);

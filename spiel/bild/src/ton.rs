@@ -806,7 +806,7 @@ impl Ton {
         let r = welt
             .leute
             .iter()
-            .filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot.is_none() && !welt.ist_dieb(m) && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.)
+            .filter(|m| matches!(m.rolle, regeln::leute::Rolle::Raeuber(_)) && m.tot().is_none() && !welt.ist_dieb(m) && regeln::abstand(m.ort, regeln::hof::PLATZ) < 70.)
             .count();
         if r > 0 && self.raeuber == 0 {
             if let Some(t) = welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()) {

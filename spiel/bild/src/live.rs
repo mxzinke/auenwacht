@@ -793,7 +793,7 @@ impl Spiel {
         if s.sekunde > 1. {
             s.sekunde = 0.;
             let mauer = |o: Ort, heim: u32| w.bauten.iter().find(|b| b.id != heim && b.fertig() && !b.art.offen() && !b.art.reihe() && b.drin(o, -0.15));
-            for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch == 0. && !Welt::oben(m) && m.bahre.is_none()) {
+            for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && m.hoch == 0. && !Welt::oben(m) && m.bahre.is_none()) {
                 // Bridges, stairs and work on a roof or a tree lift people for good reason: only the plain ways count.
                 let geht = matches!(m.haltung, regeln::Haltung::Gehen | regeln::Haltung::Rennen | regeln::Haltung::Stehen);
                 let Some(p) = t.leute.ort(m.id).filter(|_| geht) else { continue };

@@ -51,7 +51,7 @@ impl Figur {
             let war = std::mem::replace(&mut self.drin, m.drin);
             // Where the rules began to run from while he was still coming down.
             let zu = spur.as_ref().and_then(|s| s.front().copied()).unwrap_or(jetzt);
-            let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(zu, 3., 70.);
+            let geht = m.tot().is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(zu, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
                 (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => match haeuser.zelt(m.haushalt) {
                     Some((nr, t)) if !haeuser.alle.contains_key(&id) => Gang::zelt(id, nr, t, p, blick, false),
@@ -73,7 +73,7 @@ impl Figur {
             };
         }
         let g = self.gang.as_mut()?;
-        let weiter = m.gegner.is_none() && m.tot.is_none() && g.weiter(m.id, jetzt, m.tempo, dt, tueren);
+        let weiter = m.gegner.is_none() && m.tot().is_none() && g.weiter(m.id, jetzt, m.tempo, dt, tueren);
         tueren.retain(|t| t.wer != m.id);
         if !weiter {
             self.gang = None;
@@ -81,7 +81,7 @@ impl Figur {
         }
         tueren.push(g.stand(m.id));
         if g.drinnen() {
-            return Some(Mensch { drin: Some(g.haus.0), ..m.clone() });
+            return Some(m.anders(|x| x.drin = Some(g.haus.0)));
         }
         let (tempo, buendel) = (g.tempo, self.tracht.buendel > 0);
         let haltung = if tempo == 0. {
@@ -91,7 +91,10 @@ impl Figur {
         } else {
             Haltung::Gehen
         };
-        Some(Mensch { drin: None, haltung, tempo, buendel, hand: None, gefasst: false, plan: Default::default(), ..m.clone() })
+        Some(m.anders(|x| {
+            (x.drin, x.haltung, x.tempo, x.buendel) = (None, haltung, tempo, buendel);
+            (x.hand, x.gefasst, x.plan) = (None, false, Default::default());
+        }))
     }
     /// The place between two steps of the rules, with everything only the picture knows of.
     pub(super) fn ort(&mut self, m: &Mensch, welt: &Welt, haeuser: &Haeuser, anteil: f32, paarplatz: Option<&Tanz>, stamm: Option<&(Vector3, f32)>, dt: f32) -> (Vector3, f32) {
@@ -163,7 +166,7 @@ impl Figur {
     }
     /// Shows and hides the figure; the dead fade away unless blood is allowed.
     pub(super) fn sichtbar(&mut self, m: &Mensch, welt: &Welt, blut: bool) -> bool {
-        let blende = if blut { 0. } else { ((m.tot.unwrap_or(0.) - 25.) / 1.5).clamp(0., 1.) };
+        let blende = if blut { 0. } else { ((m.tot().unwrap_or(0.) - 25.) / 1.5).clamp(0., 1.) };
         if blende != self.blende {
             self.blende = blende;
             for x in self.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
@@ -189,7 +192,7 @@ impl Figur {
     /// Puts the body there, limping if it has to.
     pub(super) fn stelle(&mut self, m: &Mensch, (p, blick): (Vector3, f32), dt: f32) {
         // Over the bandaged leg the body sinks to that side, and the step is over quickly.
-        let lahm = m.wund > 0 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.fuhre == Fuhre::Hand;
+        let lahm = m.wund() > 0 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.fuhre == Fuhre::Hand;
         if lahm || self.hinkt != 0. {
             let (links, rechts) = {
                 let b = self.fuesse.bind();
@@ -266,7 +269,7 @@ impl Figur {
                 && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen)
                 && (m.gegner.is_some() || self.versatz.ort != Vector3::ZERO);
             let mut b = self.fuesse.bind_mut();
-            b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && u.paarplatz.is_none();
+            b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot().is_none() && u.paarplatz.is_none();
             b.loest = loest && m.gegner.is_none() && u.oben == Oben::Nein && !wand && neigt == 0. && u.paarplatz.is_none();
             b.geht = geht;
             b.ficht = ficht;
@@ -324,7 +327,7 @@ impl Figur {
     pub(super) fn an_der_bank(&mut self, m: &Mensch, welt: &Welt, holz: &[regeln::sitz::Bank], p: &mut Vector3, blick: &mut f32, anteil: f32) {
         use regeln::sitz::{draussen, sitz_am_fest, sitzend};
         self.hub = 0.;
-        if m.drin.is_some() || m.hoch > 0. || m.tot.is_some() || self.ausguck.is_some() || self.gang.is_some() {
+        if m.drin.is_some() || m.hoch > 0. || m.tot().is_some() || self.ausguck.is_some() || self.gang.is_some() {
             return;
         }
         if sitzend(m)

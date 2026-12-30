@@ -107,7 +107,9 @@ fn zu_zweit_ins_grab() {
     for (i, m) in w.leute.iter_mut().enumerate() {
         m.ort = [22. + i as f32 * 2., 16.];
         m.plan = [Tun::Tu(Haltung::Stehen, 1000., Wirkung::Nichts)].into();
-        m.krank = i > 0;
+        if i > 0 {
+            m.erkranken();
+        }
     }
     w.sterben(id, crate::welt::Tod::Kampf);
     for _ in 0..910 {
@@ -115,7 +117,7 @@ fn zu_zweit_ins_grab() {
     }
     assert!(w.wer(id).is_some());
     for m in &mut w.leute[1..] {
-        m.krank = false;
+        m.genesen();
     }
     let (mut getragen, mut vorher) = (false, None);
     for _ in 0..4500 {

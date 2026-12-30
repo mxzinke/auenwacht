@@ -8,10 +8,10 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         let x = regeln::natur::passende(x, welt.himmel(), welt.uhr());
         x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string()
     };
-    if m.tot.is_some() {
+    if m.tot().is_some() {
         return "...".into();
     }
-    if welt.wankelmuetig() && welt.sicher_am_platz() && m.rolle == regeln::leute::Rolle::Dorf && m.id % 3 == 0 && !m.krank && m.gegner.is_none() {
+    if welt.wankelmuetig() && welt.sicher_am_platz() && m.rolle == regeln::leute::Rolle::Dorf && m.id % 3 == 0 && !m.krank() && m.gegner.is_none() {
         return "Könnt Ihr uns noch einmal sagen, was von gestern noch gilt?".into();
     }
     if let Some(s) = welt.szene.as_ref().filter(|s| s.mensch == m.id || s.zweiter == Some(m.id)) {
@@ -220,7 +220,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Ob mich wohl schon einer mit „Ihr“ anredet, wenn ich durchs Dorf geh?",
         ]);
     }
-    if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
+    if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank() && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
         return if welt.jahreszeit() == 3 {
             aus(&[
                 "Als draußen der Wolf geheult hat, hat unser Hund unterm Bett ganz leise mitgeheult.",
@@ -235,7 +235,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             ])
         };
     }
-    if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
+    if m.krank() && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
         return aus(&[
             "Bitte helft mir, ich bin so krank.",
             "Ich bin zu schwach, um aufzustehen.",
@@ -243,7 +243,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Bitte kommt nach uns sehen. Ich bin sehr krank.",
         ]);
     }
-    if m.krank {
+    if m.krank() {
         return aus(&[
             "Ich bin krank und brauche Ruhe.",
             "Mir ist so schwindlig, dass ich mich kaum auf den Beinen halten kann.",

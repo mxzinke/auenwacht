@@ -322,7 +322,7 @@ impl Welt {
         let holz = self.sitzbaenke();
         let mut besetzt = vec![];
         for m in &mut self.leute {
-            if m.drin.is_some() || m.tot.is_some() || m.hoch > 0. || m.bahre.is_some() {
+            if m.drin.is_some() || m.tot().is_some() || m.hoch > 0. || m.bahre.is_some() {
                 continue;
             }
             if sitzend(m) {
@@ -483,7 +483,8 @@ fn ueber_die_bank_ohne_sprung_auf_der_anderen_seite() {
 #[test]
 fn der_letzte_takt_an_der_bank_spult_nicht_zurueck() {
     for h in [Haltung::Hinsetzen, Haltung::Aufstehen] {
-        let mut m = Mensch { haltung: h, ..Default::default() };
+        let mut m = Mensch::default();
+        m.haltung = h;
         m.plan.push_back(Tun::Tu(h, 1.6, crate::leute::Wirkung::Nichts));
         assert_eq!(phase(&m, 1.), 0.);
         m.seit = 0.8;

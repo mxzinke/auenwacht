@@ -246,7 +246,7 @@ fn eine_rotte_geht_auf_raeuber() {
     w.geschichte.ueberfaelle = 3;
     stunde(&mut w, 22.);
     w.ueberfall([20., 40.], 4);
-    let raeuber = |w: &Welt| w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id).collect::<Vec<_>>();
+    let raeuber = |w: &Welt| w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none()).map(|m| m.id).collect::<Vec<_>>();
     let erster = raeuber(&w)[0];
     ziel(&mut w, r, Klick::Mensch(erster));
     assert!(bis(&mut w, 300., |w| raeuber(w).is_empty() || w.banden.iter().all(|b| b.flieht)), "die Räuber sind noch da");
@@ -614,14 +614,15 @@ fn verwundete_bleiben_beim_marsch_im_bett() {
     let heim = w.heim(w.wer(id).unwrap().haushalt);
     let ort = w.bau(heim).unwrap().tuer();
     let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-    (m.wund, m.drin, m.ort) = (24, Some(heim), ort);
+    m.ins_bett();
+    (m.drin, m.ort) = (Some(heim), ort);
     m.plan.clear();
     m.pfad.clear();
     ziel(&mut w, r, Klick::Boden([-35., 45.]));
     let mut w = Welt::laden(&w.speichern()).unwrap();
     bis(&mut w, 15., |_| false);
     let m = w.wer(id).unwrap();
-    assert!(m.wund > 0);
+    assert!(m.wund() > 0);
     assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan);
     assert!(bis(&mut w, TAG * 1.5, |w| w.wer(id).is_some_and(|m| m.tauglich() && abstand(m.ort, [-35., 45.]) < 5.)));
 }
@@ -636,7 +637,8 @@ fn verwundete_nachbarn_bleiben_in_der_burg() {
     let (heim, ort) = (b.id, b.tuer());
     let m = w.leute.iter_mut().find(|m| m.rolle == Rolle::Nachbar(1) && m.waffe).unwrap();
     let id = m.id;
-    (m.wund, m.drin, m.ort) = (24, Some(heim), ort);
+    m.ins_bett();
+    (m.drin, m.ort) = (Some(heim), ort);
     m.plan.clear();
     m.pfad.clear();
     w.herrschaften.liste[1].offen_bis = w.zeit + 40.;

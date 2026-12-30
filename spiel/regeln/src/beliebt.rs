@@ -167,15 +167,15 @@ impl Welt {
                 }
             }
         }
-        for m in self.dorf().filter(|m| m.tot.is_none()) {
+        for m in self.dorf().filter(|m| m.tot().is_none()) {
             leute += 1;
-            d.krank += m.krank as usize;
-            d.wund += (m.wund > 0) as usize;
+            d.krank += m.krank() as usize;
+            d.wund += (m.wund() > 0) as usize;
             let h = d.haeuser.get_mut(&m.haushalt).map(|b| {
                 b.koepfe += 1;
-                b.krank += m.krank as usize;
-                b.wund += (m.wund > 0) as usize;
-                b.leidend += (m.krank || m.wund > 0) as usize;
+                b.krank += m.krank() as usize;
+                b.wund += (m.wund() > 0) as usize;
+                b.leidend += (m.krank() || m.wund() > 0) as usize;
                 &self.haushalte[b.index]
             });
             if self.kann_dienen(m, h) {
@@ -330,7 +330,7 @@ impl Welt {
     pub(crate) fn geht_aus_unmut(&self, h: &Haushalt) -> bool {
         h.hat_genug()
             && self.haushalte.iter().filter(|x| x.koffer && x.gepackt >= self.tag()).count() < 1 + self.haushalte.len() / 15
-            && self.dorf().any(|m| m.haushalt == h.id && m.tot.is_none() && m.wer != Wer::Kind)
+            && self.dorf().any(|m| m.haushalt == h.id && m.tot().is_none() && m.wer != Wer::Kind)
             && self.haushalte.iter().filter(|x| x.hat_genug() && !x.koffer && !self.nur_kinder(x.id)).all(|x| x.laune >= h.laune)
     }
 }
@@ -471,7 +471,7 @@ mod proben {
         assert_eq!((d.verfuegbar, d.freiwillig), w.aufgebotszahlen());
         assert_eq!(d.beliebtheit, w.beliebtheit());
         assert_eq!(d.gesundheit_zieht(), 0);
-        w.leute.iter_mut().find(|m| m.rolle == Rolle::Dorf).unwrap().krank = true;
+        w.leute.iter_mut().find(|m| m.rolle == Rolle::Dorf).unwrap().erkranken();
         assert_eq!(w.dorfstand().gesundheit_zieht(), 1);
         w.haushalte[0].kalt = 1.;
         assert_eq!(w.dorfstand().gesundheit_zieht(), -1);

@@ -900,7 +900,7 @@ impl Welt {
                         || fort && matches!(t, Tun::Tu(_, _, Abtragen(a) | Eisloch(a, _) | Nimm(Stelle::Bau(a), ..)) if *a == id)
                 })
             {
-                let bett = m.drin == Some(id) && m.tot.is_some();
+                let bett = m.drin == Some(id) && m.tot().is_some();
                 if m.drin == Some(id) {
                     m.drin = None;
                 }
@@ -966,7 +966,7 @@ impl Welt {
         let mut v = vec![];
         for b in self.bauten.iter().filter(|b| b.fertig() && b.betrieb != Betrieb::Steht && matches!(b.art, Backstube | Muehle | Fischer | Acker)) {
             let mut leute = self.dorf().filter(|m| m.arbeit == Some(b.id)).peekable();
-            if frei > 0 && leute.peek().is_some() && leute.all(|m| m.krank) {
+            if frei > 0 && leute.peek().is_some() && leute.all(|m| m.krank()) {
                 v.push(b.id);
                 frei -= 1;
             }

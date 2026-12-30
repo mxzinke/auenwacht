@@ -175,7 +175,7 @@ impl Welt {
             let frei = self.karte.frei(anlauf) && self.schlagbahn(anlauf, if haus { vor(platz, w, -HOLM) } else { platz });
             // Alone at the wrong end is better than not at all.
             // Not on the legs of the next one who lies there, if the other side is free.
-            let auf_wem = self.leute.iter().filter(|m| m.tot.is_some() && Some(m.id) != t.wen && abstand(m.ort, platz) < 4.).any(|m| {
+            let auf_wem = self.leute.iter().filter(|m| m.tot().is_some() && Some(m.id) != t.wen && abstand(m.ort, platz) < 4.).any(|m| {
                 (0..5).any(|i| {
                     let l = vor(m.ort, m.blick, -0.4 * i as f32);
                     [-0.9, -0.3, 0.3, 0.9].iter().any(|&s| abstand(vor(platz, w, s), l) < 0.5)
@@ -231,7 +231,7 @@ impl Welt {
     fn zwei_traeger(&self, o: Ort, wen: Option<u32>) -> Option<[u32; 2]> {
         let toter = wen.and_then(|id| self.wer(id));
         // An empty stretcher in the grass has waited long enough.
-        let (familie, wartet) = toter.map_or((0, 2. * NOTFALLS), |m| (m.haushalt, m.tot.unwrap_or(0.)));
+        let (familie, wartet) = toter.map_or((0, 2. * NOTFALLS), |m| (m.haushalt, m.tot().unwrap_or(0.)));
         let wartet = if toter.is_some() && wartet > RUHE { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
         let erzaehlt = |id: u32| {
             self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id))
@@ -263,7 +263,7 @@ impl Welt {
         self.leute
             .iter()
             .filter(|m| {
-                m.tot.is_some_and(|t| t > 4.)
+                m.tot().is_some_and(|t| t > 4.)
                     // Their own people see to those who lie before their own doors.
                     && !(matches!(m.rolle, Rolle::Nachbar(_)) && self.herrschaften.liste.iter().any(|h| abstand(h.platz.ort, m.ort) < 90.))
                     && m.bahre.is_some()

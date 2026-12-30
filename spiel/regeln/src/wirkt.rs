@@ -113,7 +113,7 @@ impl Welt {
             // Those he works with wanted to sleep.
             (Sache::Fruehauf, 2) => {
                 let bau = self.wer(v.mensch).and_then(|m| m.arbeit);
-                let mut wer: Vec<u32> = self.dorf().filter(|m| m.id != v.mensch && m.arbeit == bau && m.tauglich() && !m.krank).map(|m| m.haushalt).collect();
+                let mut wer: Vec<u32> = self.dorf().filter(|m| m.id != v.mensch && m.arbeit == bau && m.tauglich() && !m.krank()).map(|m| m.haushalt).collect();
                 wer.sort();
                 wer.dedup();
                 l.push(Nachhall { wer: Wen::Familien(wer), wie: eins(-0.25) });

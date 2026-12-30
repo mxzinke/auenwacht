@@ -1053,7 +1053,7 @@ impl Welt {
                             w.wer(id).is_some_and(|m| {
                                 Self::rufbar(m)
                                     && !Self::beauftragt(m)
-                                    && !m.krank
+                                    && !m.krank()
                                     && !w.ist_wache(m)
                                     && !w.am_tor(m)
                                     && w.vorfall.as_ref().is_none_or(|v| v.mensch != id && v.zweiter != Some(id))

@@ -95,7 +95,7 @@ impl Welt {
         let q = [0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) / l * schritt);
         // A look over the shoulder: whoever stands there first lets him out, or goes by.
         let hinten = [0, 1].map(|i| q[i] + (z[i] - m.ort[i]) / l * 0.5);
-        if m.seit < 9. && self.leute.iter().any(|n| n.id != 0 && n.id != m.id && n.drin.is_none() && n.tot.is_none() && abstand(n.ort, hinten) < 0.55) {
+        if m.seit < 9. && self.leute.iter().any(|n| n.id != 0 && n.id != m.id && n.drin.is_none() && n.tot().is_none() && abstand(n.ort, hinten) < 0.55) {
             m.tempo = 0.;
             return false;
         }

@@ -94,7 +94,7 @@ impl Werk {
         }
         let [wachen, mutige] = welt.verfolger();
         let hell = welt.nachsetzen_moeglich();
-        let koepfe = welt.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none()).count();
+        let koepfe = welt.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot().is_none()).count();
         // So many of them, and how much of the day is left before they are over the hills.
         let mut z = self.zeile(7);
         z.add_child(&self.bild(bild("gesicht", "raeuber"), 34., "So viele sitzen am Feuer"));
@@ -208,7 +208,7 @@ impl Werk {
 }
 /// Our guards who can still stand.
 pub(super) fn wachen(welt: &Welt) -> usize {
-    welt.dorf().filter(|m| welt.ist_wache(m) && m.wund == 0 && m.tauglich()).count()
+    welt.dorf().filter(|m| welt.ist_wache(m) && m.wund() == 0 && m.tauglich()).count()
 }
 /// What a fight has cost, counted from the news since it began: wounded, fallen, goods and thalers gone. Nothing for any other news.
 pub(super) fn kampfkosten(welt: &Welt, m: &regeln::welt::Meldung) -> Option<[i32; 4]> {
@@ -281,7 +281,7 @@ pub(super) fn raeuberstempel(welt: &Welt, m: &Mensch, h: &mut impl Hasher) {
     b.hort.0.hash(h);
     if b.rast {
         let [w, v] = welt.verfolger();
-        let koepfe = welt.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none()).count();
+        let koepfe = welt.leute.iter().filter(|x| x.rolle == m.rolle && x.tot().is_none()).count();
         (w, v.min(6), koepfe, welt.nachsetzen_moeglich(), (welt.stunde() * 2.) as i32).hash(h);
         welt.dorf().filter(|m| m.posten.is_some_and(|p| regeln::abstand(p, m.ort) < 6.)).count().hash(h);
     }
@@ -295,11 +295,11 @@ impl Tafel {
         let an = welt.gefecht() && s.blatt.is_none();
         let feind = |m: &&Mensch| {
             let Rolle::Raeuber(b) = m.rolle else { return false };
-            m.tot.is_none() && welt.banden.iter().any(|x| x.id == b && !x.dieb && (x.stuermt() || x.verfolgt || x.lager.is_some() && m.gegner.is_some()))
+            m.tot().is_none() && welt.banden.iter().any(|x| x.id == b && !x.dieb && (x.stuermt() || x.verfolgt || x.lager.is_some() && m.gegner.is_some()))
         };
         let wir = wachen(welt);
         let freund = welt.fehde().and_then(|f| f.freund);
-        let dazu = welt.leute.iter().filter(|m| welt.ist_freund(m) && m.wund == 0 && m.tauglich()).count();
+        let dazu = welt.leute.iter().filter(|m| welt.ist_freund(m) && m.wund() == 0 && m.tauglich()).count();
         let sie = welt.leute.iter().filter(feind).count();
         let atmen = welt.banden.iter().any(|b| b.atem > 0.);
         let w = self.werk.clone();

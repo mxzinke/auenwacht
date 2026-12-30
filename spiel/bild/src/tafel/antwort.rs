@@ -36,7 +36,7 @@ struct Nachklang {
 }
 impl Nachklang {
     fn neu(welt: &Welt, n: &Nachhall) -> Self {
-        let familie = |h: u32| welt.leute.iter().filter(move |m| m.haushalt == h && m.tot.is_none());
+        let familie = |h: u32| welt.leute.iter().filter(move |m| m.haushalt == h && m.tot().is_none());
         let eine = |h: u32| welt.haushalt(h).map_or((String::new(), 0.), |h| (h.name.clone(), h.dank));
         let (koepfe, name, dank) = match &n.wer {
             Wen::Mensch(id) => {

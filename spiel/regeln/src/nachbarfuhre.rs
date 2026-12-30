@@ -106,7 +106,7 @@ impl Welt {
                 self.melde(Was::Fuhre(w, n, false), von);
             }
             // Fallen on the road: what lies there belongs to whoever picks it up.
-            Some(id) if self.wer(id).is_none_or(|m| m.tot.is_some() || m.fort) => self.nachbarfuhre.da = None,
+            Some(id) if self.wer(id).is_none_or(|m| m.tot().is_some() || m.fort) => self.nachbarfuhre.da = None,
             _ => {}
         }
     }

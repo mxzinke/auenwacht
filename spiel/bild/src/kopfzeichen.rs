@@ -29,7 +29,7 @@ pub fn griffe(welt: &Welt) -> Vec<Handgriff> {
 }
 
 pub fn ueber(w: &Welt, m: &Mensch, nah: bool, vorschlaege: &[Handgriff]) -> Option<Anlass> {
-    if m.tot.is_some() {
+    if m.tot().is_some() {
         return None;
     }
     Some(if let Some(x) = w.meister_wartet().find(|x| x.mensch == m.id) {
@@ -50,7 +50,7 @@ pub fn ueber(w: &Welt, m: &Mensch, nah: bool, vorschlaege: &[Handgriff]) -> Opti
         Wortbruch
     } else if w.bitten.iter().any(|b| b.mensch == m.id && b.dank) {
         Taler
-    } else if m.krank {
+    } else if m.krank() {
         Krank
     } else if matches!(m.rolle, Rolle::Haendler(_)) {
         Handel

@@ -38,7 +38,7 @@ impl Welt {
         let andere: Vec<(Ort, Ort)> = self
             .leute
             .iter()
-            .filter(|n| n.id != m.id && n.tot.is_some() && n.drin.is_none())
+            .filter(|n| n.id != m.id && n.tot().is_some() && n.drin.is_none())
             .map(|n| match &n.bahre {
                 Some(b) if b.ursprung == n.ort => (n.ort, kopf(n.ort, n.blick)),
                 _ => (
@@ -60,7 +60,7 @@ impl Welt {
                     && self.karte.frei(z)
                     && !(m.gegner.is_some() && self.land.im_weg(z, 0.2))
                     && allein(o, z)
-                    && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || n.tot.is_some() || abstand(n.ort, z) > 0.65)
+                    && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || n.tot().is_some() || abstand(n.ort, z) > 0.65)
             })
         };
         let (o, blick) = std::iter::once(o)

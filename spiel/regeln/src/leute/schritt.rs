@@ -34,9 +34,9 @@ impl Welt {
             });
             let doppelt = m.drin.is_none()
                 && m.gegner.is_none()
-                && m.tot.is_none()
+                && m.tot().is_none()
                 && m.hand.is_none()
-                && self.leute[..i].iter().any(|x| x.tot.is_none() && x.drin.is_none() && abstand(x.ort, m.ort) < 0.7);
+                && self.leute[..i].iter().any(|x| x.tot().is_none() && x.drin.is_none() && abstand(x.ort, m.ort) < 0.7);
             if doppelt || arbeit && m.traegt.is_none() {
                 m.plan.clear();
                 m.pfad.clear();
@@ -56,9 +56,7 @@ impl Welt {
         }
     }
     pub(crate) fn mensch_schritt(&mut self, m: &mut Mensch, dt: f32) {
-        if let Some(t) = &mut m.tot {
-            *t += dt;
-            m.seit += dt;
+        if m.ruht(dt) {
             self.bestatten(m);
             return;
         }

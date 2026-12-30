@@ -33,7 +33,7 @@ fn waffen(w: &mut Welt, turm: u32, n: u16) {
     w.buch.rein[Ware::Waffen as usize] += n as i64;
 }
 fn raeuber(w: &Welt) -> Vec<u32> {
-    w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.id).collect()
+    w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none()).map(|m| m.id).collect()
 }
 fn laufe(w: &mut Welt, sekunden: f32) {
     for _ in 0..(sekunden / SCHRITT) as usize {
@@ -70,7 +70,7 @@ fn ein_befehl_gilt_auch_im_zweikampf() {
                 w.schritt();
                 let (Some(m), Some(z)) = (w.wer(id), w.wer(andere)) else { break };
                 nah |= m.gegner == Some(andere) || abstand(m.ort, z.ort) < 2.;
-                if nah || m.tot.is_some() || z.tot.is_some() {
+                if nah || m.tot().is_some() || z.tot().is_some() {
                     break;
                 }
             }
@@ -82,7 +82,7 @@ fn ein_befehl_gilt_auch_im_zweikampf() {
             assert_eq!(w.wer(id).unwrap().gegner, None, "Saat {saat}: er hört nicht");
             laufe(&mut w, 1.5);
             let m = w.wer(id).unwrap();
-            am_ziel += (m.tot.is_some() || abstand(m.ort, ort) > 1.) as u32;
+            am_ziel += (m.tot().is_some() || abstand(m.ort, ort) > 1.) as u32;
         }
         w.bilanz().unwrap();
     }
@@ -99,7 +99,7 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
         let mut wer = None;
         for _ in 0..2400 {
             w.schritt();
-            wer = w.dorf().find(|m| m.wund > 0).map(|m| m.id);
+            wer = w.dorf().find(|m| m.wund() > 0).map(|m| m.id);
             if wer.is_some() || w.banden.is_empty() {
                 break;
             }
@@ -110,8 +110,8 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
         assert!(m.gegner.is_none() && !m.tauglich() && !w.ist_wache(m), "Saat {saat}");
         w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
         laufe(&mut w, 2. * TAG);
-        if let Some(m) = w.wer(id).filter(|m| m.tot.is_none()) {
-            assert!(m.wund == 0 && m.leben > 0.9 && m.arbeit == turm, "Saat {saat}: {} {} {:?}", m.wund, m.leben, m.arbeit);
+        if let Some(m) = w.wer(id).filter(|m| m.tot().is_none()) {
+            assert!(m.wund() == 0 && m.leben() > 0.9 && m.arbeit == turm, "Saat {saat}: {} {} {:?}", m.wund(), m.leben(), m.arbeit);
             heil += 1;
         }
         w.bilanz().unwrap();
@@ -238,7 +238,7 @@ fn am_abend_davor_ist_noch_zeit() {
                     w.schritt();
                 }
                 laufe(&mut w, 25.);
-                assert_eq!(w.dorf().filter(|m| w.ist_wache(m) && !w.bewaffnet(m)).count() + w.dorf().filter(|m| m.wund > 0).count(), 4);
+                assert_eq!(w.dorf().filter(|m| w.ist_wache(m) && !w.bewaffnet(m)).count() + w.dorf().filter(|m| m.wund() > 0).count(), 4);
                 laufe(&mut w, TAG);
                 assert!(w.dorf().all(|m| m.miliz == 0), "die Gabeln stehen noch in der Stube");
             }
@@ -318,7 +318,7 @@ fn das_kettenhemd_rettet_leben() {
                     break;
                 }
             }
-            n += w.geschichte.tote + w.dorf().filter(|m| m.wund > 0).count() as u32;
+            n += w.geschichte.tote + w.dorf().filter(|m| m.wund() > 0).count() as u32;
         }
         n
     };
@@ -343,7 +343,7 @@ fn die_pfaehle_lassen_den_weg_frei() {
         assert!(w.karte_frei(w.pfahltor(o).0) || ring.len() < 6, "Tal {saat}: die Lücke ist zu");
         for _ in 0..600 {
             w.schritt();
-            for m in w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()) {
+            for m in w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none()) {
                 assert!(ring.iter().all(|(p, _)| abstand(*p, m.ort) > 0.4), "Tal {saat}: {} steht in den Pfählen", m.id);
             }
         }
@@ -385,12 +385,12 @@ fn ein_wort_im_kampf() {
     w.befehl(Befehl::Kampfart(Drauf)).unwrap();
     let frei = w.dorf().find(|m| w.ist_wache(m) && m.gegner.is_none()).map(|m| m.id);
     if let Some(id) = frei {
-        w.leute.iter_mut().filter(|m| m.id == id).for_each(|m| m.leben = 0.5);
+        w.leute.iter_mut().filter(|m| m.id == id).for_each(|m| m.stelle_leben(0.5));
         w.befehl(Befehl::Schonen).unwrap();
         let m = w.wer(id).unwrap();
-        assert!(m.wund == 0 && m.gegner.is_none() && !m.plan.is_empty(), "er soll verschnaufen, nicht ins Bett: {:?}", m.plan);
+        assert!(m.wund() == 0 && m.gegner.is_none() && !m.plan.is_empty(), "er soll verschnaufen, nicht ins Bett: {:?}", m.plan);
         laufe(&mut w, 30.);
-        assert!(w.wer(id).is_none_or(|m| m.tot.is_some() || m.wund > 0 || m.leben > 0.6 || m.gekaempft), "er ist nach der Pause nicht frischer");
+        assert!(w.wer(id).is_none_or(|m| m.tot().is_some() || m.wund() > 0 || m.leben() > 0.6 || m.gekaempft), "er ist nach der Pause nicht frischer");
     }
     for _ in 0..(0.6 * TAG / SCHRITT) as usize {
         w.schritt();
@@ -509,8 +509,8 @@ fn die_bande_steht_einander_bei() {
         for _ in 0..300 {
             let vorher = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_some()).count();
             w.schritt();
-            let frei = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_none());
-            let kaempft: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none() && m.gegner.is_some()).map(|m| m.ort).collect();
+            let frei = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none() && m.gegner.is_none());
+            let kaempft: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none() && m.gegner.is_some()).map(|m| m.ort).collect();
             let helfer = frei.filter(|m| m.haltung == Haltung::Schlag && kaempft.iter().any(|&o| abstand(o, m.ort) < 6.)).count();
             droht += (helfer > 0) as u32;
             // When one of them falls, his helpers still have the arm up in this very step: they were his.

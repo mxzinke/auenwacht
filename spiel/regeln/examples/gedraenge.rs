@@ -16,7 +16,7 @@ fn main() {
     let (ab, mut leute, mut eng, mut art, mut paar) = (w.zeit, 0u64, 0u64, HashMap::<String, u64>::new(), HashMap::<(u32, u32), (u64, String)>::new());
     while w.zeit < ab + sek {
         w.schritt();
-        let v: Vec<_> = w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && m.bahre.is_none() && !m.gefasst && m.hand.is_none()).collect();
+        let v: Vec<_> = w.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && m.hoch <= 0. && m.bahre.is_none() && !m.gefasst && m.hand.is_none()).collect();
         leute += v.len() as u64;
         for (i, x) in v.iter().enumerate() {
             for y in &v[i + 1..] {

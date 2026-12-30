@@ -371,7 +371,7 @@ impl Familien {
         let wert = |f: &regeln::Haushalt| if krank { d.haeuser[&f.id].gesundheit } else { f.laune };
         reihe.sort_by(|a, b| wert(a).total_cmp(&wert(b)));
         let mut namen = std::collections::HashMap::new();
-        for m in welt.dorf().filter(|m| m.tot.is_none()) {
+        for m in welt.dorf().filter(|m| m.tot().is_none()) {
             namen.entry(m.haushalt).or_insert_with(Vec::new).push(m);
         }
         let soll: Vec<_> = reihe
@@ -522,7 +522,7 @@ impl Bogen {
                 zuzug.richte(&[(0, warum::zuzugstempel(welt))], noch, |_| w.zuzug(&warum::Ankunft::neu(welt)).upcast());
                 sinn.richte(&[(0, stempel(|h| (warum::freie(welt), welt.haushalte.len()).hash(h)))], noch, |_| w.haendefrei(welt).upcast());
                 // Who needs help and who has time come first.
-                let kranke: Vec<_> = welt.dorf().filter(|m| m.krank && m.tot.is_none()).collect();
+                let kranke: Vec<_> = welt.dorf().filter(|m| m.krank() && m.tot().is_none()).collect();
                 krank.ganz.set_visible(!kranke.is_empty());
                 krank.richte(w, &kranke, noch);
                 frei.richte(w, &warum::freie_leute(welt).collect::<Vec<_>>(), noch);
@@ -537,7 +537,7 @@ impl Bogen {
                     })
                     .collect();
                 betriebe.richte(&soll, noch, |id| w.betriebszeile(welt, welt.bau(id as u32).unwrap()).upcast());
-                kinder.richte(w, &welt.dorf().filter(|m| !m.krank && m.tot.is_none() && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
+                kinder.richte(w, &welt.dorf().filter(|m| !m.krank() && m.tot().is_none() && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
             }
             Inhalt::Truhe { taler, hebel } => {
                 let zahl = welt.taler.to_string();

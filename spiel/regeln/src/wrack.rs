@@ -51,7 +51,7 @@ impl Welt {
     pub(crate) fn liegeplatz(&self, o: Ort, w: f32) -> Ort {
         let (s, c) = w.sin_cos();
         let mut dinge: Vec<(Ort, f32)> = self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, o) < 9.).map(|b| (b.ort, 0.6)).collect();
-        for m in self.leute.iter().filter(|m| m.tot.is_some() && abstand(m.ort, o) < 9.) {
+        for m in self.leute.iter().filter(|m| m.tot().is_some() && abstand(m.ort, o) < 9.) {
             dinge.extend((0..8).map(|k| k as f32 * 0.25).map(|r| ([m.ort[0] - r * m.blick.sin(), m.ort[1] - r * m.blick.cos()], 0.62)));
         }
         let frei = |x: f32| {
@@ -125,7 +125,7 @@ impl Welt {
             let was = Wirkung::Aufraeumen(x.id);
             // Not with others of that trade about, and not before the last one has been carried home.
             if self.feinde().any(|f| abstand(f.ort, x.ort) < 60.)
-                || self.leute.iter().any(|n| n.tot.is_some() && abstand(n.ort, x.ort) < 30. || n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)))
+                || self.leute.iter().any(|n| n.tot().is_some() && abstand(n.ort, x.ort) < 30. || n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)))
             {
                 continue;
             }

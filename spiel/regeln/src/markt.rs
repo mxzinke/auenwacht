@@ -1085,7 +1085,7 @@ impl Welt {
     /// Carters at work who are not yet on the way to a dealer.
     fn freie_karren(&self) -> usize {
         let wagen = |b: &&crate::Bau| b.art == Karrenschuppen && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht;
-        let faehrt = |b: u32| self.leute.iter().filter(move |m| m.arbeit == Some(b) && !m.krank && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verkauf(..)))));
+        let faehrt = |b: u32| self.leute.iter().filter(move |m| m.arbeit == Some(b) && !m.krank() && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verkauf(..)))));
         self.bauten.iter().filter(wagen).map(|b| faehrt(b.id).count()).sum()
     }
     /// Carries to the wagons what may be sold: an armful, or a cart full.

@@ -312,7 +312,7 @@ fn aus_nachsicht_wird_eine_bande() {
             assert!(w.tag() < tag + 3, "keine Bande");
         }
         let id = w.vergehen.bande.unwrap();
-        let da = |w: &Welt| w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none()).count();
+        let da = |w: &Welt| w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot().is_none()).count();
         assert_eq!(da(&w), 3);
         assert!(w.leute.iter().any(|m| m.rolle == Rolle::Raeuber(id) && m.name == w.vergehen.anfuehrer));
         // They stay, and the village goes on asking its questions.

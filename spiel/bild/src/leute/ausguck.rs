@@ -116,7 +116,7 @@ impl Figur {
             return Hoch::Nein;
         };
         // Whoever has a sword before his chest has come down already.
-        if m.gegner.is_some() || m.tot.is_some() {
+        if m.gegner.is_some() || m.tot().is_some() {
             self.ausguck = None;
             return Hoch::Nein;
         }
@@ -228,7 +228,8 @@ impl Figur {
         };
         // On the rungs the movement of the ladders at the wall.
         let plan = if a.klettert() { [Tun::Steig(m.ort, a.wo == Wo::Auf)].into() } else { Default::default() };
-        Hoch::Da(Mensch { drin: None, haltung, tempo: if a.geht { GANG * a.eile } else { 0. }, plan, hoch: 0., pfad: vec![], ..m.clone() })
+        let tempo = if a.geht { GANG * a.eile } else { 0. };
+        Hoch::Da(m.anders(|x| (x.drin, x.haltung, x.tempo, x.plan, x.hoch, x.pfad) = (None, haltung, tempo, plan, 0., vec![])))
     }
 }
 impl Ausguck {

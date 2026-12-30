@@ -214,7 +214,7 @@ impl Welt {
     /// Enough guards for so many people.
     fn bewacht(&self) -> bool {
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count();
-        wachen * JE_WACHE >= self.dorf().filter(|m| m.tot.is_none()).count()
+        wachen * JE_WACHE >= self.dorf().filter(|m| m.tot().is_none()).count()
     }
     fn wache_bei(&self, o: Ort) -> bool {
         self.dorf().any(|m| self.ist_wache(m) && abstand(m.posten.unwrap_or(m.ort), o) < IM_BLICK)
@@ -469,7 +469,7 @@ impl Welt {
         self.hinaus();
         let Some(v) = self.vergehen.offen.clone() else { return };
         // Dead, ill for good or gone: then it stays a riddle.
-        if self.wer(v.taeter).is_none_or(|m| m.tot.is_some() || m.fort) || v.beschuldigt.is_some_and(|b| self.wer(b).is_none_or(|m| m.tot.is_some() || m.fort)) {
+        if self.wer(v.taeter).is_none_or(|m| m.tot().is_some() || m.fort) || v.beschuldigt.is_some_and(|b| self.wer(b).is_none_or(|m| m.tot().is_some() || m.fort)) {
             self.frage_weg();
             self.vergehen.offen = None;
             return;
@@ -657,7 +657,7 @@ impl Welt {
         match g.was {
             Fall::Vergehen(URTEIL..=ROCK) if k == VERBANNEN => {
                 let haus = self.wer(g.mensch).map_or(0, |m| m.haushalt);
-                let mut da = self.dorf().filter(|m| m.haushalt == haus && m.id != g.mensch && m.tot.is_none()).peekable();
+                let mut da = self.dorf().filter(|m| m.haushalt == haus && m.id != g.mensch && m.tot().is_none()).peekable();
                 // Nobody sends children off alone, nor leaves them alone.
                 da.peek().is_none() || da.any(|m| m.wer != Wer::Kind)
             }
@@ -812,7 +812,7 @@ impl Welt {
     fn am_pranger(&mut self) {
         let Some((id, tag)) = self.vergehen.pranger else { return };
         let h = self.stunde();
-        if self.tag() > tag || self.tag() == tag && h > 18. || self.wer(id).is_none_or(|m| m.tot.is_some() || m.krank) {
+        if self.tag() > tag || self.tag() == tag && h > 18. || self.wer(id).is_none_or(|m| m.tot().is_some() || m.krank()) {
             self.vergehen.pranger = None;
             return;
         }
@@ -841,7 +841,7 @@ impl Welt {
         if self.vergehen.geht.is_empty() || self.takt / 10 % 4 != 0 {
             return;
         }
-        let da: Vec<u32> = self.vergehen.geht.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tot.is_none() && !m.fort)).collect();
+        let da: Vec<u32> = self.vergehen.geht.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tot().is_none() && !m.fort)).collect();
         for &id in &da {
             let Some(m) = self.wer(id) else { continue };
             if !m.abgang && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort))) {
@@ -854,7 +854,7 @@ impl Welt {
     /// The scout knows his old trade: a thief who comes alone turns round before he has begun.
     fn kundschaft(&mut self, h: u32) {
         let Some(id) = self.vergehen.kundschafter else { return };
-        if id != 0 && self.wer(id).is_none_or(|m| m.tot.is_some()) {
+        if id != 0 && self.wer(id).is_none_or(|m| m.tot().is_some()) {
             self.vergehen.kundschafter = None;
             return;
         }

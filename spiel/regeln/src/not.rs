@@ -205,7 +205,7 @@ impl Welt {
         self.waldrand(b.ort).filter(|o| abstand(*o, b.ort) <= 90. && abstand(*o, b.revier) > 1.)
     }
     fn kopfzahl(&self, h: u32) -> usize {
-        self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).count()
+        self.leute.iter().filter(|m| m.haushalt == h && m.tot().is_none()).count()
     }
     /// Every hour the fires burn down.
     pub(crate) fn heizen(&mut self) {
@@ -247,7 +247,7 @@ impl Welt {
         self.haushalte.iter().any(|h| self.heim(h.id) == haus && h.glut < 1.) && self.bau(haus).is_some_and(|b| b.lager.waerme() == 0)
     }
     pub(crate) fn nur_kinder(&self, h: u32) -> bool {
-        let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).peekable();
+        let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot().is_none()).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
     }
     /// Loads a household eats of an evening.
@@ -273,7 +273,7 @@ impl Welt {
             let neu = self
                 .haushalte
                 .iter()
-                .filter(|x| x.id != h && !x.koffer && self.leute.iter().any(|m| m.haushalt == x.id && m.tot.is_none() && m.wer != Wer::Kind))
+                .filter(|x| x.id != h && !x.koffer && self.leute.iter().any(|m| m.haushalt == x.id && m.tot().is_none() && m.wer != Wer::Kind))
                 .map(|x| (self.kopfzahl(x.id) as f32 * 12. + x.hunger * 20. + abstand(self.bau(self.heim(x.id)).map_or(ort, |b| b.ort), ort), x.id, x.name.clone()))
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             let Some((_, neu, familie)) = neu else {
@@ -285,7 +285,7 @@ impl Welt {
             };
             let mut namen = vec![];
             for i in 0..self.leute.len() {
-                if self.leute[i].haushalt == h && self.leute[i].tot.is_none() {
+                if self.leute[i].haushalt == h && self.leute[i].tot().is_none() {
                     let plan = std::mem::take(&mut self.leute[i].plan);
                     self.merke(&plan, -1);
                     let m = &mut self.leute[i];
@@ -345,7 +345,7 @@ impl Welt {
         self.bau(self.heim(h)).is_some_and(|b| b.lager.essen() >= self.portion(h))
     }
     fn jemand_daheim(&self, h: u32) -> bool {
-        self.bau(self.heim(h)).is_some_and(|b| self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none() && b.drin(m.ort, 2.)))
+        self.bau(self.heim(h)).is_some_and(|b| self.leute.iter().any(|m| m.haushalt == h && m.tot().is_none() && b.drin(m.ort, 2.)))
     }
     /// One household eats.
     fn tisch(&mut self, i: usize) {
@@ -499,15 +499,15 @@ impl Welt {
         let rein = if self.hat(Brunnenhaus) { 0.5 } else { 1. };
         for k in 0..self.leute.len() {
             let m = &self.leute[k];
-            if m.haushalt != id || m.tot.is_some() {
+            if m.haushalt != id || m.tot().is_some() {
                 continue;
             }
             let (name, ort) = (m.name.clone(), m.ort);
-            if gut && m.krank {
-                self.leute[k].krank = false;
+            if gut && m.krank() {
+                self.leute[k].genesen();
                 self.melde(Was::Gesund(name), ort);
-            } else if not >= FOLGEN[0] && !m.krank && self.zufall.zahl() < (0.25 + 0.2 * (not - 2.)) * rein {
-                self.leute[k].krank = true;
+            } else if not >= FOLGEN[0] && !m.krank() && self.zufall.zahl() < (0.25 + 0.2 * (not - 2.)) * rein {
+                self.leute[k].erkranken();
                 self.melde(Was::Krank(name), ort);
             }
         }
@@ -515,12 +515,12 @@ impl Welt {
         let woran = [(hunger, ohne_essen, Tod::Hunger), (kalt, ohne_feuer, Tod::Kaelte)].into_iter().filter(|w| w.0 >= FOLGEN[3] && w.1).max_by(|a, b| a.0.total_cmp(&b.0));
         let toter = woran.and_then(|w| {
             let schwach = |m: &&Mensch| if m.alt() { 0 } else { 2 - (m.wer == Wer::Kind) as u8 };
-            let wer = self.leute.iter().filter(|m| m.haushalt == id && m.krank && m.tot.is_none()).min_by_key(schwach)?.id;
+            let wer = self.leute.iter().filter(|m| m.haushalt == id && m.krank() && m.tot().is_none()).min_by_key(schwach)?.id;
             let droht = STIRBT.0 + (1. - STIRBT.0) * (w.0 - FOLGEN[3]) / (STIRBT.1 - FOLGEN[3]);
             (self.zufall.zahl() < droht).then_some((wer, w.2))
         });
         // Even who is ill drags himself to the road.
-        let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot.is_none());
+        let kann = self.leute.iter().any(|m| m.haushalt == id && m.wer != Wer::Kind && m.tot().is_none());
         let ort = self.bau(self.heim(id)).map_or([0.; 2], |b| b.tuer());
         let (heute, koffer, name) = (self.tag() + 1, self.haushalte[i].koffer, self.haushalte[i].name.clone());
         // A few families pack on the same day, but the last two hold out.
@@ -1245,7 +1245,7 @@ impl Welt {
             }
         }
         // Whoever still waits for a grave eats nothing, needs no fire and no roof.
-        let da: Vec<u32> = self.leute.iter().filter(|m| m.tot.is_none()).map(|m| m.haushalt).collect();
+        let da: Vec<u32> = self.leute.iter().filter(|m| m.tot().is_none()).map(|m| m.haushalt).collect();
         // What the last of a family leaves behind belongs to everybody.
         self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
@@ -1260,7 +1260,7 @@ impl Welt {
         if let Some(f) = self.haushalte.iter_mut().find(|f| f.id == h && f.koffer) {
             f.zieht_fort = true;
         }
-        if self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none()) {
+        if self.leute.iter().any(|m| m.haushalt == h && m.tot().is_none()) {
             return;
         }
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
@@ -1632,7 +1632,8 @@ mod todesproben {
         let ids: Vec<u32> = w.dorf().filter(|m| m.haushalt == id).map(|m| m.id).collect();
         let v = [ids[0], ids[1], ids[2]];
         for m in w.leute.iter_mut().filter(|m| m.haushalt == id) {
-            (m.krank, m.wer, m.gesicht) = (true, if m.id == v[1] { Wer::Kind } else { Wer::Mann }, if m.id == v[2] { 3 } else { 0 });
+            m.erkranken();
+            (m.wer, m.gesicht) = (if m.id == v[1] { Wer::Kind } else { Wer::Mann }, if m.id == v[2] { 3 } else { 0 });
         }
         let h = w.haushalte.iter_mut().find(|h| h.id == id).unwrap();
         (h.kalt, h.glut) = (5., 0.);
@@ -1641,7 +1642,7 @@ mod todesproben {
     #[test]
     fn die_alten_zuerst_dann_die_kinder() {
         let (mut w, id, [mann, kind, greis]) = frost(0);
-        let lebt = |w: &Welt, i: u32| w.wer(i).is_some_and(|m| m.tot.is_none());
+        let lebt = |w: &Welt, i: u32| w.wer(i).is_some_and(|m| m.tot().is_none());
         w.folge(id);
         assert!(!lebt(&w, greis) && lebt(&w, kind) && lebt(&w, mann), "einer am Tag, und der Alte zuerst");
         w.folge(id);
@@ -1653,7 +1654,7 @@ mod todesproben {
         for _ in 0..5 {
             w.folge(id);
         }
-        assert!(v.iter().all(|&i| w.wer(i).is_some_and(|m| m.tot.is_none())));
+        assert!(v.iter().all(|&i| w.wer(i).is_some_and(|m| m.tot().is_none())));
     }
     #[test]
     fn frueh_ist_der_tod_nur_moeglich() {
@@ -1666,7 +1667,7 @@ mod todesproben {
                     w.zufall = crate::Zufall((n + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
                     w.haushalte.iter_mut().find(|h| h.id == id).unwrap().kalt = kalt;
                     w.folge(id);
-                    v.iter().any(|&i| w.wer(i).is_none_or(|m| m.tot.is_some()))
+                    v.iter().any(|&i| w.wer(i).is_none_or(|m| m.tot().is_some()))
                 })
                 .count()
         };

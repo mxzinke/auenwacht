@@ -218,7 +218,7 @@ impl Welt {
             x.id != m.id
                 && x.id != 0
                 && x.drin.is_none()
-                && x.tot.is_none()
+                && x.tot().is_none()
                 && x.tempo <= 0.
                 && x.traegt.is_none()
                 && x.fuhre == Fuhre::Hand

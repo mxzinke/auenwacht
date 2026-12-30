@@ -74,7 +74,7 @@ impl Welt {
         let besetzt: Vec<Ort> = self
             .leute
             .iter()
-            .filter(|x| x.id != m.id && x.rolle == rolle && x.tot.is_none())
+            .filter(|x| x.id != m.id && x.rolle == rolle && x.tot().is_none())
             .filter_map(|x| x.plan.iter().find_map(|t| if let Tun::Steig(z, true) = t { Some(*z) } else { None }).or((x.hoch > 0.).then_some(x.ort)))
             .collect();
         let Some((oben, fuss)) = self.scharten(nr).into_iter().find(|s| besetzt.iter().all(|&o| abstand(o, s.0) > 1.)) else { return false };
@@ -125,7 +125,7 @@ impl Welt {
     }
     /// Archers above who can reach this spot.
     pub(super) fn unter_pfeilen(&self, o: Ort) -> bool {
-        self.leute.iter().any(|x| matches!(x.rolle, Rolle::Nachbar(_)) && x.hoch >= 1. && x.tot.is_none() && abstand(x.ort, o) < WEIT)
+        self.leute.iter().any(|x| matches!(x.rolle, Rolle::Nachbar(_)) && x.hoch >= 1. && x.tot().is_none() && abstand(x.ort, o) < WEIT)
     }
     /// Ours from below at one on the wall, or anybody on level ground.
     pub(crate) fn schusssicht(&self, a: &Mensch, z: &Mensch) -> bool {

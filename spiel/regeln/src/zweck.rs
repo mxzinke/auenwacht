@@ -177,7 +177,7 @@ impl Welt {
         });
         let ziel = ziel.filter(|&o| m.drin.is_some() || abstand(o, m.ort) > DA);
         let aus = |tat: Tat, haus: Option<u32>, mensch: Option<u32>| Zweck { tat, haus, mensch, ziel };
-        if m.tot.is_some() {
+        if m.tot().is_some() {
             return aus(Tat::Nichts, None, None);
         }
         if m.gegner.is_some() {
@@ -187,7 +187,7 @@ impl Welt {
             return self.zweck_fremder(m, plan, ziel);
         }
         let heim = self.heim(m.haushalt);
-        if m.krank || m.wund > 0 {
+        if m.krank() || m.wund() > 0 {
             return aus(Tat::Krank, Some(heim), None);
         }
         let rotte = m.rotte.and_then(|r| self.rotte(r));
@@ -245,7 +245,7 @@ impl Welt {
         // Whoever stands and looks looks at something: somebody at work, or not.
         let blick = plan.iter().find_map(|t| if let Tun::Schau(o) = t { Some(*o) } else { None });
         let hin = blick.unwrap_or([steht[0] + 2.7 * m.blick.sin(), steht[1] + 2.7 * m.blick.cos()]);
-        let schafft = |x: &&Mensch| x.id != m.id && x.drin.is_none() && x.tot.is_none() && sehenswert(x.haltung) && abstand(x.ort, steht) < SICHT && abstand(x.ort, hin) < 2.;
+        let schafft = |x: &&Mensch| x.id != m.id && x.drin.is_none() && x.tot().is_none() && sehenswert(x.haltung) && abstand(x.ort, steht) < SICHT && abstand(x.ort, hin) < 2.;
         if let Some(x) = self.leute.iter().find(schafft) {
             return aus(Tat::SchautZu, None, Some(x.id));
         }
@@ -253,7 +253,7 @@ impl Welt {
             x.id != m.id
                 && x.id != 0
                 && x.drin.is_none()
-                && x.tot.is_none()
+                && x.tot().is_none()
                 && x.tempo <= 0.
                 && abstand(x.ort, m.ort) < 2.3
                 && matches!(x.haltung, Haltung::Reden | Haltung::Lachen | Haltung::Zeigen)
@@ -278,7 +278,7 @@ impl Welt {
     /// Whoever is not of the village: their doors are none of ours. Of a robber nothing is said, he may be one in disguise.
     fn zweck_fremder(&self, m: &Mensch, plan: &VecDeque<Tun>, ziel: Option<Ort>) -> Zweck {
         let aus = |tat: Tat, mensch: Option<u32>| Zweck { tat, haus: None, mensch, ziel };
-        if m.krank || m.wund > 0 {
+        if m.krank() || m.wund() > 0 {
             return aus(Tat::Krank, None);
         }
         if let Some((w, _)) = m.traegt.filter(|_| !matches!(m.rolle, Rolle::Raeuber(_))) {

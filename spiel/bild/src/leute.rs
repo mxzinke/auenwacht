@@ -251,15 +251,15 @@ struct Blutig {
 }
 impl Blutig {
     fn zeige(&mut self, stufen: &mut kleidung::Stufen, m: &Mensch, blut: bool, regen: f32, dt: f32) {
-        let fehlt = 1. - m.leben.clamp(0., 1.);
+        let fehlt = 1. - m.leben().clamp(0., 1.);
         let ist = match self.ist {
-            Some(n) if m.leben < self.leben => n.max(fehlt),
-            Some(n) if m.tot.is_some() || m.gegner.is_some() => n,
+            Some(n) if m.leben() < self.leben => n.max(fehlt),
+            Some(n) if m.tot().is_some() || m.gegner.is_some() => n,
             // After a while it is brushed out, and heavy rain is quicker.
             Some(n) => (n - dt * (0.005 + 0.012 * regen)).max(0.),
-            None => fehlt * (m.tot.is_some() || m.gegner.is_some()) as u8 as f32,
+            None => fehlt * (m.tot().is_some() || m.gegner.is_some()) as u8 as f32,
         };
-        (self.ist, self.leben) = (Some(ist), m.leben);
+        (self.ist, self.leben) = (Some(ist), m.leben());
         let n = if blut { ist } else { 0. };
         if n == 0. && self.gezeigt.0 == 0. {
             return;
@@ -536,7 +536,7 @@ impl Leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
                 let mut o = m.ort;
-                if m.tot.is_none() && m.haltung != Haltung::Schoepfen {
+                if m.tot().is_none() && m.haltung != Haltung::Schoepfen {
                     for &(b, r) in &brunnen {
                         let d = regeln::abstand(o, b);
                         let war = Vector2::new(f.vorher.x - b[0], f.vorher.z - b[1]);
@@ -552,7 +552,7 @@ impl Leute {
                 }
                 // Whom the rules move further than legs carry catches up on foot.
                 let weit = regeln::abstand([f.vorher.x, f.vorher.z], o);
-                if f.sichtbar && m.tot.is_none() && (SATZ..2.).contains(&weit) {
+                if f.sichtbar && m.tot().is_none() && (SATZ..2.).contains(&weit) {
                     o = [0, 1].map(|i| [f.vorher.x, f.vorher.z][i] + (o[i] - [f.vorher.x, f.vorher.z][i]) * SATZ / weit);
                 }
                 if m.fuhre == Fuhre::Ochse {
@@ -562,7 +562,7 @@ impl Leute {
                 f.jetzt = Vector3::new(o[0], y, o[1]);
                 // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.
                 let d = (m.blick - f.blick[1] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-                let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot.is_none() && d.abs() < 1.2;
+                let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot().is_none() && d.abs() < 1.2;
                 f.blick = [f.blick[1], if traege { f.blick[1] + d * 0.45 } else { m.blick }];
                 f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
                 // Out of the door: nobody saw where they were before.
@@ -626,7 +626,7 @@ impl Leute {
                 Hoch::Nein => f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren, None),
                 Hoch::Herunter(spur) => f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren, Some(spur)),
                 Hoch::Drin(id) => {
-                    let drin = Mensch { drin: Some(id), ..m.clone() };
+                    let drin = m.anders(|x| x.drin = Some(id));
                     f.schwelle(&drin, haeuser, anteil, dt * tempo, feld, &mut tueren, None).or(Some(drin))
                 }
                 Hoch::Da(da) => Some(da),
@@ -634,7 +634,7 @@ impl Leute {
             let m = ersatz.as_ref().unwrap_or(m);
             // Grapes are no good of their own: they are carried like hops, and `waehle` puts the right basket into the arms.
             let last = handlast(m).or_else(|| m.traubenkorb().map(|_| regeln::Ware::Hopfen));
-            let beladen = last.map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
+            let beladen = last.map(|w| m.anders(|x| x.traegt = Some((w, 1))));
             let m = beladen.as_ref().unwrap_or(m);
             uhr.bis("L Schwelle");
             let tracht = self.tracht(welt, m, &huete, &im_hemd);
@@ -656,7 +656,7 @@ impl Leute {
             let (mut p, mut blick) = f.ort(m, welt, haeuser, anteil, paarplatz, self.staemme.get(&m.id), dt * tempo);
             let eigen = m.fuhre == Fuhre::Hand
                 && m.gegner.is_none()
-                && m.tot.is_none()
+                && m.tot().is_none()
                 && m.bahre.is_none()
                 && m.hoch <= 0.
                 && paarplatz.is_none()
@@ -675,11 +675,11 @@ impl Leute {
                 } else {
                     TRAEGE
                 },
-                m.tot.is_some(),
+                m.tot().is_some(),
                 dt * tempo,
             );
             let mut liegt = 0.;
-            if m.tot.is_some() {
+            if m.tot().is_some() {
                 liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
             }
             let wand = matches!(m.plan.front(), Some(Tun::Steig(..)));
@@ -721,7 +721,7 @@ impl Leute {
             let regt = zeigt && (f.frisch || laedt.is_some() || feld.regt(m.id, p, 1.7));
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
-            } else if m.gegner.is_none() && m.tot.is_none() && m.haltung != Haltung::Ramme && !feld.nebenbei(m.id) {
+            } else if m.gegner.is_none() && m.tot().is_none() && m.haltung != Haltung::Ramme && !feld.nebenbei(m.id) {
                 // Behind the eye the hands go on as well, for one hears them. A few times a second is enough for that.
                 f.versaeumt += dt;
                 continue;
@@ -756,7 +756,7 @@ impl Leute {
                 haelt = "";
             }
             uhr.bis("L Wahl");
-            if m.tot.is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
+            if m.tot().is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
                 self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, m);
                 f.ding.hide();
                 if f.ding2.is_visible() && self.buch.clips.get(&f.clip).and_then(|c| c.zusatz.as_ref()).is_some_and(|z| z.geraet == "schild" || z.geraet == "bogen") {
@@ -816,7 +816,7 @@ impl Leute {
                 }
             }
             let alt = f.seit;
-            if m.tot.is_some() && m.leben <= 0. && !f.liegt && (0.84..2.).contains(&(m.seit + anteil * regeln::SCHRITT)) {
+            if m.tot().is_some() && m.leben() <= 0. && !f.liegt && (0.84..2.).contains(&(m.seit + anteil * regeln::SCHRITT)) {
                 f.liegt = true;
                 self.schlaege.push(Schlag { was: "sturz", ort: p - Vector3::new(blick.sin(), 0., blick.cos()) * 0.7, blick });
             }

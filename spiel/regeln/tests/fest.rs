@@ -37,7 +37,7 @@ fn pruefe(v: &[(f32, usize, usize, usize, bool)], wo: &str) {
 fn alle_daheim(w: &Welt, wo: &str) {
     // Whoever is on the way to bed counts as home.
     let heim = |m: &&Mensch| m.plan.iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Rein(_))));
-    let draussen = w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none() && !m.krank && !heim(m)).count();
+    let draussen = w.dorf().filter(|m| m.drin.is_none() && m.tot().is_none() && !m.krank() && !heim(m)).count();
     for m in w.dorf().filter(|_| std::env::var("LAUT").is_ok()).filter(|m| m.drin.is_none()) {
         println!("  {wo} {} {:?} {:?} {:?} {:?}", m.name, m.haltung, m.festlast, m.plan, m.ort);
     }

@@ -242,7 +242,7 @@ impl Werk {
         r
     }
     pub(super) fn haushalt(&self, welt: &Welt, h: &regeln::welt::Haushalt) -> Gd<VBoxContainer> {
-        let leute: Vec<_> = welt.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).collect();
+        let leute: Vec<_> = welt.dorf().filter(|m| m.haushalt == h.id && m.tot().is_none()).collect();
         let mut s = self.familienansicht(h, &leute);
         if let Some(z) = self.von_neulich(welt, h.id) {
             s.add_child(&z);

@@ -131,7 +131,7 @@ impl Welt {
         // Rather somebody who is still up.
         let von = |v: &[u32]| v.get(los % v.len().max(1)).copied();
         let m = self.wer(match was {
-            Sache::Nachtwache => self.dorf().filter(|m| self.ist_wache(m) && m.tauglich() && !m.krank).map(|m| m.id).next()?,
+            Sache::Nachtwache => self.dorf().filter(|m| self.ist_wache(m) && m.tauglich() && !m.krank()).map(|m| m.id).next()?,
             Sache::Fruehauf => {
                 let v: Vec<u32> = frei
                     .iter()
@@ -235,7 +235,7 @@ impl Welt {
                 // Neighbours first: from the far end of the village nobody arrives before bedtime.
                 let mut g: Vec<(bool, u32, u32)> = self
                     .dorf()
-                    .filter(|m| m.id != v.mensch && !m.krank && !self.ist_wache(m) && abstand(m.ort, v.ort) < 80.)
+                    .filter(|m| m.id != v.mensch && !m.krank() && !self.ist_wache(m) && abstand(m.ort, v.ort) < 80.)
                     .map(|m| (abstand(m.ort, v.ort) > 35., (m.id ^ tag).wrapping_mul(2654435761) >> 7, m.id))
                     .collect();
                 g.sort();
@@ -425,7 +425,7 @@ impl Welt {
                 let bis = (6.6 - self.stunde()).clamp(1., 2.4);
                 laeuft(self, bis);
                 let bau = self.wer(v.mensch).and_then(|m| m.arbeit);
-                let wer: Vec<u32> = self.dorf().filter(|m| m.id == v.mensch || k == 2 && m.arbeit == bau && m.tauglich() && !m.krank).map(|m| m.id).collect();
+                let wer: Vec<u32> = self.dorf().filter(|m| m.id == v.mensch || k == 2 && m.arbeit == bau && m.tauglich() && !m.krank()).map(|m| m.id).collect();
                 for id in wer {
                     self.verschlafen.push((id, morgen + 1));
                     if id != v.mensch {
@@ -577,7 +577,7 @@ impl Welt {
         else {
             return false;
         };
-        if self.leute.iter().any(|x| x.arbeit == Some(b.id) && x.id < m.id && !x.krank && x.wund == 0) {
+        if self.leute.iter().any(|x| x.arbeit == Some(b.id) && x.id < m.id && !x.krank() && x.wund() == 0) {
             return false;
         }
         let mut q = VecDeque::new();

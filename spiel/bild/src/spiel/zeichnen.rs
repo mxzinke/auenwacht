@@ -657,7 +657,7 @@ impl Spiel {
             }
         }
         // Where the one under the mouse is going, thin on the ground, and the house it is for.
-        if let Some(m) = self.ueber_wem.and_then(|id| welt.wer(id)).filter(|m| self.modus == Modus::Schau && m.tot.is_none()) {
+        if let Some(m) = self.ueber_wem.and_then(|id| welt.wer(id)).filter(|m| self.modus == Modus::Schau && m.tot().is_none()) {
             let z = welt.zweck(m);
             if let Some(ziel) = z.ziel.filter(|_| m.drin.is_none()) {
                 let mut weg: Vec<Ort> = std::iter::once(m.ort).chain(m.pfad.iter().rev().copied()).collect();
@@ -722,7 +722,7 @@ impl Spiel {
         if da(&|h| h.glut <= 0. && h.kalt > 0.15) {
             v.push(("eiszapfen", 36.));
         }
-        if w.leute.iter().any(|m| m.krank && m.tot.is_none() && m.drin == Some(b.id) && hier.iter().any(|h| h.id == m.haushalt)) {
+        if w.leute.iter().any(|m| m.krank() && m.tot().is_none() && m.drin == Some(b.id) && hier.iter().any(|h| h.id == m.haushalt)) {
             v.push(("krank", 32.));
         }
         if v.is_empty() && da(&|h| h.trauer > 0.1) {

@@ -52,7 +52,7 @@ impl Welt {
         }
     }
     fn koepfe(&self, haushalt: u32) -> u16 {
-        self.leute.iter().filter(|m| m.haushalt == haushalt && m.tot.is_none()).count().max(1) as u16
+        self.leute.iter().filter(|m| m.haushalt == haushalt && m.tot().is_none()).count().max(1) as u16
     }
     /// The word is given and the good is there: somebody of the family goes for it at once, however full the shelf is with other things.
     pub(crate) fn wort_holen(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

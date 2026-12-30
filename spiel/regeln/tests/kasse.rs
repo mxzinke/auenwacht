@@ -41,7 +41,7 @@ fn bis_mit(w: &mut Welt, tag: u32, stunde: f32, vorher: impl Fn(&mut Welt)) -> V
 }
 fn wachen(w: &Welt) -> i32 {
     let turm = w.bauten.iter().find(|b| b.art == Art::Wachturm).unwrap().id;
-    w.leute.iter().filter(|m| m.arbeit == Some(turm) && m.tot.is_none() && !m.fort).count() as i32
+    w.leute.iter().filter(|m| m.arbeit == Some(turm) && m.tot().is_none() && !m.fort).count() as i32
 }
 #[test]
 fn vor_dem_marktrecht_kostet_keiner_etwas() {

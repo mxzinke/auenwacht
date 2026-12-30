@@ -61,7 +61,7 @@ fn main() {
             let g: Vec<String> =
                 Ware::ALLE.iter().filter(|&&x| w.geschichte.gemacht[x as usize] > 0).map(|&x| format!("{} {}", x.name(), w.geschichte.gemacht[x as usize])).collect();
             let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
-            println!("        gemacht {} | frei {frei}, Krank {}, müßig {:.0}%", g.join(", "), w.dorf().filter(|m| m.krank).count(), mus * 100. / alle.max(1.));
+            println!("        gemacht {} | frei {frei}, Krank {}, müßig {:.0}%", g.join(", "), w.dorf().filter(|m| m.krank()).count(), mus * 100. / alle.max(1.));
             (mus, alle) = (0., 0.);
             let mut warum: std::collections::BTreeMap<String, f32> = Default::default();
             for (g, x) in w.haushalte.iter().flat_map(|h| h.gruende.iter()) {

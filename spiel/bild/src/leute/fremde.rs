@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn jeder_fremde_traegt_was_er_ist() {
         let kleid = |name: &str, wer, gesicht| {
-            let f = fremd(&Mensch { name: name.into(), wer, gesicht, ..Mensch::default() });
+            let f = fremd(&Mensch::default().anders(|x| (x.name, x.wer, x.gesicht) = (name.into(), wer, gesicht)));
             (f.kleid, f.bild)
         };
         assert_eq!(kleid("Bote von nebenan", Wer::Mann, 200), ("bote", "fremd_bote"));

@@ -82,7 +82,7 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
                 let k = format!("{:?}@{:.0},{:.0} drin {:?}", m.haltung, m.ort[0], m.ort[1], m.drin);
                 let seit = ruht.get(&m.id).filter(|x| x.0 == k).map_or(w.zeit, |x| x.1);
                 if m.drin.is_none() && w.zeit - seit > 400. && (w.zeit - seit) % 1080. < 10. {
-                    let _ = writeln!(aus, "  S {}.{:05.2} {} {} {k} seit {:.0} s, tot {:?}, plan {:?}", w.tag(), w.stunde(), m.id, m.name, w.zeit - seit, m.tot, m.plan.front());
+                    let _ = writeln!(aus, "  S {}.{:05.2} {} {} {k} seit {:.0} s, tot {:?}, plan {:?}", w.tag(), w.stunde(), m.id, m.name, w.zeit - seit, m.tot(), m.plan.front());
                 }
                 da.insert(m.id, (k, seit));
             }
@@ -98,7 +98,7 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
             tag = w.tag();
             let mut z = String::new();
             let kinder = w.dorf().filter(|m| m.wer == Wer::Kind).count();
-            let (a, b) = w.leute.iter().fold((0, 0), |a, m| (a.0 + (m.krank && m.tot.is_none()) as u32, a.1 + m.tot.is_some() as u32));
+            let (a, b) = w.leute.iter().fold((0, 0), |a, m| (a.0 + (m.krank() && m.tot().is_none()) as u32, a.1 + m.tot().is_some() as u32));
             let mut haus: BTreeMap<u32, u32> = Default::default();
             w.haushalte.iter().filter_map(|h| h.haus).for_each(|h| *haus.entry(h).or_default() += 1);
             let gross = w.haushalte.iter().map(|h| w.dorf().filter(|m| m.haushalt == h.id).count()).max().unwrap_or(0);

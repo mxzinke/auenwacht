@@ -46,7 +46,7 @@ fn schlacht(f: &Fall, saat: u64, e: &mut Ergebnis) {
     e.gerechnet += w.aussicht_gegen(&ids, 0);
     let ziel = w.herrschaften.liste[0].dorf.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
     ids.iter().for_each(|&r| w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(ziel)))).unwrap());
-    let (wir, sie) = (w.dorf().filter(|m| m.tot.is_none()).count(), w.herrschaften.liste[0].buch.einwohner);
+    let (wir, sie) = (w.dorf().filter(|m| m.tot().is_none()).count(), w.herrschaften.liste[0].buch.einwohner);
     let (mut erster, mut stellung) = (None, false);
     let mut ende = 9000;
     for t in 0..9000 {
@@ -64,7 +64,7 @@ fn schlacht(f: &Fall, saat: u64, e: &mut Ergebnis) {
     e.stellung += stellung as u32;
     e.offen += (ende == 9000) as u32;
     e.siege += ids.iter().filter_map(|&r| w.rotte(r)).any(|r| r.stand == Stand::Fertig) as u32;
-    e.unsere += (wir - w.dorf().filter(|m| m.tot.is_none()).count()) as f32;
+    e.unsere += (wir - w.dorf().filter(|m| m.tot().is_none()).count()) as f32;
     e.ihre += sie - w.herrschaften.liste[0].buch.einwohner;
     e.dauer += (ende - erster.unwrap_or(ende)) as f32 * SCHRITT;
     w.bilanz().unwrap();

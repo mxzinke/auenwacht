@@ -32,7 +32,8 @@ fn abends_bier(m: &Mensch, welt: &Welt) -> bool {
 pub(super) fn hat_krug(hatte: bool, m: &Mensch, u: &Umstand) -> bool {
     use Haltung::*;
     let trinkt = |h: &Haltung| matches!(h, Trinken | Anstossen);
-    let frei = u.art != "kind" && u.wacht == Wacht::Keine && !u.licht && m.gegner.is_none() && m.tot.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && u.last.is_none();
+    let frei =
+        u.art != "kind" && u.wacht == Wacht::Keine && !u.licht && m.gegner.is_none() && m.tot().is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && u.last.is_none();
     let bald = || m.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(h, ..) if trinkt(h)));
     frei && match m.haltung {
         h if trinkt(&h) => true,
@@ -89,7 +90,7 @@ impl<'a> Umstand<'a> {
         let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln | Haltung::Binden, ..));
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
         // Hurt and running home, a guard still clutches what he fought with.
-        let heim = m.wund > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
+        let heim = m.wund() > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
         let dienst = (welt.ist_wache(m) || heim || uebt(m)) && !auf_dem_feld;
         let ernst = || heim || m.gegner.is_some() || welt.alarm() || m.haltung == Haltung::Schuss || uebt(m);
         let wacht = match dienst && m.fuhre == Fuhre::Hand && m.traegt.is_none() {
@@ -595,7 +596,7 @@ pub(super) fn bewegung<'a>(
         Gehen if am_schieber(m).is_some() => "gehen_schieber",
         Stehen if am_schieber(m).is_some() => "halten_schieber",
         Stehen if am_eisen(m) => "halten_zange",
-        Gehen if m.krank && fahrt.is_none() => "krank",
+        Gehen if m.krank() && fahrt.is_none() => "krank",
         Gehen | Rennen if SCHWER.contains(&last) => "gehen_schwer",
         Gehen | Rennen if m.traegt.is_some() || korb.is_some() => "gehen_arme",
         Gehen if m.saet() && fahrt.is_none() => "gehen_saat",

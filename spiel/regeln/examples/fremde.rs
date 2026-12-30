@@ -36,7 +36,12 @@ fn main() {
     let mut w: Value = serde_json::from_str(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
     let z = |i: usize, sonst: f32| a.get(i).and_then(|x| x.parse().ok()).unwrap_or(sonst);
     let (x, z) = (z(2, -70.), z(3, -4.));
-    let leer = serde_json::to_value(regeln::leute::Mensch { leben: 1., ..Default::default() }).unwrap();
+    let leer = serde_json::to_value({
+        let mut m = regeln::leute::Mensch::default();
+        m.stelle_leben(1.);
+        m
+    })
+    .unwrap();
     let ab = w["naechste"].as_u64().unwrap() as u32 + 1;
     for (i, (name, wer, gesicht)) in ALLE.into_iter().enumerate() {
         let id = ab + i as u32;

@@ -207,7 +207,9 @@ mod tests {
             let mut q = Plan::from([Tun::Geh(ort), Tun::Tu(Haltung::Heben, 1., Wirkung::Nimm(Stelle::Ding(ding), Waffen, 1))]);
             let alt = std::mem::replace(&mut w.leute[k].plan, [Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
             w.leute[k].rotte = b;
-            assert!(!w.gibt_weiter(&Mensch { rotte: a, ..m.clone() }, &mut q));
+            let mut soldat = m.clone();
+            soldat.rotte = a;
+            assert!(!w.gibt_weiter(&soldat, &mut q));
             (w.leute[k].plan, w.leute[k].rotte) = (alt, None);
         }
         // Whoever is busy is left in peace.

@@ -125,7 +125,10 @@ fn ohne_hirten_wird_er_frueher_unruhig() {
         w.vieh.bulle.as_mut().unwrap().unruhe = 0.;
         if !hirte {
             // Whoever could be sent there is ill.
-            w.leute.iter_mut().for_each(|m| (m.krank, m.arbeit) = (true, m.arbeit.filter(|a| *a != weide)));
+            w.leute.iter_mut().for_each(|m| {
+                m.erkranken();
+                m.arbeit = m.arbeit.filter(|a| *a != weide);
+            });
         }
         bis(w, 2., |_| false);
     }

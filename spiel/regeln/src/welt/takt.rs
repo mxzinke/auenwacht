@@ -99,8 +99,10 @@ impl Welt {
         let raster = self.land.raster;
         let versperrt = |p: Ort| raster.feld(p).is_some_and(|f| zu.get(f) == Some(&true));
         // Who stands or works right there steps out first.
-        for m in
-            self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
+        for m in self
+            .leute
+            .iter_mut()
+            .filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
         {
             let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
             if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
@@ -158,7 +160,7 @@ impl Welt {
             let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
             let wachweg = self.auf_wachweg(m).then_some(self.bruecken.as_slice());
             let m = &mut self.leute[i];
-            if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
+            if m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
                     Some(t @ (Tun::Geh(z) | Tun::Renn(z))) if !m.pfad.is_empty() && !m.steckt() && !kommt_an(m, *z) && !matches!(m.rolle, Rolle::Raeuber(_)) => {
                         let rennt = matches!(t, Tun::Renn(_));
@@ -211,7 +213,7 @@ impl Welt {
                 }
             }
             // Whoever has yet to look for a way waits a moment when many do.
-            if m.rolle == Rolle::Dorf && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && m.pfad.is_empty() && !self.land.raster.klein() {
+            if m.rolle == Rolle::Dorf && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() && m.pfad.is_empty() && !self.land.raster.klein() {
                 let will = matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_)));
                 if will && crate::weg::gesucht(false) > GESUCHT {
                     m.tempo = 0.;
@@ -219,7 +221,7 @@ impl Welt {
                 }
             }
             // When the bell rings, the whole village thinks at once: a few with every step, the others a moment later.
-            if m.plan.is_empty() && m.rolle == Rolle::Dorf && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
+            if m.plan.is_empty() && m.rolle == Rolle::Dorf && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() {
                 if bedacht == BEDACHT {
                     m.seit += SCHRITT;
                     m.tempo = 0.;
@@ -259,8 +261,8 @@ impl Welt {
                     }
                 }
             }
-            let mut gegangen: Vec<u32> = self.dorf().filter(|m| m.fort && m.tot.is_none()).map(|m| m.haushalt).collect();
-            let kinder: Vec<String> = self.dorf().filter(|m| m.fort && m.tot.is_none() && self.muhme.is_some()).map(|m| m.name.clone()).collect();
+            let mut gegangen: Vec<u32> = self.dorf().filter(|m| m.fort && m.tot().is_none()).map(|m| m.haushalt).collect();
+            let kinder: Vec<String> = self.dorf().filter(|m| m.fort && m.tot().is_none() && self.muhme.is_some()).map(|m| m.name.clone()).collect();
             self.geschichte.abgeholt.extend(kinder);
             self.leute.retain(|m| !m.fort);
             gegangen.dedup();

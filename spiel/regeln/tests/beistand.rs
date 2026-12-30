@@ -56,7 +56,7 @@ fn helfer_kommen_vor_dem_feind() {
     assert_eq!(hilfe(&w), Some(Zugstand::Lagert), "die Helfer ziehen vor dem Angriff wieder ab");
     assert_eq!(w.leute.iter().filter(|m| m.hilft.is_some() && !m.fort).count(), n);
     assert!(bis(&mut w, 1.5, |w| w.herrschaften.liste[1].buch.fort == 0), "sie gehen nicht heim: {:?}", hilfe(&w));
-    assert!(!w.leute.iter().any(|m| m.hilft.is_some() && m.tot.is_none()));
+    assert!(!w.leute.iter().any(|m| m.hilft.is_some() && m.tot().is_none()));
     w.bilanz().unwrap();
 }
 #[test]

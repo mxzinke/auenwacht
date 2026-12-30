@@ -55,16 +55,16 @@ impl Fackeln {
             if let Some((id, leer)) = alt {
                 let m = welt.leute.iter().filter(da).find(|m| m.id == id);
                 // The fallen one's torch lights the place until it has burnt down.
-                let gut = m.is_some_and(|m| m.tot.is_none() && !beschaeftigt(m));
+                let gut = m.is_some_and(|m| m.tot().is_none() && !beschaeftigt(m));
                 let leer = if gut { 0. } else { leer + dt };
                 self.traeger.insert(b.id, (id, leer));
-                if leer < if m.is_some_and(|m| m.tot.is_some()) { 6. } else { 0.2 } {
+                if leer < if m.is_some_and(|m| m.tot().is_some()) { 6. } else { 0.2 } {
                     continue;
                 }
             }
             // It goes to the next pair of free hands. At first to the second in the row: he sets fire to a roof as well.
             let her = alt.and_then(|(id, _)| welt.wer(id)).map(|m| m.ort);
-            let mut reihe: Vec<_> = welt.leute.iter().filter(da).filter(|m| m.tot.is_none()).collect();
+            let mut reihe: Vec<_> = welt.leute.iter().filter(da).filter(|m| m.tot().is_none()).collect();
             reihe.sort_by_key(|m| m.id);
             if reihe.len() > 1 {
                 reihe.swap(0, 1);
@@ -143,7 +143,7 @@ impl Fackel {
         };
         let mut ort = faust;
         let mut soll = richtung(Vector3::new(0.16, 1., vor), Vector3::UP);
-        if m.tot.is_some() {
+        if m.tot().is_some() {
             self.liegt += dt;
             // Out of the hand and to the ground beside him.
             let t = (self.liegt / 0.55).min(1.);
@@ -157,7 +157,7 @@ impl Fackel {
         } else {
             self.liegt = 0.;
         }
-        self.achse = richtung(self.achse.lerp(soll, 1. - (-if m.tot.is_some() { 14f32 } else { 7. } * dt).exp()), Vector3::UP);
+        self.achse = richtung(self.achse.lerp(soll, 1. - (-if m.tot().is_some() { 14f32 } else { 7. } * dt).exp()), Vector3::UP);
         let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, self.achse));
         self.knoten.set_transform(Transform3D::new(b, ort));
         // Fire goes up, whichever way the torch points, and stays behind when he runs. From one that lies it burns higher:
@@ -327,6 +327,6 @@ pub fn unterwegs(welt: &Welt, m: &Mensch) -> bool {
     let Some(b) = welt.banden.iter().find(|b| b.id == id) else { return false };
     !b.dieb
         && !welt.ist_dieb(m)
-        && m.tot.is_none()
+        && m.tot().is_none()
         && (b.lager.is_none() && !b.rast && (!b.wartet || abstand(m.ort, b.start) > 9.) || wacht_im_lager(welt, m) || m.gegner.is_some())
 }

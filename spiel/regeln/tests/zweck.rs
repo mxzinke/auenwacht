@@ -18,7 +18,7 @@ fn ohne_zweck(saat: u64, tage: f64, takt: Option<u64>) -> f64 {
         if w.takt % 20 != 0 || w.zeit < TAG as f64 || !(6.5..20.).contains(&w.stunde()) {
             continue;
         }
-        for m in w.dorf().filter(|m| m.wer != Wer::Kind && m.id != 0 && m.drin.is_none() && m.tot.is_none()) {
+        for m in w.dorf().filter(|m| m.wer != Wer::Kind && m.id != 0 && m.drin.is_none() && m.tot().is_none()) {
             alle += 1;
             ohne += (w.zweck(m).tat == Tat::Nichts) as u32;
         }

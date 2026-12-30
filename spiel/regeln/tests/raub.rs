@@ -260,7 +260,7 @@ fn vor_zwei_gabeln_kehren_sie_um() {
             bande(w, id).is_none()
         });
         um += sah as u32;
-        assert!(!sah || w.dorf().all(|m| m.wund == 0 && m.tot.is_none()), "Tal {saat}: es gab Verletzte");
+        assert!(!sah || w.dorf().all(|m| m.wund() == 0 && m.tot().is_none()), "Tal {saat}: es gab Verletzte");
     }
     assert!(um >= 3, "nur in {um} Tälern kehrten sie um");
 }
@@ -322,7 +322,7 @@ fn keiner_kommt_unbemerkt() {
             bis(&mut w, 34., |w| bande(w, id).is_none()),
             "Tal {saat}: sie gehen nicht: {:?} {:?} um {}",
             bande(&w, id).map(|b| (b.lager, b.flieht, b.beute, b.truhe, b.koepfe, b.gemeldet)),
-            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt, m.tot, m.plan.clone())).collect::<Vec<_>>(),
+            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt, m.tot(), m.plan.clone())).collect::<Vec<_>>(),
             w.stunde()
         );
         let v = neu(&w);

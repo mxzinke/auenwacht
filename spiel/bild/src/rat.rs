@@ -396,7 +396,7 @@ mod proben {
         w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (1., 0.));
         (w.rang, w.taler) = (regeln::wunsch::Rang::Dorf, 2000);
         for krank in [false, true] {
-            w.leute.iter_mut().for_each(|m| m.krank = krank);
+            w.leute.iter_mut().for_each(|m| if krank { m.erkranken() } else { m.genesen() });
             let r = rat(&w);
             println!("{}", r.text);
             assert!(!matches!(r.tu, Wunsch::Tu(Befehl::Fuhre(Ware::Kohl))), "{}", r.text);
@@ -411,7 +411,7 @@ mod proben {
             w.zeit += regeln::TAG as f64;
         }
         w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (4.5, 0.));
-        w.leute.iter_mut().for_each(|m| m.krank = true);
+        w.leute.iter_mut().for_each(|m| m.erkranken());
         let r = rat(&w);
         println!("{}", r.text);
         assert!(w.brueder_kommen().is_some() && r.text.contains("Kloster"), "{}", r.text);

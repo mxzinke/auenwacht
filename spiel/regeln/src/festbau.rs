@@ -462,7 +462,7 @@ impl Welt {
         let frueh = f.baut_ab() || self.zeit >= f.ab - self.vorlauf();
         // What is left at midnight stands there until the morning.
         let wach = !f.baut_ab() || self.festwach();
-        if !frueh || !wach || self.alarm() || m.krank || self.bedroht(m.ort, 14.).is_some() {
+        if !frueh || !wach || self.alarm() || m.krank() || self.bedroht(m.ort, 14.).is_some() {
             return false;
         }
         // Once the feast is on, flute and juggler play, and the others drive in the nails.
@@ -678,7 +678,7 @@ impl Welt {
         // The helper waits for passers-by to step aside before righting the barrel.
         if a.was == Festding::Tisch
             && a.stand == 0.
-            && self.leute.iter().chain([m]).any(|x| x.id != 0 && x.drin.is_none() && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, a.ort) < crate::sitz::TISCHRAND)
+            && self.leute.iter().chain([m]).any(|x| x.id != 0 && x.drin.is_none() && x.tot().is_none() && x.hoch <= 0. && abstand(x.ort, a.ort) < crate::sitz::TISCHRAND)
         {
             return false;
         }

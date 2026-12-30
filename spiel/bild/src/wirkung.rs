@@ -337,7 +337,7 @@ impl Wirkung {
                 }
             }
             // Whoever drags himself away leaves a trail.
-            if self.blut && m.tempo > 0.25 && lauf % 4 == 0 && m.tot.is_none() && m.hoch <= 0. && leute.blutet(m.id) > 0.5 {
+            if self.blut && m.tempo > 0.25 && lauf % 4 == 0 && m.tot().is_none() && m.hoch <= 0. && leute.blutet(m.id) > 0.5 {
                 let (gross, dreh, quer) = (0.3 + 0.3 * self.z(), self.z() * 6.28, 0.3 * (self.z() - 0.5));
                 self.flecken.lege(welt, crate::fleck::Stoff::Tropfblut, [p.x + quer * c, p.z - quer * s], [gross; 2], dreh, 0.9);
             }

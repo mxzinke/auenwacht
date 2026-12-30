@@ -36,6 +36,16 @@ Der [Cargo-Arbeitsbereich](../spiel/Cargo.toml) enthält `regeln` und `bild`. Di
 
 Prüfbefehle, Messung und Live-Werkzeug setzen Brände und füllen Lager über `probenhand`. Ein Test meldet jede andere Datei, die diesen Zugang benutzt. Eine neue Handlung des Spielers bekommt einen `Befehl`.
 
+## Wem ein Wert gehört
+
+Jeder Wert soll nur an einer Stelle geändert werden: bei dem Ding, zu dem er gehört. Der Umbau dahin läuft Stück für Stück.
+
+* **Die Person** liegt in [mensch.rs](../spiel/regeln/src/leute/mensch.rs). Fertig ist die [Gesundheit](../spiel/regeln/src/leute/mensch/gesundheit.rs): `krank`, `wund`, `leben` und `tot` sind von außen nur lesbar, geändert werden sie über Methoden wie `erkranken`, `getroffen` oder `verscheiden`. Die übrigen Felder sind noch offen.
+* **Das Dorf** (`Welt`) regelt, was daraus für die anderen folgt: Meldung, freie Stelle, Grab, Trauer.
+* **Entscheidungen** trifft eine Person, indem sie das Dorf ansieht und einen Plan bekommt. Gebucht wird im Dorf, damit nie zwei denselben Stamm holen.
+
+Wer Code nur verschiebt, vergleicht vorher und nachher den [Abdruck](../spiel/regeln/examples/abdruck.rs) ganzer Dörfer. Jede Zeile muss gleich bleiben.
+
 ## Spielstände erweitern
 
 [Welt](../spiel/regeln/src/welt.rs) und ihre Teilstrukturen sind zugleich das JSON-Format. [Die Ablage](../spiel/bild/src/ablage.rs) verwaltet die Plätze und den kurzen Zettel für die Liste.

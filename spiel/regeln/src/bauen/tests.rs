@@ -305,7 +305,7 @@ fn burgplatz_einzug_und_wege() {
         assert!(w.zu_roden(b).next().is_none());
         assert_eq!(w.befehl(Befehl::Bau { art: Burg, ort: crate::land::BURG, dreh: 0. }), Err(Nein::Gesperrt));
         assert_eq!(w.befehl(Befehl::Abriss(id)), Err(Nein::Gesperrt));
-        assert!(alle.iter().all(|&id| w.wer(id).is_some_and(|m| m.tot.is_none() && w.karte.suche(m.ort, tor).is_some())));
+        assert!(alle.iter().all(|&id| w.wer(id).is_some_and(|m| m.tot().is_none() && w.karte.suche(m.ort, tor).is_some())));
         assert!(w.karte.suche(tor, w.eingang()).is_some() && w.karte.suche(tor, crate::hof::PLATZ).is_some());
         let markt = w.stelle_hin(Marktplatz, crate::land::BURG, 0.12);
         w.karte_pruefen();

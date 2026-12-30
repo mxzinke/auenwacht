@@ -83,8 +83,8 @@ impl Welt {
     pub fn traegt_kind(&self, m: &Mensch) -> bool {
         self.haushalt(m.haushalt).and_then(|h| h.kind.as_ref()).is_some_and(|k| {
             // Without her it is whoever is left.
-            let sie = self.wer(k.mutter).filter(|s| s.tot.is_none() && !s.fort).map(|s| s.id);
-            sie.or_else(|| self.dorf().filter(|x| x.haushalt == m.haushalt && x.wer != Wer::Kind && x.tot.is_none()).map(|x| x.id).min()) == Some(m.id)
+            let sie = self.wer(k.mutter).filter(|s| s.tot().is_none() && !s.fort).map(|s| s.id);
+            sie.or_else(|| self.dorf().filter(|x| x.haushalt == m.haushalt && x.wer != Wer::Kind && x.tot().is_none()).map(|x| x.id).min()) == Some(m.id)
         })
     }
     pub fn liegt_im_sterben(&self, m: &Mensch) -> bool {
@@ -121,7 +121,7 @@ impl Welt {
     }
     fn paar(&self, h: u32) -> Option<(&Mensch, &Mensch)> {
         // The first two of a family are its parents. Whoever grew up in it is not asked.
-        let eltern = |w: Wer| self.dorf().filter(|m| m.haushalt == h && m.wer == w && m.gross == 0 && m.tot.is_none()).min_by_key(|m| m.id);
+        let eltern = |w: Wer| self.dorf().filter(|m| m.haushalt == h && m.wer == w && m.gross == 0 && m.tot().is_none()).min_by_key(|m| m.id);
         Some((eltern(Wer::Mann)?, eltern(Wer::Frau)?))
     }
     /// The two parents are not themselves looking for a spouse.
@@ -159,7 +159,7 @@ impl Welt {
                     && h.kalt <= 0.
                     && h.laune > 0.25
             })
-            .filter(|h| tag + 1 >= h.geburt + JAHR && self.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).count() < BETTEN)
+            .filter(|h| tag + 1 >= h.geburt + JAHR && self.dorf().filter(|m| m.haushalt == h.id && m.tot().is_none()).count() < BETTEN)
             .filter_map(|h| {
                 let (er, sie) = self.paar(h.id)?;
                 self.wiegenplatz(h.id)?;
@@ -226,7 +226,7 @@ impl Welt {
     fn zur_welt(&mut self) {
         let Some(w) = self.leben.wiege.take() else { return };
         let tag = self.tag() + 1;
-        let lebt = |id: u32| self.wer(id).is_some_and(|m| m.tot.is_none() && !m.fort && m.haushalt == w.haushalt);
+        let lebt = |id: u32| self.wer(id).is_some_and(|m| m.tot().is_none() && !m.fort && m.haushalt == w.haushalt);
         if !lebt(w.mutter) || self.haushalt(w.haushalt).is_none_or(|h| h.koffer) {
             return;
         }
@@ -306,9 +306,12 @@ impl Welt {
     fn gross_werden(&mut self) {
         let tag = self.tag();
         let da = |m: &Mensch| if m.da > 0 { m.da - 1 } else { self.haushalt(m.haushalt).map_or(tag, |h| h.seit) };
-        let alle = self.dorf().filter(|m| m.wer == Wer::Kind && m.tot.is_none()).count();
-        let mut v: Vec<(u32, u32)> =
-            self.dorf().filter(|m| m.wer == Wer::Kind && m.tot.is_none() && !m.krank && !m.buendel && m.drin.is_some() && tag >= da(m) + KINDHEIT).map(|m| (da(m), m.id)).collect();
+        let alle = self.dorf().filter(|m| m.wer == Wer::Kind && m.tot().is_none()).count();
+        let mut v: Vec<(u32, u32)> = self
+            .dorf()
+            .filter(|m| m.wer == Wer::Kind && m.tot().is_none() && !m.krank() && !m.buendel && m.drin.is_some() && tag >= da(m) + KINDHEIT)
+            .map(|m| (da(m), m.id))
+            .collect();
         v.sort();
         // Not a whole row of beds at once: children who follow each other through the years are part of a village.
         v.truncate((alle / 7).clamp(1, 6));
@@ -329,7 +332,7 @@ impl Welt {
     fn vor_die_tuer(&mut self, kind: bool) {
         let heute = self.tag() + 1;
         let wer: Vec<(u32, u32, String)> =
-            self.dorf().filter(|m| (if kind { m.laeuft } else { m.gross }) == heute && m.tot.is_none()).map(|m| (m.id, m.haushalt, m.name.clone())).collect();
+            self.dorf().filter(|m| (if kind { m.laeuft } else { m.gross }) == heute && m.tot().is_none()).map(|m| (m.id, m.haushalt, m.name.clone())).collect();
         if let Some((_, h, name)) = wer.first().filter(|_| !kind) {
             let ort = self.vor_haus(*h, 0., 1.6);
             self.melde(Was::Erwachsen(name.clone(), wer.len() as u8 - 1), ort);
@@ -367,7 +370,7 @@ impl Welt {
         let (tag, im, jahr) = (self.tag(), self.im_jahr(), self.jahr() + 1);
         if let Some((id, _)) = self.leben.geht {
             // Took the train of the family, or fell on the wall: nobody waits for that night any more.
-            if self.wer(id).is_none_or(|m| m.tot.is_some() || m.fort) {
+            if self.wer(id).is_none_or(|m| m.tot().is_some() || m.fort) {
                 self.leben.geht = None;
             }
             return;
@@ -377,8 +380,8 @@ impl Welt {
         if self.leben.jahr >= jahr || im < wann || im > JAHR * 5 / 6 || self.leben.wiege.is_some() || self.alarm() || self.feiert().is_some() {
             return;
         }
-        let gross = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot.is_none() && m.wer != Wer::Kind).count();
-        let kinder = |h: u32| self.dorf().any(|m| m.haushalt == h && m.tot.is_none() && m.wer == Wer::Kind);
+        let gross = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot().is_none() && m.wer != Wer::Kind).count();
+        let kinder = |h: u32| self.dorf().any(|m| m.haushalt == h && m.tot().is_none() && m.wer == Wer::Kind);
         let v: Vec<(u32, String, Ort)> = self
             .dorf()
             .filter(|m| m.id != 0 && m.alt() && m.tauglich() && m.hoch <= 0. && !m.buendel && !self.ist_wache(m) && !self.am_tor(m) && Self::rufbar(m))
@@ -414,7 +417,7 @@ impl Welt {
     /// Asleep, in their own bed.
     fn letzte_nacht(&mut self) {
         let Some((id, tag)) = self.leben.geht.filter(|g| self.tag() >= g.1) else { return };
-        let Some(m) = self.wer(id).filter(|m| m.tot.is_none() && !m.fort) else {
+        let Some(m) = self.wer(id).filter(|m| m.tot().is_none() && !m.fort) else {
             self.leben.geht = None;
             return;
         };

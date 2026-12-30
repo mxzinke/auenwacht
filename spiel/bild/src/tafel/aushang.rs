@@ -253,9 +253,12 @@ impl Aushang {
             match &mut m.was {
                 // As many as are still on their feet: the same number as on the bar over the fight.
                 Was::Raeuber(n) => {
-                    *n =
-                        welt.leute.iter().filter(|x| x.tot.is_none() && matches!(x.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|y| y.id == b && y.stuermt()))).count().max(1)
-                            as u16
+                    *n = welt
+                        .leute
+                        .iter()
+                        .filter(|x| x.tot().is_none() && matches!(x.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|y| y.id == b && y.stuermt())))
+                        .count()
+                        .max(1) as u16
                 }
                 // Two fires in the wood are one slip, with all that lies there.
                 Was::Geraubt(n, t) => (*n, *t) = feuer(welt).fold((0, 0), |s, b| (s.0 + b.hort.summe(), s.1 + b.truhe.max(0))),
@@ -624,7 +627,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
     let da = Wunsch::Hin(m.ort);
     match &m.was {
         Was::Geraubt(..) => {
-            let wer = feuer(welt).find_map(|b| welt.leute.iter().find(|m| m.tot.is_none() && m.rolle == Rolle::Raeuber(b.id)));
+            let wer = feuer(welt).find_map(|b| welt.leute.iter().find(|m| m.tot().is_none() && m.rolle == Rolle::Raeuber(b.id)));
             wer.map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id)))
         }
         // To them, wherever they are by now: the one in front, seen from the gate they want.
@@ -634,7 +637,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
             let vorn = b.and_then(|b| {
                 welt.leute
                     .iter()
-                    .filter(|x| x.tot.is_none() && x.rolle == Rolle::Raeuber(b.id))
+                    .filter(|x| x.tot().is_none() && x.rolle == Rolle::Raeuber(b.id))
                     .map(|x| x.ort)
                     .min_by(|p, q| regeln::abstand(*p, ziel).total_cmp(&regeln::abstand(*q, ziel)))
             });

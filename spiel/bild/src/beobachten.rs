@@ -101,7 +101,7 @@ impl Beobachter {
         }
         for m in &welt.leute {
             let e = self.mess.entry(m.id).or_insert(Mess { tief: [0.06; 2], clip_seit: 9., ..Default::default() });
-            let Some(g) = leute.glieder(m.id).filter(|_| m.tot.is_none()) else {
+            let Some(g) = leute.glieder(m.id).filter(|_| m.tot().is_none()) else {
                 (e.alt, e.steht) = (None, [None; 2]);
                 continue;
             };

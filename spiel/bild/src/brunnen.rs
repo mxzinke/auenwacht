@@ -312,7 +312,7 @@ impl Brunnenwerk {
                 let p = b.lage * Vector3::new(x, 0., z);
                 regeln::abstand(m.ort, [p.x, p.z]) < weit
             };
-            let da = || welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none());
+            let da = || welt.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none());
             let dreht = da().find(|m| m.haltung == Haltung::Kurbeln && nah(m, b.masse.kurbel, -VOR, 0.7));
             // Whoever draws it up by hand has the bucket and the rope in his own picture (leute/seil.gd).
             let hand = da().any(|m| m.haltung == Haltung::Schoepfen && nah(m, 0., 0., 2.2));

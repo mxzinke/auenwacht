@@ -531,7 +531,8 @@ impl Welt {
     pub(crate) fn mensch(&mut self, name: &str, wer: Wer, haushalt: u32, rolle: Rolle, ort: Ort, gesicht: u8) -> u32 {
         self.naechste += 1;
         let ort = if self.frei_fuer(0, ort) { ort } else { self.daneben(self.naechste, ort).unwrap_or(ort) };
-        let mut m = Mensch { id: self.naechste, name: name.into(), wer, haushalt, rolle, ort, gesicht, leben: 1., ..Mensch::default() };
+        let mut m = Mensch::am(self.naechste, ort).gesund();
+        (m.name, m.wer, m.haushalt, m.rolle, m.gesicht) = (name.into(), wer, haushalt, rolle, gesicht);
         m.tagwerk.tag = self.tag() + 1;
         m.da = self.tag() + 1;
         self.leute.push(m);

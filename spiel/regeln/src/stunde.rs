@@ -158,7 +158,7 @@ impl Welt {
                 }
                 // Carry each bundle to the stretch of wall where it goes. Otherwise
                 // all four wait at the door, then walk around the house a second time.
-                let hier = Mensch { id: wer, ort: self.griff(&self.bauten[0], w).0, ..Default::default() };
+                let hier = Mensch::am(wer, self.griff(&self.bauten[0], w).0);
                 if self.bau(id).is_some_and(|b| self.baue(&hier, b, &mut plan, Wirkung::Bauen(id))) {
                     let ablegen = Tun::Tu(Haltung::Ablegen, crate::leute::zeit_fuer(w), Wirkung::Gib(crate::welt::Stelle::Bau(id), w, n));
                     plan.insert(plan.len() - 1, ablegen);
@@ -432,7 +432,7 @@ impl Welt {
         let bote = s.tausch;
         let fall = if bote { GRUSS } else { KRAEMER };
         if let Some((id, ziel)) = a.gast {
-            let Some(m) = self.wer(id).filter(|m| !m.fort && m.tot.is_none()) else {
+            let Some(m) = self.wer(id).filter(|m| !m.fort && m.tot().is_none()) else {
                 self.frage_zurueck(fall);
                 self.anfang_mut().unwrap().gast = None;
                 return;
@@ -613,7 +613,7 @@ impl Welt {
     /// Somebody stands where something is to be done and waves, for a while. Whoever carries something finishes that first.
     pub(crate) fn winker_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some((_, ort, blick)) = self.winkende().into_iter().find(|w| w.0 == m.id) else { return false };
-        if m.traegt.is_some() || m.krank || !(6. ..20.5).contains(&self.stunde()) || self.alarm() {
+        if m.traegt.is_some() || m.krank() || !(6. ..20.5).contains(&self.stunde()) || self.alarm() {
             return false;
         }
         if abstand(m.ort, ort) > 0.8 {

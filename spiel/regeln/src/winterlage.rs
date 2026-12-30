@@ -357,7 +357,7 @@ impl Welt {
     fn sparfeuer_bei(&self, h: &crate::Haushalt, o: &Ordnung, paare: &[(u32, u32)]) -> f32 {
         let zieht = paare.iter().any(|p| p.0 == h.id || Some(p.1) == h.haus);
         let teilt = if zieht || h.unter.is_some() || self.haushalte.iter().any(|x| x.unter.is_some() && x.unter == h.haus) { GETEILT } else { 1. };
-        let hat = |id: u32| self.leute.iter().any(|m| m.haushalt == id && m.tot.is_none() && (m.wer == Wer::Kind || m.krank));
+        let hat = |id: u32| self.leute.iter().any(|m| m.haushalt == id && m.tot().is_none() && (m.wer == Wer::Kind || m.krank()));
         let leck = if h.unter.is_none() && h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.schaden > 0.) { 1.5 } else { 1. };
         teilt * leck * if self.kuehl_bei(h, o) && !hat(h.id) { SPARSAM } else { 1. }
     }
@@ -428,19 +428,19 @@ impl Welt {
     /// The trouble may go by itself: the sick one gets up, the thaw comes.
     fn lage_steht(&self, o: &Offen) -> bool {
         if o.haus.is_some_and(|id| self.bau(id).is_none_or(|b| !b.fertig()))
-            || o.mensch.is_some_and(|id| self.wer(id).is_none_or(|m| m.tot.is_some() || m.fort || Some(self.heim(m.haushalt)) != o.haus))
+            || o.mensch.is_some_and(|id| self.wer(id).is_none_or(|m| m.tot().is_some() || m.fort || Some(self.heim(m.haushalt)) != o.haus))
         {
             return false;
         }
         match o.lage {
             Lage::Brunnen => self.brunneneis() >= 5. && !self.hat(Brunnenhaus),
-            Lage::Krank => o.mensch.and_then(|m| self.wer(m)).is_some_and(|m| m.krank && m.tot.is_none()),
+            Lage::Krank => o.mensch.and_then(|m| self.wer(m)).is_some_and(|m| m.krank() && m.tot().is_none()),
             Lage::Kalt => o.haus.is_some_and(|b| !self.hat_rauch(b)),
             Lage::Schneelast => o.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.heil()),
             Lage::Stube => o.haus.is_some() && self.haushalte.iter().any(|h| h.unter == o.haus),
             Lage::Frostkohl => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Kohl] > 0),
             Lage::Maeuse => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Korn] > 0),
-            Lage::Alte => o.mensch.and_then(|id| self.wer(id)).is_some_and(|m| !m.krank),
+            Lage::Alte => o.mensch.and_then(|id| self.wer(id)).is_some_and(|m| !m.krank()),
             Lage::Winterarbeit => self.verschneite_aecker(),
             _ => true,
         }
@@ -549,7 +549,7 @@ impl Welt {
                 vor(h.unter?)
             }
             Lage::Krank => {
-                let m = self.dorf().find(|m| m.krank && m.tot.is_none() && m.wund == 0)?;
+                let m = self.dorf().find(|m| m.krank() && m.tot().is_none() && m.wund() == 0)?;
                 let b = self.heim(m.haushalt);
                 Some((self.bau(b)?.tuer(), Some(b), Some(m.id)))
             }
@@ -588,7 +588,7 @@ impl Welt {
                 (b.lager[Kohl] >= 16 && self.himmel().kaelte(self.uhr()) > 1.1).then_some((b.tuer(), Some(b.id), None))
             }
             Lage::Duenneis => {
-                let kinder = self.dorf().filter(|m| m.wer == Wer::Kind && m.tot.is_none() && !m.krank).count();
+                let kinder = self.dorf().filter(|m| m.wer == Wer::Kind && m.tot().is_none() && !m.krank()).count();
                 let b = self.bauten.iter().find(|b| b.art == Fischer && b.fertig() && !self.eis_haelt(b.eisloch(0), 0.))?;
                 (kinder >= 2 && self.eis.dick >= 2.).then_some((b.tuer(), None, None))
             }
@@ -602,7 +602,7 @@ impl Welt {
                 (self.himmel().schneetief(self.uhr()) >= 0.45).then(|| vor(b.id)).flatten()
             }
             Lage::Alte => {
-                let v: Vec<&crate::Mensch> = self.dorf().filter(|m| m.id != 0 && m.alt() && !m.krank && m.tot.is_none()).collect();
+                let v: Vec<&crate::Mensch> = self.dorf().filter(|m| m.id != 0 && m.alt() && !m.krank() && m.tot().is_none()).collect();
                 let m = v.get(los(v.len(), 4)).filter(|_| self.himmel().kaelte(self.uhr()) > 1.)?;
                 let b = self.heim(m.haushalt);
                 Some((self.bau(b)?.tuer(), Some(b), Some(m.id)))
@@ -637,7 +637,7 @@ impl Welt {
             v.truncate(w.haende as usize);
             return v;
         }
-        let spielt = |m: &&crate::Mensch| m.wer == Wer::Kind && !m.krank && m.tot.is_none() && Self::rufbar(m) && !Self::beauftragt(m);
+        let spielt = |m: &&crate::Mensch| m.wer == Wer::Kind && !m.krank() && m.tot().is_none() && Self::rufbar(m) && !Self::beauftragt(m);
         self.dorf().filter(spielt).map(|m| m.id).take(w.haende as usize).collect()
     }
     /// The lord has decided. Those who are nearest and free go and do it.
@@ -697,7 +697,7 @@ impl Welt {
                     if self.zufall.zahl() < p {
                         let hier = familie(self);
                         let v: Vec<u32> =
-                            self.dorf().filter(|m| !m.krank && m.tot.is_none() && m.id != 0 && (hier.is_empty() || hier.contains(&m.haushalt))).map(|m| m.id).collect();
+                            self.dorf().filter(|m| !m.krank() && m.tot().is_none() && m.id != 0 && (hier.is_empty() || hier.contains(&m.haushalt))).map(|m| m.id).collect();
                         if !v.is_empty() {
                             let id = v[self.zufall.unter(v.len())];
                             self.erkranken(id);
@@ -708,7 +708,7 @@ impl Welt {
                     if self.zufall.zahl() < p
                         && let Some(m) = self.leute.iter_mut().find(|m| Some(m.id) == o.mensch)
                     {
-                        m.krank = false;
+                        m.genesen();
                         let (name, ort) = (m.name.clone(), m.ort);
                         self.melde(Was::Gesund(name), ort);
                     }
@@ -772,13 +772,13 @@ impl Welt {
     }
     fn erkranken(&mut self, id: u32) {
         let Some(m) = self.leute.iter_mut().find(|m| m.id == id) else { return };
-        m.krank = true;
+        m.erkranken();
         let (name, ort) = (m.name.clone(), m.ort);
         self.melde(Was::Krank(name), ort);
     }
     // Who sleeps where
     fn koepfe_unter(&self, haus: u32) -> usize {
-        self.dorf().filter(|m| m.tot.is_none() && self.heim(m.haushalt) == haus).count()
+        self.dorf().filter(|m| m.tot().is_none() && self.heim(m.haushalt) == haus).count()
     }
     /// The nearest warm hearth with room for those of this house, else the hall of the castle.
     fn obdach(&self, haus: u32) -> Option<u32> {
@@ -857,7 +857,7 @@ impl Welt {
     }
     /// Who would move to whom: the smallest families first, each to the nearest one that has room and has not moved itself.
     fn zusammenziehen(&self) -> Vec<(u32, u32)> {
-        let kopf = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot.is_none()).count();
+        let kopf = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot().is_none()).count();
         let mut klein: Vec<(usize, u32, u32)> = self.haushalte.iter().filter(|h| h.unter.is_none() && !h.koffer).filter_map(|h| Some((kopf(h.id), h.id, h.haus?))).collect();
         klein.sort();
         let mut v: Vec<(u32, u32)> = vec![];

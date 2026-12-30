@@ -113,7 +113,7 @@ impl Welt {
             return None;
         }
         let haus = self.wer(eltern)?.haushalt;
-        self.dorf().find(|m| m.haushalt == haus && m.wer == crate::Wer::Kind && !m.krank && !m.buendel && m.wund == 0 && Self::rufbar(m) && self.nichts_vor(m)).map(|m| m.id)
+        self.dorf().find(|m| m.haushalt == haus && m.wer == crate::Wer::Kind && !m.krank() && !m.buendel && m.wund() == 0 && Self::rufbar(m) && self.nichts_vor(m)).map(|m| m.id)
     }
     pub(crate) fn heimkehr(&mut self) {
         let Some((kind, bis)) = &self.regie.reise else { return };

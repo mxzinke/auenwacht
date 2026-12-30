@@ -183,7 +183,7 @@ impl Welt {
         }
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.id == 0 || m.tot.is_some() || m.hand.is_some() || !self.auf_dem_eis(m) {
+            if m.id == 0 || m.tot().is_some() || m.hand.is_some() || !self.auf_dem_eis(m) {
                 continue;
             }
             let geht = matches!(m.plan.front(), Some(Tun::Eis(..))) && m.plan.len() == 1;
@@ -283,7 +283,7 @@ impl Welt {
     }
     /// Over to the lake, run up, slide, fall or not, walk back beside the slide, and again.
     pub(crate) fn schlittern(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        if m.rolle != Rolle::Dorf || m.krank || !self.bahn_frei() || self.auf_der_bahn() >= if self.rutschtag() { 9 } else { 5 } {
+        if m.rolle != Rolle::Dorf || m.krank() || !self.bahn_frei() || self.auf_der_bahn() >= if self.rutschtag() { 9 } else { 5 } {
             return false;
         }
         let b = self.bahn.clone().unwrap();
@@ -422,7 +422,7 @@ fn dauerlauf_erst_am_ufer_beginnt_der_eisweg() {
         .flat_map(|x| (-120..120).map(move |y| [x as f32, y as f32]))
         .find(|&p| w.land.y(p) < -0.5 && !w.karte.frei(p) && !w.bauten.iter().any(|b| b.drin(p, 2.)))
         .unwrap();
-    let mut m = Mensch { ort, ..Default::default() };
+    let mut m = Mensch::am(0, ort);
     m.plan = [Tun::Renn([0., 0.]), Tun::Eis(ort, Haltung::Gehen)].into();
     assert!(!w.auf_dem_eis(&m));
     m.plan.pop_front();

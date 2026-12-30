@@ -83,7 +83,7 @@ impl Welt {
     /// Those of a band who are still before the wall.
     pub(crate) fn davor(&self, b: &Bande) -> Vec<u32> {
         let rolle = Rolle::Raeuber(b.id);
-        let mut v: Vec<u32> = self.leute.iter().filter(|x| x.rolle == rolle && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
+        let mut v: Vec<u32> = self.leute.iter().filter(|x| x.rolle == rolle && x.tot().is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
         v.sort_unstable();
         v
     }

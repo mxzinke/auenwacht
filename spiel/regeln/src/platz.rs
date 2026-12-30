@@ -34,7 +34,7 @@ impl Welt {
                 && x.id != wer
                 && !x.fort
                 && x.hoch <= 0.
-                && x.tot.is_none()
+                && x.tot().is_none()
                 && zaehlt(x)
                 && (x.drin.is_none()
                     && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
@@ -322,14 +322,14 @@ impl Welt {
         let tuer = b.tuer();
         let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
         let wartet = |x: &Mensch| matches!(x.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts))) && self.ladung_am_lager(x.plan.iter().skip(1)).is_some_and(|a| a.id == b.id);
-        self.leute.iter().filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && rang(x) < rang(m) && wartet(x) && self.karte.sieht(x.ort, tuer)).count()
+        self.leute.iter().filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && rang(x) < rang(m) && wartet(x) && self.karte.sieht(x.ort, tuer)).count()
     }
     /// Somebody else is nearer to this door, with something to do there or standing before it.
     fn jemand_naeher(&self, m: &Mensch, b: &crate::bauen::Bau) -> bool {
         let tuer = b.tuer();
         let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
         self.leute.iter().any(|x| {
-            x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && !x.fort && rang(x) < rang(m) && {
+            x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && !x.fort && rang(x) < rang(m) && {
                 let will = (0..3).any(|k| self.ladung_am_lager(x.plan.iter().skip(k)).is_some_and(|a| a.id == b.id));
                 will && self.karte.sieht(x.ort, tuer) || !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, tuer, 0.72)
             }
@@ -389,14 +389,14 @@ impl Welt {
                     continue;
                 }
                 let steht = m.drin.is_none()
-                    && m.tot.is_none()
+                    && m.tot().is_none()
                     && m.gegner.is_none()
                     && m.hand.is_none()
                     && !m.gefasst
                     && m.fuhre == Fuhre::Hand
                     && !Welt::oben(m)
                     && !m.schlaf
-                    && !m.krank;
+                    && !m.krank();
                 let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Singen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
                 if !steht || !frei {
                     continue;
@@ -439,7 +439,7 @@ impl Verkehr {
         self.anfang.clear();
         self.anfang.resize(STREIFEN + 2, 0);
         self.zuege.clear();
-        let geht = |m: &&Mensch| m.fuhre != Fuhre::Ochse && m.drin.is_none() && m.tot.is_none() && !Welt::oben(m);
+        let geht = |m: &&Mensch| m.fuhre != Fuhre::Ochse && m.drin.is_none() && m.tot().is_none() && !Welt::oben(m);
         for m in leute.iter().filter(geht) {
             self.anfang[streifen(m.ort[1]) + 2] += 1;
         }
@@ -990,7 +990,7 @@ impl Weg<'_> {
         let mut da = false;
         let ich = (m.traegt.is_some(), if m.wer == crate::Wer::Kind { 0.14 } else { 0.18 });
         self.umstehende(|n| {
-            if da || !nah(m.ort, n.ort, fuehlung(m, n)) || n.id == 0 || n.id == m.id || n.fuhre != Fuhre::Hand || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some() {
+            if da || !nah(m.ort, n.ort, fuehlung(m, n)) || n.id == 0 || n.id == m.id || n.fuhre != Fuhre::Hand || m.hand == Some(n.id) || n.drin.is_some() || n.tot().is_some() {
                 return;
             }
             let er = if n.wer == crate::Wer::Kind { 0.14 } else { 0.18 };
@@ -1060,7 +1060,7 @@ impl Weg<'_> {
     /// Shoulder to shoulder is close enough: rather along the other than through. Who stands where the way ends does not count.
     pub(crate) fn schulter(&self, m: &Mensch, mut p: Ort, ende: Option<Ort>) -> Ort {
         self.umstehende(|n| {
-            let vorbei = n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot.is_some() || n.fuhre != Fuhre::Hand;
+            let vorbei = n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot().is_some() || n.fuhre != Fuhre::Hand;
             if vorbei || !nah(p, n.ort, 0.5) || ende.is_some_and(|z| nah(z, n.ort, 0.55)) {
                 return;
             }
@@ -1084,7 +1084,7 @@ impl Weg<'_> {
         // What is carried gets there before the feet do.
         let spitze = traglast(m).filter(|_| !nur_leib).map_or(0., |l| l.2);
         let ende = m.pfad.len() == 1;
-        let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() && n.fuhre != Fuhre::Ochse || n.tot.is_some();
+        let vorbei = |n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() && n.fuhre != Fuhre::Ochse || n.tot().is_some();
         let mut dicht = false;
         self.umstehende(|n| {
             let weit = (n.ort[0] - m.ort[0]).powi(2) + (n.ort[1] - m.ort[1]).powi(2);

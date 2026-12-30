@@ -148,7 +148,7 @@ pub(super) fn am_kram(welt: &Welt, p: Ort) -> bool {
 }
 /// The nearest person who does something an animal is curious about.
 pub(super) fn reiz(welt: &Welt, ort: Ort, weit: f32, was: impl Fn(&Mensch) -> bool) -> Option<Ort> {
-    let nah = welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && abstand(m.ort, ort) < weit && was(m));
+    let nah = welt.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && abstand(m.ort, ort) < weit && was(m));
     nah.map(|m| m.ort).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
 }
 pub(super) fn gerade(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> bool {

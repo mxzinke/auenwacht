@@ -133,7 +133,7 @@ impl Welt {
             if ist >= 1. && offen < 1. {
                 // Whoever was on the way to the castle drops it and runs for a door.
                 let rolle = Rolle::Nachbar(nr as u8);
-                for m in self.leute.iter_mut().filter(|m| m.rolle == rolle && m.rotte.is_none() && m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && !m.auswaerts) {
+                for m in self.leute.iter_mut().filter(|m| m.rolle == rolle && m.rotte.is_none() && m.drin.is_none() && m.tot().is_none() && m.gegner.is_none() && !m.auswaerts) {
                     m.plan.clear();
                     m.pfad.clear();
                 }
@@ -156,7 +156,7 @@ impl Welt {
         }
         let t = Torzu::neu(tor, ist);
         let (mut nah, mut kommt) = (false, false);
-        for m in self.leute.iter().filter(|m| m.tot.is_none() && m.drin.is_none() && abstand(m.ort, tor.ort) < HEIM) {
+        for m in self.leute.iter().filter(|m| m.tot().is_none() && m.drin.is_none() && abstand(m.ort, tor.ort) < HEIM) {
             let [x, z] = t.lokal(m.ort);
             // Nobody gets a leaf in the back.
             if ist > 0.02 && x.abs() < 1.5 && z.abs() < 0.9 {

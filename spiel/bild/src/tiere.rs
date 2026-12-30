@@ -464,7 +464,7 @@ impl Tiere {
         let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()
-            .filter(|m| m.drin.is_none() && m.tot.is_none())
+            .filter(|m| m.drin.is_none() && m.tot().is_none())
             .map(|m| (m.ort, m.tempo, m.wer, m.haushalt, matches!(m.rolle, Rolle::Raeuber(_) | Rolle::Haendler(_))))
             .collect();
         Self::vieh_leute(welt, &mut leute);

@@ -68,13 +68,15 @@ impl Welt {
         // Up to the knees in water nobody strikes well.
         let nass = if self.land.nass(a.ort) { 0.75 } else { 1. };
         let bei = |wer: &Mensch, r: Option<&Rotte>, weit: f32| {
-            r.is_some_and(|r| self.leute.iter().any(|x| x.id != wer.id && x.rotte == Some(r.id) && x.tot.is_none() && x.drin.is_none() && crate::platz::nah(x.ort, wer.ort, weit)))
+            r.is_some_and(|r| {
+                self.leute.iter().any(|x| x.id != wer.id && x.rotte == Some(r.id) && x.tot().is_none() && x.drin.is_none() && crate::platz::nah(x.ort, wer.ort, weit))
+            })
         };
         // One more of us at his side, and he has to look two ways. A shield beside his own helps him.
         let flanke = if self
             .leute
             .iter()
-            .any(|x| x.id != a.id && x.gegner != Some(z.id) && x.rolle == a.rolle && x.rotte.is_some() && x.tot.is_none() && crate::platz::nah(x.ort, z.ort, 2.6))
+            .any(|x| x.id != a.id && x.gegner != Some(z.id) && x.rolle == a.rolle && x.rotte.is_some() && x.tot().is_none() && crate::platz::nah(x.ort, z.ort, 2.6))
         {
             1.2
         } else {
@@ -149,7 +151,7 @@ impl Welt {
         let Some(m) = r.leute.iter().find_map(|&i| self.wer(i)) else { return vec![] };
         self.gegner_fuer(m)
             .filter(|x| x.hoch <= 0. && crate::platz::nah(x.ort, mitte, BLICK) && !self.getrennt(x.ort, m.ort))
-            .map(|x| Feind { id: x.id, ort: x.ort, kraft: self.staerke(x) * x.leben })
+            .map(|x| Feind { id: x.id, ort: x.ort, kraft: self.staerke(x) * x.leben() })
             .collect()
     }
     /// The heart they have by themselves.
@@ -232,7 +234,7 @@ impl Welt {
             .leute
             .iter()
             .filter(|x| x.rolle == rolle && x.rotte.is_some() && x.tauglich() && x.drin.is_none() && crate::platz::nah(x.ort, mitte, RUND))
-            .map(|x| self.staerke(x) * x.leben)
+            .map(|x| self.staerke(x) * x.leben())
             .sum();
         let andere: f32 = dort.iter().map(|f| f.kraft).sum();
         let hoehe = dort.iter().map(|f| self.land.y(f.ort)).sum::<f32>() / dort.len() as f32;
@@ -311,7 +313,7 @@ impl Welt {
     fn auftragsort(&self, a: Auftrag) -> Option<Ort> {
         let (Auftrag::Angreifen(z) | Auftrag::Belagern(z) | Auftrag::Pluendern(z)) = a else { return None };
         if let Some(m) = self.wer(z) {
-            return (m.tot.is_none() && !m.fort).then_some(m.ort);
+            return (m.tot().is_none() && !m.fort).then_some(m.ort);
         }
         let (nr, b) = self.fremder_bau(z)?;
         // Through the gate, and then the yard.
@@ -790,7 +792,7 @@ impl Welt {
                         return self.auf_den_feind(m, p, f);
                     }
                 }
-                if let Some(f) = r.verfolgt.and_then(|id| self.wer(id)).filter(|m| m.tot.is_none()) {
+                if let Some(f) = r.verfolgt.and_then(|id| self.wer(id)).filter(|m| m.tot().is_none()) {
                     return self.auf_den_feind(m, p, (f.gegner.is_some(), f.ort, f.id));
                 }
             }
@@ -962,7 +964,7 @@ impl Welt {
             let Some(r) = self.rotte(id) else { continue };
             // An order stands for a while, or they would only run to and fro.
             let laeuft = r.im_dienst() && r.auftrag != Auftrag::Zurueck && r.seit < 6. && hof.is_none();
-            if laeuft || greift.is_some() && matches!(r.auftrag, Auftrag::Angreifen(z) if self.wer(z).is_some_and(|m| m.tot.is_none())) {
+            if laeuft || greift.is_some() && matches!(r.auftrag, Auftrag::Angreifen(z) if self.wer(z).is_some_and(|m| m.tot().is_none())) {
                 continue;
             }
             // Whoever is shut out does what he would do without a wall.
@@ -1048,8 +1050,9 @@ mod tests {
     #[test]
     fn aufstellung_schuetzt_vor_klingen_oder_pfeilen() {
         let mut w = Welt::probeland(4, None);
-        let a = Mensch { id: 501, ort: [-35., 30.], ..Default::default() };
-        let z = Mensch { id: 502, ort: [-34., 30.], rotte: Some(5), ..Default::default() };
+        let a = Mensch::am(501, [-35., 30.]);
+        let mut z = Mensch::am(502, [-34., 30.]);
+        z.rotte = Some(5);
         w.herrschaften.rotten.push(Rotte { id: 5, auftrag: Auftrag::Halten(z.ort), ..Default::default() });
         let mut schutz = |formation| {
             w.rotte_mut(5).unwrap().formation = formation;

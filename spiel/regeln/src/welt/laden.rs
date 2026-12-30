@@ -222,7 +222,7 @@ impl Welt {
             let Some(k) = bande else { continue };
             self.banden[k].start = neu;
             let id = self.banden[k].id;
-            for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && abstand(m.ort, alt) < 14.) {
+            for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot().is_none() && abstand(m.ort, alt) < 14.) {
                 m.ort = [m.ort[0] + neu[0] - alt[0], m.ort[1] + neu[1] - alt[1]];
                 m.pfad.clear();
                 m.plan.clear();

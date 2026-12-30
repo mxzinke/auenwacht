@@ -46,7 +46,7 @@ fn main() {
             (m.drin, m.traegt, m.seit, m.tempo, m.haltung) = (None, None, 0., 0., Haltung::Stehen);
             m.plan.clear();
             m.pfad.clear();
-            m.leben = if s < 0. { zahl(6, 1.) } else { 1. };
+            m.stelle_leben(if s < 0. { zahl(6, 1.) } else { 1. });
             if s < 0. {
                 (m.arbeit, m.posten) = (Some(turm), Some(m.ort));
                 if k % 3 == 2 {

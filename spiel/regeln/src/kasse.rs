@@ -194,7 +194,7 @@ impl Welt {
         self.kasse.ab > 0 && self.tag() + 1 >= self.kasse.ab && self.tag() % RUNDE == 0
     }
     pub(crate) fn im_sold(&self, m: &Mensch) -> bool {
-        m.tot.is_none() && !m.fort && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
+        m.tot().is_none() && !m.fort && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
     }
     /// This week and what he has not got yet.
     fn lohn_von(&self, m: &Mensch, tag: u32) -> i32 {
@@ -320,7 +320,7 @@ impl Welt {
     /// The day after he has said it: paid at last, or the spear lies before the castle.
     fn haengt_ihn_auf(&mut self) {
         let Some((id, tag)) = self.kasse.geht.filter(|g| self.tag() >= g.1) else { return };
-        let Some(i) = self.leute.iter().position(|m| m.id == id && m.tot.is_none() && m.offen > 0 && m.arbeit.is_some()) else {
+        let Some(i) = self.leute.iter().position(|m| m.id == id && m.tot().is_none() && m.offen > 0 && m.arbeit.is_some()) else {
             self.kasse.geht = None;
             return;
         };

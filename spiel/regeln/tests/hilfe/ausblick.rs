@@ -33,7 +33,7 @@ pub fn im_rahmen(w: &Welt, mitte: Ort, dreh: f32, weit: f32) -> Vec<(&Mensch, [f
     let brunnen = kerne(w);
     w.leute
         .iter()
-        .filter(|m| m.drin.is_none() && m.tot.is_none() && !m.fort && m.haltung != Haltung::Liegen)
+        .filter(|m| m.drin.is_none() && m.tot().is_none() && !m.fort && m.haltung != Haltung::Liegen)
         .filter_map(|m| {
             let p = [m.ort[0], w.land.y(m.ort) + 1.2, m.ort[1]];
             let d = [p[0] - auge[0], p[1] - auge[1], p[2] - auge[2]];

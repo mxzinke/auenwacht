@@ -46,7 +46,7 @@ fn heisst(was: &str) -> &str {
 impl Figur {
     /// Before the other hand takes what this movement needs.
     pub(super) fn wehrzeug(&mut self, m: &Mensch, u: &Umstand, c: &Clip, haelt: &str, dt: f32) {
-        let liegt = m.tot.is_some() || m.schlaf || m.bahre.is_some() || matches!(m.haltung, Haltung::Liegen | Haltung::Nickerchen);
+        let liegt = m.tot().is_some() || m.schlaf || m.bahre.is_some() || matches!(m.haltung, Haltung::Liegen | Haltung::Nickerchen);
         let soll: &[&'static str] = match () {
             _ if !u.dienst || liegt => &[],
             _ if u.welt.schuetze(m) => &["bogen", "koecher"],

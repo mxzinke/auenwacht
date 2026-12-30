@@ -47,7 +47,7 @@ impl Ankunft {
         // Who of a family stands for it, and the way to where they live.
         let kopf = |id: u32, wort: &str| -> Option<Kopf> {
             let h = welt.haushalt(id)?;
-            let m = welt.dorf().filter(|m| m.haushalt == id && m.tot.is_none()).min_by_key(|m| (m.wer == regeln::leute::Wer::Kind, m.id))?;
+            let m = welt.dorf().filter(|m| m.haushalt == id && m.tot().is_none()).min_by_key(|m| (m.wer == regeln::leute::Wer::Kind, m.id))?;
             let tu = h.haus.map_or(Wunsch::Wahl(Wahl::Mensch(m.id)), |b| Wunsch::Wahl(Wahl::Bau(b)));
             Some((gesicht(m), format!("{}: {wort}", h.name), tu))
         };
@@ -320,7 +320,7 @@ pub(super) fn freie(welt: &Welt) -> [usize; 4] {
     n
 }
 pub(super) fn freie_leute(welt: &Welt) -> impl Iterator<Item = &Mensch> {
-    welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.tot.is_none() && m.wer != regeln::leute::Wer::Kind)
+    welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank() && m.tot().is_none() && m.wer != regeln::leute::Wer::Kind)
 }
 #[cfg(test)]
 mod probe {

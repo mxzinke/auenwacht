@@ -461,7 +461,7 @@ impl Welt {
     fn zug_daheim(&mut self, z: &mut Zug) {
         let Seite::Herr(nr) = z.gegen else { return };
         let mut v = crate::Vorrat::default();
-        let leute: Vec<u32> = self.leute.iter().filter(|m| m.rotte.is_some_and(|r| z.rotten.contains(&r)) && m.tot.is_none()).map(|m| m.id).collect();
+        let leute: Vec<u32> = self.leute.iter().filter(|m| m.rotte.is_some_and(|r| z.rotten.contains(&r)) && m.tot().is_none()).map(|m| m.id).collect();
         for m in self.leute.iter_mut().filter(|m| leute.contains(&m.id)) {
             m.treibt = false;
             if let Some((w, n)) = m.traegt.filter(|(w, _)| z.beute[*w] > 0) {

@@ -189,7 +189,7 @@ fn eine_angefangene_kirche_wird_auch_abgetragen() {
     }
     assert!(w.bau(id).is_none(), "sie steht noch zu {:.2}", w.bau(id).unwrap().fortschritt);
     tage(&mut w, 1.);
-    assert!(!w.leute.iter().any(|m| m.name == BAUMEISTER && m.tot.is_none()), "der Baumeister wartet noch");
+    assert!(!w.leute.iter().any(|m| m.name == BAUMEISTER && m.tot().is_none()), "der Baumeister wartet noch");
     w.bilanz().unwrap();
 }
 /// First stone and choir with real people: goods are carried, the crane lifts them, nobody builds higher than what lies up there.

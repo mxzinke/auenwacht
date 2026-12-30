@@ -90,7 +90,7 @@ fn main() {
                 w.schritt();
             }
             let sie = |w: &Welt, m: &Mensch| {
-                matches!(m.rolle, Rolle::Raeuber(b) if w.banden.iter().any(|x| x.id == b && x.lager.is_some() == daheim && x.dieb == allein)) && m.tot.is_none()
+                matches!(m.rolle, Rolle::Raeuber(b) if w.banden.iter().any(|x| x.id == b && x.lager.is_some() == daheim && x.dieb == allein)) && m.tot().is_none()
             };
             if !w.leute.iter().any(|m| sie(&w, m)) && w.zeit > ab + 60. {
                 break;

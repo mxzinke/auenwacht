@@ -133,7 +133,7 @@ fn sturm(saat: u64, wir: &[(Truppenart, u8)], mauer: u8) -> (bool, f32, usize) {
     for &r in &rotten {
         w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
     }
-    let unsere = |w: &Welt| w.leute.iter().filter(|m| m.tot.is_some() && m.rolle == leute::Rolle::Dorf).count();
+    let unsere = |w: &Welt| w.leute.iter().filter(|m| m.tot().is_some() && m.rolle == leute::Rolle::Dorf).count();
     let (ab, dort) = (w.zeit, w.herrschaften.liste[0].buch.einwohner);
     let [mut oben, mut bruch, mut am_tor] = [0, 0, 0];
     bis(&mut w, 0.9, |w| {
@@ -227,7 +227,7 @@ fn wer_verliert_zahlt_oder_gibt_land() {
 #[test]
 fn auch_der_landsturm_legt_die_waffen_nieder() {
     let (mut w, _) = besiegt(2);
-    assert!(w.leute.iter().any(|m| m.rolle == leute::Rolle::Nachbar(0) && m.rotte.is_some() && !m.waffe && m.tot.is_none()));
+    assert!(w.leute.iter().any(|m| m.rolle == leute::Rolle::Nachbar(0) && m.rotte.is_some() && !m.waffe && m.tot().is_none()));
     w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
     let w = Welt::laden(&w.speichern()).unwrap();
     assert!(w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0)).all(|m| !m.waffe && m.rotte.is_none()));

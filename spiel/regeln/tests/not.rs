@@ -56,7 +56,8 @@ fn stunden(w: &mut Welt, h: f32, mut sieht: impl FnMut(&Welt)) {
 }
 fn tot(w: &mut Welt, id: u32) {
     let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-    (m.krank, m.arbeit) = (true, None);
+    m.erkranken();
+    m.arbeit = None;
     w.sterben(id, regeln::welt::Tod::Kaelte);
 }
 #[test]
@@ -66,7 +67,8 @@ fn kranke_bekommen_holz_und_suppe_gebracht() {
     let id = haus(&mut w, h, [-18., 18.]);
     let mitte = w.bau(id).unwrap().ort;
     for m in w.leute.iter_mut().filter(|m| m.haushalt == h) {
-        (m.krank, m.drin, m.ort) = (true, Some(id), mitte);
+        m.erkranken();
+        (m.drin, m.ort) = (Some(id), mitte);
     }
     let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
     (x.kalt, x.hunger, x.glut) = (4.5, 4.9, 0.);
@@ -106,7 +108,7 @@ fn tote_kommen_unter_die_erde_auch_wenn_alle_arbeiten() {
         tot(&mut w, id);
     }
     // Head and feet of each are clear of all others.
-    let liegt: Vec<[Ort; 2]> = w.leute.iter().filter(|m| m.tot.is_some()).map(|m| [m.ort, [m.ort[0] - 1.8 * m.blick.sin(), m.ort[1] - 1.8 * m.blick.cos()]]).collect();
+    let liegt: Vec<[Ort; 2]> = w.leute.iter().filter(|m| m.tot().is_some()).map(|m| [m.ort, [m.ort[0] - 1.8 * m.blick.sin(), m.ort[1] - 1.8 * m.blick.cos()]]).collect();
     for (i, a) in liegt.iter().enumerate() {
         for b in &liegt[..i] {
             let nah = (0..=6)
@@ -339,7 +341,10 @@ fn was_die_fortgezogenen_im_regal_lassen_isst_wer_noch_da_ist() {
     w.bau_mut(leer).unwrap().lager[Ware::Fisch] = 8;
     w.buch.rein[Ware::Fisch as usize] += 8;
     let mitte = w.bau(id).unwrap().ort;
-    w.leute.iter_mut().for_each(|m| (m.krank, m.drin, m.ort, m.arbeit) = (true, Some(id), mitte, None));
+    w.leute.iter_mut().for_each(|m| {
+        m.erkranken();
+        (m.drin, m.ort, m.arbeit) = (Some(id), mitte, None);
+    });
     w.haushalte[0].hunger = 4.4;
     assert_eq!((w.bestand(Ware::Fisch), w.daheim(Ware::Fisch)), (8, 0), "das zählt als Vorrat für alle");
     let koepfe = w.einwohner();
@@ -359,7 +364,7 @@ fn der_nachbar_gibt_ab_ehe_jemand_verhungert() {
     w.bau_mut(voll).unwrap().lager[Ware::Kohl] = 12;
     w.buch.rein[Ware::Kohl as usize] += 12;
     w.haushalte.iter_mut().find(|x| x.id == ids[0]).unwrap().hunger = 3.4;
-    w.leute.iter_mut().filter(|m| m.haushalt == ids[0]).for_each(|m| m.krank = true);
+    w.leute.iter_mut().filter(|m| m.haushalt == ids[0]).for_each(|m| m.erkranken());
     stunden(&mut w, 15., |_| {});
     let (arm, reich) = (w.haushalt(ids[0]).unwrap().hunger, w.haushalt(ids[1]).unwrap().hunger);
     assert!(arm < 2. && reich <= 0., "{arm} und {reich}");
@@ -374,7 +379,10 @@ fn alle_im_bett(not: f32) -> Welt {
     w.leute.retain(|m| m.haushalt == h);
     w.haushalte.retain(|x| x.id == h);
     let mitte = w.bau(id).unwrap().ort;
-    w.leute.iter_mut().for_each(|m| (m.krank, m.drin, m.ort, m.arbeit) = (true, Some(id), mitte, None));
+    w.leute.iter_mut().for_each(|m| {
+        m.erkranken();
+        (m.drin, m.ort, m.arbeit) = (Some(id), mitte, None);
+    });
     (w.haushalte[0].hunger, w.haushalte[0].kalt, w.haushalte[0].glut) = (not, not, 0.);
     w
 }

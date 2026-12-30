@@ -1945,7 +1945,7 @@ impl Welt {
         let haus = |m: &Mensch| self.haushalt(m.haushalt).is_some_and(|h| h.haus.is_some());
         let kind = |m: &Mensch, tochter: bool| {
             self.dorf()
-                .any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot.is_none() && !x.fort && (!tochter || crate::leben::ausgewachsen(&x.name) == Person::Frau))
+                .any(|x| x.haushalt == m.haushalt && x.wer == Person::Kind && x.tot().is_none() && !x.fort && (!tochter || crate::leben::ausgewachsen(&x.name) == Person::Frau))
         };
         let bund = b.map_or(0., |b| self.bund(a.haushalt, b.haushalt));
         f.wenn.iter().all(|w| match *w {
@@ -1975,7 +1975,7 @@ impl Welt {
         match w {
             Woran::Nah => b.is_some_and(|b| matches!((tuer(a), tuer(b)), (Some(x), Some(y)) if abstand(x, y) < NAH)),
             Woran::KeinDach => ohne(a) || b.is_some_and(ohne),
-            Woran::Voll => self.dorf().filter(|m| m.haushalt == a && m.tot.is_none()).count() >= VOLL || self.wohnen_hier(self.heim(a)) > 1,
+            Woran::Voll => self.dorf().filter(|m| m.haushalt == a && m.tot().is_none()).count() >= VOLL || self.wohnen_hier(self.heim(a)) > 1,
             Woran::Fehlt(a) => zahl(a) == 0,
             Woran::NurEins(a) => zahl(a) == 1,
             Woran::Bei(art) => tuer(a).is_some_and(|t| self.bauten.iter().any(|x| x.art == art && x.fertig() && abstand(x.ort, t) < NEBENAN)),
@@ -1992,7 +1992,7 @@ impl Welt {
             Woran::Ruecklage => self.taler < self.steuer.ruecklage,
             Woran::Steuer => self.steuer.satz > crate::steuer::ZEHNT,
             Woran::Unmut => self.beliebtheit() < 50.,
-            Woran::Krank => self.dorf().any(|m| m.krank && m.tot.is_none()),
+            Woran::Krank => self.dorf().any(|m| m.krank() && m.tot().is_none()),
             Woran::Genug => self.essen_reicht() >= KNAPP,
             Woran::Dank => self.haushalt(a).is_some_and(|h| h.dank > crate::wirkt::MERKT),
             Woran::Name | Woran::Zeit => true,

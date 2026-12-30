@@ -445,7 +445,7 @@ impl Spiel {
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
-        for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
+        for m in self.welt.leute.iter().filter(|m| m.tot().is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben() <= 0.) {
             // Under the chest: one falls on his back, and not always where the rules have him.
             let (r, w) = (-1.05, t.leute.blick(m.id).unwrap_or(m.blick));
             let o = t.leute.ort(m.id).map_or(m.ort, |p| [p.x, p.z]);

@@ -61,7 +61,7 @@ fn sinne(sorte: Sorte) -> f32 {
 pub(super) fn gefahren(welt: &Welt) -> Vec<Gefahr> {
     let mut v: Vec<Gefahr> = vec![];
     let sturm = |b: u32| welt.banden.iter().any(|x| x.id == b && x.stuermt());
-    for m in welt.leute.iter().filter(|m| m.tot.is_none() && m.drin.is_none() && (m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(b) if sturm(b)))) {
+    for m in welt.leute.iter().filter(|m| m.tot().is_none() && m.drin.is_none() && (m.gegner.is_some() || matches!(m.rolle, Rolle::Raeuber(b) if sturm(b)))) {
         // A brawl is one thing to run from, not twenty.
         if v.iter().all(|g| abstand(g.ort, m.ort) > 4.) {
             v.push(Gefahr { was: Schreck::Kampf, ort: m.ort, weit: 13. });

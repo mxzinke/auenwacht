@@ -334,7 +334,7 @@ impl Welt {
         }
         if let Some([a, b]) = g.beutel(k) {
             let reicht =
-                |id, n| self.wer(id).filter(|m| m.tot.is_none() && !m.fort).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
+                |id, n| self.wer(id).filter(|m| m.tot().is_none() && !m.fort).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
             if !reicht(g.mensch, a) || !g.zweiter.is_some_and(|id| reicht(id, b)) {
                 return false;
             }

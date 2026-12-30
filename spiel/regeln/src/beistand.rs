@@ -24,8 +24,8 @@ pub const MUHME: u8 = 75;
 impl Welt {
     /// All the grown-ups of this house are in bed, and nobody fetches anything.
     pub fn liegt_danieder(&self, h: u32) -> bool {
-        let mut gross = self.dorf().filter(|m| m.haushalt == h && m.tot.is_none() && !m.fort && m.wer != Wer::Kind).peekable();
-        gross.peek().is_some() && gross.all(|m| m.krank || m.wund > 0)
+        let mut gross = self.dorf().filter(|m| m.haushalt == h && m.tot().is_none() && !m.fort && m.wer != Wer::Kind).peekable();
+        gross.peek().is_some() && gross.all(|m| m.krank() || m.wund() > 0)
     }
     /// Nothing to eat lies in the house and nothing is on its way there.
     fn topf_leer(&self, h: u32) -> bool {
@@ -209,7 +209,7 @@ impl Welt {
 
     // From outside
     pub fn nur_kinder_da(&self) -> bool {
-        let mut da = self.dorf().filter(|m| m.id != 0 && m.tot.is_none() && !m.fort).peekable();
+        let mut da = self.dorf().filter(|m| m.id != 0 && m.tot().is_none() && !m.fort).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
     }
     /// The monastery has still something to give this winter.
@@ -227,7 +227,7 @@ impl Welt {
         if !self.beistand.is_empty() || self.dorf().filter(|m| m.tauglich() && m.wer != Wer::Kind).count() >= 2 {
             return None;
         }
-        if self.dorf().any(|m| m.tot.is_some_and(|t| t > TAG / 6.)) {
+        if self.dorf().any(|m| m.tot().is_some_and(|t| t > TAG / 6.)) {
             return Some(frueh(self.zeit));
         }
         self.elend().then(|| frueh(self.geschichte.bote.unwrap_or(self.zeit) + TAG as f64))
@@ -291,8 +291,8 @@ impl Welt {
         }
         let a = self.muhme.clone().filter(|a| a.mensch == m.id)?;
         // Who leaves in this very step still counts: without her the last child would not be told as fetched.
-        let kinder: Vec<(u32, Ort)> = self.dorf().filter(|k| k.id != 0 && k.tot.is_none()).map(|k| (k.id, k.ort)).collect();
-        if kinder.is_empty() || self.dorf().any(|m| m.id != 0 && m.tot.is_none() && !m.fort && m.wer != Wer::Kind) {
+        let kinder: Vec<(u32, Ort)> = self.dorf().filter(|k| k.id != 0 && k.tot().is_none()).map(|k| (k.id, k.ort)).collect();
+        if kinder.is_empty() || self.dorf().any(|m| m.id != 0 && m.tot().is_none() && !m.fort && m.wer != Wer::Kind) {
             self.muhme = None;
             return None;
         }
@@ -316,7 +316,8 @@ impl Welt {
         self.muhme.as_mut()?.gehen = true;
         for k in self.leute.iter_mut().filter(|k| kinder.iter().any(|x| x.0 == k.id)) {
             // Wrapped in her shawl, with something hot inside, even the small ones can walk again.
-            (k.buendel, k.krank) = (true, false);
+            k.buendel = true;
+            k.genesen();
         }
         // The nearest one runs right into her arms.
         let d = abstand(o, m.ort).max(0.01);
@@ -343,7 +344,7 @@ impl Welt {
         let platz = self.karte.nah_ort(platz).unwrap_or(platz);
         let weit = abstand(m.ort, platz);
         if weit > 1.2 {
-            p.push_back(if weit > 5. && !m.krank { Tun::Renn(platz) } else { Tun::Geh(platz) });
+            p.push_back(if weit > 5. && !m.krank() { Tun::Renn(platz) } else { Tun::Geh(platz) });
         }
         p.push_back(Tun::Schau(sie));
         p.push_back(tu(Haltung::Stehen, if a.gehen { 0.4 } else { 2. }));

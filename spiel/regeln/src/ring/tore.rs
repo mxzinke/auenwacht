@@ -190,7 +190,7 @@ impl Welt {
                 for m in &self.leute {
                     let fuhre = m.fuhre != Fuhre::Hand;
                     let nah = if fuhre { 9.5 } else { 3. };
-                    if (m.ort[0] - b.ort[0]).abs() > nah || (m.ort[1] - b.ort[1]).abs() > nah || m.drin.is_some() || m.tot.is_some() || m.hoch > 0. {
+                    if (m.ort[0] - b.ort[0]).abs() > nah || (m.ort[1] - b.ort[1]).abs() > nah || m.drin.is_some() || m.tot().is_some() || m.hoch > 0. {
                         continue;
                     }
                     if matches!(m.rolle, Rolle::Raeuber(_)) && t.lokal(m.ort)[1] * innen <= 0. {

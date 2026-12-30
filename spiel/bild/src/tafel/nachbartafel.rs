@@ -78,7 +78,7 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
 }
 impl Werk {
     fn verwandter(&self, p: &Person, px: f32, was: &str) -> Gd<TextureRect> {
-        let m = Mensch { wer: p.wer, gesicht: p.gesicht, name: p.name.clone(), ..Default::default() };
+        let m = Mensch::default().anders(|x| (x.wer, x.gesicht, x.name) = (p.wer, p.gesicht, p.name.clone()));
         self.bild(gesicht(&m), px, &format!("{}, {was}, {} Jahre alt", p.name, p.alter))
     }
     /// A bar with its zero in the middle: red to the left, gold to the right.

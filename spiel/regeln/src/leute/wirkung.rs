@@ -193,7 +193,7 @@ impl Welt {
             }
             Wirkung::Pfeil(ziel) => {
                 // The bow follows the one it is meant for.
-                if let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) {
+                if let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot().is_none()) {
                     let w = (z.ort[0] - m.ort[0]).atan2(z.ort[1] - m.ort[1]);
                     drehen(&mut m.blick, w, dt * 3.);
                 }
@@ -368,11 +368,11 @@ impl Welt {
                 }
                 let werktag = self.arbeitszeit();
                 let Some(z) = self.leute.iter_mut().find(|x| x.id == id) else { return false };
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.hand.is_none() && z.pfad.is_empty() && z.traegt.is_none() && z.fuhre == Fuhre::Hand;
+                let frei = z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.hand.is_none() && z.pfad.is_empty() && z.traegt.is_none() && z.fuhre == Fuhre::Hand;
                 let steht = matches!(z.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Staunen | Haltung::Strecken | Haltung::Zeigen)
                     && z.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
                 // Gone already: nobody talks to the air.
-                if z.drin.is_some() || z.tot.is_some() || abstand(z.ort, ort) > 2.8 {
+                if z.drin.is_some() || z.tot().is_some() || abstand(z.ort, ort) > 2.8 {
                     while matches!(m.plan.get(1), Some(Tun::Tu(Haltung::Reden | Haltung::Lachen | Haltung::Zeigen, _, Wirkung::Nichts))) {
                         m.plan.remove(1);
                     }
@@ -400,7 +400,7 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
+                let frei = z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
                 if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }
@@ -593,7 +593,10 @@ impl Welt {
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),
-            Wirkung::Verschnaufen => (m.leben, m.loest) = ((m.leben + crate::gefecht::ATEMPAUSE).min(1.), 0.),
+            Wirkung::Verschnaufen => {
+                m.verschnaufen(crate::gefecht::ATEMPAUSE);
+                m.loest = 0.;
+            }
             Wirkung::Beiseite => self.beiseite(m),
             Wirkung::Truhe => self.truhe_auf(m),
             Wirkung::Schultern => self.schultern(m),

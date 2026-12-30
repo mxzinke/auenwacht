@@ -19,7 +19,7 @@ fn turm(w: &mut Welt, n: usize) {
     w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
 }
 fn da(w: &Welt, was: &str) -> bool {
-    let sie = || w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none());
+    let sie = || w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none());
     match was.split_once(':').unwrap_or((was, "1")) {
         // Near each other, else it is no picture.
         ("paare", n) => {
@@ -38,7 +38,7 @@ fn da(w: &Welt, was: &str) -> bool {
             let wache = |o: Ort| w.dorf().any(|m| w.ist_wache(m) && m.drin.is_none() && abstand(m.ort, o) < 14.);
             w.banden.iter().any(|b| b.flieht && !b.dieb) && sie().filter(rennt).any(|m| wache(m.ort) && sie().filter(rennt).filter(|x| abstand(x.ort, m.ort) < 14.).count() >= n)
         }
-        ("tote", n) => w.leute.iter().filter(|m| m.tot.is_some_and(|t| t > 3.) && !m.fort).count() >= n.parse().unwrap(),
+        ("tote", n) => w.leute.iter().filter(|m| m.tot().is_some_and(|t| t > 3.) && !m.fort).count() >= n.parse().unwrap(),
         ("bahre", _) => w.tragen.iter().any(|t| t.auf && matches!(t.stufe, Stufe::Tragen(_))),
         ("umbetten", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Umbetten(Wohin::Toter)),
         ("grab", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Senken(Wohin::Grab)),

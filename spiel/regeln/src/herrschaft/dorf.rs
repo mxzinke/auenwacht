@@ -248,7 +248,7 @@ impl Welt {
             let (platz, da) = (h.platz.clone(), h.dorf.da);
             let weit = if da { FERN } else { NAH };
             let nah = self.herrschaften.schaut.is_some_and(|o| platz.fern(o) < weit)
-                || self.leute.iter().any(|m| m.rolle == Rolle::Dorf && m.id != 0 && m.tot.is_none() && platz.fern(m.ort) < weit);
+                || self.leute.iter().any(|m| m.rolle == Rolle::Dorf && m.id != 0 && m.tot().is_none() && platz.fern(m.ort) < weit);
             if nah && !da {
                 self.dorf_auf(nr);
             } else if !nah && da {
@@ -331,7 +331,7 @@ impl Welt {
         if self.leute.iter().any(|m| m.rolle == rolle && m.gegner.is_some()) {
             return;
         }
-        let matt: f32 = self.leute.iter().filter(|m| m.rolle == rolle && m.waffe && m.tot.is_none()).map(|m| (0.8 - m.leben).max(0.) * 1.25).sum();
+        let matt: f32 = self.leute.iter().filter(|m| m.rolle == rolle && m.waffe && m.tot().is_none()).map(|m| (0.8 - m.leben()).max(0.) * 1.25).sum();
         // What they had in their hands was never ours: only what they picked up from the ground leaves the book.
         // Whoever is abroad walks on with his load.
         for (w, n) in self.leute.iter().filter(|m| m.rolle == rolle && !m.auswaerts).filter_map(|m| m.traegt).collect::<Vec<_>>() {
@@ -388,7 +388,7 @@ impl Welt {
         // The night is over in two minutes: they set out while there is light left.
         let (auf, ab) = self.sonne();
         let nacht = !(auf + 0.4 + (m.id % 9) as f32 * 0.1..ab - 1.4 + (m.id % 7) as f32 * 0.1).contains(&self.stunde());
-        let ruht = m.krank || m.wund > 0;
+        let ruht = m.krank() || m.wund() > 0;
         if gefahr || nacht || ruht {
             if m.drin.is_none() {
                 p.extend([if gefahr { Tun::Renn(tuer) } else { Tun::Geh(tuer) }, Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(haus))]);

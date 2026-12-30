@@ -220,7 +220,7 @@ pub(crate) fn zum_weg(a: Ort, b: Ort, o: Ort) -> f32 {
 
 impl Welt {
     pub(crate) fn feinde(&self) -> impl Iterator<Item = &Mensch> {
-        self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(b) if !self.dieb(b)) && m.tot.is_none() || self.feindlicher_nachbar(m))
+        self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(b) if !self.dieb(b)) && m.tot().is_none() || self.feindlicher_nachbar(m))
     }
     /// Full stores and dark ways draw robbers.
     pub fn verlockung(&self) -> f32 {
@@ -834,7 +834,7 @@ impl Welt {
             .leute
             .iter()
             .enumerate()
-            .filter(|&(k, m)| k != i && k != j && m.id != 0 && m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && abstand(m.ort, a) < 7.)
+            .filter(|&(k, m)| k != i && k != j && m.id != 0 && m.drin.is_none() && m.tot().is_none() && m.hoch <= 0. && abstand(m.ort, a) < 7.)
             .map(|x| x.1.ort)
             .collect();
         // The grid of the paths is too coarse for a bench: ask the thing itself.
@@ -883,7 +883,7 @@ impl Welt {
         })
     }
     pub(crate) fn schiesse(&mut self, m: &Mensch, ziel: u32) {
-        let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) else { return };
+        let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot().is_none()) else { return };
         let (d, im_kampf, tempo, blick, ort, haltung) = (abstand(z.ort, m.ort), z.gegner.is_some(), z.tempo, z.blick, z.ort, z.haltung);
         if d < 0.5 || !self.schusssicht(m, z) {
             return;
@@ -925,7 +925,7 @@ impl Welt {
                 continue;
             }
             let glueck = self.zufall.zahl();
-            let Some(z) = self.leute.iter_mut().find(|m| m.id == p.ziel && m.tot.is_none()) else {
+            let Some(z) = self.leute.iter_mut().find(|m| m.id == p.ziel && m.tot().is_none()) else {
                 self.pfeile[i].sitzt = false;
                 continue;
             };
@@ -937,8 +937,7 @@ impl Welt {
                     z.haltung = Haltung::Getroffen;
                 }
                 self.pfeile[i].im = Some((p.von[0] - z.ort[0]).atan2(p.von[1] - z.ort[1]) - z.blick);
-                z.leben -= 0.2 + 0.15 * glueck;
-                if z.leben <= 0. {
+                if z.getroffen(0.2 + 0.15 * glueck) {
                     tote.push(z.id);
                 } else if z.gegner.is_none() {
                     // He staggers, then goes on with what he was about.
@@ -963,7 +962,7 @@ impl Welt {
             return;
         };
         p.nach = z.ort;
-        if z.tot.is_none() && z.gegner.is_none() && !matches!(z.rolle, Rolle::Raeuber(_)) && p.seit > p.flug + 3. {
+        if z.tot().is_none() && z.gegner.is_none() && !matches!(z.rolle, Rolle::Raeuber(_)) && p.seit > p.flug + 3. {
             let w = z.blick + 1.3;
             (p.sitzt, p.nach) = (false, [z.ort[0] + 0.45 * w.sin(), z.ort[1] + 0.45 * w.cos()]);
         }
@@ -1018,7 +1017,7 @@ impl Welt {
             .leute
             .iter()
             .enumerate()
-            .filter(|(_, m)| m.tot.is_none() && m.gegner.is_none() && m.drin.is_none() && m.loest <= 0.)
+            .filter(|(_, m)| m.tot().is_none() && m.gegner.is_none() && m.drin.is_none() && m.loest <= 0.)
             .filter_map(|(i, m)| match m.rolle {
                 // Before our gate they only shout: whoever wants to fight them now has to be sent.
                 Rolle::Raeuber(b) if self.banden.iter().any(|x| x.id == b && x.wartet) && !geschickt(m.ort) => None,
@@ -1096,7 +1095,7 @@ impl Welt {
         }
         // Both close in until the blades reach.
         for i in 0..self.leute.len() {
-            let Some(j) = self.leute[i].gegner.and_then(|g| self.leute.iter().position(|m| m.id == g && m.tot.is_none())).filter(|j| *j > i) else { continue };
+            let Some(j) = self.leute[i].gegner.and_then(|g| self.leute.iter().position(|m| m.id == g && m.tot().is_none())).filter(|j| *j > i) else { continue };
             let (a, b) = (self.leute[i].ort, self.leute[j].ort);
             let d = abstand(a, b);
             // At a fixed post the opponent takes the last step. The duel must not drag the line along.
@@ -1166,7 +1165,7 @@ impl Welt {
         let mut wunde = vec![];
         for i in 0..self.leute.len() {
             let Some(g) = self.leute[i].gegner else { continue };
-            let Some(j) = self.leute.iter().position(|m| m.id == g && m.tot.is_none()) else {
+            let Some(j) = self.leute.iter().position(|m| m.id == g && m.tot().is_none()) else {
                 let m = &mut self.leute[i];
                 (m.gegner, m.haltung, m.seit) = (None, Haltung::Stehen, 0.);
                 continue;
@@ -1206,14 +1205,13 @@ impl Welt {
                     * self.kampflage(&self.leute[i], &self.leute[j]);
                 let glueck = self.zufall.zahl();
                 let z = &mut self.leute[j];
-                z.leben -= SCHNEID * kraft * (0.7 + 0.6 * glueck);
-                if z.leben <= 0. {
+                if z.getroffen(SCHNEID * kraft * (0.7 + 0.6 * glueck)) {
                     tote.push(z.id);
                 }
             }
             // Now and then one blow comes hard on the other: the answer after a parry, or straight after him. In between
             // they get their breath back and circle, so that a fight lasts as long as with an even beat.
-            let rasch = if vorher < RASCH && jetzt >= RASCH && self.leute[j].leben > 0. {
+            let rasch = if vorher < RASCH && jetzt >= RASCH && self.leute[j].leben() > 0. {
                 let antwort = self.zufall.zahl() < 0.62;
                 ((!antwort || !self.leute[i].sitzt) && self.zufall.zahl() < if antwort { 0.7 } else { 0.315 }).then_some(antwort)
             } else {
@@ -1249,7 +1247,7 @@ impl Welt {
         let mut leer = vec![];
         for k in 0..self.banden.len() {
             let id = self.banden[k].id;
-            let n = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot.is_none()).count() as u16;
+            let n = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot().is_none()).count() as u16;
             if n == 0 {
                 leer.push(k);
             } else if n * 2 < self.banden[k].koepfe && self.banden[k].lager.is_none() && !self.banden[k].flieht {
@@ -1257,7 +1255,7 @@ impl Welt {
                 self.banden[k].flieht = true;
                 for i in 0..self.leute.len() {
                     // Whoever runs tears himself away.
-                    if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].tot.is_none() {
+                    if self.leute[i].rolle == Rolle::Raeuber(id) && self.leute[i].tot().is_none() {
                         if let Some(g) = self.leute[i].gegner.take() {
                             self.leute[i].loest = 2.;
                             if let Some(z) = self.leute.iter_mut().find(|x| x.id == g) {
@@ -1286,7 +1284,7 @@ impl Welt {
             if b.truhe > 0 {
                 self.geschichte.wehrlos += 1;
             }
-            let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot.is_some()).map(|m| m.ort).collect();
+            let gefallen: Vec<Ort> = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot().is_some()).map(|m| m.ort).collect();
             // Whoever was announced is also seen off, unless somebody has told it already.
             let leer = b.verkuendet && !b.abgezogen && b.lager.is_none() && b.beute == 0 && b.truhe <= 0;
             if (!gefallen.is_empty() || leer) && !self.alarm() {
@@ -1296,7 +1294,7 @@ impl Welt {
                 // Relief: whoever stood there throws up the arms, one a little later than the other.
                 for i in 0..self.leute.len() {
                     let m = &self.leute[i];
-                    if !self.ist_wache(m) || m.tot.is_some() || m.gegner.is_some() || m.drin.is_some() || gefallen.iter().all(|&o| abstand(m.ort, o) > 24.) {
+                    if !self.ist_wache(m) || m.tot().is_some() || m.gegner.is_some() || m.drin.is_some() || gefallen.iter().all(|&o| abstand(m.ort, o) > 24.) {
                         continue;
                     }
                     let (atem, freude) = (self.zufall.zwischen(0.3, 1.4), self.zufall.zwischen(2.4, 4.4));

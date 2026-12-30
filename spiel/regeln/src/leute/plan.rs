@@ -224,7 +224,7 @@ impl Welt {
             return p;
         }
         // Cart and ox go back to their shed before supper, not along to the dance.
-        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || self.hat_urteil(m.id) || m.krank || self.feiert().is_some()) {
+        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || self.hat_urteil(m.id) || m.krank() || self.feiert().is_some()) {
             return self.wagen_heim(m);
         }
         if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
@@ -232,7 +232,7 @@ impl Welt {
             return p;
         }
         // First the bundle has to come off the back.
-        if m.buendel && !m.krank {
+        if m.buendel && !m.krank() {
             self.heimwaerts(m, &mut p);
             return p;
         }
@@ -241,7 +241,7 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts));
             return p;
         }
-        if m.krank || m.wund > 0 || self.liegt_im_sterben(m) {
+        if m.krank() || m.wund() > 0 || self.liegt_im_sterben(m) {
             self.heimwaerts(m, &mut p);
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
@@ -369,7 +369,7 @@ impl Welt {
         }
         // As long as one sees the nail, those without a workshop go on after supper. And nobody goes to bed before the first roof of all is on.
         let abends = m.arbeit.is_none() && m.tagwerk.abend && self.bauhell() && self.baustelle();
-        let dach = self.haus_am_abend().is_some() && m.fuhre == Fuhre::Hand && !m.krank;
+        let dach = self.haus_am_abend().is_some() && m.fuhre == Fuhre::Hand && !m.krank();
         if m.wer != Wer::Kind && (abends || dach) && self.bauhilfe(m, &mut p) {
             return p;
         }

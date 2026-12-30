@@ -117,7 +117,7 @@ fn im_leib(welt: &Welt, leute: &Leute, p: &Pfeil, im: f32) -> Option<Transform3D
     let (brust, hoch) = leute.brust(p.ziel)?;
     // No two in the same spot. On his back he has it in front of him, not under him.
     let streut = |k: f32| (p.von[0] * k + p.von[1] * 3.7 + p.flug * 31.).sin();
-    let liegt = welt.wer(p.ziel).is_some_and(|m| m.tot.is_some_and(|t| t > 0.4));
+    let liegt = welt.wer(p.ziel).is_some_and(|m| m.tot().is_some_and(|t| t > 0.4));
     let w = (im + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     let w = if liegt { w.clamp(-0.7, 0.7) } else { w } + 0.16 * streut(5.3);
     let her = Vector3::new(w.sin(), 0.16 + 0.1 * streut(2.9), w.cos());

@@ -71,7 +71,7 @@ fn man_sieht_es_kommen() {
     let (gut, g) = (w.gesundheit(), w.beliebtheit());
     assert!(gut > 85. && (g - 75.).abs() < 0.1);
     w.haushalte.iter_mut().for_each(|h| (h.hunger, h.kalt) = (1., 1.));
-    assert!(w.gesundheit() < gut - 25. && !w.leute.iter().any(|m| m.krank));
+    assert!(w.gesundheit() < gut - 25. && !w.leute.iter().any(|m| m.krank()));
     w.haushalte.iter_mut().for_each(|h| h.gruende = vec![(welt::Grund::Hunger, -0.55), (welt::Grund::Dach, 0.15)]);
     assert_eq!(w.beliebt_weil()[0].0, welt::Grund::Hunger);
     assert!(w.beliebtheit_zieht() < -20.);

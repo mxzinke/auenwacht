@@ -140,7 +140,7 @@ fn wer_gehen_kann_geht_vorher() {
         }
         gelesen = w.gemeldet;
     }
-    println!("krank {krank:?}, Koffer {koffer:?}, weg {weg}, tot {tot:?}, übrig {}", w.dorf().filter(|m| m.tot.is_none()).count());
+    println!("krank {krank:?}, Koffer {koffer:?}, weg {weg}, tot {tot:?}, übrig {}", w.dorf().filter(|m| m.tot().is_none()).count());
     assert!(krank.unwrap() < packt.unwrap(), "krank {krank:?}, gepackt {packt:?}");
     assert!(weg >= 2 && koffer.iter().filter(|t| **t == koffer[0]).count() >= 2, "nur {weg} gingen, Koffer {koffer:?}");
     // The first grave comes a full day after the first in bed, and after the first suitcase.

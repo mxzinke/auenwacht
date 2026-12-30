@@ -222,7 +222,7 @@ impl Welt {
         }
     }
     fn lebt_hier(&self, id: u32) -> bool {
-        self.wer(id).is_some_and(|m| m.tot.is_none() && !m.fort)
+        self.wer(id).is_some_and(|m| m.tot().is_none() && !m.fort)
     }
     /// A grown-up of the same house.
     fn erbe(&self, id: u32) -> Option<u32> {

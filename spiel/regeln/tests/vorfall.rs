@@ -64,7 +64,7 @@ fn jede_geschichte_geht_zu_ende() {
                     for k in 0..=n {
                         let mut w = basis.clone();
                         if was == Sache::Fremder(Fremd::Bader) {
-                            w.leute.iter_mut().find(|m| m.tauglich()).unwrap().krank = true;
+                            w.leute.iter_mut().find(|m| m.tauglich()).unwrap().erkranken();
                         }
                         w.taler = 20;
                         let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();

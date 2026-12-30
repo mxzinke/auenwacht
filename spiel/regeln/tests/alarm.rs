@@ -73,12 +73,12 @@ fn wer_keine_wache_ist_laeuft_ins_haus() {
         w.ueberfall([22., 16.], 5);
         for k in 0..400 {
             w.schritt();
-            let feinde: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).map(|m| m.ort).collect();
+            let feinde: Vec<Ort> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none()).map(|m| m.ort).collect();
             // The first moment belongs to the fright.
             if k < 20 {
                 continue;
             }
-            for m in w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none() && !w.ist_wache(m) && !m.krank) {
+            for m in w.dorf().filter(|m| m.drin.is_none() && m.tot().is_none() && !w.ist_wache(m) && !m.krank()) {
                 let d = feinde.iter().map(|&f| abstand(f, m.ort)).fold(f32::MAX, f32::min);
                 if d > 7. {
                     continue;
@@ -130,7 +130,7 @@ fn die_wachen_rennen_sofort_ans_bedrohte_tor() {
                 }
             }
             for (x, (id, _)) in angekommen.iter_mut().zip(&wachen) {
-                *x |= w.wer(*id).is_none_or(|m| m.tot.is_some() || abstand(m.ort, ort) < 14.);
+                *x |= w.wer(*id).is_none_or(|m| m.tot().is_some() || abstand(m.ort, ort) < 14.);
             }
             da = angekommen.iter().filter(|x| **x).count();
             if da == 4 || w.banden.is_empty() || w.bau(tor).is_none_or(|t| t.wehr.as_ref().unwrap().bruch) {
@@ -155,7 +155,7 @@ fn am_fuss_der_leiter_steht_niemand_im_weg() {
             if w.banden.iter().all(|b| b.flieht) {
                 break;
             }
-            for m in w.leute.iter().filter(|m| w.schuetze(m) && m.tot.is_none() && m.gegner.is_none() && m.hoch <= 0.) {
+            for m in w.leute.iter().filter(|m| w.schuetze(m) && m.tot().is_none() && m.gegner.is_none() && m.hoch <= 0.) {
                 let n = steht.entry(m.id).or_default();
                 *n = if m.haltung == Haltung::Stehen { *n + 1 } else { 0 };
                 assert!(*n < 120, "Saat {saat}: {} steht seit zwölf Sekunden unten, {:?}", m.name, m.plan);
@@ -174,7 +174,7 @@ fn waehrend_der_belagerung_geschieht_immer_etwas() {
         w.ueberfall(start, 5 + (saat % 4) as u16);
         let id = w.banden.last().unwrap().id;
         let (mut da, mut treffer, mut zuletzt, mut still) = (None, None, 0., 0f32);
-        let mut leben: std::collections::HashMap<u32, f32> = w.leute.iter().map(|m| (m.id, m.leben)).collect();
+        let mut leben: std::collections::HashMap<u32, f32> = w.leute.iter().map(|m| (m.id, m.leben())).collect();
         let ab = w.zeit;
         let mut ende = f32::MAX;
         for _ in 0..4000 {
@@ -187,7 +187,7 @@ fn waehrend_der_belagerung_geschieht_immer_etwas() {
             }
             let mut was = w.pfeile.iter().any(|p| p.seit <= 0.05);
             for m in &w.leute {
-                if m.leben < leben.insert(m.id, m.leben).unwrap_or(1.) - 0.01 {
+                if m.leben() < leben.insert(m.id, m.leben()).unwrap_or(1.) - 0.01 {
                     treffer = treffer.or(Some(t));
                     was = true;
                 }
@@ -229,33 +229,34 @@ fn der_baecker_faellt(saat: u64) -> bool {
     w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(ofen) }).unwrap();
     assert_eq!(w.haende(ofen), 1);
     w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();
-    let (koepfe, heim) = (w.dorf().filter(|m| m.tot.is_none()).count(), w.wer(id).unwrap().haushalt);
+    let (koepfe, heim) = (w.dorf().filter(|m| m.tot().is_none()).count(), w.wer(id).unwrap().haushalt);
     let i = w.leute.iter().position(|m| m.id == id).unwrap();
     let m = &mut w.leute[i];
-    (m.ort, m.drin, m.leben) = ([24., 20.], None, 0.05);
+    (m.ort, m.drin) = ([24., 20.], None);
+    m.stelle_leben(0.05);
     m.plan.clear();
     m.pfad.clear();
     w.ueberfall([24., 21.], 2);
     // Whoever could still limp home would: he cannot any more.
     for _ in 0..1200 {
         w.schritt();
-        if let Some(m) = w.leute.iter_mut().find(|m| m.id == id && m.tot.is_none()) {
-            m.leben = 0.01;
+        if let Some(m) = w.leute.iter_mut().find(|m| m.id == id && m.tot().is_none()) {
+            m.stelle_leben(0.01);
         }
     }
-    if w.wer(id).is_some_and(|m| m.tot.is_none()) {
+    if w.wer(id).is_some_and(|m| m.tot().is_none()) {
         return false;
     }
     w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
     for _ in 0..(TAG * 10.) as usize {
         w.schritt();
     }
-    assert!(w.dorf().filter(|m| m.tot.is_none()).count() < koepfe);
+    assert!(w.dorf().filter(|m| m.tot().is_none()).count() < koepfe);
     assert_eq!(
         (w.haende(ofen), w.haende(turm)),
         (0, 0),
         "{:?}",
-        w.leute.iter().filter(|m| m.arbeit == Some(ofen) || m.arbeit == Some(turm)).map(|m| (m.id, &m.name, m.fest, m.tot)).collect::<Vec<_>>()
+        w.leute.iter().filter(|m| m.arbeit == Some(ofen) || m.arbeit == Some(turm)).map(|m| (m.id, &m.name, m.fest, m.tot())).collect::<Vec<_>>()
     );
     assert_eq!(w.bau(ofen).unwrap().lager[Ware::Brot], 0);
     assert!(!w.graeber.is_empty());

@@ -23,7 +23,10 @@ impl Leute {
                 if !welt.karte_frei(p) && !sitzt {
                     continue;
                 }
-                let m = Mensch { id: 4_000_000_000 + k as u32, wer: Wer::Mann, gesicht: 100 + (k as u8 * 5) % 16, rolle: Rolle::Raeuber(0), ort: p, ..Default::default() };
+                let m = Mensch::default().anders(|x| {
+                    (x.id, x.ort) = (4_000_000_000 + k as u32, p);
+                    (x.wer, x.gesicht, x.rolle) = (Wer::Mann, 100 + (k as u8 * 5) % 16, Rolle::Raeuber(0));
+                });
                 let kleid = RAEUBERKLEID[k % 5];
                 let Some(mut f) = self.figur(&m, &Tracht { kleid, ..Default::default() }) else { continue };
                 let clip = if sitzt { ["mann_sitzen", "mann_sitzen_trinken", "mann_sitzen_reden"][k % 3] } else { "mann_stehen" };

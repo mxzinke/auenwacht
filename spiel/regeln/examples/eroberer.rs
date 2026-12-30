@@ -63,7 +63,7 @@ fn lauf(saat: u64, tag: u32) -> (String, [f32; 5]) {
             aus += &format!(" {e:?}");
         }
     }
-    let (t, tot) = (w.zeit, w.leute.iter().filter(|m| m.tot.is_some() && m.rolle == leute::Rolle::Dorf).count());
+    let (t, tot) = (w.zeit, w.leute.iter().filter(|m| m.tot().is_some() && m.rolle == leute::Rolle::Dorf).count());
     let mut kontakt = None;
     let ende = (0..12000).find(|_| {
         schritt(&mut w, &mut s);
@@ -73,7 +73,7 @@ fn lauf(saat: u64, tag: u32) -> (String, [f32; 5]) {
         w.herrschaft(ziel).unwrap().besiegt || w.unsere_rotten().filter(|r| rotten.contains(&r.id)).all(|r| !r.im_dienst())
     });
     let sieg = w.herrschaft(ziel).unwrap().besiegt;
-    let tote = w.leute.iter().filter(|m| m.tot.is_some() && m.rolle == leute::Rolle::Dorf).count().saturating_sub(tot);
+    let tote = w.leute.iter().filter(|m| m.tot().is_some() && m.rolle == leute::Rolle::Dorf).count().saturating_sub(tot);
     aus += &format!(
         "; Kontakt nach {:.0} s, {} nach {:.0} s, {tote} Tote bei uns, Heer dort {}",
         kontakt.map_or(0., |k| k - t),

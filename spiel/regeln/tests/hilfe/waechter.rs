@@ -144,7 +144,7 @@ impl Waechter {
         let halb = self.n % 5 == 0;
         for m in &w.leute {
             let g = self.leute.entry(m.id).or_insert(Gang { ort: m.ort, anker: m.ort, seit: echt(w), da: echt(w), ..Default::default() });
-            let frei = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.bahre.is_none();
+            let frei = m.drin.is_none() && m.tot().is_none() && m.gegner.is_none() && m.bahre.is_none();
             let d = abstand(g.ort, m.ort);
             if !(m.ort[0].is_finite() && m.ort[1].is_finite()) {
                 aus.push(("Ort ist keine Zahl".into(), wer(m)));
@@ -204,7 +204,7 @@ impl Waechter {
                 ));
             }
         }
-        for m in w.leute.iter().filter(|m| m.tot.is_none()) {
+        for m in w.leute.iter().filter(|m| m.tot().is_none()) {
             let g = self.leute.get_mut(&m.id).unwrap();
             // Both master builders stay as long as their commission takes. Once the site is
             // finished the travelling master still has to leave like any other guest.
@@ -249,7 +249,7 @@ impl Waechter {
                 (g.ziel, g.ziel_seit) = (ziel, echt(w));
             }
             let tut = !matches!(m.haltung, Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Klopfen | Haltung::Frieren);
-            let darf = !frei || m.krank || m.wund > 0 || w.ist_wache(m) || m.hand.is_some() || m.rolle != Rolle::Dorf;
+            let darf = !frei || m.krank() || m.wund() > 0 || w.ist_wache(m) || m.hand.is_some() || m.rolle != Rolle::Dorf;
             if abstand(g.anker, m.ort) > 4. || tut || darf {
                 (g.anker, g.seit, g.lauf) = (m.ort, echt(w), 0.);
                 continue;
@@ -355,7 +355,7 @@ impl Waechter {
         let mut kommt: HashMap<(u32, Ware), u32> = HashMap::new();
         for m in &w.leute {
             let hier = || wer(m);
-            if m.rolle == Rolle::Dorf && m.tot.is_none() {
+            if m.rolle == Rolle::Dorf && m.tot().is_none() {
                 sag(w.haushalt(m.haushalt).is_some(), "Mensch ohne Haushalt", &hier);
                 sag(m.wer != Wer::Kind || m.arbeit.is_none(), "Kind mit Arbeit", &hier);
                 sag(m.arbeit.is_none_or(|a| w.bau(a).is_some_and(|b| b.stellen() > 0)), "Arbeit", &hier);
@@ -366,7 +366,7 @@ impl Waechter {
             sag(m.ziel.is_none_or(mensch), "Ziel der Wache", &hier);
             sag(m.traegt.is_none_or(|t| t.1 > 0), "trägt null", &hier);
             match m.rolle {
-                Rolle::Raeuber(b) if m.tot.is_none() => sag(w.banden.iter().any(|x| x.id == b), "Räuber ohne Bande", &hier),
+                Rolle::Raeuber(b) if m.tot().is_none() => sag(w.banden.iter().any(|x| x.id == b), "Räuber ohne Bande", &hier),
                 _ => {}
             }
             for t in &m.plan {
@@ -417,7 +417,7 @@ impl Waechter {
         }
         let mut haeuser = HashSet::new();
         for h in &w.haushalte {
-            let n = w.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).count();
+            let n = w.dorf().filter(|m| m.haushalt == h.id && m.tot().is_none()).count();
             let hier = || format!("{} {} haus {:?} mit {n}", h.id, h.name, h.haus);
             sag(n > 0, "Haushalt ohne Leute", &hier);
             sag(h.haus.is_none_or(|b| w.bau(b).is_some_and(|b| b.art == Wohnhaus)), "Haus", &hier);

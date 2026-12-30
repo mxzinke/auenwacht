@@ -78,7 +78,8 @@ impl Leute {
         let horn = welt.alarm();
         let mut verdeckt = false;
         if horn {
-            let kaempft: Vec<&Mensch> = welt.leute.iter().filter(|m| m.tot.is_none() && m.drin.is_none() && (matches!(m.rolle, Rolle::Raeuber(_)) || welt.ist_wache(m))).collect();
+            let kaempft: Vec<&Mensch> =
+                welt.leute.iter().filter(|m| m.tot().is_none() && m.drin.is_none() && (matches!(m.rolle, Rolle::Raeuber(_)) || welt.ist_wache(m))).collect();
             let kronen = &mut self.kronen;
             kronen.1 = kronen.1.wrapping_add(1);
             if kronen.1 % 60 == 1 && !kaempft.is_empty() {
@@ -101,8 +102,8 @@ impl Leute {
             let soll = match m.rolle {
                 // His ring surrounds the horse. An outline through the saddle would show the far boot.
                 _ if f.pferd.is_some() => None,
-                _ if m.tot.is_none() && gewaehlt(m) => Some(Rand::Gewaehlt),
-                _ if !horn || m.tot.is_some() || m.drin.is_some() => None,
+                _ if m.tot().is_none() && gewaehlt(m) => Some(Rand::Gewaehlt),
+                _ if !horn || m.tot().is_some() || m.drin.is_some() => None,
                 Rolle::Raeuber(_) if !welt.ist_dieb(m) => Some(Rand::Feind),
                 _ if welt.ist_wache(m) => Some(Rand::Unser),
                 _ => None,

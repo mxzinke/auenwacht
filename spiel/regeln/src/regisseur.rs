@@ -401,7 +401,7 @@ impl Welt {
     }
     fn regie_frei(&self, g: &Gelegenheit) -> bool {
         // Whoever is not from here stands where the module has put them.
-        let geht = |id: u32| self.wer(id).is_some_and(|m| m.rolle != crate::leute::Rolle::Dorf && m.tot.is_none() && !m.fort || self.ansprechbar(m));
+        let geht = |id: u32| self.wer(id).is_some_and(|m| m.rolle != crate::leute::Rolle::Dorf && m.tot().is_none() && !m.fort || self.ansprechbar(m));
         geht(g.mensch) && g.zweiter.is_none_or(geht) && self.frage_gilt(g)
     }
     /// Too early for quarrels and offences.
@@ -489,7 +489,7 @@ impl Welt {
     }
     /// Who is dead, ill or gone asks nothing any more.
     fn regie_abgang(&mut self) {
-        let da = |id: u32| self.leute.iter().any(|m| m.id == id && m.tot.is_none() && !m.fort && !m.krank);
+        let da = |id: u32| self.leute.iter().any(|m| m.id == id && m.tot().is_none() && !m.fort && !m.krank());
         let weg: Vec<u32> = self.regie.offen.iter().filter(|g| !da(g.mensch) || g.zweiter.is_some_and(|z| !da(z)) || !self.frage_gilt(g)).map(|g| g.id).collect();
         if !weg.is_empty() {
             let jetzt = self.spielzeit();

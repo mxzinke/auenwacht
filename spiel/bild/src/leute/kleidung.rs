@@ -471,7 +471,7 @@ impl Leute {
             buendel: if m.buendel { 1 + (m.id % 3) as u8 } else { 0 },
             rang,
             narbe: m.siege > 0,
-            verband: m.wund > 0,
+            verband: m.wund() > 0,
         }
     }
     /// One change of clothes at a time in the whole village.

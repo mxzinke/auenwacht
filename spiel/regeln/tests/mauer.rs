@@ -367,7 +367,7 @@ fn das_dorf_lebt_im_ring_weiter() {
             w.schritt();
             // The night is short: whoever talked till eleven is only on his way to bed at two.
             if w.stunde() > 3. && w.stunde() < 3.01 {
-                spaet = spaet.max(w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none()).count());
+                spaet = spaet.max(w.dorf().filter(|m| m.drin.is_none() && m.tot().is_none()).count());
             }
         }
         w.bilanz().unwrap();
@@ -534,7 +534,7 @@ fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang 
             _ => {}
         }
     }
-    a.raeuber = koepfe as u32 - w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).count() as u32;
+    a.raeuber = koepfe as u32 - w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none()).count() as u32;
     assert!(w.leute.iter().all(|m| m.hoch == 0. || w.ist_wache(m)), "Jemand hängt an der Mauer");
     a
 }

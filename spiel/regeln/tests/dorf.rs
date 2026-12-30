@@ -29,7 +29,7 @@ fn nichts_wird_gezaubert() {
                 for _ in 0..12 * 36 {
                     schritte(&mut w, TAG / 36., true);
                     w.bilanz().unwrap_or_else(|e| panic!("Saat {saat}, Tag {}: {e}", w.tag()));
-                    for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none()) {
+                    for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none()) {
                         assert!(m.ort[0].is_finite() && m.ort[0].abs() < 128. && m.ort[1].abs() < 128., "{} ist aus der Welt gelaufen", m.name);
                     }
                 }
@@ -76,8 +76,8 @@ fn ein_kampf_geht_zu_ende() {
     }
     w.ueberfall([20., 22.], 3);
     schritte(&mut w, 260., false);
-    let uebrig = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none()).count();
-    let wachen = w.leute.iter().filter(|m| maenner.contains(&m.id) && m.tot.is_none()).count();
+    let uebrig = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none()).count();
+    let wachen = w.leute.iter().filter(|m| maenner.contains(&m.id) && m.tot().is_none()).count();
     assert!(uebrig == 0 || wachen == 0, "{uebrig} Räuber und {wachen} Wachen stehen noch");
 }
 /// Every trade can be placed somewhere in every valley.
@@ -167,7 +167,7 @@ fn pfeile_treffen() {
     for _ in 0..400 {
         w.schritt();
         flog = flog.max(w.pfeile.len());
-        wund |= w.leute.iter().any(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.leben < 1. && m.gegner.is_none());
+        wund |= w.leute.iter().any(|m| matches!(m.rolle, Rolle::Raeuber(_)) && m.leben() < 1. && m.gegner.is_none());
     }
     assert!(flog > 0, "kein Pfeil flog");
     w.bilanz().unwrap();
@@ -612,7 +612,7 @@ fn leerer_winter(k: usize) -> bool {
     }
     assert!(gepackt, "niemand packte, bevor der Erste starb");
     // The long light of the last day may still bring a basket to those who stayed: then more than half are gone all the same.
-    assert!((w.geschichte.tote > 0 || w.dorf().count() * 2 < anfangs) && w.dorf().any(|m| m.tot.is_none()));
+    assert!((w.geschichte.tote > 0 || w.dorf().count() * 2 < anfangs) && w.dorf().any(|m| m.tot().is_none()));
     println!("Tote im Winter ohne Eingriff {}, mit Eingriff {}", w.geschichte.tote, hilfe.geschichte.tote);
     assert_eq!(hilfe.geschichte.tote, 0);
     // At the very moment one house may be waiting for its basket: that is so in one world out of sixty.

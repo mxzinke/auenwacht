@@ -732,7 +732,7 @@ fn baustufen_ohne_sackgassen() {
             }
         }
         for m in w.leute.iter_mut().skip(8) {
-            m.tot = Some(0.);
+            m.verscheiden();
         }
         assert_eq!(w.einwohner(), 8);
         let mut v = Welt::laden(&w.speichern()).unwrap();

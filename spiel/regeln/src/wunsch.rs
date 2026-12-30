@@ -432,7 +432,7 @@ impl Welt {
     pub(crate) fn meister_fuer(&self, art: Art) -> Option<Meister> {
         self.dorf()
             // Whoever is just taking his step has left an empty place in the list.
-            .filter(|m| m.id != 0 && m.tauglich() && !m.krank && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
+            .filter(|m| m.id != 0 && m.tauglich() && !m.krank() && !self.ist_wache(m) && !self.bitten.iter().any(|b| b.mensch == m.id && b.stand == Stand::Offen))
             .filter(|m| !self.meister.iter().any(|x| x.mensch == m.id))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             // Those without a trade have the better reason.
@@ -456,7 +456,7 @@ impl Welt {
         }
     }
     pub(crate) fn meister_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if !(6.5..19.).contains(&self.stunde()) || m.traegt.is_some() || m.krank {
+        if !(6.5..19.).contains(&self.stunde()) || m.traegt.is_some() || m.krank() {
             return false;
         }
         let Some(k) = self.meister.iter().filter(|x| self.fragt_noch(x)).position(|x| x.mensch == m.id && self.zeit < x.bis - FRIST + AM_TOR) else { return false };
@@ -692,9 +692,9 @@ impl Welt {
         let leute = &self.leute;
         let fest = self.beschafft(Anliegen::Fest);
         for b in self.bitten.iter_mut().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)) {
-            let m = leute.iter().find(|m| m.id == b.mensch && m.tot.is_none() && !m.fort);
+            let m = leute.iter().find(|m| m.id == b.mensch && m.tot().is_none() && !m.fort);
             let dringend = matches!(b.was, Anliegen::Essen | Anliegen::Holz | Anliegen::Dach);
-            if m.is_none_or(|m| m.krank && !dringend && b.stand == Stand::Offen) || fest && b.was == Anliegen::Fest && b.stand == Stand::Offen {
+            if m.is_none_or(|m| m.krank() && !dringend && b.stand == Stand::Offen) || fest && b.was == Anliegen::Fest && b.stand == Stand::Offen {
                 b.stand = Stand::Vorbei;
             }
         }

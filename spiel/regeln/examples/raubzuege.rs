@@ -51,7 +51,7 @@ fn einmal(w: &mut Welt, f: &Fall, rotten: &[u32], saat: u64) -> [f32; SPALTEN] {
     let plan = Raubplan { rotten, ziel, tageszeit, wunsch, brand: false };
     let Ok(rat) = w.raubrat(&plan) else { return [0.; SPALTEN] };
     w.befehl(Befehl::Raubzug(plan)).unwrap();
-    let (wir, sie) = (w.dorf().filter(|m| m.tot.is_none()).count() as f32, w.herrschaften.liste[0].buch.einwohner);
+    let (wir, sie) = (w.dorf().filter(|m| m.tot().is_none()).count() as f32, w.herrschaften.liste[0].buch.einwohner);
     let (mut los, mut t, mut vorher) = (0, 0, false);
     while w.herrschaften.zuege.last().is_some_and(|z| z.stand != Zugstand::Daheim) && t < 30000 {
         w.schritt();
@@ -86,7 +86,7 @@ fn einmal(w: &mut Welt, f: &Fall, rotten: &[u32], saat: u64) -> [f32; SPALTEN] {
         wert as f32,
         rat.wert as f32,
         rat.tagwerk as f32,
-        wir - w.dorf().filter(|m| m.tot.is_none()).count() as f32,
+        wir - w.dorf().filter(|m| m.tot().is_none()).count() as f32,
         sie - w.herrschaften.liste[0].buch.einwohner,
         (t - los) as f32 * SCHRITT,
         (z.stand != Zugstand::Daheim) as u8 as f32,

@@ -33,7 +33,7 @@ fn keiner_verschwindet_auf_der_wiese() {
         let ids: Vec<_> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(i) if w.banden.iter().any(|b| b.id==i && b.lager.is_none()))).map(|m| m.id).collect();
         let mut geladen = false;
         for _ in 0..3600 {
-            let vorher: Vec<_> = ids.iter().filter_map(|&id| w.wer(id)).filter(|m| m.tot.is_none()).map(|m| (m.id, m.ort)).collect();
+            let vorher: Vec<_> = ids.iter().filter_map(|&id| w.wer(id)).filter(|m| m.tot().is_none()).map(|m| (m.id, m.ort)).collect();
             if vorher.is_empty() {
                 break;
             }
@@ -50,7 +50,7 @@ fn keiner_verschwindet_auf_der_wiese() {
                 }
             }
         }
-        for m in ids.iter().filter_map(|&id| w.wer(id)).filter(|m| m.tot.is_none()) {
+        for m in ids.iter().filter_map(|&id| w.wer(id)).filter(|m| m.tot().is_none()) {
             fehler.push(format!("Tal {saat}, {} noch bei {:?}, {:?}", m.id, m.ort, m.plan));
         }
         w.bilanz().unwrap();
@@ -75,7 +75,7 @@ fn auch_beim_nachbarn_ist_der_sammelplatz_kein_ausgang() {
         w.banden.iter_mut().find(|x| x.id == b).unwrap().flieht = true;
         let mut da = vec![];
         for _ in 0..3000 {
-            da = w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b) && m.tot.is_none()).map(|m| (m.id, m.ort)).collect();
+            da = w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b) && m.tot().is_none()).map(|m| (m.id, m.ort)).collect();
             if da.is_empty() {
                 break;
             }

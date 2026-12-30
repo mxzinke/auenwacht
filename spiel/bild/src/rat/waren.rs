@@ -122,7 +122,7 @@ pub fn abhilfe(welt: &Welt, w: Ware, tief: u8) -> Option<Rat> {
 /// Whoever cannot get up is helped by the monastery, and sooner than by any dealer.
 pub(super) fn kloster(welt: &Welt) -> Option<Rat> {
     let wann = ["Um sieben", "Morgen früh", "Übermorgen früh"][(welt.brueder_kommen()?.saturating_sub(welt.tag()) as usize).min(2)];
-    let ort = welt.dorf().find(|m| m.tot.is_none() && m.krank)?.ort;
+    let ort = welt.dorf().find(|m| m.tot().is_none() && m.krank())?.ort;
     let text =
         heute(welt, &["{wann} kommen zwei Brüder aus dem Kloster und packen mit an.", "{wann} helfen uns zwei Brüder aus dem Kloster bei der Arbeit."]).replace("{wann}", wann);
     Some(Rat { text, warum: ("grund", "krank".into()), was: ("knopf", "suche".into()), art: None, tu: Wunsch::Hin(ort), eilt: true })

@@ -20,7 +20,7 @@ impl Welt {
         self.rotte(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?;
         match k {
             Klick::Mensch(m) => {
-                let m = self.wer(m).filter(|m| m.tot.is_none() && !m.fort).ok_or(Nein::Gesperrt)?;
+                let m = self.wer(m).filter(|m| m.tot().is_none() && !m.fort).ok_or(Nein::Gesperrt)?;
                 match m.rolle {
                     Rolle::Raeuber(_) if !self.ist_dieb(m) => Ok(Auftrag::Angreifen(m.id)),
                     Rolle::Nachbar(nr) if m.wer != Wer::Kind && self.angreifbar(nr) => Ok(Auftrag::Angreifen(m.id)),
@@ -331,7 +331,7 @@ impl Welt {
         self.herrschaften.rotten.retain(|r| r.seite != Seite::Wir || !r.leute.is_empty());
     }
     pub(crate) fn turmwache(&self, m: &Mensch) -> bool {
-        m.rolle == Rolle::Dorf && m.tot.is_none() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)
+        m.rolle == Rolle::Dorf && m.tot().is_none() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)
     }
     /// Once a second: the guards of the towers are a Rotte of their own accord, and who is dead or gone is in none.
     pub(crate) fn rotten_sekunde(&mut self) {
@@ -350,7 +350,7 @@ impl Welt {
             match (art, self.turmwache(m)) {
                 (None, true) => frei.push(m.id),
                 (Some(Truppenart::Wache), false) => raus.push(m.id),
-                _ if m.rotte.is_some() && (art.is_none() || m.tot.is_some()) => raus.push(m.id),
+                _ if m.rotte.is_some() && (art.is_none() || m.tot().is_some()) => raus.push(m.id),
                 _ => {}
             }
         }

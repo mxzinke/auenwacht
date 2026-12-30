@@ -168,7 +168,7 @@ impl Welt {
             let lange = self.her(b.seit);
             // One of ours, or one of theirs whom one can see: he walks by himself.
             if let Some(m) = b.mensch {
-                let da = self.leute.iter().find(|x| x.id == m && x.tot.is_none() && !x.fort).map(|x| x.ort);
+                let da = self.leute.iter().find(|x| x.id == m && x.tot().is_none() && !x.fort).map(|x| x.ort);
                 match da {
                     Some(o) => self.herrschaften.boten[k].wo = o,
                     None if b.von != Seite::Wir && b.stand == Botenstand::Zurueck => {

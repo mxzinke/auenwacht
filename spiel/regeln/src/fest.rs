@@ -336,7 +336,7 @@ impl Welt {
     }
     /// Who comes. The guards stay at their post, the sick in bed, and who mourns does not dance.
     pub(crate) fn gast(&self, m: &Mensch) -> bool {
-        !m.krank && m.tot.is_none() && !self.ist_wache(m) && self.haushalt(m.haushalt).is_none_or(|h| h.trauer < 0.6 && !h.koffer)
+        !m.krank() && m.tot().is_none() && !self.ist_wache(m) && self.haushalt(m.haushalt).is_none_or(|h| h.trauer < 0.6 && !h.koffer)
     }
     /// How many of those who could come are there.
     pub fn festgaeste(&self) -> (usize, usize) {
@@ -444,7 +444,7 @@ impl Welt {
             f.hoch = Some(self.zeit);
         }
         let mut mitte = vec![];
-        if let Some((a, b)) = f.paar.filter(|&(a, b)| [a, b].iter().all(|&i| self.wer(i).is_some_and(|m| m.tot.is_none()))) {
+        if let Some((a, b)) = f.paar.filter(|&(a, b)| [a, b].iter().all(|&i| self.wer(i).is_some_and(|m| m.tot().is_none()))) {
             let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
             let namen = format!("{} und {}", name(a), name(b));
             self.trauung(a, b);

@@ -140,7 +140,7 @@ fn niemand_steht_am_fest_in_einer_bank() {
             w.schritt();
             let holz = w.sitzbaenke();
             let tische: Vec<_> = w.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.was == Festding::Tisch && a.stand > 0.).map(|a| a.ort).collect();
-            for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && m.bahre.is_none()) {
+            for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && m.hoch <= 0. && m.bahre.is_none()) {
                 for &t in &tische {
                     let d = regeln::abstand(m.ort, t);
                     // The edge of the tabletop plus 27 cm for the body.

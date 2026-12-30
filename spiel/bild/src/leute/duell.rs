@@ -137,7 +137,7 @@ impl Versatz {
 }
 /// The rules lay the fallen where there is room for him. He reels there while he falls, and then lies still.
 fn faellt(f: &mut Figur, m: &Mensch, anteil: f32, dt: f32) {
-    let t = m.tot.unwrap_or(0.) + anteil * regeln::SCHRITT;
+    let t = m.tot().unwrap_or(0.) + anteil * regeln::SCHRITT;
     let (regel, vorher) = (f.vorher.lerp(f.jetzt, anteil), f.blick);
     let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     f.versatz.heim(m, dt);
@@ -152,7 +152,7 @@ impl Leute {
     pub(super) fn duelle(&mut self, welt: &Welt, anteil: f32, dt: f32) {
         let mut paare = vec![];
         for m in &welt.leute {
-            let g = m.gegner.and_then(|g| welt.wer(g)).filter(|g| g.gegner == Some(m.id) && g.tot.is_none() && m.tot.is_none());
+            let g = m.gegner.and_then(|g| welt.wer(g)).filter(|g| g.gegner == Some(m.id) && g.tot().is_none() && m.tot().is_none());
             // On the wall there is no room for it.
             match g.filter(|g| m.hoch <= 0. && g.hoch <= 0.) {
                 Some(g) if m.id < g.id => paare.push((m, g)),
@@ -161,7 +161,7 @@ impl Leute {
                     if let Some(f) = self.figuren.get_mut(&m.id) {
                         match uebt(m) {
                             Some(puppe) => ueben(f, m, puppe, anteil, dt),
-                            None if m.tot.is_some() => faellt(f, m, anteil, dt),
+                            None if m.tot().is_some() => faellt(f, m, anteil, dt),
                             None => f.versatz.heim(m, dt),
                         }
                     }
@@ -195,7 +195,7 @@ impl Leute {
                 let o = [p.x, p.z];
                 welt.karte_frei(o)
                     && !welt.land.im_weg(o, 0.25)
-                    && welt.leute.iter().all(|x| x.id == a.id || x.id == b.id || x.drin.is_some() || x.tot.is_some() || abstand(x.ort, o) > 1.05)
+                    && welt.leute.iter().all(|x| x.id == a.id || x.id == b.id || x.drin.is_some() || x.tot().is_some() || abstand(x.ort, o) > 1.05)
             };
             let raum = |id: u32, leute: &HashMap<u32, Figur>| leute.get(&id).map_or(0., |f| f.versatz.raum);
             let schub = (raum(b.id, &self.figuren) - raum(a.id, &self.figuren)) * 0.5;

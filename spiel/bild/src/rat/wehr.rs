@@ -172,7 +172,7 @@ pub(super) fn gefahr(welt: &Welt) -> Option<Rat> {
     }
     if let Some(b) = welt.banden.iter().find(|b| b.rast && b.gemeldet && !b.verfolgt && !b.verjagt && !b.entlassen)
         && welt.nachsetzen_moeglich()
-        && let Some(m) = welt.leute.iter().find(|m| m.tot.is_none() && m.rolle == regeln::leute::Rolle::Raeuber(b.id))
+        && let Some(m) = welt.leute.iter().find(|m| m.tot().is_none() && m.rolle == regeln::leute::Rolle::Raeuber(b.id))
     {
         let text = heute(welt, &["Die Räuber rasten noch im Wald. Schicken wir die Wache hinterher?", "Die Räuber machen Rast. Sollen unsere Wachen ihnen nachsetzen?"]);
         return rat(text, raeuber(), ("knopf", "wache".into()), Wunsch::Wahl(Wahl::Mensch(m.id)));

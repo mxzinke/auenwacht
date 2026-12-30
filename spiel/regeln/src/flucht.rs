@@ -67,7 +67,7 @@ impl Welt {
     pub(crate) fn weiter_bis_zum_wald(&mut self) {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.fort && m.tot.is_none() && (m.abgang || matches!(m.rolle, Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id)) && !self.ausser_sicht(m.ort) {
+            if m.fort && m.tot().is_none() && (m.abgang || matches!(m.rolle, Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id)) && !self.ausser_sicht(m.ort) {
                 self.neu_planen(i);
                 let m = &mut self.leute[i];
                 (m.fort, m.abgang) = (false, true);

@@ -52,7 +52,7 @@ fn vor(m: &Mensch, d: Vector3) -> f32 {
     (d.x * s + d.z * c) / (d.x * d.x + d.z * d.z).sqrt().max(0.01)
 }
 fn frei(m: &Mensch, f: &Figur) -> bool {
-    m.tot.is_none()
+    m.tot().is_none()
         && m.gegner.is_none()
         && m.drin.is_none()
         && (spricht(m, f) || matches!(m.haltung, Haltung::Staunen | Haltung::Stehen | Haltung::Gehen | Haltung::Sitzen | Haltung::Trinken | Haltung::Essen | Haltung::Fegen))
@@ -85,7 +85,7 @@ impl Blicke {
                         let sagt = l < 2.8 && spricht(n, g) && vor(n, -d) > seitwaerts(n);
                         let gut = (redet || schaut_um || sagt && m.haltung != Haltung::Gehen)
                             && n.id != m.id
-                            && n.tot.is_none()
+                            && n.tot().is_none()
                             && (0.45..3.4).contains(&l)
                             && vorn > seitwaerts(m)
                             && d.y.abs() < 1.2;
@@ -96,7 +96,7 @@ impl Blicke {
                 })
                 .flatten();
             // Caught in the rain without a hood: chin on the chest, eyes on the ground ahead.
-            let duckt = regnet && wen.is_none() && m.haltung == Haltung::Gehen && m.drin.is_none() && m.tot.is_none() && !f.tracht.regen && !f.tracht.winter;
+            let duckt = regnet && wen.is_none() && m.haltung == Haltung::Gehen && m.drin.is_none() && m.tot().is_none() && !f.tracht.regen && !f.tracht.winter;
             let vor = f.jetzt + Vector3::new(m.blick.sin(), 0., m.blick.cos()) * 1.5 + Vector3::UP * augen(m);
             if wen.is_none() && !duckt && !self.koepfe.contains_key(&m.id) {
                 continue;

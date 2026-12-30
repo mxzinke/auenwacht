@@ -19,7 +19,7 @@ pub(super) struct Setzling {
 fn wo(m: &Mensch) -> Option<(Wo, Ort)> {
     let ort = m.plan.iter().find_map(|t| if let Tun::Tu(_, _, Wirkung::Setzling(o)) = t { Some(*o) } else { None })?;
     let jaetet = m.haltung == Haltung::Jaeten || m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Jaeten, ..)));
-    (!jaetet && m.drin.is_none() && m.tot.is_none()).then_some(match m.haltung {
+    (!jaetet && m.drin.is_none() && m.tot().is_none()).then_some(match m.haltung {
         Haltung::Graben => (Wo::Daneben, ort),
         Haltung::Setzen => (Wo::Loch, ort),
         _ => (Wo::Arm, ort),

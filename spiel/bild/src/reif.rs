@@ -19,7 +19,7 @@ pub fn hat(m: &Mensch, haende_voll: bool) -> bool {
     m.wer == Wer::Kind
         && m.id % 3 == 0
         && !haende_voll
-        && m.tot.is_none()
+        && m.tot().is_none()
         && m.hand.is_none()
         && !m.gefasst
         && m.traegt.is_none()

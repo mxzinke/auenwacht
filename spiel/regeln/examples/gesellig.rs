@@ -28,7 +28,7 @@ fn main() {
         for _ in 0..10 {
             w.schritt();
         }
-        let da: Vec<&Mensch> = w.leute.iter().filter(|m| m.id != 0 && m.drin.is_none() && m.tot.is_none()).collect();
+        let da: Vec<&Mensch> = w.leute.iter().filter(|m| m.id != 0 && m.drin.is_none() && m.tot().is_none()).collect();
         for m in da.iter().filter(|m| matches!(m.haltung, Reden | Lachen | Anstossen | Tanzen | Sitzen | Musizieren | Singen | Jonglieren | Umarmen) && m.am_band().is_none()) {
             let weit = match m.haltung {
                 Musizieren | Jonglieren | Singen => 12.,

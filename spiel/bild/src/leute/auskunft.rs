@@ -65,7 +65,7 @@ impl Leute {
     /// Everybody close enough to be measured, for gliedmass.rs.
     #[cfg(werkzeug)]
     pub fn leiber(&self, welt: &Welt) -> Vec<crate::gliedmass::Leib> {
-        let nah = |m: &&Mensch| m.tot.is_none();
+        let nah = |m: &&Mensch| m.tot().is_none();
         welt.leute
             .iter()
             .filter(nah)
@@ -156,7 +156,7 @@ impl Leute {
     }
     /// Everybody who walks out of doors, and what their feet have done.
     pub fn laeufer(&mut self, welt: &Welt, mut f: impl FnMut(crate::abdruck::Laeufer, &[(Vector3, f32)])) {
-        for m in welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && m.bahre.is_none() && !Welt::oben(m)) {
+        for m in welt.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && m.hoch <= 0. && m.bahre.is_none() && !Welt::oben(m)) {
             let Some(g) = self.figuren.get_mut(&m.id).filter(|g| g.sichtbar && g.neigt == 0.) else { continue };
             let Some((ort, blick, _)) = g.lage else { continue };
             let gross = match m.wer {

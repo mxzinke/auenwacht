@@ -126,7 +126,7 @@ fn zwei_tage(text: &str, name: &str) {
         w.bilanz().unwrap_or_else(|e| panic!("{name}: {e}"));
         for m in &w.leute {
             let ziel = match m.plan.front() {
-                Some(Tun::Geh(z) | Tun::Renn(z)) if m.tot.is_none() && m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m) => *z,
+                Some(Tun::Geh(z) | Tun::Renn(z)) if m.tot().is_none() && m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m) => *z,
                 _ => {
                     wege.remove(&m.id);
                     continue;

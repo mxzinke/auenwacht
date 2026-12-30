@@ -78,7 +78,7 @@ impl Welt {
             let kind = self
                 .leute
                 .iter()
-                .filter(|k| k.wer == Wer::Kind && k.haushalt == m.haushalt && k.hand.is_none() && k.drin.is_none() && !k.krank)
+                .filter(|k| k.wer == Wer::Kind && k.haushalt == m.haushalt && k.hand.is_none() && k.drin.is_none() && !k.krank())
                 .map(|k| (abstand(k.ort, m.ort), k.id, k.ort));
             if let Some((d, id, ort)) = kind.filter(|k| k.0 < 45.).min_by(|a, b| a.0.total_cmp(&b.0)) {
                 let k = ((d - 1.) / d.max(0.1)).max(0.);
@@ -90,7 +90,7 @@ impl Welt {
         }
         // First a look at what the others have, and a word with whoever stands there too.
         let wer = self.dorf().filter(|x| {
-            x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Lachen | Haltung::Zeigen)
+            x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Lachen | Haltung::Zeigen)
         });
         let wer = wer.map(|x| (abstand(x.ort, b), x.ort, x.id)).filter(|x| x.0 < 9. && abstand(x.1, m.ort) > 0.95).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| (x.1, x.2));
         if let Some((z, id)) = wer.filter(|_| self.zufall.zahl() < 0.6) {
@@ -345,7 +345,7 @@ impl Welt {
         // Children follow whatever is going on: another child, a site, the stage at the lake.
         let anderes = self
             .dorf()
-            .filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none())
+            .filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none())
             .map(|x| x.ort)
             .min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         // Who stands about playing within reach gets caught.

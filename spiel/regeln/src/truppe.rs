@@ -69,7 +69,7 @@ impl Welt {
         let Some(g) = self.leute[i].gegner.take() else { return };
         let m = &mut self.leute[i];
         (m.haltung, m.seit, m.loest) = (Haltung::Stehen, 0., 3.);
-        let Some(j) = self.leute.iter().position(|x| x.id == g && x.tot.is_none()) else { return };
+        let Some(j) = self.leute.iter().position(|x| x.id == g && x.tot().is_none()) else { return };
         let sitzt = self.zufall.zahl() < 0.5;
         let kraft = self.staerke(&self.leute[j]) * self.schutzhemd(&self.leute[i]);
         let ich = self.leute[i].id;
@@ -82,7 +82,7 @@ impl Welt {
         if sitzt {
             // It may hurt, but it never kills the one who runs.
             let m = &mut self.leute[i];
-            m.leben = (m.leben - 0.2 * kraft).max(0.05);
+            m.gestreift(0.2 * kraft);
         }
     }
     /// What gets through helmet and mail.
@@ -92,12 +92,12 @@ impl Welt {
     /// After a hit: whoever can still walk and is not surrounded breaks away.
     pub(crate) fn verwundet(&mut self, i: usize) {
         let m = &self.leute[i];
-        if m.rolle == Rolle::Dorf && self.schonen && (WUND..crate::gefecht::BLUTET).contains(&m.leben) && self.verschnaufen(i) {
+        if m.rolle == Rolle::Dorf && self.schonen && (WUND..crate::gefecht::BLUTET).contains(&m.leben()) && self.verschnaufen(i) {
             return;
         }
         let m = &self.leute[i];
         let nachbar = if let Rolle::Nachbar(h) = m.rolle { Some(h) } else { None };
-        if m.rolle != Rolle::Dorf && nachbar.is_none() && !self.ist_freund(m) || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
+        if m.rolle != Rolle::Dorf && nachbar.is_none() && !self.ist_freund(m) || m.leben() <= 0. || m.leben() >= WUND || m.hoch > 0.5 || m.tot().is_some() {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
@@ -114,7 +114,8 @@ impl Welt {
         }
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
-        (m.wund, m.loest, m.ziel, m.posten, m.miliz) = (BETT, 6., None, None, 0);
+        m.ins_bett();
+        (m.loest, m.ziel, m.posten, m.miliz) = (6., None, None, 0);
         (m.haltung, m.schlag) = (Haltung::Stehen, 0.);
         let burg = nachbar.and_then(|h| self.herrschaft(h)).and_then(|h| h.dorf.bauten.first());
         if let Some(b) = burg.or_else(|| self.bau(self.heim(m.haushalt))) {
@@ -128,18 +129,13 @@ impl Welt {
     }
     /// Wounds close with the hours, in bed faster than on the feet.
     pub(crate) fn wunden_heilen(&mut self) {
-        for m in self.leute.iter_mut().filter(|m| m.tot.is_none() && m.gegner.is_none()) {
-            if m.wund > 0 {
-                m.wund -= 1;
-                m.leben = m.leben.max(1. - m.wund as f32 / BETT as f32);
-            } else {
-                m.leben = (m.leben + 1. / 16.).min(1.);
-            }
+        for m in self.leute.iter_mut().filter(|m| m.tot().is_none() && m.gegner.is_none()) {
+            m.heilstunde();
         }
     }
     /// These guards go for exactly this one, whoever else is near.
     pub(crate) fn greife_an(&mut self, ids: &[u32], ziel: u32) -> bool {
-        if !self.leute.iter().any(|f| f.id == ziel && f.tot.is_none() && matches!(f.rolle, Rolle::Raeuber(_))) {
+        if !self.leute.iter().any(|f| f.id == ziel && f.tot().is_none() && matches!(f.rolle, Rolle::Raeuber(_))) {
             return false;
         }
         let mut wer = false;
@@ -173,7 +169,7 @@ impl Welt {
     /// Keeps after the one the lord has pointed at. Two may strike at the same man, one of them from the side.
     pub(crate) fn auf_ihn(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(id) = m.ziel else { return false };
-        let Some((f, belegt)) = self.leute.iter().find(|x| x.id == id && x.tot.is_none() && !x.fort).map(|x| (x.ort, x.gegner.is_some())) else {
+        let Some((f, belegt)) = self.leute.iter().find(|x| x.id == id && x.tot().is_none() && !x.fort).map(|x| (x.ort, x.gegner.is_some())) else {
             m.ziel = None;
             return false;
         };
@@ -204,14 +200,13 @@ impl Welt {
     pub(crate) fn stoss(&mut self, m: &Mensch, ziel: u32) {
         let (kraft, wucht) = (self.staerke(m), self.wucht(m));
         let (treffer, glueck) = (self.zufall.zahl() < self.treffsicher(m) + 0.15, self.zufall.zahl());
-        let Some(z) = self.leute.iter_mut().find(|x| x.id == ziel && x.tot.is_none() && abstand(x.ort, m.ort) < 2.1) else { return };
+        let Some(z) = self.leute.iter_mut().find(|x| x.id == ziel && x.tot().is_none() && abstand(x.ort, m.ort) < 2.1) else { return };
         if !treffer {
             return;
         }
         // In passing, and past a comrade's shoulder: half as hard as face to face, unless it is ordered.
         let halb = if m.ziel == Some(ziel) { 1. } else { 0.5 };
-        z.leben -= SCHNEID * kraft * wucht * halb * (0.7 + 0.6 * glueck);
-        if z.leben <= 0. {
+        if z.getroffen(SCHNEID * kraft * wucht * halb * (0.7 + 0.6 * glueck)) {
             self.sterben(ziel, crate::welt::Tod::Kampf);
         }
     }
@@ -220,7 +215,7 @@ impl Welt {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
             let (Some(z), None, Some(Tun::Renn(o))) = (m.ziel, m.gegner, m.plan.front()) else { continue };
-            if self.wer(z).is_none_or(|f| f.tot.is_some() || !self.ist_dieb(f) && abstand(f.ort, *o) > 2.2) {
+            if self.wer(z).is_none_or(|f| f.tot().is_some() || !self.ist_dieb(f) && abstand(f.ort, *o) > 2.2) {
                 self.neu_planen(i);
             }
         }
@@ -248,7 +243,7 @@ impl Welt {
     /// One of them knows where the lord keeps his chest.
     pub(crate) fn an_die_truhe(&self, m: &Mensch, b: &crate::kampf::Bande, p: &mut VecDeque<Tun>) -> bool {
         // Whoever plans is not in the list himself.
-        let erster = self.leute.iter().all(|x| x.rolle != m.rolle || x.tot.is_some() || x.id >= m.id);
+        let erster = self.leute.iter().all(|x| x.rolle != m.rolle || x.tot().is_some() || x.id >= m.id);
         // One chest a night: what two lots carry off together hurts too much.
         let leer = self.banden.iter().any(|x| x.id != b.id && x.lager.is_none() && !x.dieb && x.truhe != 0);
         if !erster || leer || b.truhe > 0 || b.koepfe < 4 || self.taler < 15 || self.schont() || self.vorsorge == Some(Vorsorge::Burg) {
@@ -324,7 +319,7 @@ impl Welt {
         let mut zerbrochen = vec![];
         for i in 0..self.leute.len() {
             let m = &mut self.leute[i];
-            if std::mem::take(&mut m.gekaempft) && m.tot.is_none() && gefallen > 0 {
+            if std::mem::take(&mut m.gekaempft) && m.tot().is_none() && gefallen > 0 {
                 m.siege = m.siege.saturating_add(1);
                 zerbrochen.extend(m.arbeit);
             }

@@ -267,7 +267,7 @@ impl Welt {
     }
     /// Once an hour: somebody comes up the road as long as it is light.
     pub(crate) fn gasthaus_stunde(&mut self, h: u32) {
-        let da = |w: &Welt, z: &Zimmer| w.wer(z.mensch).is_some_and(|m| m.tot.is_none() && !m.fort && !matches!(m.rolle, Rolle::Raeuber(_)));
+        let da = |w: &Welt, z: &Zimmer| w.wer(z.mensch).is_some_and(|m| m.tot().is_none() && !m.fort && !matches!(m.rolle, Rolle::Raeuber(_)));
         let weg: Vec<u32> = self.herberge.zimmer.iter().filter(|z| !da(self, z)).map(|z| z.mensch).collect();
         self.herberge.zimmer.retain(|z| !weg.contains(&z.mensch));
         if self.gasthaus().is_none() || !(14..18).contains(&h) || self.nacht() || self.alarm() {
@@ -362,7 +362,8 @@ fn dauerlauf_fuhrmann_bleibt_mit_brettern_auf_der_strasse() {
     w.stelle_hin(Gaestehaus, [23., 20.], 0.);
     w.nach_dem_laden();
     let b = w.gasthaus().unwrap();
-    let mut m = Mensch { id: 4074, rolle: Rolle::Fremder, fuhre: Fuhre::Karre, traegt: Some((Bretter, 10)), ort: b.welt([5.1, 4.5]), ..Default::default() };
+    let mut m = Mensch::default();
+    (m.id, m.rolle, m.fuhre, m.traegt, m.ort) = (4074, Rolle::Fremder, Fuhre::Karre, Some((Bretter, 10)), b.welt([5.1, 4.5]));
     m.hoch = w.laube(m.ort).unwrap().1;
     assert!(matches!(w.fremder_plan(&mut m).back(), Some(Tun::Tu(_, _, Wirkung::Fort))));
     assert!(w.zimmer(m.id).is_none());

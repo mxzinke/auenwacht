@@ -71,7 +71,7 @@ impl Pruefer {
             zaehl.entry(art).or_default().entry(wer).or_insert((0, wo)).0 += 1;
         };
         let zehntel = (t * 10.).round() as u32;
-        let leute: Vec<_> = w.leute.iter().filter(|m| m.tot.is_none() && m.drin.is_none() && !Welt::oben(m) && m.gegner.is_none() && m.bahre.is_none()).collect();
+        let leute: Vec<_> = w.leute.iter().filter(|m| m.tot().is_none() && m.drin.is_none() && !Welt::oben(m) && m.gegner.is_none() && m.bahre.is_none()).collect();
         let hier = |m: &Mensch| format!("{:.2}h {} {} {:.1?} {:?}", w.stunde(), m.id, m.name, m.ort, m.plan.front());
         for (id, s) in spuren.iter_mut() {
             s.drinnen |= !leute.iter().any(|m| m.id == *id);

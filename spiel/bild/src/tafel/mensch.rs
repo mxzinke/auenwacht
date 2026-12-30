@@ -69,7 +69,7 @@ impl Werk {
         let mut s = self.stapel(8);
         for h in familien.iter().filter_map(|&h| welt.haushalt(h)) {
             let mut z = self.zeile(6);
-            for m in welt.leute.iter().filter(|m| m.haushalt == h.id && m.tot.is_none()).take(5) {
+            for m in welt.leute.iter().filter(|m| m.haushalt == h.id && m.tot().is_none()).take(5) {
                 z.add_child(&self.bild(gesicht(m), 38., &m.name));
             }
             s.add_child(&z);
@@ -82,7 +82,7 @@ impl Werk {
     }
     pub(super) fn zeltfamilie(&self, welt: &Welt, id: u32) -> Gd<VBoxContainer> {
         let mut s = self.stapel(8);
-        for m in welt.dorf().filter(|m| m.haushalt == id && m.tot.is_none()) {
+        for m in welt.dorf().filter(|m| m.haushalt == id && m.tot().is_none()) {
             let mut z = self.zeile(8);
             z.add_child(&self.medaillon(gesicht(m), 40., false, &m.name, Wunsch::Wahl(Wahl::Mensch(m.id))));
             z.add_child(&self.text(&m.name, 18, false));
@@ -151,7 +151,7 @@ impl Werk {
         if let Some((w, n)) = m.traegt {
             z.add_child(&self.posten(w, n, 32., false));
         }
-        if m.krank {
+        if m.krank() {
             z.add_child(&self.bild(bild("grund", "krank"), 34., "Bei Krankheit helfen Essen und Wärme."));
         }
         if let Some(k) = heim.and_then(|h| h.kind.as_ref()).filter(|_| welt.traegt_kind(m)) {
@@ -280,20 +280,20 @@ impl Werk {
             return Some(t);
         }
         // Who fights has no time for the weather.
-        if welt.alarm() && welt.ist_wache(m) || m.wund > 0 || m.gegner.is_some() {
+        if welt.alarm() && welt.ist_wache(m) || m.wund() > 0 || m.gegner.is_some() {
             let mut z = self.zeile(9);
             z.add_child(&self.bild(
-                bild("grund", if m.wund > 0 { "krank" } else { "sicher" }),
+                bild("grund", if m.wund() > 0 { "krank" } else { "sicher" }),
                 34.,
-                if m.wund > 0 { "Die Verwundung braucht einen Tag Bettruhe." } else { "So viel geht noch" },
+                if m.wund() > 0 { "Die Verwundung braucht einen Tag Bettruhe." } else { "So viel geht noch" },
             ));
-            z.add_child(&self.balken(m.leben.max(0.), 150., 15., if m.leben < 0.45 { KNAPP } else { WEISS }));
+            z.add_child(&self.balken(m.leben().max(0.), 150., 15., if m.leben() < 0.45 { KNAPP } else { WEISS }));
             if let Some(g) = m.gegner.or(m.ziel).and_then(|g| welt.wer(g)) {
                 z.add_child(&self.bild(bild("gesicht", "raeuber"), 38., "Der Gegner"));
-                z.add_child(&self.balken(g.leben.max(0.), 60., 11., KNAPP));
+                z.add_child(&self.balken(g.leben().max(0.), 60., 11., KNAPP));
             }
             t.add_child(&z);
-            if m.wund == 0 {
+            if m.wund() == 0 {
                 t.add_child(&self.satz(texte::im_kampf(m.id), 17, 290.));
                 return Some(t);
             }

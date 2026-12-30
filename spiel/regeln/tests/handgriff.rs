@@ -12,7 +12,7 @@ fn pruefe(w: &Welt, gesehen: &mut [i32; 3]) {
     assert!(v.len() <= 3 && v.windows(2).all(|p| p[0].weil >= p[1].weil), "das Dringendste steht vorn: {v:?}");
     for h in v {
         let m = w.wer(h.wer).expect("jemand von hier zeigt es");
-        assert!(m.tot.is_none() && m.rolle == leute::Rolle::Dorf, "{h:?}");
+        assert!(m.tot().is_none() && m.rolle == leute::Rolle::Dorf, "{h:?}");
         assert_eq!(w.handgriff_von(h.wer).map(|x| x.wer), Some(h.wer));
         let mut danach = w.clone();
         danach.befehl(h.befehl()).unwrap_or_else(|n| panic!("{h:?} geht nicht: {n:?}"));

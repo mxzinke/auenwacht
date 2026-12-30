@@ -94,7 +94,7 @@ impl Welt {
     /// The tower or outpost somebody is on just now, as far as the picture goes.
     pub fn auf_ausguck(&self, m: &Mensch) -> Option<u32> {
         match m.plan.front() {
-            Some(&Tun::Tu(_, _, Wirkung::Ausguck(id))) if m.gegner.is_none() && m.tot.is_none() && self.bau(id).is_some_and(|b| b.fertig()) => Some(id),
+            Some(&Tun::Tu(_, _, Wirkung::Ausguck(id))) if m.gegner.is_none() && m.tot().is_none() && self.bau(id).is_some_and(|b| b.fertig()) => Some(id),
             _ => None,
         }
     }

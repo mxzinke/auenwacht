@@ -391,7 +391,7 @@ impl Spiel {
     pub(crate) fn feind_unter_maus(&mut self) -> Option<u32> {
         let t = self.leihe()?;
         let wahl = self.treffer(&t);
-        let feind = |m: &&regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none();
+        let feind = |m: &&regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot().is_none();
         let nah = || {
             let k = &t.kamera.knoten;
             let weit = |m: &regeln::Mensch| {
@@ -488,7 +488,7 @@ impl Spiel {
     /// The nearest free pair of hands comes to this place.
     pub(crate) fn einstellen(&mut self, id: u32) {
         let Some(ort) = self.welt.bau(id).map(|b| b.ort) else { return self.klick("fehler") };
-        let frei = self.welt.dorf().filter(|m| m.arbeit.is_none() && m.tauglich() && !m.krank);
+        let frei = self.welt.dorf().filter(|m| m.arbeit.is_none() && m.tauglich() && !m.krank());
         let Some(m) = frei.min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort))).map(|m| m.id) else {
             self.rufe("Niemand ist frei. Zieh jemanden von einem anderen Arbeitsplatz ab.");
             self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Leute)));

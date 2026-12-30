@@ -190,7 +190,7 @@ impl Truppe {
                 Beutel { knoten, glanz }
             });
             // It slips out of the belt when he hits the ground.
-            let faellt = |m: &regeln::Mensch| m.tot.is_some_and(|t| t < 1.) && regeln::abstand(m.ort, x.ort) < 2.;
+            let faellt = |m: &regeln::Mensch| m.tot().is_some_and(|t| t < 1.) && regeln::abstand(m.ort, x.ort) < 2.;
             if !b.knoten.is_visible() && !welt.leute.iter().any(faellt) {
                 b.knoten.show();
             }
@@ -215,7 +215,7 @@ impl Truppe {
     /// A pennant where guards were sent to: seen while one gives orders, and as long as the horn blows.
     pub fn faehnchen(&mut self, welt: &Welt, zeigt: impl Fn(&Mensch) -> bool, dt: f32) {
         self.faehnchen.iter_mut().for_each(|f| f.wer.clear());
-        for m in welt.leute.iter().filter(|m| m.tot.is_none() && welt.ist_wache(m) && zeigt(m)) {
+        for m in welt.leute.iter().filter(|m| m.tot().is_none() && welt.ist_wache(m) && zeigt(m)) {
             let Some(o) = m.posten else { continue };
             // A troop sent to one place is one pennant, not a forest of them.
             if let Some(f) = self.faehnchen.iter_mut().find(|f| abstand(f.ort, o) < 3.) {
@@ -632,10 +632,10 @@ pub fn kaempft(welt: &Welt, m: &Mensch) -> bool {
 }
 pub fn lebenspunkte(welt: &Welt, m: &Mensch) -> Option<(usize, bool)> {
     let feind = matches!(m.rolle, Rolle::Raeuber(_)) && !welt.ist_dieb(m);
-    if m.tot.is_some() || m.drin.is_some() || !feind && !welt.ist_wache(m) && m.wund == 0 || m.gegner.is_none() && m.leben > 0.97 {
+    if m.tot().is_some() || m.drin.is_some() || !feind && !welt.ist_wache(m) && m.wund() == 0 || m.gegner.is_none() && m.leben() > 0.97 {
         return None;
     }
-    let noch = ((m.leben * 3.).ceil() as usize).clamp(1, 3);
+    let noch = ((m.leben() * 3.).ceil() as usize).clamp(1, 3);
     Some((noch, feind))
 }
 /// The free place for a round sign of this radius, as near as can be to where it would like to be.

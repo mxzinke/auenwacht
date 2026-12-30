@@ -142,7 +142,7 @@ impl Welt {
         }
         let ort = self.herrschaften.liste[nr as usize].platz.mitte();
         let mut weg = koepfe;
-        for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Nachbar(nr) && m.waffe && m.tot.is_none()) {
+        for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Nachbar(nr) && m.waffe && m.tot().is_none()) {
             if weg > 0 {
                 weg -= 1;
                 m.plan = [Tun::Geh(ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into();
@@ -190,7 +190,7 @@ impl Welt {
         if !b.flieht && !b.rast {
             return;
         }
-        let am_ziel = |m: &crate::Mensch| m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && !m.fort && !m.abgang && m.gegner.is_none() && abstand(m.ort, start) < 15.;
+        let am_ziel = |m: &crate::Mensch| m.rolle == Rolle::Raeuber(id) && m.tot().is_none() && !m.fort && !m.abgang && m.gegner.is_none() && abstand(m.ort, start) < 15.;
         let mut nimmt = vec![];
         for m in self.leute.iter_mut().filter(|m| am_ziel(m)) {
             nimmt.extend(m.traegt.take());

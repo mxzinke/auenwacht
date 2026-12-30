@@ -44,7 +44,7 @@ impl Welt {
             self.hinterlassen(id);
             for i in 0..self.leute.len() {
                 let m = &self.leute[i];
-                if m.rolle == Rolle::Raeuber(id) && m.tot.is_none() && !m.fort {
+                if m.rolle == Rolle::Raeuber(id) && m.tot().is_none() && !m.fort {
                     self.losreissen(i);
                 }
             }

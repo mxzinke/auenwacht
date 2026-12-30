@@ -515,7 +515,7 @@ impl Welt {
     fn freunde_essen(&mut self) {
         let Some(f) = self.fehden.laeuft.clone().filter(|f| !f.freunde.is_empty()) else { return };
         let feuer = self.freundesfeuer();
-        let da: Vec<u32> = f.freunde.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tot.is_none() && m.gegner.is_none() && abstand(m.ort, feuer) < 14.)).collect();
+        let da: Vec<u32> = f.freunde.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tot().is_none() && m.gegner.is_none() && abstand(m.ort, feuer) < 14.)).collect();
         if da.is_empty() || self.alarm() {
             return;
         }

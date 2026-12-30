@@ -350,7 +350,11 @@ fn jedes_winterwort() {
             Krank | Alte => {
                 let wer = paar(&d)[0];
                 let m = d.leute.iter_mut().find(|m| m.id == wer).unwrap();
-                m.krank = a.lage == Krank;
+                if a.lage == Krank {
+                    m.erkranken();
+                } else {
+                    m.genesen();
+                }
                 m.gesicht = 7;
                 o.mensch = Some(wer);
             }
@@ -412,7 +416,7 @@ fn jedes_winterwort() {
                     Trennt => assert_eq!(w.haushalte[1].unter, None),
                     Rueckt => assert!(w.haushalte[0].unter.is_some()),
                     Gestuetzt => assert!(w.winter.gestuetzt.contains(&o.haus.unwrap())),
-                    Genesen(1.) => assert!(!w.wer(o.mensch.unwrap()).unwrap().krank),
+                    Genesen(1.) => assert!(!w.wer(o.mensch.unwrap()).unwrap().krank()),
                     _ => {}
                 }
             }
@@ -1333,15 +1337,16 @@ fn das_reisekind_kommt_gesund_zurueck() {
     w.zeit = 2.5 * TAG as f64;
     zeige(&mut w, 70);
     let h = w.haushalte[0].id;
-    let kinder =
-        |w: &Welt| w.dorf().filter(|m| m.haushalt == h && m.wer == crate::leute::Wer::Kind && m.tot.is_none() && !m.fort).map(|m| m.id).collect::<std::collections::BTreeSet<_>>();
+    let kinder = |w: &Welt| {
+        w.dorf().filter(|m| m.haushalt == h && m.wer == crate::leute::Wer::Kind && m.tot().is_none() && !m.fort).map(|m| m.id).collect::<std::collections::BTreeSet<_>>()
+    };
     for (k, tage) in [(0, 5), (1, 0), (2, 3)] {
         let mut neu = nach_urteil(&w, k);
         assert_eq!(kinder(&neu).len() + usize::from(k != 1), kinder(&w).len());
         assert_eq!(neu.einwohner(), w.einwohner());
         if tage > 0 {
             let (m, _) = neu.regie.reise.as_ref().unwrap();
-            assert!(neu.wer(m.id).is_none() && m.tot.is_none() && !m.fort);
+            assert!(neu.wer(m.id).is_none() && m.tot().is_none() && !m.fort);
             neu.zeit += tage as f64 * TAG as f64 - 1.;
             neu.regie_sekunde();
             assert!(neu.regie.reise.is_some());

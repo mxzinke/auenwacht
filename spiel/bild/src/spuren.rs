@@ -161,7 +161,7 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand, obst: &[(u32, Ort)
             if not {
                 her(Spur::Scherben, innen, t + 0.75, 0.);
             }
-            let kinder = welt.leute.iter().any(|m| m.wer == Wer::Kind && m.haushalt == h.id && m.tot.is_none());
+            let kinder = welt.leute.iter().any(|m| m.wer == Wer::Kind && m.haushalt == h.id && m.tot().is_none());
             if kinder && !not && um.jahreszeit != 3 {
                 her(Spur::Spielzeug, -x - x.signum() * 0.2, t + 0.55, 0.3);
             }

@@ -233,7 +233,7 @@ impl Welt {
             h.entscheidung(|h| h.dank = (h.dank + 0.32).min(1.));
         }
         self.launen();
-        let mut leute: Vec<_> = self.dorf().filter(|m| !m.buendel && !m.krank && !Self::beauftragt(m)).map(|m| (m.id, m.ort)).collect();
+        let mut leute: Vec<_> = self.dorf().filter(|m| !m.buendel && !m.krank() && !Self::beauftragt(m)).map(|m| (m.id, m.ort)).collect();
         let mut frei: Vec<_> = (0..WARTENDE).filter_map(|k| self.wartet_am_feuer(k).map(|p| p.0)).collect();
         for (id, von) in leute.drain(..) {
             let Some(k) = (0..frei.len()).min_by(|&a, &b| abstand(frei[a], von).total_cmp(&abstand(frei[b], von))) else { break };

@@ -383,7 +383,7 @@ impl Welt {
     fn am_tier(&self, g: &mut Gang, halb: f32, breit: f32, frei: impl Fn(Ort) -> bool) -> bool {
         let mut vorn = false;
         let da = g.ort;
-        for m in self.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && (m.ort[0] - da[0]).abs() < 2.5 && (m.ort[1] - da[1]).abs() < 2.5) {
+        for m in self.leute.iter().filter(|m| m.drin.is_none() && m.tot().is_none() && (m.ort[0] - da[0]).abs() < 2.5 && (m.ort[1] - da[1]).abs() < 2.5) {
             let nase = [g.ort[0] + (halb * 1.7 + 0.5) * g.blick.sin(), g.ort[1] + (halb * 1.7 + 0.5) * g.blick.cos()];
             vorn |= abstand(m.ort, nase) < 0.8;
             let (d, q) = g.nah(m.ort, halb);
@@ -420,7 +420,7 @@ impl Welt {
         g.noch -= SCHRITT;
         match b.lage {
             Lage::Strick(id) => {
-                let hand = self.wer(id).filter(|m| m.tot.is_none() && !m.fort && m.drin.is_none()).map(|m| m.ort);
+                let hand = self.wer(id).filter(|m| m.tot().is_none() && !m.fort && m.drin.is_none()).map(|m| m.ort);
                 match hand {
                     Some(o) => g.gezogen(o, STRICK),
                     None => (b.lage, b.halte) = (Lage::Los, 0),
@@ -479,7 +479,7 @@ impl Welt {
     }
     /// The shepherd first, and whoever is near and has his hands free.
     fn faenger_suchen(&mut self, b: &mut Bulle) {
-        let taugt = |m: &Mensch| m.rolle == Rolle::Dorf && m.wer != Wer::Kind && !m.krank && m.wund == 0 && m.tot.is_none() && m.drin.is_none() && !m.fort && !m.buendel;
+        let taugt = |m: &Mensch| m.rolle == Rolle::Dorf && m.wer != Wer::Kind && !m.krank() && m.wund() == 0 && m.tot().is_none() && m.drin.is_none() && !m.fort && !m.buendel;
         b.faenger.retain(|id| self.wer(*id).is_some_and(taugt));
         if b.faenger.len() >= 2 || !self.arbeitszeit() || self.alarm() {
             return;

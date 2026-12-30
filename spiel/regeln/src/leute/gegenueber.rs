@@ -58,7 +58,7 @@ impl Welt {
             let da = x.id != 0
                 && x.id != m.id
                 && x.drin.is_none()
-                && x.tot.is_none()
+                && x.tot().is_none()
                 && x.gegner.is_none()
                 && !x.schlaf
                 && x.tempo <= 0.
@@ -68,7 +68,7 @@ impl Welt {
                 .then(|| d - 1.2 * v - if muessig(x).is_some() || x.haltung == Haltung::Reden { 0.6 } else { 0. })
         };
         // Who steps aside for a cart is still there.
-        if !anfang && self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && abstand(x.ort, m.ort) < HOERWEITE) {
+        if !anfang && self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && abstand(x.ort, m.ort) < HOERWEITE) {
             return false;
         }
         let wer = (0..self.leute.len()).filter_map(|i| wert(&self.leute[i]).map(|w| (w, i))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1);
@@ -126,7 +126,7 @@ impl Welt {
             let zeit = x.plan.iter().take(k).map(|t| if let Tun::Tu(_, d, _) = t { *d } else { 1. }).sum::<f32>();
             Some((k, (zeit - x.seit).max(0.)))
         };
-        let da = |x: &&Mensch| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && x.gegner.is_none() && (0.5..2.2).contains(&abstand(x.ort, m.ort));
+        let da = |x: &&Mensch| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && x.gegner.is_none() && (0.5..2.2).contains(&abstand(x.ort, m.ort));
         if self.leute.iter().filter(da).any(|x| x.haltung == Haltung::Anstossen && x.seit < 0.35) {
             return false;
         }
