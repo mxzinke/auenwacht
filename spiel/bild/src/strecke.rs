@@ -98,7 +98,7 @@ pub struct Auftrag {
 }
 impl Auftrag {
     pub fn offen(&self, w: &Welt) -> bool {
-        self.ids.iter().any(|&id| w.bau(id).is_some_and(|b| b.art == Art::Weg && b.abriss == self.abtrag))
+        self.ids.iter().any(|&id| w.bau(id).is_some_and(|b| b.art == Art::Weg && b.abriss() == self.abtrag))
     }
 }
 #[derive(Default)]
@@ -169,7 +169,7 @@ impl Werkzeug {
             }
             // One order can include several groups. Cancelling one member toggles its whole group.
             for id in a.ids {
-                if w.bau(id).is_some_and(|b| b.abriss == a.abtrag) {
+                if w.bau(id).is_some_and(|b| b.abriss() == a.abtrag) {
                     let _ = w.befehl(Befehl::Abriss(id));
                 }
             }

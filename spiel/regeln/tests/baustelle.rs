@@ -63,7 +63,7 @@ fn die_aelteste_baustelle_sperrt_keine_aus() {
         let v: Vec<u32> = [Art::Bauernhof, Art::Wohnhaus, Art::Forsthuette, Art::Wohnhaus].map(|a| bau(&mut w, a)).into();
         let mut s = 0.;
         for &id in &v {
-            while w.bau(id).unwrap().fortschritt <= 0. {
+            while w.bau(id).unwrap().fortschritt() <= 0. {
                 w.schritt();
                 s += SCHRITT;
                 assert!(s < 150., "{saat}: nach {s:.0} s noch kein Spatenstich an {:?}", w.bau(id).unwrap().art);
@@ -93,7 +93,8 @@ fn die_ruhende_baustelle_sagt_worauf_sie_wartet() {
     let was = |w: &Welt| w.wartet_auf(w.bau(id).unwrap());
     let mut reif = w.clone();
     let b = reif.bauten.iter_mut().find(|b| b.id == id).unwrap();
-    (b.fortschritt, b.ruhe) = (0.3, 30.);
+    b.stelle_bau(0.3, None);
+    b.ruhe = 30.;
     b.lager[Ware::Stamm] = 4;
     b.lager[Ware::Bretter] = 6;
     reif.leute.iter_mut().for_each(|m| m.plan.clear());
@@ -104,7 +105,7 @@ fn die_ruhende_baustelle_sagt_worauf_sie_wartet() {
     let b = reif.bauten.iter_mut().find(|b| b.id == id).unwrap();
     b.lager[Ware::Stamm] = 0;
     assert_eq!(was(&reif), Some(Warten::Ware(Ware::Stamm)));
-    while w.bau(id).unwrap().fortschritt < 0.05 {
+    while w.bau(id).unwrap().fortschritt() < 0.05 {
         w.schritt();
     }
     assert!(!matches!(was(&w), Some(Warten::Haende | Warten::Nacht)), "daran wird gearbeitet");
@@ -125,7 +126,7 @@ fn ohne_bretter_wartet_der_bau_auf_nachschub() {
             w.schritt();
         }
         let b = w.bau(id).unwrap();
-        assert!(b.fortschritt > 0. && b.fortschritt <= 0.4 && b.fehlt(Bretter) == 6, "{saat}: {}", b.fortschritt);
+        assert!(b.fortschritt() > 0. && b.fortschritt() <= 0.4 && b.fehlt(Bretter) == 6, "{saat}: {}", b.fortschritt());
         w.bilanz().unwrap();
         w.bauten[1].lager[Bretter] += 6;
         w.buch.rein[Bretter as usize] += 6;

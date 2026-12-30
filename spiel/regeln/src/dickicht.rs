@@ -333,7 +333,7 @@ impl Welt {
             [b.id as u64, b.art as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64, b.saat].into_iter().fold(s, misch)
         };
         let hoefe = self.bauten.iter().filter(|b| !b.zeltlager).fold(self.adern.len() as u64, grund);
-        let stand = self.bauten.iter().fold(misch(hoefe, baeume), |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt > 0.07 && !b.burg_ohne_mauer()) as u64));
+        let stand = self.bauten.iter().fold(misch(hoefe, baeume), |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt() > 0.07 && !b.burg_ohne_mauer()) as u64));
         let mut d = std::mem::take(&mut self.land.dickicht);
         let neu = d.busch.anfang.is_empty() || !d.alle.dasselbe(&self.land.buesche);
         if d.stand == stand && !neu {
@@ -375,7 +375,7 @@ impl Welt {
                 kloetze.push(kasten(k.0, k.1, k.2, Was::Hof));
                 d.beiwerk.push(k);
             }
-            if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 && !b.burg_ohne_mauer() {
+            if !b.art.offen() && !b.art.wehr() && b.fortschritt() > 0.07 && !b.burg_ohne_mauer() {
                 kloetze.push(kasten(b.ort, b.dreh, b.mass(), Was::Haus));
             }
             for s in self.hof(b).into_iter().filter(|s| {
@@ -494,7 +494,7 @@ fn gemerktes_dickicht_ist_wie_neu() {
     for (i, art) in [Art::Lager, Art::Wohnhaus, Art::Forsthuette, Art::Wohnhaus].into_iter().enumerate() {
         let id = w.stelle_hin(art, platz(&w), 0.);
         for stand in [0., 0.5, 1.] {
-            w.bau_mut(id).unwrap().fortschritt = stand;
+            w.bau_mut(id).unwrap().stelle_bau(stand, None);
             if stand == 0.5 {
                 w.land.baeume[i * 7].gefaellt = Some(0.);
                 w.land.baeume.remove(i * 11 + 3);

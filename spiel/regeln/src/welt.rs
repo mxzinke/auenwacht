@@ -881,7 +881,7 @@ impl Welt {
         }
         let m = self.leute[i].clone();
         let bahre = self.fall(&m);
-        let im_haus = m.drin.and_then(|h| self.bau(h)).is_some_and(|b| b.fertig() && !b.abriss);
+        let im_haus = m.drin.and_then(|h| self.bau(h)).is_some_and(|b| b.fertig() && !b.abriss());
         let e = Ereignis::Gestorben { mensch: &m, woran, ursprung: bahre.ursprung, blick: bahre.blick, grab: bahre.grab };
         let p = &mut self.leute[i];
         p.verscheiden();

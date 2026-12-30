@@ -96,7 +96,7 @@ fn hat_platz(welt: &Welt, a: Art) -> bool {
 fn im_weg(welt: &Welt) -> Option<Rat> {
     let l = orte(welt, Frage::ImWeg)?;
     let da: Vec<_> = l.iter().filter_map(|o| welt.bauten.iter().find(|b| b.ort == o.0)).collect();
-    let geht = |b: &regeln::Bau| b.abriss || welt.wird_abgerissen(b.id);
+    let geht = |b: &regeln::Bau| b.abriss() || welt.wird_abgerissen(b.id);
     let b = da.iter().find(|b| !geht(b)).or(da.first())?;
     let text = if geht(b) {
         heute(welt, &["Da machen die Leute schon Platz für die Kirche.", "{Der} wird abgerissen, damit die Kirche hier Platz hat."])

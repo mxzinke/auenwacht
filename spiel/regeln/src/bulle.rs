@@ -142,7 +142,7 @@ impl Welt {
         let hof = |b: &Bau| self.bauten.iter().filter(|h| h.art == Bauernhof && h.fertig()).map(|h| abstand(h.ort, b.ort)).fold(f32::MAX, f32::min);
         self.bauten
             .iter()
-            .filter(|b| b.art == Weide && b.fertig() && !b.abriss && self.haende(b.id) > 0 && !self.grasplaetze(b).is_empty())
+            .filter(|b| b.art == Weide && b.fertig() && !b.abriss() && self.haende(b.id) > 0 && !self.grasplaetze(b).is_empty())
             .min_by(|a, b| hof(a).total_cmp(&hof(b)))
     }
     /// How many farms have cows for him.
@@ -190,7 +190,7 @@ impl Welt {
     }
     /// Where on the pasture he is let go: just inside, seen from where one comes.
     fn anbinden(&self, von: Ort) -> Option<Ort> {
-        let b = self.bau(self.vieh.bulle.as_ref()?.weide).filter(|b| b.fertig() && !b.abriss)?;
+        let b = self.bau(self.vieh.bulle.as_ref()?.weide).filter(|b| b.fertig() && !b.abriss())?;
         self.grasplaetze(b).into_iter().min_by(|a, c| abstand(*a, von).total_cmp(&abstand(*c, von)))
     }
     pub(crate) fn viehhaendler_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
@@ -280,7 +280,7 @@ impl Welt {
         let (weide, lage) = (b.weide, b.lage);
         let hirte = self.haende(weide) > 0;
         if lage == Lage::Weide {
-            if self.bau(weide).is_none_or(|b| b.abriss) {
+            if self.bau(weide).is_none_or(|b| b.abriss()) {
                 // Nobody has asked him before pulling the fence down.
                 self.ausbruch();
             } else if LANGWEILIG.contains(&h) && !winter && !alarm {

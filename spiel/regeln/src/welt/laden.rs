@@ -157,7 +157,7 @@ impl Welt {
             w.land.burgplatz();
         }
         w.burgen_ausrichten();
-        for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
+        for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt() >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
         }
         w.nach_dem_laden();

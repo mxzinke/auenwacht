@@ -1058,7 +1058,7 @@ impl Welt {
         if self.alarm() {
             return false;
         }
-        for b in self.bauten.iter().filter(|b| b.brand() <= 0. && b.schaden() > 0. && !b.abriss) {
+        for b in self.bauten.iter().filter(|b| b.brand() <= 0. && b.schaden() > 0. && !b.abriss()) {
             let dran = |x: &&Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausbessern(i, _)) if *i == b.id));
             if self.leute.iter().filter(dran).count() >= 2 {
                 continue;

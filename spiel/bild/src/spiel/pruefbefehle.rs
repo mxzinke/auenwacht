@@ -722,7 +722,7 @@ impl Spiel {
                     godot_print!("SPUR oben {} {:?} {:.0} s, {:?}", m.name, m.haltung, m.seit, t.leute.ort(m.id));
                 }
                 for b in self.welt.bauten.iter().filter(|b| !b.fertig()) {
-                    godot_print!("SPUR baut {} {:.2} da {:.2}, Dach {:?}", b.art.name(), b.fortschritt, b.deckel(), b.dach.as_ref().map(|d| (d.von, d.bis)));
+                    godot_print!("SPUR baut {} {:.2} da {:.2}, Dach {:?}", b.art.name(), b.fortschritt(), b.deckel(), b.dach.as_ref().map(|d| (d.von, d.bis)));
                 }
                 return;
             }
@@ -1039,7 +1039,7 @@ impl Spiel {
             Some(p) => self.spur.as_mut().unwrap().klick(p, MouseButton::LEFT),
             None => godot_print!("SPUR nicht gefunden: {}", l.join(" ")),
         }
-        let b: Vec<String> = self.welt.bauten.iter().skip(6).map(|b| format!("{} {:.2}", b.art.name(), b.fortschritt)).collect();
+        let b: Vec<String> = self.welt.bauten.iter().skip(6).map(|b| format!("{} {:.2}", b.art.name(), b.fortschritt())).collect();
         godot_print!("SPUR {} -> {:?} {:?} {:?} {} | {}", l.join(" "), self.modus, self.wahl, self.blatt, self.welt.offen, b.join(", "));
     }
 }

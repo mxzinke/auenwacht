@@ -76,7 +76,7 @@ impl Bau {
     pub fn geruest(&self) -> Option<Geruest> {
         let &(_, z, turm) = GERUESTE.iter().find(|g| g.0 == self.art)?;
         // Up with the wall: a tower is as high as its masons have got, a house has two floors.
-        let hoch = (self.fortschritt - BELEGT[0]) / (BELEGT[1] - BELEGT[0]) * if turm { 4. } else { 2.4 };
+        let hoch = (self.fortschritt() - BELEGT[0]) / (BELEGT[1] - BELEGT[0]) * if turm { 4. } else { 2.4 };
         let boden = LAGEN[(hoch.max(0.) as usize).min(if turm { 3 } else { 1 })];
         Some(Geruest { ort: self.welt([0., z]), dreh: self.dreh + if z < 0. { PI } else { 0. }, turm, boden })
     }
@@ -91,20 +91,20 @@ impl Welt {
     /// The scaffold of this site while it is up. There is none where the neighbours leave no room for it.
     pub fn geruest(&self, b: &Bau) -> Option<Geruest> {
         // A palisade is put up from the ground.
-        let g = b.geruest().filter(|_| !b.abriss && !b.fertig() && (b.wehr.is_none() || b.stufe > 0))?;
+        let g = b.geruest().filter(|_| !b.abriss() && !b.fertig() && (b.wehr.is_none() || b.stufe > 0))?;
         let [von, bis] = b.geruest_zeit(&g);
         // Nobody takes it away from under somebody's feet, or before him who is on his way.
-        if b.fortschritt < von || b.fortschritt >= bis && !self.leute.iter().any(|m| g.traegt(m, b.id)) {
+        if b.fortschritt() < von || b.fortschritt() >= bis && !self.leute.iter().any(|m| g.traegt(m, b.id)) {
             return None;
         }
         let breit = if g.turm { 1.5 } else { 2.9 };
-        let zu = |p: Ort| self.bauten.iter().any(|h| h.id != b.id && !h.art.reihe() && h.fortschritt > 0. && h.drin(g.welt(p), 0.1));
+        let zu = |p: Ort| self.bauten.iter().any(|h| h.id != b.id && !h.art.reihe() && h.fortschritt() > 0. && h.drin(g.welt(p), 0.1));
         let voll = b.wehr.is_none() && [-1., 0., 1.].iter().any(|r| zu([r * breit, 0.6]));
         (!voll).then_some(g)
     }
     /// The same if there is work on it for one, and its ladder can be reached.
     pub(crate) fn geruest_ruft(&self, b: &Bau) -> Option<Geruest> {
-        let g = self.geruest(b).filter(|_| b.wehr.is_none() && (BELEGT[0]..BELEGT[1] - 0.05).contains(&b.fortschritt))?;
+        let g = self.geruest(b).filter(|_| b.wehr.is_none() && (BELEGT[0]..BELEGT[1] - 0.05).contains(&b.fortschritt()))?;
         self.karte.frei(g.fuss()).then_some(g)
     }
 }

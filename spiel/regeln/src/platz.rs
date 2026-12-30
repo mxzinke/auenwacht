@@ -681,7 +681,7 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| (b.ort[0] - o[0]).abs().max((b.ort[1] - o[1]).abs()) < 19. + weit) {
             if b.fertig() && matches!(b.art, crate::Art::Acker | crate::Art::Weide) {
                 v.extend(b.feldzaun().map(|k| ("Feldzaun", k)));
-            } else if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
+            } else if !b.art.offen() && !b.art.wehr() && b.fortschritt() > 0.07 || b.art == crate::Art::Mauer && b.haelt() {
                 v.extend(b.kaesten().into_iter().map(|k| (b.art.name(), k)));
             }
             v.extend(self.gartenzaun(b, |s| abstand_kasten(o, &(s.ort, s.dreh, s.was.mass())).1 < weit).map(|s| ("Gartenzaun", (s.ort, s.dreh, s.was.mass()))));
@@ -726,7 +726,7 @@ impl Welt {
     fn offene_boeden(&self, x: Ort) -> impl Iterator<Item = (&'static str, (Ort, f32, Ort))> + '_ {
         self.bauten
             .iter()
-            .filter(move |b| matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.fortschritt > 0.07 && b.drin(x, 6.))
+            .filter(move |b| matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.fortschritt() > 0.07 && b.drin(x, 6.))
             .map(|b| (b.art.name(), (b.ort, b.dreh, b.mass())))
     }
     /// In what a cart or a team stands right now, where, and how deep. For the tests and the measuring tools.

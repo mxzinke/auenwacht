@@ -5,7 +5,7 @@ impl Werk {
     /// What a site needs and how much of it lies there. Red, if the village has none left to bring.
     pub(super) fn baustoffe<T: Inherits<Node>>(&self, z: &Gd<T>, welt: &Welt, b: &regeln::bauen::Bau, px: f32) {
         for &(w, n) in b.posten().iter() {
-            let da = b.verbaut[w] + b.lager[w];
+            let da = b.verbaut()[w] + b.lager[w];
             let p = self.posten(w, format!("{da}/{n}"), px, false);
             if da < n && welt.gezaehlt(w)[0] == 0 {
                 knapp(&p);
@@ -93,11 +93,11 @@ impl Werk {
             z.add_child(&self.text("Noch offen", 18, false));
         }
         r.add_child(&z);
-        if b.fortschritt < 1. {
+        if b.fortschritt() < 1. {
             let mut k = self.zeile(8);
-            k.add_child(&self.balken(b.fortschritt, 150., 14., WEISS));
+            k.add_child(&self.balken(b.fortschritt(), 150., 14., WEISS));
             k.add_child(&self.zahl(
-                &format!("{} %", bauprozent(b.fortschritt)),
+                &format!("{} %", bauprozent(b.fortschritt())),
                 16,
                 false,
                 if w.steht.is_some() { "Der Balken zeigt den Umbau. Die alte Mauer bleibt bis zur Fertigstellung stehen." } else { "So viel steht schon" },
@@ -120,7 +120,7 @@ impl Werk {
             r.add_child(&k);
         }
         t.add_child(&self.kopf(wehrbild(b.art, b.steht_als()), &r));
-        if b.fortschritt < 1. {
+        if b.fortschritt() < 1. {
             let z = self.zeile(14);
             self.baustoffe(&z, welt, b, 34.);
             t.add_child(&z);
@@ -158,7 +158,7 @@ impl Werk {
             t.add_child(&self.wirkt(&mauerwirkung(welt, stufe)));
         }
         let mut z = self.zeile(6);
-        if b.fortschritt < 1. {
+        if b.fortschritt() < 1. {
             z.add_child(&self.knopf(bild("knopf", "zuerst"), 46., welt.zuerst == Some(b.id), "Dieses Stück zuerst", Wunsch::Tu(Befehl::Zuerst(b.id))));
         }
         if b.art == Art::Mauer && welt.tor_moeglich(b.ort).is_some() {
@@ -178,10 +178,10 @@ impl Werk {
     }
     pub(super) fn bautafel(&self, welt: &Welt, id: u32, s: Stand2) -> Option<Gd<VBoxContainer>> {
         let b = welt.bau(id)?;
-        if b.wehr.is_some() && !b.abriss {
+        if b.wehr.is_some() && !b.abriss() {
             return Some(self.wehrtafel(welt, b, s));
         }
-        if b.kirche.is_some() && !b.abriss {
+        if b.kirche.is_some() && !b.abriss() {
             return Some(self.kirchentafel(welt, b, s));
         }
         let lage = welt.lage(id);
@@ -191,8 +191,8 @@ impl Werk {
         }
         let mut r = self.stapel(8);
         let mut z = self.zeile(7);
-        let raeumen = b.abriss && b.fortschritt <= 0. && b.lager.summe() > 0;
-        if b.abriss {
+        let raeumen = b.abriss() && b.fortschritt() <= 0. && b.lager.summe() > 0;
+        if b.abriss() {
             z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Die Leute bringen das gerettete Material ins Lager."));
             z.add_child(&self.text(if raeumen { "Wird geräumt" } else { "Wird abgetragen" }, 18, false));
         } else if let Lage::Fehlt(w) | Lage::WartetBau(w) = lage {
@@ -225,13 +225,13 @@ impl Werk {
                 r.add_child(&self.text("Noch abzuholen", 16, false));
             } else {
                 let mut k = self.zeile(8);
-                k.add_child(&self.balken(b.fortschritt, 170., 14., WEISS));
-                k.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt)), 16, false, if b.abriss { "So viel steht noch" } else { "So viel steht schon" }));
+                k.add_child(&self.balken(b.fortschritt(), 170., 14., WEISS));
+                k.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt())), 16, false, if b.abriss() { "So viel steht noch" } else { "So viel steht schon" }));
                 r.add_child(&k);
             }
             t.add_child(&self.kopf(baubild(b.art), &r));
             let mut k = self.zeile(8);
-            if b.abriss {
+            if b.abriss() {
                 if b.lager.summe() > 0 {
                     t.add_child(&self.lagerreihe(&b.lager, 4));
                 }
@@ -374,8 +374,8 @@ impl Werk {
                 let mut z = self.zeile(9);
                 z.add_child(&self.knopf(bild("bau", "burg"), 46., false, site.art.name(), Wunsch::Wahl(Wahl::Bau(site.id))));
                 let neu = site.unberuehrt();
-                z.add_child(&self.balken(site.fortschritt, if neu { 140. } else { 190. }, 14., WEISS));
-                z.add_child(&self.zahl(&format!("{} %", bauprozent(site.fortschritt)), 16, false, "So viel steht schon"));
+                z.add_child(&self.balken(site.fortschritt(), if neu { 140. } else { 190. }, 14., WEISS));
+                z.add_child(&self.zahl(&format!("{} %", bauprozent(site.fortschritt())), 16, false, "So viel steht schon"));
                 if neu {
                     z.add_child(&self.luft());
                     z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, ABBLASEN, Wunsch::Abriss(site.id)));

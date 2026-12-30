@@ -298,7 +298,7 @@ impl Hoefe {
                 h.puppen.iter_mut().for_each(|p| p.zeige(&null, &stiche, dt * tempo));
             }
             let soll = haus(welt, *id).map_or(0., |b| {
-                if b.abriss {
+                if b.abriss() {
                     h.steht.min(welt.hof_stand(b).0)
                 } else if b.hof_steht == regeln::bauen::ALLES {
                     h.von as f32
@@ -334,13 +334,13 @@ impl Hoefe {
         let nah: std::collections::HashSet<u32> = haeuser.mit_hof(welt).map(|b| b.id).collect();
         self.alle.retain(|id, h| {
             // A condemned house keeps its yard until somebody has cleared it.
-            let bleibt = haus(welt, *id).filter(|_| nah.contains(id)).is_some_and(|b| b.fertig() || b.abriss && h.steht > 0.);
+            let bleibt = haus(welt, *id).filter(|_| nah.contains(id)).is_some_and(|b| b.fertig() || b.abriss() && h.steht > 0.);
             if !bleibt {
                 h.knoten.queue_free();
             }
             bleibt
         });
-        self.kommt.retain(|id, _| haus(welt, *id).filter(|_| nah.contains(id)).is_some_and(|b| b.fertig() || b.abriss && b.hof_steht > 0));
+        self.kommt.retain(|id, _| haus(welt, *id).filter(|_| nah.contains(id)).is_some_and(|b| b.fertig() || b.abriss() && b.hof_steht > 0));
     }
     /// Hands over what has been worked out, one mesh after the other, and lets the new yard take the place of the old one.
     fn nimm(&mut self, welt: &Welt, haeuser: &Haeuser, alles: bool) {
@@ -430,7 +430,7 @@ impl Hoefe {
         use std::hash::{Hash, Hasher};
         self.raeume(welt, haeuser);
         let anfang = self.alle.is_empty();
-        for b in haeuser.mit_hof(welt).filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
+        for b in haeuser.mit_hof(welt).filter(|b| (b.fertig() || b.abriss() && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
             landschaft::atem::atme();
             let p = landschaft::profil::teil("Hof Soll");
             let v: Vec<Stueck> = welt.hof_soll(b);

@@ -136,14 +136,14 @@ impl Welt {
     pub fn felder_nach(&self, z: &Zug) -> Option<usize> {
         const WILL: usize = 2;
         let hat = |hof: &Bau| self.bauten.iter().filter(|b| b.art == Acker && b.an == Some(hof.id)).count();
-        let hoefe: Vec<&Bau> = self.bauten.iter().filter(|b| b.art == Bauernhof && !b.abriss && hat(b) < WILL).collect();
+        let hoefe: Vec<&Bau> = self.bauten.iter().filter(|b| b.art == Bauernhof && !b.abriss() && hat(b) < WILL).collect();
         if hoefe.is_empty() || !z.stuecke.iter().any(|s| s.nein.is_none() && !s.natur) {
             return None;
         }
         let mut w = self.clone();
         w.offen = w.offen.max(crate::wunsch::REIHE.iter().position(|a| *a == Acker).unwrap());
         // One still going up counts as well: that is when the ring gets drawn too early.
-        w.bauten.iter_mut().filter(|b| b.art == Bauernhof).for_each(|b| b.fortschritt = 1.);
+        w.bauten.iter_mut().filter(|b| b.art == Bauernhof).for_each(|b| b.stelle_bau(1., None));
         let vorher = w.clone();
         for (i, s) in z.stuecke.iter().filter(|s| s.nein.is_none() && !s.natur).enumerate() {
             let mut b = Bau::neu(u32::MAX - i as u32, s.art, s.ort, s.dreh, 0.);
@@ -534,7 +534,7 @@ impl Welt {
         let m = mitte(a, b);
         if self.ring.gibt_es
             && self.bauten.iter().any(|x| match &x.wehr {
-                Some(w) if x.art != Eckturm && !x.abriss => zur_strecke(m, w.a, w.b).0 < 0.9,
+                Some(w) if x.art != Eckturm && !x.abriss() => zur_strecke(m, w.a, w.b).0 < 0.9,
                 Some(w) => art == Eckturm && abstand(w.a, m) < 3.,
                 None => false,
             })

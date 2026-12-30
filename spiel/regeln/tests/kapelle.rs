@@ -103,7 +103,7 @@ fn erst_das_fertige_haus_troestet() {
     let ort = platz(&w);
     w.befehl(Befehl::Bau { art: Kapelle, ort, dreh: 0. }).unwrap();
     let mut v = w.clone();
-    v.bauten.last_mut().unwrap().fortschritt = 1.;
+    v.bauten.last_mut().unwrap().stelle_bau(1., None);
     w.schritt();
     v.schritt();
     assert_eq!(w.haushalte[0].trauer, 0.75);

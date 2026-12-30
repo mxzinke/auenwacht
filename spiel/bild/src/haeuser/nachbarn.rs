@@ -148,7 +148,7 @@ fn stuecke(welt: &Welt, h: &Herrschaft, burg: &Bau) -> Vec<(Stueck, Transform3D,
                 _ if b.wehr.is_some() => Stueck::Mauer(Box::new(crate::wehr::gestalt(welt, b, b.stufe)), strich),
                 _ => Stueck::Haus(zart(b.art).unwrap(), b.saat % 8 * 7919 + b.art as u64, strich),
             };
-            (s, null * hauslage(welt, b), if b.wehr.is_some() { 1. } else { (b.fortschritt * 5.).floor() / 5. })
+            (s, null * hauslage(welt, b), if b.wehr.is_some() { 1. } else { (b.fortschritt() * 5.).floor() / 5. })
         })
         .collect()
 }
@@ -199,7 +199,7 @@ impl Haeuser {
                 welt.saat.hash(&mut s);
                 for b in von_fern(h) {
                     // What is just being built is seen to grow in five steps.
-                    (b.id, b.stufe, (b.fortschritt * 5.) as u8, b.ort.map(f32::to_bits)).hash(&mut s);
+                    (b.id, b.stufe, (b.fortschritt() * 5.) as u8, b.ort.map(f32::to_bits)).hash(&mut s);
                 }
                 burgschluessel(&burg_von(welt, h, burg)).hash(&mut s);
                 s.finish() | 1

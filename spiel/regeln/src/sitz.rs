@@ -200,7 +200,7 @@ impl Welt {
         self.sitzholz.get_or_init(|| {
             let mut v = vec![];
             let mut dinge = vec![];
-            for b in self.bauten.iter().filter(|b| b.fertig() || b.abriss && b.hof_steht > 0) {
+            for b in self.bauten.iter().filter(|b| b.fertig() || b.abriss() && b.hof_steht > 0) {
                 for s in self.hof_soll(b).into_iter().take(b.hof_steht as usize) {
                     if s.was != Zeug::Bank {
                         dinge.push(s);
@@ -209,7 +209,7 @@ impl Welt {
 
                     let r = s.was.mass()[0] * 0.5;
                     let y = (self.land.y(s.welt([r, 0.])) + self.land.y(s.welt([-r, 0.]))) * 0.5 - 0.02;
-                    v.push(Bank { zugang: !b.abriss, ..Bank::neu(Holz::Hof, s.ort, s.dreh, y) });
+                    v.push(Bank { zugang: !b.abriss(), ..Bank::neu(Holz::Hof, s.ort, s.dreh, y) });
                 }
                 match b.art {
                     Art::Marktplatz => v.extend(self.marktbaenke(b)),

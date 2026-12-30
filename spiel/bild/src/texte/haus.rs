@@ -249,7 +249,7 @@ pub fn kein_anbau(a: Art, an: Art) -> String {
 /// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     // The church takes years: about her only when asked. Of two of a kind the newest is meant, the camera goes there too.
-    let mut offen = welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe());
+    let mut offen = welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss() && !b.art.reihe());
     let b = match art {
         Some(a) => offen.rfind(|b| b.art == a),
         None => offen.find(|b| b.kirche.is_none()),

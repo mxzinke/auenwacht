@@ -128,7 +128,7 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
             for x in Ware::ALLE {
                 let _ = write!(z, " {} {}", x.name(), w.bestand(x));
             }
-            let offen: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| format!("{:?}{:.1}{}", b.art, b.fortschritt, if b.abriss { "X" } else { "" })).collect();
+            let offen: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| format!("{:?}{:.1}{}", b.art, b.fortschritt(), if b.abriss() { "X" } else { "" })).collect();
             let _ = write!(
                 z,
                 " | Bauten {} offen {offen:?} | Dinge {} Wracks {} Tragen {} Gräber {} Requisiten {} Banden {} Szenen-/Bitten {} | {:?} | {:.0} s",

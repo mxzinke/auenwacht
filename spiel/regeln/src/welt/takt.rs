@@ -22,7 +22,7 @@ impl Welt {
             if self.waende_neu {
                 self.waende_neu = false;
                 for i in 0..self.bauten.len() {
-                    if self.bauten[i].abriss {
+                    if self.bauten[i].abriss() {
                         self.raeume_bau(self.bauten[i].id, false);
                     }
                 }
@@ -367,7 +367,7 @@ impl Welt {
     fn fertige_melden(&mut self) {
         let mut weg = vec![];
         for b in &self.bauten {
-            if b.abriss && b.fortschritt <= 0. && b.lager.summe() == 0 {
+            if b.abriss() && b.fortschritt() <= 0. && b.lager.summe() == 0 {
                 weg.push(b.id);
             }
         }

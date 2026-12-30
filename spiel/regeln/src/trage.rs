@@ -222,7 +222,7 @@ impl Welt {
         self.bauten
             .iter()
             .filter(|b| {
-                b.fertig() && !b.abriss && !matches!(b.art, Marktplatz | Acker | Weide | Weg | Mauer | Tor | Fischer | Stollen | Steinbruch | Saege | Holzfaeller | Wachturm)
+                b.fertig() && !b.abriss() && !matches!(b.art, Marktplatz | Acker | Weide | Weg | Mauer | Tor | Fischer | Stollen | Steinbruch | Saege | Holzfaeller | Wachturm)
             })
             .filter(|b| self.karte.frei(b.tuer()) && self.schlagbahn(b.tuer(), vor(b.tuer(), b.dreh, 2.)))
             .min_by(|a, b| abstand(a.tuer(), o).total_cmp(&abstand(b.tuer(), o)))

@@ -239,11 +239,11 @@ fn dorfplatz_und_baustelle() {
     assert_eq!(Spiel::grundname(&w, [-17., 21.]).unwrap().1, "Wiesengrund");
     assert_ne!(Spiel::grundname(&w, [-8., 21.]).map(|n| n.1).as_deref(), Some("Wiesengrund"));
     let b = &mut w.bauten[0];
-    b.fortschritt = 0.249;
+    b.stelle_bau(0.249, None);
     let mut r = strahl(formen::lage(b.ort, 0., b.dreh).origin);
     r.ding(formen::lage(b.ort, 0., b.dreh), [3., 1., 3.], || baustelle(b));
     pruefe(r, "Baustelle · 25 %");
-    b.fortschritt = 0.999;
+    b.stelle_bau(0.999, None);
     assert_eq!(baustelle(b).1, "Baustelle · 99 %");
     assert_eq!(tafel::bauprozent(1.), 100);
 }

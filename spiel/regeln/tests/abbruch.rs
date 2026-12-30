@@ -30,7 +30,7 @@ fn der_widerruf_bringt_haus_leute_und_waren_zurueck() {
     assert!(w.will_frage(haus) && w.will_frage(hof));
     let vorher = |w: &Welt, id: u32| {
         let b = w.bau(id).unwrap();
-        (b.fortschritt, w.buch.raus[Ware::Korn as usize], b.abriss, w.haushalte[0].haus, w.wer(1).map(|m| m.arbeit), w.leute[1].fest)
+        (b.fortschritt(), w.buch.raus[Ware::Korn as usize], b.abriss(), w.haushalte[0].haus, w.wer(1).map(|m| m.arbeit), w.leute[1].fest)
     };
     for id in [haus, hof] {
         let v = vorher(&w, id);
@@ -55,11 +55,11 @@ fn nach_der_bedenkzeit_faellt_es_und_auch_dann_kehren_alle_heim() {
     // The pause of a save file changes nothing.
     let mut w = Welt::laden(&w.speichern()).unwrap();
     lauf(&mut w, BEDENKZEIT + 1.);
-    assert!(w.bau(haus).unwrap().abriss && w.bau(hof).unwrap().abriss);
+    assert!(w.bau(haus).unwrap().abriss() && w.bau(hof).unwrap().abriss());
     assert!(w.haushalte[0].haus.is_none() && w.leute[1].arbeit.is_none());
     for id in [haus, hof] {
         w.befehl(Befehl::Abriss(id)).unwrap();
-        assert!(!w.bau(id).unwrap().abriss);
+        assert!(!w.bau(id).unwrap().abriss());
     }
     assert_eq!(w.haushalte[0].haus, Some(haus));
     assert_eq!((w.leute[1].arbeit, w.leute[1].fest), (Some(hof), true));
@@ -83,7 +83,7 @@ fn nach_dem_widerruf_faellt_kein_brett_mehr() {
             assert!(w.zeit < 4. * TAG as f64, "nobody comes");
         }
         w.befehl(Befehl::Abriss(haus)).unwrap();
-        let stand = |w: &Welt| w.bau(haus).map(|b| if hof { b.hof_steht as f32 } else { b.fortschritt }).unwrap();
+        let stand = |w: &Welt| w.bau(haus).map(|b| if hof { b.hof_steht as f32 } else { b.fortschritt() }).unwrap();
         let vorher = stand(&w);
         // Clearing one piece takes two seconds. Later the yard is set up anew, once the house is whole again.
         for _ in 0..if hof { 25 } else { 600 } {
@@ -106,11 +106,11 @@ fn die_rueckgabe_stimmt_mit_dem_was_kommt() {
     w.befehl(Befehl::Abriss(haus)).unwrap();
     for _ in 0..30000 {
         w.schritt();
-        if w.bau(haus).is_none_or(|b| b.fortschritt <= 0.) {
+        if w.bau(haus).is_none_or(|b| b.fortschritt() <= 0.) {
             break;
         }
     }
-    assert!(w.bau(haus).is_none_or(|b| b.fortschritt <= 0.));
+    assert!(w.bau(haus).is_none_or(|b| b.fortschritt() <= 0.));
     for (i, x) in [Ware::Stein].into_iter().enumerate() {
         assert_eq!((w.buch.rein[x as usize] - vorher[i + 2]) as u16, sagt[x], "{x:?}");
     }
@@ -145,7 +145,7 @@ fn eine_aufgegebene_baustelle_ist_sofort_weg() {
         w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
         let id = w.bauten.last().unwrap().id;
         let b = w.bau_mut(id).unwrap();
-        b.fortschritt = fortschritt;
+        b.stelle_bau(fortschritt, None);
         b.lager[Ware::Stamm] += 2;
         w.buch.rein[Ware::Stamm as usize] += 2;
         let liegt = |w: &Welt| w.dinge.iter().filter(|d| d.ware == Ware::Stamm && abstand(d.ort, ort) < 12.).map(|d| d.menge).sum::<u16>();
@@ -170,7 +170,7 @@ fn der_anbau_ueberlebt_das_haupthaus_nicht() {
     let anbau = w.stelle_hin(Art::Saege, [27., 21.], 0.3);
     w.bau_mut(anbau).unwrap().an = Some(haus);
     w.leute[1].arbeit = Some(anbau);
-    let steht = |w: &Welt| [haus, anbau].map(|i| w.bau(i).is_some_and(|b| !b.abriss));
+    let steht = |w: &Welt| [haus, anbau].map(|i| w.bau(i).is_some_and(|b| !b.abriss()));
     // The shed first by itself, then the whole house.
     for erst in [&[haus][..], &[anbau, haus]] {
         for &i in erst {
@@ -198,11 +198,11 @@ fn nach_widerruf_erst_wieder_einziehen_wenn_das_dach_steht() {
     w.befehl(Befehl::Abriss(haus)).unwrap();
     for _ in 0..20000 {
         w.schritt();
-        if w.bau(haus).unwrap().fortschritt < 0.6 {
+        if w.bau(haus).unwrap().fortschritt() < 0.6 {
             break;
         }
     }
-    assert!(w.bau(haus).unwrap().fortschritt < 0.6);
+    assert!(w.bau(haus).unwrap().fortschritt() < 0.6);
     w.befehl(Befehl::Abriss(haus)).unwrap();
     assert!(!w.bau(haus).unwrap().fertig());
     assert!(w.haushalte.iter().all(|h| h.haus != Some(haus)));
@@ -219,11 +219,11 @@ fn widerruf_am_anbau_hebt_auch_den_spaeteren_auftrag_auf() {
     lauf(&mut w, BEDENKZEIT / 2.);
     w.befehl(Befehl::Abriss(saege)).unwrap();
     lauf(&mut w, BEDENKZEIT / 2. + 0.5);
-    assert!(w.bau(saege).unwrap().abriss);
+    assert!(w.bau(saege).unwrap().abriss());
     w.befehl(Befehl::Abriss(saege)).unwrap();
     assert!(w.widerruf().is_none());
     lauf(&mut w, BEDENKZEIT);
-    assert!([haus, saege].into_iter().all(|id| !w.bau(id).unwrap().abriss));
+    assert!([haus, saege].into_iter().all(|id| !w.bau(id).unwrap().abriss()));
 }
 
 #[test]

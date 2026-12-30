@@ -240,7 +240,7 @@ fn aus_dem_neuen_haus_findet_jeder_hinaus() {
     w.leute.retain(|m| m.id == 0 || m.id == id);
     let haus = [22., 24.];
     let b = w.stelle_hin(Wohnhaus, haus, 2.01);
-    w.bau_mut(b).unwrap().fortschritt = 0.;
+    w.bau_mut(b).unwrap().stelle_bau(0., None);
     w.nach_dem_laden();
     let (mut fest, mut zahl, mut lang) = (Vec::new(), 0, 0);
     for von in (0..441).map(|i| [haus[0] + (i % 21) as f32 * 0.5 - 5., haus[1] + (i / 21) as f32 * 0.5 - 5.]).filter(|&o| !w.karte.frei(o)) {
@@ -383,7 +383,8 @@ fn keiner_mauert_im_nachbarstueck() {
     let m = [21., 21.];
     let ids = [-5., 0., 5.].map(|x| w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.));
     let b = w.bau_mut(ids[1]).unwrap();
-    (b.fortschritt, b.stufe) = (0.5, 1);
+    b.stelle_bau(0.5, None);
+    b.stufe = 1;
     b.wehr.as_mut().unwrap().steht = None;
     w.nach_dem_laden();
     w.leute.iter_mut().for_each(|x| (x.ort, x.drin) = ([-60., -60.], Some(0)));

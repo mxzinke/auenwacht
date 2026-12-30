@@ -86,7 +86,7 @@ fn wer_den_letzten_nagel_schlaegt_hat_seine_stelle_schon() {
         let mut l = w.leute.iter().filter(|m| m.tauglich()).map(|m| m.id);
         (l.next().unwrap(), l.next().unwrap())
     };
-    w.bau_mut(id).unwrap().fortschritt = 0.999;
+    w.bau_mut(id).unwrap().stelle_bau(0.999, None);
     w.befehl(Befehl::Umsetzen { mensch: a, bau: Some(id) }).unwrap();
     w.meister = vec![wunsch::Meister { mensch: b, art: Art::Saege, bis: w.zeit + 9999. }];
     let m = w.leute.iter_mut().find(|m| m.id == a).unwrap();

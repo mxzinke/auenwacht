@@ -415,7 +415,7 @@ impl Welt {
         if !self.ring.gibt_es || self.alarm() {
             return false;
         }
-        for b in self.bauten.iter().filter(|b| b.fortschritt >= 1. && !b.abriss && b.wehr.as_ref().is_some_and(|w| w.schaden > 0.02)) {
+        for b in self.bauten.iter().filter(|b| b.fortschritt() >= 1. && !b.abriss() && b.wehr.as_ref().is_some_and(|w| w.schaden > 0.02)) {
             let dran = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Flicken(i)) if *i == b.id))).count();
             if let Some(w) = Self::flickt_mit(b).filter(|&w| b.lager[w] == 0) {
                 if self.kommt(b.id, w) == 0

@@ -32,7 +32,7 @@ impl Welt {
     /// Spears nobody has seen to yet: every place on a tower wants one, the empty ones and the sites counted in,
     /// for the dealer only comes every few days.
     pub fn spiesse_fehlen(&self) -> u16 {
-        let tuerme = self.bauten.iter().filter(|b| b.art == Art::Wachturm && !b.abriss);
+        let tuerme = self.bauten.iter().filter(|b| b.art == Art::Wachturm && !b.abriss());
         let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Waffen])).sum();
         soll.saturating_sub(self.waffen_unterwegs())
     }

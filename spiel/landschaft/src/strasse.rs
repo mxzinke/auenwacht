@@ -55,9 +55,9 @@ impl Lage {
             let ziel = if s.decke == Decke::Pflaster { &mut l.pflaster } else { &mut l.kies };
             ziel.push((hinein(s.punkte.clone()), s.decke.breite()));
         }
-        for b in w.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt > 0.) {
+        for b in w.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt() > 0.) {
             let ganz = laenge(&b.zug);
-            let bis = (ganz * b.fortschritt * 4.).floor() / 4.;
+            let bis = (ganz * b.fortschritt() * 4.).floor() / 4.;
             if bis > 0.3 {
                 let ziel = if b.decke == Decke::Pflaster { &mut l.pflaster } else { &mut l.kies };
                 ziel.push((teil(&b.zug, 0., bis), b.decke.breite()));
@@ -82,9 +82,9 @@ impl Lage {
 /// The fields where masons are at work: the grass goes with the first sand.
 pub fn frisch(w: &Welt, g: Gegend) -> Vec<usize> {
     let mut aus = vec![];
-    for b in w.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt > 0. && !b.abriss) {
+    for b in w.bauten.iter().filter(|b| b.art == Art::Weg && b.fortschritt() > 0. && !b.abriss()) {
         let ganz = laenge(&b.zug);
-        let bis = (((ganz * b.fortschritt + 3.) / 3.).floor() * 3.).min(ganz);
+        let bis = (((ganz * b.fortschritt() + 3.) / 3.).floor() * 3.).min(ganz);
         let r = b.decke.breite() / 2.;
         for p in gleichmaessig(&teil(&b.zug, 0., bis), 0.7) {
             for (x, z) in [(0., 0.), (r, 0.), (-r, 0.), (0., r), (0., -r)] {

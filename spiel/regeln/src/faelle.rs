@@ -1911,7 +1911,7 @@ impl Welt {
             Einwohner(n) => self.einwohner() >= n,
             Zehnt => self.steuer.satz == crate::steuer::ZEHNT,
             Ausschank => !self.schankpause() && (17. ..crate::not::SPERRSTUNDE).contains(&self.stunde()),
-            Ernte => self.bauten.iter().any(|b| b.fortschritt > 0. && !b.fertig() && !b.abriss && !b.art.offen()),
+            Ernte => self.bauten.iter().any(|b| b.fortschritt() > 0. && !b.fertig() && !b.abriss() && !b.art.offen()),
             // The rain they see coming must reach the village within three hours.
             Regen => (0..=6).any(|i| self.himmel().schuettet(self.uhr() + i as f64 * crate::TAG as f64 / 48.)),
             Hell => !self.nacht(),

@@ -57,7 +57,7 @@ fn antwort(welt: &Welt, f: Frage) -> Orte {
 /// Beside its house there is no room for a workshop: then the nearest places from there.
 fn ferne(welt: &Welt, a: Art) -> Orte {
     let mut gut: Orte = vec![];
-    for b in welt.bauten.iter().filter(|b| a.plan().an.contains(&b.art) && b.fertig() && !b.abriss) {
+    for b in welt.bauten.iter().filter(|b| a.plan().an.contains(&b.art) && b.fertig() && !b.abriss()) {
         for k in 0..900 {
             let (w, l) = (k as f32 * 2.399, 5. + (k as f32).sqrt() * 1.8);
             let o = [b.ort[0] + l * w.sin(), b.ort[1] + l * w.cos()];
@@ -135,7 +135,7 @@ pub(crate) fn baustand(welt: &Welt) -> u64 {
         use std::hash::Hash;
         (PARTIE.get(), welt.saat, welt.offen, welt.kenner, welt.rang).hash(h);
         let lage = |b: &regeln::Bau| (b.art as u32, [b.ort[0], b.ort[1], b.dreh].map(f32::to_bits));
-        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.weicht(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
+        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.weicht(), b.abriss() || welt.wird_abgerissen(b.id)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
     })
 }

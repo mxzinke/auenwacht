@@ -70,7 +70,7 @@ impl Wahl {
             return true;
         }
         // Two sites compete for the next load even when the stores are bare.
-        if w.bauten.iter().filter(|b| !b.fertig() && !b.abriss).take(2).count() == 2 {
+        if w.bauten.iter().filter(|b| !b.fertig() && !b.abriss()).take(2).count() == 2 {
             return true;
         }
         if w.haendler.iter().any(|h| h.da && (w.leiht(h) || w.bau(w.marktort()).unwrap().frei() > 0 && h.wagen.paare().any(|(x, _)| w.taler >= w.kaufpreis(h, x)))) {
@@ -208,7 +208,7 @@ fn gebraucht(w: &Welt, a: Art) -> bool {
         Forsthuette => {
             n == 0
                 || n == 1
-                    && w.bauten.iter().any(|b| b.art == Forsthuette && b.fertig() && !b.abriss)
+                    && w.bauten.iter().any(|b| b.art == Forsthuette && b.fertig() && !b.abriss())
                     && [Saege, Foerster].into_iter().any(|anbau| {
                         let huette = Vorrat::von(Forsthuette.plan().preis);
                         w.erlaubt(anbau) && !w.nimmt_auf(anbau) && gebraucht(w, anbau) && anbau.plan().preis.iter().all(|&(x, menge)| frei(w, x) >= u32::from(menge + huette[x]))

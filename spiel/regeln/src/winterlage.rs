@@ -515,7 +515,7 @@ impl Welt {
         match l {
             Lage::Schneelast => {
                 let hat = |b: &&crate::Bau| {
-                    b.fertig() && !b.abriss && b.heil() && !b.art.wehr() && !b.art.offen() && !b.art.burgteil() && !matches!(b.art, Burg | Weg | Marktplatz) && b.dach.is_some()
+                    b.fertig() && !b.abriss() && b.heil() && !b.art.wehr() && !b.art.offen() && !b.art.burgteil() && !matches!(b.art, Burg | Weg | Marktplatz) && b.dach.is_some()
                 };
                 let v: Vec<u32> = self.bauten.iter().filter(hat).map(|b| b.id).filter(|b| !self.winter.gestuetzt.contains(b)).collect();
                 (self.himmel().schneetief(self.uhr()) >= 0.55 && !v.is_empty()).then(|| vor(v[los(v.len(), 1)])).flatten()
@@ -819,7 +819,7 @@ impl Welt {
     fn quartiere(&mut self, abend: bool) {
         let burg = self.bauten[0].id;
         let ord = self.winter.ordnung;
-        let steht = |w: &Welt, b: u32| b == burg || w.bau(b).is_some_and(|x| x.fertig() && !x.abriss && w.haushalte.iter().any(|h| h.haus == Some(b) && h.unter.is_none()));
+        let steht = |w: &Welt, b: u32| b == burg || w.bau(b).is_some_and(|x| x.fertig() && !x.abriss() && w.haushalte.iter().any(|h| h.haus == Some(b) && h.unter.is_none()));
         for i in 0..self.haushalte.len() {
             if self.haushalte[i].unter.is_some_and(|b| !steht(self, b)) {
                 self.haushalte[i].unter = None;

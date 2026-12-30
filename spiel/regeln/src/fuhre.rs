@@ -24,7 +24,7 @@ impl Bau {
 impl Welt {
     /// One hand on the approach at a time. Leave a growing stack for the cart.
     pub(crate) fn handlast(&self, b: &Bau, w: Ware, frei: u16) -> bool {
-        if !matches!((b.art, w), (Steinbruch, Stein) | (Holzfaeller, Stamm)) || b.abriss {
+        if !matches!((b.art, w), (Steinbruch, Stein) | (Holzfaeller, Stamm)) || b.abriss() {
             return true;
         }
         if frei != b.lager[w] {
@@ -51,7 +51,7 @@ impl Welt {
     pub(crate) fn gleich_zum_bau(&self, ort: Ort, w: Ware, n: u16) -> Option<(u32, u16)> {
         self.bauten
             .iter()
-            .filter(|b| !b.fertig() && !b.abriss && b.kirche.is_none() && b.preis()[w] > 0)
+            .filter(|b| !b.fertig() && !b.abriss() && b.kirche.is_none() && b.preis()[w] > 0)
             .filter_map(|b| {
                 // What still stands on the plot falls right there.
                 let steht: u16 = if w == Stamm { self.zu_roden(b).map(|i| self.land.baeume[i].stamm()).sum() } else { 0 };

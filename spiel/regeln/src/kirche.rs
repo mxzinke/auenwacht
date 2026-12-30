@@ -4,7 +4,7 @@ use crate::fest::Anlass;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Was};
 use crate::wunsch::Rang;
-use crate::{Art::*, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+use crate::{Art::*, Ort, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::VecDeque;
@@ -207,7 +207,7 @@ impl Bau {
     }
     /// The part is paid for: the lodge is at work.
     pub fn kirche_baut(&self) -> bool {
-        self.abschnitt().is_some() && !self.abriss && self.kirche.as_ref().is_some_and(|k| k.bezahlt > self.stufe)
+        self.abschnitt().is_some() && !self.abriss() && self.kirche.as_ref().is_some_and(|k| k.bezahlt > self.stufe)
     }
     /// Is this part of the church done?
     pub fn steht(&self, a: Abschnitt) -> bool {
@@ -238,8 +238,8 @@ impl Bau {
     pub fn baubar(&self) -> f32 {
         match &self.kirche {
             Some(_) if self.fertig() => 1.,
-            Some(_) if !self.kirche_baut() => self.fortschritt,
-            Some(k) if self.stufe > 0 => self.deckel().min(k.oben).max(self.fortschritt),
+            Some(_) if !self.kirche_baut() => self.fortschritt(),
+            Some(k) if self.stufe > 0 => self.deckel().min(k.oben).max(self.fortschritt()),
             _ => self.deckel(),
         }
     }
@@ -287,7 +287,7 @@ impl Bau {
     }
     /// The masons burn their own lime as long as there is a wall to set: where, and how it is turned.
     pub fn kalkgrube(&self) -> Option<(Ort, f32)> {
-        (self.kirche.is_some() && self.stufe > 0 && !self.fertig() && !self.abriss).then(|| (self.welt(KALKGRUBE), self.dreh + 0.2))
+        (self.kirche.is_some() && self.stufe > 0 && !self.fertig() && !self.abriss()).then(|| (self.welt(KALKGRUBE), self.dreh + 0.2))
     }
     /// Walls nobody walks through: the middle, the turn and the size of each box. A church is no box.
     pub fn kaesten(&self) -> Vec<(Ort, f32, Ort)> {
@@ -326,7 +326,7 @@ impl Bau {
     /// Height of the boards under the masons of this part.
     pub fn kirchenboden(&self) -> Option<f32> {
         let a = self.abschnitt().filter(|_| self.kirche_baut())?;
-        self.kirche.as_ref()?.boden(a, self.fortschritt)
+        self.kirche.as_ref()?.boden(a, self.fortschritt())
     }
     /// How much a church does for the eye, for the mood of everybody.
     pub(crate) fn kirchenglanz(&self) -> f32 {
@@ -348,7 +348,7 @@ impl Welt {
     }
     /// What the master asks for the next part: every answer with its price. Nothing while he builds.
     pub fn kirchenangebot(&self) -> Vec<(Wahl, i32)> {
-        let Some(b) = self.kirche().filter(|b| b.stufe > 0 && !b.kirche_baut() && !b.abriss) else { return vec![] };
+        let Some(b) = self.kirche().filter(|b| b.stufe > 0 && !b.kirche_baut() && !b.abriss()) else { return vec![] };
         let kasten = b.kirche.as_ref().map_or(0, |k| k.kasten);
         self.kirchenraten().into_iter().map(|(w, n)| (w, (n - kasten).max(0))).collect()
     }
@@ -398,10 +398,7 @@ impl Welt {
         let Some(b) = self.bau_mut(id) else { return };
         // All of it is built, so the house itself says it wants for nothing.
         let Some(a) = b.kirche.as_ref().and_then(|k| k.folge().get(b.stufe as usize).copied()) else { return };
-        b.stufe += 1;
-        b.verbaut = Vorrat::default();
-        let ganz = b.stufe >= TEILE;
-        b.fortschritt = if ganz { 1. } else { 0. };
+        let ganz = b.kirchenteil_fertig();
         let ort = b.tuer();
         let k = b.kirche.as_mut().unwrap();
         (k.oben, k.hub, k.haken, k.zuletzt) = (0., 0., None, tag);
@@ -424,7 +421,7 @@ impl Welt {
     pub(crate) fn kirche_schritt(&mut self, dt: f32) {
         let tags = self.arbeitszeit();
         let Some((b, a)) = self.kirchenbau() else { return };
-        let (f, k) = (b.fortschritt, b.kirche.as_mut().unwrap());
+        let (f, k) = (b.fortschritt(), b.kirche.as_mut().unwrap());
         if k.geruest > 0. && tags {
             k.geruest = (k.geruest - dt / ABBAU).max(0.);
         }
@@ -436,7 +433,7 @@ impl Welt {
     /// One more second of one man in the wheel. True when there is nothing left to lift.
     pub(crate) fn treten(&mut self, id: u32, dt: f32) -> bool {
         let Some(b) = self.bau_mut(id) else { return true };
-        let (ruft, last, f, a) = (b.kran_ruft(), b.naechste_last(), b.fortschritt, b.abschnitt());
+        let (ruft, last, f, a) = (b.kran_ruft(), b.naechste_last(), b.fortschritt(), b.abschnitt());
         b.ruhe = 0.;
         let (Some(k), Some(a)) = (b.kirche.as_mut(), a) else { return true };
         if k.haken.is_none() {
@@ -479,7 +476,7 @@ impl Welt {
             return true;
         }
         let baut = zahl(&|w| *w == Wirkung::Bauen(id));
-        let bereit = b.fortschritt < b.baubar() - if baut == 0 { 0. } else { 1e-3 };
+        let bereit = b.fortschritt() < b.baubar() - if baut == 0 { 0. } else { 1e-3 };
         let traegt = zahl(&|w| matches!(w, Wirkung::Gib(Stelle::Bau(x), ..) if *x == id));
         let viele = self.haende(id);
         if !bereit || traegt * 3 < viele {
@@ -495,7 +492,7 @@ impl Welt {
                 }
             }
         }
-        let steine = b.lager[Stein] > 0 || b.verbaut[Stein] > 0;
+        let steine = b.lager[Stein] > 0 || b.verbaut()[Stein] > 0;
         if !bereit {
             // Nothing to set, but always something to dress.
             let Some(o) = BANKEISEN.map(platz).into_iter().find(|o| frei(o.0)).filter(|_| steine) else { return false };
@@ -545,7 +542,7 @@ impl Welt {
     pub(crate) fn kirche_stunde(&mut self, h: u32) {
         let Some(b) = self.kirche() else { return };
         // For one that comes down again he is needed no more than for one that is done.
-        let (id, stufe, fertig, k) = (b.id, b.stufe, b.fertig() || b.abriss, b.kirche.clone().unwrap());
+        let (id, stufe, fertig, k) = (b.id, b.stufe, b.fertig() || b.abriss(), b.kirche.clone().unwrap());
         self.kirche_bestellt();
         let da = |w: &Welt, id: u32| w.leute.iter().any(|m| m.id == id && m.tot().is_none() && !m.fort);
         if !fertig && (7..18).contains(&h) && k.wer.is_none_or(|w| !da(self, w)) {
@@ -707,7 +704,7 @@ impl Welt {
     /// A field before a house, and never the wall, the castle or what the town is proud of.
     pub fn kirche_im_weg(&self) -> Option<(Vec<u32>, (Ort, f32))> {
         let wert = |b: &Bau| match b.art {
-            _ if b.abriss || self.wird_abgerissen(b.id) => 0,
+            _ if b.abriss() || self.wird_abgerissen(b.id) => 0,
             Acker | Weide => 2,
             Wohnhaus => 5,
             a if a.reihe() || a.wehr() || a.vorhaben() || a.burgteil() => 99,

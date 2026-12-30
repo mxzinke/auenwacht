@@ -358,7 +358,7 @@ impl Welt {
     /// No stump and no tree in a finished house or through what stands around it, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
         // Thousands of trees against hundreds of houses: first the cheap question. Farthest reaches the road before a gate.
-        let steht = |h: &Bau| !h.art.burgteil() && (h.fertig() || h.wehr.is_some() && h.fortschritt > 0.1 || h.kirche.is_some() && h.stufe > 0);
+        let steht = |h: &Bau| !h.art.burgteil() && (h.fertig() || h.wehr.is_some() && h.fortschritt() > 0.1 || h.kirche.is_some() && h.stufe > 0);
         let hier: Vec<_> = self.bauten.iter().filter(|h| steht(h)).map(|h| (h.ort, h.mass()[0].hypot(h.mass()[1]) / 2. + if h.art == Tor { 9.5 } else { 5.5 }, h)).collect();
         let im_haus = |b: &crate::Baum| {
             hier.iter().any(|&(o, r, h)| {

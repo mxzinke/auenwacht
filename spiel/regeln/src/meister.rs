@@ -72,17 +72,17 @@ impl Bau {
         let Some(d) = &self.dach else { return 0 };
         match self.schmuck.filter(|_| self.fertig()) {
             Some(s) => ((d.wege.len() as f32 * s.stand) as usize).min(d.wege.len().saturating_sub(1)),
-            None => d.stelle(self.fortschritt),
+            None => d.stelle(self.fortschritt()),
         }
     }
 }
 impl Welt {
     /// The site that needs him most. The church has its own master, and he tolerates nobody beside him.
     fn grossbaustelle(&self) -> Option<&Bau> {
-        let rest = |b: &Bau| (1. - b.fortschritt) * b.muehe();
+        let rest = |b: &Bau| (1. - b.fortschritt()) * b.muehe();
         self.bauten
             .iter()
-            .filter(|b| !b.fertig() && !b.abriss && !b.art.wehr() && b.kirche.is_none() && b.betrieb != Betrieb::Steht && rest(b) > LOHNT)
+            .filter(|b| !b.fertig() && !b.abriss() && !b.art.wehr() && b.kirche.is_none() && b.betrieb != Betrieb::Steht && rest(b) > LOHNT)
             .max_by(|a, b| rest(a).total_cmp(&rest(b)))
     }
     /// Who would come, and for which site. Only where he finds a bed, and not in winter.
@@ -157,7 +157,7 @@ impl Welt {
     }
     /// The house he will adorn: the one he has just seen finished, else a good one near the market.
     fn schmuckhaus(&self, bau: u32) -> Option<u32> {
-        let passt = |b: &&Bau| b.fertig() && !b.abriss && b.schmuck.is_none_or(|s| s.stand < 1.);
+        let passt = |b: &&Bau| b.fertig() && !b.abriss() && b.schmuck.is_none_or(|s| s.stand < 1.);
         let dach = [Gaestehaus, Taverne, Handwerkerhaus, Wohnhaus, Bauernhof];
         if let Some(b) = self.bau(bau).filter(passt).filter(|b| dach.contains(&b.art)) {
             return Some(b.id);
@@ -230,7 +230,7 @@ impl Welt {
                 p.extend([tu(was, if was == Haltung::Rufen { 1.8 } else { 6. }), tu(Haltung::Stehen, 3.)]);
             }
             Phase::Schmueckt => {
-                let Some(b) = self.bau(g.bau).filter(|b| b.fertig() && !b.abriss).cloned() else {
+                let Some(b) = self.bau(g.bau).filter(|b| b.fertig() && !b.abriss()).cloned() else {
                     self.meister_phase(Phase::Geht);
                     return Some(VecDeque::from([tu(Haltung::Suchen, 4.)]));
                 };
@@ -285,7 +285,7 @@ impl Welt {
     /// A stroke on the roof. True when nothing is left to do up there.
     pub(crate) fn schmueckt(&mut self, m: &mut Mensch, id: u32, dt: f32) -> bool {
         let wer = self.baumeister.da.as_ref().map_or(0, |g| g.wer);
-        let Some(b) = self.bau_mut(id).filter(|b| !b.abriss) else { return true };
+        let Some(b) = self.bau_mut(id).filter(|b| !b.abriss()) else { return true };
         let mut s = b.schmuck.filter(|s| s.wer == wer).unwrap_or(Schmuck { wer, stand: 0. });
         let stelle = b.dachstelle();
         // First over the roof to the place, then the hammer.

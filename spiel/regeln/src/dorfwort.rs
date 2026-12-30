@@ -231,7 +231,7 @@ impl Welt {
 
     fn abloesung(&self, alt: u32) -> Option<(u32, u32)> {
         let b = self.bau(self.wer(alt)?.arbeit?)?;
-        if b.abriss || b.art != crate::Art::Holzfaeller || !b.fertig() {
+        if b.abriss() || b.art != crate::Art::Holzfaeller || !b.fertig() {
             return None;
         }
         self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer())).map(|m| (b.id, m.id))
@@ -250,7 +250,7 @@ impl Welt {
 
     pub(crate) fn streitzaun(&self, a: u32) -> Option<crate::Ort> {
         let b = self.bau(self.haushalt(self.wer(a)?.haushalt)?.haus?)?;
-        if !b.hat_garten() || b.abriss || b.hof_steht != crate::bauen::ALLES {
+        if !b.hat_garten() || b.abriss() || b.hof_steht != crate::bauen::ALLES {
             return None;
         }
         let ort = b.garten([0., -0.55]);

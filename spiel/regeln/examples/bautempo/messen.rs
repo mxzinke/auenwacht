@@ -59,7 +59,7 @@ fn bau(w: &mut Welt, art: Art, um: Ort, stein: bool, zeit: &mut Zeit) {
     let mut baeume: Vec<_> = w.land.baeume.iter().enumerate().filter(|(_, t)| b.baum_stoert(t)).map(|(i, _)| i).collect();
     let start = w.takt;
     while let Some(b) = w.bau(id).filter(|b| !b.fertig() || stein && b.stufe == 0) {
-        let f = b.fortschritt;
+        let f = b.fortschritt();
         baeume.retain(|&i| w.land.baeume.get(i).is_some_and(|t| t.gefaellt.is_none() || t.liegt()));
         unterwegs = unterwegs
             || w.leute.iter().any(|m| {
@@ -85,7 +85,7 @@ fn bau(w: &mut Welt, art: Art, um: Ort, stein: bool, zeit: &mut Zeit) {
             }
         }
         w.schritt();
-        let weiter = w.bau(id).is_none_or(|b| b.fortschritt > f || b.stufe > stufe);
+        let weiter = w.bau(id).is_none_or(|b| b.fortschritt() > f || b.stufe > stufe);
         let k = if !unterwegs {
             0
         } else if !baeume.is_empty() {

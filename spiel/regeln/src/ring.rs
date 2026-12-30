@@ -98,7 +98,7 @@ impl Art {
 impl Bau {
     /// Keeps somebody out: done, or the older stage still stands.
     pub fn haelt(&self) -> bool {
-        self.wehr.as_ref().is_some_and(|w| (self.fortschritt >= 1. || w.steht.is_some()) && !w.bruch) && !self.abriss
+        self.wehr.as_ref().is_some_and(|w| (self.fortschritt() >= 1. || w.steht.is_some()) && !w.bruch) && !self.abriss()
     }
     /// The stage that stands there now.
     pub fn steht_als(&self) -> u8 {
@@ -114,7 +114,7 @@ impl Bau {
     }
     /// One can walk on top of it from end to end.
     pub fn gangbar(&self) -> bool {
-        self.fortschritt >= 1. && self.haelt()
+        self.fortschritt() >= 1. && self.haelt()
     }
     fn ende(&self, p: Ort) -> bool {
         self.wehr.as_ref().is_some_and(|w| abstand(w.a, p) < 0.2 || abstand(w.b, p) < 0.2)
@@ -247,7 +247,7 @@ pub struct Ring {
 impl Welt {
     pub(crate) fn mauer_weg(&mut self) -> Result<(), Nein> {
         let alle: Vec<(u32, bool)> =
-            self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss).map(|b| (b.id, b.fortschritt < 1. && b.wehr.as_ref().is_some_and(|w| w.steht.is_none()))).collect();
+            self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss()).map(|b| (b.id, b.fortschritt() < 1. && b.wehr.as_ref().is_some_and(|w| w.steht.is_none()))).collect();
         let nur_neue = alle.iter().any(|x| x.1);
         for (id, _) in alle.into_iter().filter(|x| x.1 || !nur_neue) {
             if !self.wird_abgerissen(id) && self.bau(id).is_some() {
@@ -258,12 +258,12 @@ impl Welt {
     }
     /// How many pieces have reached the stage that is wanted, and how many there are.
     pub fn wehrfortschritt(&self) -> (usize, usize) {
-        let alle = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss);
-        alle.fold((0, 0), |n, b| (n.0 + (b.fortschritt >= 1. && b.stufe >= self.wehrziel.min(hoechste(b.art))) as usize, n.1 + 1))
+        let alle = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss());
+        alle.fold((0, 0), |n, b| (n.0 + (b.fortschritt() >= 1. && b.stufe >= self.wehrziel.min(hoechste(b.art))) as usize, n.1 + 1))
     }
     /// There is no wall yet to speak of, so a ring can be proposed.
     pub fn ring_fehlt(&self) -> bool {
-        !self.ring.zu && self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss).count() < 12
+        !self.ring.zu && self.bauten.iter().filter(|b| b.wehr.is_some() && !b.abriss()).count() < 12
     }
     /// Where one still slips round or through the wall: between two loose ends, or wherever the way passes it closest.
     pub fn luecke(&self) -> Option<Ort> {
@@ -289,8 +289,7 @@ impl Welt {
         x.stufe = stufe;
         x.wehr = Some(Wehr { a, b, ..Wehr::neu() });
         if fertig {
-            x.fortschritt = 1.;
-            x.verbaut = x.preis();
+            x.fertigstellen();
         }
         id
     }
@@ -339,7 +338,7 @@ impl Welt {
     pub fn ausbau_haltbar(&self) -> bool {
         let mut neu = self.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe >= self.wehrziel);
         let alt = self.bauten.iter().any(|b| b.art == Mauer && b.steht_als() < self.wehrziel);
-        alt && neu.all(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_some()) && b.verbaut.summe() == 0 && b.fortschritt <= 0.)
+        alt && neu.all(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_some()) && b.verbaut().summe() == 0 && b.fortschritt() <= 0.)
     }
     /// The scaffold comes down again, and what was carried there lies beside it for the next one.
     pub(crate) fn ausbau_halten(&mut self) -> Result<(), Nein> {
@@ -352,8 +351,8 @@ impl Welt {
             self.raeume_bau(id, false);
             let Some(b) = self.bau_mut(id) else { continue };
             let Some(alt) = b.wehr.as_mut().and_then(|w| w.steht.take()) else { continue };
-            (b.stufe, b.fortschritt) = (alt, 1.);
-            b.verbaut = b.preis();
+            b.stufe = alt;
+            b.fertigstellen();
             let (tuer, rest) = (b.tuer(), std::mem::take(&mut b.lager));
             for (w, n) in rest.paare() {
                 self.lege_dazu(tuer, w, n);
@@ -371,13 +370,13 @@ impl Welt {
         if self.wehrziel == 0 || !self.ring.gibt_es || self.alarm() {
             return;
         }
-        let laufen = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt < 1. && !b.abriss).count();
+        let laufen = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt() < 1. && !b.abriss()).count();
         if laufen >= 3 {
             return;
         }
         let ziel = self.wehrziel;
         let Some(von) = self.bauten.iter().find(|b| b.art == Tor).or(self.bauten.iter().find(|b| b.wehr.is_some())).map(|b| b.ort) else { return };
-        let reif = |b: &&Bau| b.stufe < ziel.min(hoechste(b.art)) && b.wehr.as_ref().is_some_and(|w| w.steht.is_none() && w.schaden < 0.1) && b.fortschritt >= 1. && !b.abriss;
+        let reif = |b: &&Bau| b.stufe < ziel.min(hoechste(b.art)) && b.wehr.as_ref().is_some_and(|w| w.steht.is_none() && w.schaden < 0.1) && b.fortschritt() >= 1. && !b.abriss();
         let wert = |b: &&Bau| (b.stufe, (abstand(b.ort, von) * 10.) as u32);
         let Some((id, art, stufe)) = self.bauten.iter().filter(reif).min_by_key(wert).map(|b| (b.id, b.art, b.stufe + 1)) else { return };
         // Not a stone in sight: then the scaffold stays at home.
@@ -387,15 +386,14 @@ impl Welt {
         let b = self.bau_mut(id).unwrap();
         let alt = b.stufe;
         b.stufe = stufe;
-        b.fortschritt = 0.;
-        b.verbaut = Vorrat::default();
+        b.ausbau_beginnen();
         b.wehr.as_mut().unwrap().steht = Some(alt);
         self.zum_bau_rufen(id);
         self.hof_geaendert();
     }
     /// The last blow of the hammer on a piece.
     pub(crate) fn wehr_fertig(&mut self, id: u32) {
-        let erstes = self.bauten.iter().filter(|b| b.art == Tor && b.fortschritt >= 1.).count() == 1;
+        let erstes = self.bauten.iter().filter(|b| b.art == Tor && b.fortschritt() >= 1.).count() == 1;
         let Some(b) = self.bau_mut(id) else { return };
         let (art, tuer) = (b.art, b.tuer());
         let Some(w) = &mut b.wehr else { return };
@@ -420,11 +418,11 @@ impl Welt {
         if !self.ring.gibt_es {
             return 0;
         }
-        let offen: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt < 1. && !b.abriss).map(|b| b.fehlt(w) as u32).sum();
+        let offen: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt() < 1. && !b.abriss()).map(|b| b.fehlt(w) as u32).sum();
         let spaeter: u32 = self
             .bauten
             .iter()
-            .filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art)))
+            .filter(|b| b.wehr.is_some() && b.fortschritt() >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art)))
             .filter_map(|b| kosten(b.art, b.stufe + 1))
             .flat_map(|k| k.0)
             .filter(|p| p.0 == w)

@@ -75,7 +75,7 @@ impl Kran {
     pub fn zeige(&mut self, k: &mut Gd<Node3D>, b: &Bau, stoffe: &Stoffe, tempo: f32, dt: f32) {
         let Some(kb) = &b.kirche else { return };
         self.leitern(k, b, stoffe);
-        let Some((fuss, spitze, _)) = self.modell.ausleger(b.fortschritt) else {
+        let Some((fuss, spitze, _)) = self.modell.ausleger(b.fortschritt()) else {
             self.seile.iter_mut().chain(&mut self.lasten).for_each(|s| s.set_visible(false));
             return;
         };

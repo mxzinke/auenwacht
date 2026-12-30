@@ -25,7 +25,7 @@ fn umriss_begleitet_alle_fuenf_haeuser() {
         let id = w.bauten.last().unwrap().id;
         let da = w.abstecken(None);
         assert_eq!(da.iter().map(|p| p.art).collect::<Vec<_>>(), hand.iter().map(|p| p.art).collect::<Vec<_>>(), "{haus:?}");
-        w.bau_mut(id).unwrap().fortschritt = 1.;
+        w.bau_mut(id).unwrap().stelle_bau(1., None);
         for p in da {
             assert_eq!(p.haus, id);
             assert!(p.trifft(p.ort) && !p.trifft(ort));
@@ -53,7 +53,7 @@ fn wegklicken_und_vormerken_ueberstehen_laden() {
     assert!(!w.hat_daneben(acker.haus, Acker));
     let mut w = Welt::laden(&w.speichern()).unwrap();
     assert_eq!(w.abstecken(None), vec![acker]);
-    w.bau_mut(acker.haus).unwrap().fortschritt = 1.;
+    w.bau_mut(acker.haus).unwrap().stelle_bau(1., None);
     for _ in 0..15 {
         w.schritt();
     }

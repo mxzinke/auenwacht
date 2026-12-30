@@ -36,7 +36,7 @@ impl Welt {
         // A house being taken down can still give out everything inside, including the timber just salvaged.
         self.bauten
             .iter()
-            .filter(|b| b.lager[w] > 0 && (b.abriss || b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))))
+            .filter(|b| b.lager[w] > 0 && (b.abriss() || b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))))
             .map(|b| b.lager[w] as u32)
             .sum()
     }
@@ -97,7 +97,7 @@ impl Welt {
     }
     /// Pieces of this good that building sites still wait for, with nothing on its way.
     pub fn am_bau_fehlt(&self, w: Ware) -> u16 {
-        self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && b.wehr.is_none()).map(|b| b.fehlt(w).saturating_sub(self.kommt(b.id, w))).sum()
+        self.bauten.iter().filter(|b| !b.fertig() && !b.abriss() && b.wehr.is_none()).map(|b| b.fehlt(w).saturating_sub(self.kommt(b.id, w))).sum()
     }
     /// Sites come before the saw: no trunk for boards nobody waits for while a house waits for the trunk.
     pub(crate) fn saege_wartet(&self, b: &Bau) -> bool {
@@ -109,11 +109,11 @@ impl Welt {
     }
     /// Some house is not finished yet. Walls and roads have time, and the church has its own people.
     pub(crate) fn baustelle(&self) -> bool {
-        self.bauten.iter().any(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none())
+        self.bauten.iter().any(|b| !b.fertig() && !b.abriss() && !b.art.reihe() && b.kirche.is_none())
     }
     /// What a site waits for on which nothing moves.
     pub fn wartet_auf(&self, b: &Bau) -> Option<Warten> {
-        if b.fertig() || b.abriss || b.art.reihe() || b.kirche.is_some() {
+        if b.fertig() || b.abriss() || b.art.reihe() || b.kirche.is_some() {
             return None;
         }
         if let Lage::WartetBau(w) = self.lage(b.id) {
@@ -134,7 +134,7 @@ impl Welt {
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
         if !b.fertig() {
-            if b.abriss {
+            if b.abriss() {
                 return Lage::Bau;
             }
             // The master waits for his thalers.
@@ -148,7 +148,7 @@ impl Welt {
             if b.stufe > 0 && b.stellen() > 0 && self.haende(id) == 0 {
                 return Lage::KeineHand;
             }
-            if b.fortschritt < b.deckel() - 1e-3 {
+            if b.fortschritt() < b.deckel() - 1e-3 {
                 return Lage::Bau;
             }
             return b.posten().iter().find(|p| b.fehlt(p.0) > 0).map_or(Lage::Bau, |p| Lage::WartetBau(p.0));
@@ -255,7 +255,7 @@ fn beim_abriss_bleiben_die_bretter_im_vorrat() {
     w.befehl(Befehl::Abriss(id)).unwrap();
     w.zeit += BEDENKZEIT;
     w.schritt();
-    assert!(w.bau(id).unwrap().abriss);
+    assert!(w.bau(id).unwrap().abriss());
     assert_eq!(w.gezaehlt(Bretter), vorher);
     w.bilanz().unwrap();
 }

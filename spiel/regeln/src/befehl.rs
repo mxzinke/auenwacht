@@ -271,7 +271,7 @@ impl Welt {
                 }
                 let vorher = self.leute[ich].arbeit;
                 // Nobody is hired where the walls come down.
-                if bau.and_then(|id| self.bau(id)).is_some_and(|b| b.abriss) {
+                if bau.and_then(|id| self.bau(id)).is_some_and(|b| b.abriss()) {
                     return Err(Nein::Gesperrt);
                 }
                 // Where every place is taken two of them change over. Whoever the lord put there himself goes last.

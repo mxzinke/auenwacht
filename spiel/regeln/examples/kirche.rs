@@ -93,7 +93,7 @@ fn main() {
                 "   {:>3} {:?} {:.2} oben {:.2} da {:.2} {:?} Leute {}/{} von {} frei {} Taler {} Glas {} Eisen {} Stein {} froh {:.2}",
                 w.tag(),
                 b.abschnitt(),
-                b.fortschritt,
+                b.fortschritt(),
                 k.oben,
                 b.deckel(),
                 w.lage(b.id),
@@ -113,8 +113,8 @@ fn main() {
         }
         let hell = (9. ..15.).contains(&w.stunde());
         for (i, (name, da)) in [
-            ("chor", b.abschnitt() == Some(A::Chor) && b.fortschritt > 0.3),
-            ("turm", b.abschnitt() == Some(A::Turm) && b.fortschritt > 0.4),
+            ("chor", b.abschnitt() == Some(A::Chor) && b.fortschritt() > 0.3),
+            ("turm", b.abschnitt() == Some(A::Turm) && b.fortschritt() > 0.4),
             ("fertig", b.fertig() && k.geruest <= 0.),
         ]
         .into_iter()

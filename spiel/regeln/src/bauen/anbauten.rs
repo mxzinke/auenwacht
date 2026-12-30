@@ -34,11 +34,11 @@ impl Platz {
 
 impl Welt {
     pub fn hat_daneben(&self, haus: u32, art: Art) -> bool {
-        self.bauten.iter().any(|b| b.an == Some(haus) && b.art == art && !b.abriss)
+        self.bauten.iter().any(|b| b.an == Some(haus) && b.art == art && !b.abriss())
     }
     /// One brewery fills the mugs of every tavern, wherever it stands: nobody is pressed to build a second.
     pub fn genug_daneben(&self, haus: u32, art: Art) -> bool {
-        self.hat_daneben(haus, art) || art == Braukeller && self.bauten.iter().any(|b| b.art == art && !b.abriss)
+        self.hat_daneben(haus, art) || art == Braukeller && self.bauten.iter().any(|b| b.art == art && !b.abriss())
     }
     /// Only consider this house, even when another farm is closer to the mouse.
     /// Search on a copy. Each proposal leaves room for the previous one.
@@ -55,7 +55,7 @@ impl Welt {
         if !ort.iter().all(|v| v.is_finite()) || !dreh.is_finite() {
             return false;
         }
-        if self.gefecht() || b.abriss || self.wird_abgerissen(haus) || !daneben(b.art).contains(&art) || b.ausgeblendet.contains(&art) || self.hat_daneben(haus, art) {
+        if self.gefecht() || b.abriss() || self.wird_abgerissen(haus) || !daneben(b.art).contains(&art) || b.ausgeblendet.contains(&art) || self.hat_daneben(haus, art) {
             return false;
         }
         if weg {
@@ -114,7 +114,7 @@ impl Abstecken {
         let mut huetten: Vec<_> = w
             .bauten
             .iter()
-            .filter(|b| b.art == Berghuette && !b.abriss && !w.wird_abgerissen(b.id) && !w.bauten.iter().any(|x| x.an == Some(b.id) && x.art == Steinbruch && !x.weicht()))
+            .filter(|b| b.art == Berghuette && !b.abriss() && !w.wird_abgerissen(b.id) && !w.bauten.iter().any(|x| x.an == Some(b.id) && x.art == Steinbruch && !x.weicht()))
             .map(|b| b.id)
             .collect();
         if huetten.is_empty() {
@@ -123,7 +123,7 @@ impl Abstecken {
         let mut probe = w.clone();
         let an = probe.grund_passt(art, ort, dreh).ok().flatten();
         for &id in &huetten {
-            probe.bau_mut(id).unwrap().fortschritt = 1.;
+            probe.bau_mut(id).unwrap().stelle_bau(1., None);
         }
         huetten.retain(|&id| probe.hat_daneben(id, Steinbruch) || probe.bester_anbau(Steinbruch, Some(id)).is_some());
         let neu = probe.setze(art, ort, dreh, an, false);
@@ -140,15 +140,15 @@ impl Abstecken {
             w.bauten.push(Bau::neu(id, art, ort, dreh, 1.));
             vec![id]
         } else {
-            w.bauten.iter().filter(|b| !daneben(b.art).is_empty() && !b.abriss && !w.wird_abgerissen(b.id)).map(|b| b.id).collect()
+            w.bauten.iter().filter(|b| !daneben(b.art).is_empty() && !b.abriss() && !w.wird_abgerissen(b.id)).map(|b| b.id).collect()
         };
         // Include future trades in the preview, but never grant them to the player.
         w.kenner = true;
         w.rang = crate::wunsch::Rang::Stadt;
         for haus in haeuser {
             let Some(b) = w.bau_mut(haus) else { continue };
-            let (haupt, alt) = (b.art, b.fortschritt);
-            b.fortschritt = 1.;
+            let (haupt, alt) = (b.art, b.fortschritt());
+            b.stelle_bau(1., None);
             for &art in daneben(haupt) {
                 if w.genug_daneben(haus, art) {
                     continue;
@@ -173,7 +173,7 @@ impl Abstecken {
                 (b.an, b.selbst) = (Some(haus), selbst);
                 w.bauten.push(b);
             }
-            w.bau_mut(haus).unwrap().fortschritt = alt;
+            w.bau_mut(haus).unwrap().stelle_bau(alt, None);
         }
         w.bauten.truncate(vorher);
         aus

@@ -49,6 +49,6 @@ fn luecke(w: &Welt) -> Option<Befehl> {
     };
     w.bauten
         .iter()
-        .find(|x| x.fertig() && !x.abriss && !w.wird_abgerissen(x.id) && !x.art.wehr() && !x.art.burgteil() && !x.art.vorhaben() && x.art != Art::Weg && im_weg(x.ort))
+        .find(|x| x.fertig() && !x.abriss() && !w.wird_abgerissen(x.id) && !x.art.wehr() && !x.art.burgteil() && !x.art.vorhaben() && x.art != Art::Weg && im_weg(x.ort))
         .map(|x| Befehl::Abriss(x.id))
 }

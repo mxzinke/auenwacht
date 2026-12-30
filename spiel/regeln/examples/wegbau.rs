@@ -12,7 +12,7 @@ fn main() {
     w.buch.rein[Ware::Stein as usize] += 80;
     println!("{:?}", w.befehl(Befehl::Strasse { zuege: vec![vec![[z[0], z[1]], [z[2], z[3]]]], decke }));
     let bis = w.zeit + 6. * f64::from(TAG);
-    let weit = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Weg).map(|b| b.fortschritt).fold(0., f32::max);
+    let weit = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Weg).map(|b| b.fortschritt()).fold(0., f32::max);
     while w.zeit < bis && weit(&w) < anteil {
         w.schritt();
     }

@@ -287,13 +287,13 @@ pub struct Hausrat {
 impl Hausrat {
     pub fn zeige(&mut self, welt: &Welt, haeuser: &HashMap<u32, Haus>, wurzel: &mut Gd<Node3D>) {
         self.steht.retain(|id, k| {
-            let da = welt.bau(*id).is_some_and(|b| b.fertig() && !b.abriss);
+            let da = welt.bau(*id).is_some_and(|b| b.fertig() && !b.abriss());
             if !da {
                 k.queue_free();
             }
             da
         });
-        for b in welt.bauten.iter().filter(|b| b.fertig() && !b.abriss) {
+        for b in welt.bauten.iter().filter(|b| b.fertig() && !b.abriss()) {
             let n = anordnungen(b.art).len();
             if n == 0 || self.steht.contains_key(&b.id) {
                 continue;

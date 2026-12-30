@@ -13,7 +13,7 @@ impl Welt {
                 || a.wehr()
                 || a.burgteil()
         };
-        let alle: Vec<&Bau> = self.bauten.iter().filter(|b| !draussen(b.art) && !b.abriss && self.land.gebiete[self.land.gebiet(b.ort)].eigen).collect();
+        let alle: Vec<&Bau> = self.bauten.iter().filter(|b| !draussen(b.art) && !b.abriss() && self.land.gebiete[self.land.gebiet(b.ort)].eigen).collect();
         let mitte = |b: &Bau| if b.zeltlager { self.beim_herrn() } else { b.ort };
         let mut drin = vec![alle.iter().position(|b| b.art == Burg && !b.zeltlager).unwrap_or(0)];
         let mut k = 0;
@@ -38,7 +38,7 @@ impl Welt {
         let mut w = self.clone();
         w.grund = Default::default();
         w.offen = crate::wunsch::REIHE.len() - 1;
-        w.bauten.iter_mut().filter(|b| b.art == Berghuette).for_each(|b| b.fortschritt = 1.);
+        w.bauten.iter_mut().filter(|b| b.art == Berghuette).for_each(|b| b.stelle_bau(1., None));
         if !w.bauten.iter().any(|b| b.art == Steinbruch)
             && let Some(&(ort, dreh)) = w.anbauplaetze(Steinbruch).first()
         {

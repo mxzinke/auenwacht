@@ -20,7 +20,7 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
                 spieler::winter::wirtschafte(&mut w, spieler::winter::Wirt::Umsichtig);
             }
             // One comes with the forester's hut by itself: who wants to be cold has to send it away.
-            for b in w.bauten.iter().filter(|b| hacker == 0 && b.art == Art::Holzfaeller && !b.abriss).map(|b| b.id).collect::<Vec<_>>() {
+            for b in w.bauten.iter().filter(|b| hacker == 0 && b.art == Art::Holzfaeller && !b.abriss()).map(|b| b.id).collect::<Vec<_>>() {
                 w.befehl(Befehl::Abriss(b)).unwrap();
             }
         }

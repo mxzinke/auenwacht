@@ -77,7 +77,7 @@ fn das_brunnenhaus_wird_getragen_und_gebaut() {
             break;
         }
     }
-    assert!(w.hat(art), "nach vier Tagen steht es nicht: {:?}", w.bauten.iter().find(|b| b.art == art).map(|b| (b.fortschritt, b.verbaut.clone())));
+    assert!(w.hat(art), "nach vier Tagen steht es nicht: {:?}", w.bauten.iter().find(|b| b.art == art).map(|b| (b.fortschritt(), b.verbaut().clone())));
     assert_eq!(w.vorhaben_fertig(), 1);
     w.bilanz().unwrap();
 }

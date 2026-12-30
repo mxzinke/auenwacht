@@ -271,12 +271,12 @@ impl Haeuser {
             Art::Braukeller => Some(landschaft::hopfen::Wo::Wand(zimmerei::hopfenwand())),
             _ => None,
         };
-        let steht = nachbarn::alle(welt).filter(|b| b.fortschritt >= 1.).filter_map(|b| wo(b.art).map(|wo| (b.id, wo)));
+        let steht = nachbarn::alle(welt).filter(|b| b.fortschritt() >= 1.).filter_map(|b| wo(b.art).map(|wo| (b.id, wo)));
         steht.filter_map(|(id, wo)| self.alle.get(&id).map(|h| landschaft::hopfen::Ort { id, lage: h.lage, wo })).collect()
     }
     /// Every finished vineyard, for landschaft::wein.
     pub fn weinberge(&self, welt: &Welt) -> Vec<landschaft::wein::Ort> {
-        let fertig = nachbarn::alle(welt).filter(|b| b.art == Art::Weinberg && b.fortschritt >= 1.);
+        let fertig = nachbarn::alle(welt).filter(|b| b.art == Art::Weinberg && b.fortschritt() >= 1.);
         let ort = |b: &regeln::bauen::Bau| {
             let lage = self.alle.get(&b.id)?.lage;
             Some(landschaft::wein::Ort { id: b.id, lage, stoecke: zimmerei::wein::stoecke(), boden: zimmerei::wein::boden })
@@ -286,7 +286,7 @@ impl Haeuser {
     /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
     pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
         let offen = |a: Art| matches!(a, Art::Weg | Art::Weide | Art::Acker | Art::Weinberg | Art::Hopfengarten | Art::Marktplatz);
-        welt.bauten.iter().filter(move |b| !offen(b.art) && b.fortschritt > 0.5).filter_map(|b| {
+        welt.bauten.iter().filter(move |b| !offen(b.art) && b.fortschritt() > 0.5).filter_map(|b| {
             // Below the ridge a roof is half air, and the castle is half yard.
             let voll = if b.art == Art::Burg { 0.4 } else { 0.8 };
             self.alle.get(&b.id).map(|h| (h.lage, b.mass(), h.plan.bau.hoehe * voll))
@@ -298,7 +298,7 @@ impl Haeuser {
             .filter(|b| {
                 !matches!(b.art, Art::Burg | Art::Weg | Art::Weide | Art::Acker | Art::Weinberg | Art::Hopfengarten | Art::Marktplatz | Art::Stadtkirche)
                     && !b.art.burgteil()
-                    && b.fortschritt > 0.5
+                    && b.fortschritt() > 0.5
                     && b.drin(p, 0.4)
             })
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
@@ -309,7 +309,7 @@ impl Haeuser {
         let da: Vec<_> = welt
             .bauten
             .iter()
-            .filter(|b| (matches!(b.art, Art::Burg | Art::Stollen) || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter(|b| (matches!(b.art, Art::Burg | Art::Stollen) || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt() > 0.5)
             .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
             .collect();
         let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();
@@ -373,7 +373,7 @@ impl Haeuser {
     /// The same with everything the eye itself must stay out of: the towers of the castle and the crags.
     pub fn hindernis(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         let burg = nachbarn::alle(welt)
-            .filter(|b| ((b.art == Art::Burg || b.art.burgteil()) && b.fortschritt > 0.5 || b.kirche.is_some() && (b.stufe > 0 || b.fertig())) && b.drin(p, 1.))
+            .filter(|b| ((b.art == Art::Burg || b.art.burgteil()) && b.fortschritt() > 0.5 || b.kirche.is_some() && (b.stufe > 0 || b.fertig())) && b.drin(p, 1.))
             .filter_map(|b| {
                 let h = self.alle.get(&b.id)?;
                 let (n, hoch) = &h.plan.hoehen;
@@ -809,13 +809,13 @@ impl Haeuser {
                 let an = meister && b.schmuck.is_none_or(|s| s.stand < 1.)
                     || b.dach
                         .as_ref()
-                        .is_some_and(|d| (d.von - 0.04..d.bis).contains(&b.fortschritt) || welt.leute.iter().any(|m| Welt::oben(m) && regeln::abstand(m.ort, d.fuss) < 0.5));
+                        .is_some_and(|d| (d.von - 0.04..d.bis).contains(&b.fortschritt()) || welt.leute.iter().any(|m| Welt::oben(m) && regeln::abstand(m.ort, d.fuss) < 0.5));
                 if l.is_visible() != an {
                     l.set_visible(an);
                 }
             }
             // Its ground is dug level under it.
-            if b.kirche.is_some() && b.stufe == 0 || b.am_hang && b.fortschritt < 0.2 {
+            if b.kirche.is_some() && b.stufe == 0 || b.am_hang && b.fortschritt() < 0.2 {
                 let y = boden(welt, b.art, b.ort, b.dreh);
                 if h.lage.origin.y != y {
                     h.lage.origin.y = y;
@@ -839,8 +839,8 @@ impl Haeuser {
             let steht = if b.wehr.is_some() && b.fertig() {
                 crate::wehr::rest(b)
             } else if b.kirche.is_some() {
-                b.fortschritt.max(0.001)
-            } else if b.abriss && b.fortschritt < regeln::bauen::GRABEN {
+                b.fortschritt().max(0.001)
+            } else if b.abriss() && b.fortschritt() < regeln::bauen::GRABEN {
                 // No pegs and strings where something has gone.
                 0.
             } else {
@@ -857,7 +857,7 @@ impl Haeuser {
                     t.set_instance_shader_parameter("fortschritt", &alt.to_variant());
                 }
                 if let Some(m) = &mut h.weg {
-                    let rest = 1. - b.fortschritt * 3.;
+                    let rest = 1. - b.fortschritt() * 3.;
                     m.set_visible(rest > 0.);
                     m.set_instance_shader_parameter("fortschritt", &rest.clamp(0.02, 1.).to_variant());
                 }
@@ -1019,7 +1019,7 @@ impl Haeuser {
                     self.torlaute.extend(g.zeige(&mut h.raeder, [achse.1, zapfen.1], &h.lage, welt, b, [dt * tempo, dt]));
                 }
             } else if b.art != Art::Muehle && !h.raeder.is_empty() {
-                let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
+                let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt() >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
                 for (m, achse) in &mut h.raeder {
                     m.rotate_object_local(*achse, h.schwung * dt * tempo);

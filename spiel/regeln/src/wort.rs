@@ -286,7 +286,7 @@ fn alle_dorffragen_mit_jeder_antwort() {
                 }
                 Wenn::Ernte => {
                     let id = w.stelle_hin(Wohnhaus, [42., -20.], 0.);
-                    w.bau_mut(id).unwrap().fortschritt = 0.45;
+                    w.bau_mut(id).unwrap().stelle_bau(0.45, None);
                     w.bauten.iter_mut().find(|b| b.art == Acker).unwrap().reif = 8;
                 }
                 Wenn::AmBach if w.land.laeufe.is_empty() => {
@@ -833,7 +833,7 @@ fn ein_abgerissenes_haus_kann_keinen_frostschaden_mehr_haben() {
     let mut o = winterfall(&w, crate::winterlage::Lage::Frostkohl);
     o.haus = Some(w.bauten[1].id);
     w.winter.lagen.push(o.clone());
-    w.bauten[1].abriss = true;
+    w.bauten[1].abriss_beginnen();
     w.winter_sekunde();
     assert!(w.winterlagen().is_empty());
     assert!(!w.winterweg_geht(&o, 1));
@@ -886,7 +886,7 @@ fn das_zugesagte_haus_geht_an_die_richtige_familie() {
         }
         let id = zeige(&mut w, 77);
         let erstes = w.bauten[2].id;
-        w.bauten[3].abriss = true;
+        w.bauten[3].abriss_beginnen();
         assert!(w.richte(id, k));
         let mut w = Welt::laden(&w.speichern()).unwrap();
         w.einziehen();
@@ -1091,7 +1091,7 @@ fn das_geerntete_korn_steht_nicht_noch_einmal_auf_dem_feld() {
     let mut w = dorf();
     let a = w.stelle_hin(Acker, [40., 20.], 0.);
     let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
-    w.bau_mut(b).unwrap().fortschritt = 0.6;
+    w.bau_mut(b).unwrap().stelle_bau(0.6, None);
     w.bau_mut(a).unwrap().reif = 5;
     vor_dem_regen(&mut w);
     let [id, _] = paar(&w);
@@ -1245,7 +1245,7 @@ fn kein_sturm_und_keine_nassen_bretter_bei_trockenem_wetter() {
     let mut w = dorf();
     w.stelle_hin(Acker, [40., 20.], 0.);
     let b = w.stelle_hin(Wohnhaus, [40., -20.], 0.);
-    w.bau_mut(b).unwrap().fortschritt = 0.6;
+    w.bau_mut(b).unwrap().stelle_bau(0.6, None);
     w.zeit = (10 * 24..15 * 24).map(|h| h as f64 * TAG as f64 / 24.).find(|&t| (0..=12).all(|i| !w.himmel().faellt(t + i as f64 * TAG as f64 / 48.))).unwrap();
     assert_eq!(w.jahreszeit(), 2);
     assert!(!w.fall_passt(&FAELLE[31]));

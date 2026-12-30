@@ -128,7 +128,7 @@ impl Welt {
         self.erstes_mut()?.anfang.as_mut()
     }
     pub(crate) fn zimmern(&self) -> bool {
-        self.anfang().and_then(|a| self.bau(a.zuschnitt?)).is_some_and(|b| !b.fertig() && !b.abriss)
+        self.anfang().and_then(|a| self.bau(a.zuschnitt?)).is_some_and(|b| !b.fertig() && !b.abriss())
     }
     pub(crate) fn erster_bau(&mut self, id: u32) {
         let Some(a) = self.anfang_mut().filter(|a| a.zuschnitt.is_none()) else { return };
@@ -177,7 +177,7 @@ impl Welt {
     fn anwaerter(&self) -> Option<Hausfrage> {
         let f = self.erstes()?.haus.filter(|f| f.wer.is_none())?;
         let ohne = |h: u32| self.haushalt(h).is_some_and(|h| h.haus.is_none() && !h.koffer() && !self.nur_kinder(h.id));
-        (self.bau(f.haus).is_some_and(|b| !b.abriss) && f.paar.iter().all(|&h| ohne(h))).then_some(f)
+        (self.bau(f.haus).is_some_and(|b| !b.abriss()) && f.paar.iter().all(|&h| ohne(h))).then_some(f)
     }
     pub fn hausfrage(&self) -> Option<Hausfrage> {
         self.anwaerter().filter(|f| self.bau(f.haus).is_some_and(|b| b.fertig()))
@@ -196,7 +196,7 @@ impl Welt {
         if !self.lagerplatz() || self.erstes().is_none_or(|s| s.haus.is_some_and(|f| f.wer.is_some() || self.bau(f.haus).is_some())) {
             return;
         }
-        let Some(haus) = self.bauten.iter().find(|b| b.art == Wohnhaus && !b.fertig() && !b.abriss).map(|b| b.id) else { return };
+        let Some(haus) = self.bauten.iter().find(|b| b.art == Wohnhaus && !b.fertig() && !b.abriss()).map(|b| b.id) else { return };
         if self.haushalte.iter().any(|h| h.haus.is_some()) {
             return;
         }
@@ -279,7 +279,7 @@ impl Welt {
         if !self.erste_stunde() || !self.lagerplatz() {
             return None;
         }
-        let offen = |arten: &[crate::Art]| self.bauten.iter().find(|b| arten.contains(&b.art) && !b.fertig() && !b.abriss).map(|b| b.id);
+        let offen = |arten: &[crate::Art]| self.bauten.iter().find(|b| arten.contains(&b.art) && !b.fertig() && !b.abriss()).map(|b| b.id);
         let haeuser = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig()).count();
         let turm = || self.burgbaustelle().filter(|_| self.tag() >= 2 && (self.turm_seit().is_none() || self.hat(Steinbruch))).map(|b| b.id);
         let wenn = |ja: bool, arten: &[crate::Art]| if ja { offen(arten) } else { None };
@@ -307,7 +307,7 @@ impl Welt {
     pub fn burgturm(&self) -> Option<(Ort, f32)> {
         self.erstes()?;
         let b = self.burgbaustelle()?;
-        Some((b.welt(TURMPLATZ), (b.fortschritt / TURM).min(1.)))
+        Some((b.welt(TURMPLATZ), (b.fortschritt() / TURM).min(1.)))
     }
     /// It stands, and one sees far from up there.
     pub fn turm_seit(&self) -> Option<f64> {

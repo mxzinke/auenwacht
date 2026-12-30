@@ -154,7 +154,7 @@ impl Welt {
         let bits = |o: Ort| o.map(f32::to_bits);
         (self.karte.stand, self.land.gestalt, self.land.belegt, self.bauten.len()).hash(&mut h);
         for b in &self.bauten {
-            (b.id, b.art, bits(b.ort), b.dreh.to_bits(), b.saat, b.stufe, b.abriss, b.fortschritt >= 1., b.fortschritt > 0.07, b.zug.len()).hash(&mut h);
+            (b.id, b.art, bits(b.ort), b.dreh.to_bits(), b.saat, b.stufe, b.abriss(), b.fortschritt() >= 1., b.fortschritt() > 0.07, b.zug.len()).hash(&mut h);
             if let Some(w) = &b.wehr {
                 (bits(w.a), bits(w.b), w.pforte, w.bruch, w.steht).hash(&mut h);
             }

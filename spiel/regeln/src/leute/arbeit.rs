@@ -357,7 +357,7 @@ impl Welt {
             return true;
         }
         // Before a house goes, its fences and sheds are cleared.
-        if self.bauten.iter().any(|b| b.abriss && b.hof_steht > 0) && self.hof_plan(m, p, None) {
+        if self.bauten.iter().any(|b| b.abriss() && b.hof_steht > 0) && self.hof_plan(m, p, None) {
             return true;
         }
         // In a busy village there is always something to carry. So that fences, beds and threshing floors come to be all the same, one at a time sees to them.
@@ -374,7 +374,7 @@ impl Welt {
         if !self.bauhell() || self.alarm() || self.feiert().is_some() {
             return;
         }
-        let Some(b) = self.bau(id).filter(|b| !b.fertig() && !b.abriss) else { return };
+        let Some(b) = self.bau(id).filter(|b| !b.fertig() && !b.abriss()) else { return };
         let quelle = b.posten().iter().find_map(|&(w, _)| self.quelle(b.ort, w, 1, Some(b.id)));
         let lager = quelle.and_then(|(q, _, _)| match q {
             Stelle::Bau(id) => self.bau(id).filter(|x| x.art == Lager),
@@ -460,8 +460,8 @@ impl Welt {
         let eins = self.zuerst.filter(|&id| self.bau(id).is_some_and(|b| !b.fertig())).or_else(|| self.erst_dies());
         let zuerst = eins.and_then(|id| self.bauten.iter().find(|b| b.id == id));
         // On the first two days the castle is what is left to do when nothing else is. After that it waits its turn like the others.
-        let burg = self.burgbaustelle().filter(|b| self.lagerplatz() && self.tag() < 2 && !b.fertig() && !b.abriss && Some(b.id) != eins);
-        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != eins && burg.is_none_or(|x| x.id != b.id) && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
+        let burg = self.burgbaustelle().filter(|b| self.lagerplatz() && self.tag() < 2 && !b.fertig() && !b.abriss() && Some(b.id) != eins);
+        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != eins && burg.is_none_or(|x| x.id != b.id) && !b.art.wehr() && (b.kirche.is_none() || b.abriss()));
         // What came by itself takes what the lord's own sites leave.
         let (selbst, mut haus): (Vec<_>, Vec<_>) = haus.partition(|b| b.selbst);
         // Where three are busy already, the next one goes to the younger site. Nobody waits for his first beam until the neighbour has a roof.
@@ -479,8 +479,8 @@ impl Welt {
         for b in
             zuerst.into_iter().chain(bruch).chain(haus).chain(wehr).chain(selbst).chain(burg).chain(kirche).filter(|b| abends.is_none_or(|id| id == b.id) && self.erreichbar(b))
         {
-            if b.abriss {
-                if b.fortschritt > 0. {
+            if b.abriss() {
+                if b.fortschritt() > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
                         return true;
                     }
@@ -502,7 +502,7 @@ impl Welt {
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
             // Even a fraction of a stroke needs one builder to finish it. Whoever is on the roof comes down a hair before the end
             // of what lies here, see `Decken`: that is no work left over, then the last board is wanted.
-            let am_dach = b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt));
+            let am_dach = b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt()));
             let rest = if bauer > 0 {
                 1e-3
             } else if am_dach {
@@ -510,12 +510,12 @@ impl Welt {
             } else {
                 0.
             };
-            let bereit = b.fortschritt < b.deckel().min(if baeume.is_empty() { 1. } else { crate::bauen::UNTER_BAEUMEN }) - rest;
+            let bereit = b.fortschritt() < b.deckel().min(if baeume.is_empty() { 1. } else { crate::bauen::UNTER_BAEUMEN }) - rest;
             // Nobody carries trunks to where they still stand.
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 && b.kirche.is_none() && (b.lager.summe() > 0 || b.fortschritt > 0.) || self.mauer_wartet(b, w) {
+                if fehlt == 0 || bereit && bauer == 0 && b.kirche.is_none() && (b.lager.summe() > 0 || b.fortschritt() > 0.) || self.mauer_wartet(b, w) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
@@ -539,7 +539,7 @@ impl Welt {
                 }
             }
             // The last carpenter can make for the ladder while the frame goes up.
-            let dach_bereit = bauer > 0 && b.dach.as_ref().is_some_and(|d| d.von < 1. && (0.25..d.von).contains(&b.fortschritt) && self.dachholz_unterwegs(b, d.bis));
+            let dach_bereit = bauer > 0 && b.dach.as_ref().is_some_and(|d| d.von < 1. && (0.25..d.von).contains(&b.fortschritt()) && self.dachholz_unterwegs(b, d.bis));
             if bereit && (am_dach || dach_bereit) && self.dach_decken(b, p) {
                 return true;
             }
@@ -596,7 +596,7 @@ impl Welt {
         }
         // Boards count as well, as long as a saw waits for the trunk.
         let saege = self.bestand(Bretter) == 0 && self.bauten.iter().any(|b| b.art == Saege && b.fertig());
-        let Some(ort) = self.bauten.iter().find(|b| !b.fertig() && !b.abriss && (b.fehlt(Stamm) > 0 || saege && b.fehlt(Bretter) > 0)).map(|b| b.ort) else { return false };
+        let Some(ort) = self.bauten.iter().find(|b| !b.fertig() && !b.abriss() && (b.fehlt(Stamm) > 0 || saege && b.fehlt(Bretter) > 0)).map(|b| b.ort) else { return false };
         if self.quelle(ort, Stamm, 1, None).is_some() || self.leute.iter().any(|x| matches!(x.traegt(), Some((Stamm, _)))) {
             return false;
         }
@@ -691,13 +691,13 @@ impl Welt {
         let dran = |id: u32| self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id))).count();
         self.bauten.iter().any(|b| {
             !b.fertig()
-                && !b.abriss
+                && !b.abriss()
                 && !b.art.wehr()
                 && b.kirche.is_none()
-                && b.fortschritt < b.deckel()
-                && dran(b.id) < if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)) { 1 } else { b.bauplaetze() }
+                && b.fortschritt() < b.deckel()
+                && dran(b.id) < if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt())) { 1 } else { b.bauplaetze() }
                 && self.erreichbar(b)
-                && (b.fortschritt < crate::bauen::UNTER_BAEUMEN || self.zu_roden(b).next().is_none())
+                && (b.fortschritt() < crate::bauen::UNTER_BAEUMEN || self.zu_roden(b).next().is_none())
         })
     }
     /// Some workshop always waits for something, so two logs at the rim of the valley would lie there for ever.
@@ -742,7 +742,7 @@ impl Welt {
         // A house comes down under the pick, and the rubble is shovelled away.
         let abholen = p.iter().find_map(|t| if let Tun::Geh(o) = t { Some(*o) } else { None });
         let von = abholen.unwrap_or(m.ort);
-        let (haltung, weg) = match (b.abriss, abholen.is_none() && b.fortschritt < crate::bauen::GRABEN) {
+        let (haltung, weg) = match (b.abriss(), abholen.is_none() && b.fortschritt() < crate::bauen::GRABEN) {
             (true, false) => (Haltung::Brechen, 0.85),
             (false, false) => (Haltung::Haemmern, 1.2),
             (_, true) => (Haltung::Graben, 0.55),
@@ -793,13 +793,13 @@ impl Welt {
     /// At the end of the road that grows: one on the knees sets the stones, one with the spade makes the bed for them.
     fn pflastere(&self, m: &Mensch, b: &Bau, p: &mut Plan, was: Wirkung) -> bool {
         let da = |x: &Mensch| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Bauen(i) | Wirkung::Abtragen(i)) if *i == b.id && *h == Haltung::Pflastern));
-        let kniet = b.decke == crate::Decke::Pflaster && !b.abriss && !self.leute.iter().any(da);
+        let kniet = b.decke == crate::Decke::Pflaster && !b.abriss() && !self.leute.iter().any(da);
         let (o, d) = b.front();
         let (s, c) = d.sin_cos();
         let frei = self.umkreis(m.id, o, 3.);
         let vor = if kniet {
             -0.35
-        } else if b.abriss {
+        } else if b.abriss() {
             -0.9
         } else {
             1.5
@@ -810,7 +810,7 @@ impl Welt {
         // Along the road, the spade towards the bed.
         let blick = if kniet {
             1.
-        } else if b.abriss {
+        } else if b.abriss() {
             1.
         } else {
             -1.
@@ -853,7 +853,7 @@ impl Welt {
         }
         // Sites with a big gap, then the fullest workshop.
         let kirche = |s: &&Bau| s.kirche.is_some();
-        for s in self.bauten.iter().filter(|s| !kirche(s)).chain(self.bauten.iter().filter(kirche)).filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
+        for s in self.bauten.iter().filter(|s| !kirche(s)).chain(self.bauten.iter().filter(kirche)).filter(|s| !s.fertig() && !s.abriss() && self.erreichbar(s)) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
                 if fehlt < 2 || self.mauer_wartet(s, w) {
@@ -1050,7 +1050,7 @@ impl Welt {
             }
         }
         // A closed workplace lets its people go.
-        let zu: Vec<u32> = self.bauten.iter().filter(|b| b.betrieb == Betrieb::Steht || b.abriss).map(|b| b.id).collect();
+        let zu: Vec<u32> = self.bauten.iter().filter(|b| b.betrieb == Betrieb::Steht || b.abriss()).map(|b| b.id).collect();
         for m in &mut self.leute {
             if m.arbeit.is_some_and(|a| zu.contains(&a)) {
                 (m.arbeit, m.fest) = (None, false);

@@ -222,7 +222,7 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
                     .bauten
                     .iter()
                     .filter(|b| !b.fertig())
-                    .map(|b| format!("{:?} {:.0}% Holz-{} Bretter-{} Stein-{}", b.art, b.fortschritt * 100., b.fehlt(Ware::Stamm), b.fehlt(Ware::Bretter), b.fehlt(Ware::Stein)))
+                    .map(|b| format!("{:?} {:.0}% Holz-{} Bretter-{} Stein-{}", b.art, b.fortschritt() * 100., b.fehlt(Ware::Stamm), b.fehlt(Ware::Bretter), b.fehlt(Ware::Stein)))
                     .collect();
                 println!(
                     "T {wie:?} {saat} {jetzt:4.1} | S{} B{} St{} Br{} | {}",
@@ -564,7 +564,7 @@ fn sechs_erfolge() {
                 let b = &w.bauten[1];
                 println!(
                     "{saat} nach {sek} s: {:.0}% {}/{} Holz/Bretter, {:?}",
-                    b.fortschritt * 100.,
+                    b.fortschritt() * 100.,
                     b.fehlt(Ware::Stamm),
                     b.fehlt(Ware::Bretter),
                     w.dorf().filter(|m| m.tauglich()).map(|m| m.haltung).collect::<Vec<_>>()
@@ -672,7 +672,7 @@ fn sechs_erfolge() {
                 for b in &w.bauten[2..] {
                     // The house grows before one's eyes; the first dig and every fifth of it are something new to look at.
                     for (i, schwelle) in [0.05, 0.2, 0.4, 0.6, 0.8, 1.].into_iter().enumerate() {
-                        if b.fortschritt >= schwelle && !erreicht.contains(&(b.id, i)) {
+                        if b.fortschritt() >= schwelle && !erreicht.contains(&(b.id, i)) {
                             erreicht.push((b.id, i));
                             erfolge.push(sek);
                         }

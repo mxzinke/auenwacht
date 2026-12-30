@@ -35,7 +35,7 @@ impl Welt {
         if !self.gleich_laeutets() || self.alarm() || self.glockenlaeuter().is_some() {
             return;
         }
-        let Some(b) = self.bauten.iter().find(|b| b.art == Glockenturm && b.fertig() && !b.abriss) else { return };
+        let Some(b) = self.bauten.iter().find(|b| b.art == Glockenturm && b.fertig() && !b.abriss()) else { return };
         let (id, platz, seil) = (b.id, b.welt(PLATZ), b.welt(SEIL));
         for m in self.helfer(platz, &[]).into_iter().take(6) {
             if self.wer(m).is_none_or(|m| abstand(m.ort, platz) > WEIT) {

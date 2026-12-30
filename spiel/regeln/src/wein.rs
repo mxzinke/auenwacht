@@ -175,7 +175,7 @@ impl Welt {
         }
     }
     fn keltern_bei(&self, ort: Ort) -> impl Iterator<Item = &Bau> {
-        self.bauten.iter().filter(move |b| b.art == Kelter && !b.abriss && abstand(b.ort, ort) <= Kelter.plan().weit)
+        self.bauten.iter().filter(move |b| b.art == Kelter && !b.abriss() && abstand(b.ort, ort) <= Kelter.plan().weit)
     }
     pub fn kelter_am(&self, g: &Bau) -> Option<&Bau> {
         self.keltern_bei(g.ort)

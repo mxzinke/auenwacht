@@ -40,7 +40,7 @@ fn main() {
         b.saat = (0..).map(|k| saat + 8 * k).find(|s| (s / 11 + id as u64) % 3 != 2).unwrap();
         b.dach = None;
         if let Some(f) = stand {
-            b.fortschritt = f;
+            b.stelle_bau(f, None);
         } else {
             w.familie_hin(3, id);
         }

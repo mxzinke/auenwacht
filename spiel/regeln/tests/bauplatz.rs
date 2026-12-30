@@ -73,8 +73,7 @@ fn keine_strasse_unter_der_mauer() {
     let zug = w.trasse(tor, &[ziel]).unwrap();
     let _ = w.befehl(Befehl::Strasse { zuege: vec![zug], decke: Decke::Kies });
     for b in w.bauten.iter_mut().filter(|b| b.art == Art::Weg) {
-        b.fortschritt = 1.;
-        b.verbaut = b.preis();
+        b.stelle_bau(1., Some(b.preis()));
     }
     w.schritt();
     let p = w.ring_vorschlag().unwrap();
@@ -269,10 +268,11 @@ fn wild_gebaut(saat: u64) -> (u32, Vec<String>) {
             }
         }
         for b in w.bauten.iter_mut() {
-            if b.abriss {
-                (b.fortschritt, b.verbaut, b.lager) = Default::default();
+            if b.abriss() {
+                b.stelle_bau(0., Some(Default::default()));
+                b.lager = Default::default();
             } else if !b.fertig() {
-                (b.fortschritt, b.verbaut) = (1., b.preis());
+                b.stelle_bau(1., Some(b.preis()));
             }
         }
         w.schritt();
@@ -417,7 +417,7 @@ fn auf_dem_geplanten_steg_liegt_noch_nichts() {
     };
     let o = lege(&mut w);
     assert!(!w.land.nass(o), "{o:?}");
-    w.bau_mut(id).unwrap().fortschritt = 1.;
+    w.bau_mut(id).unwrap().stelle_bau(1., None);
     w.nach_dem_laden();
     let o = lege(&mut w);
     assert!(w.bau(id).unwrap().drin(o, 1.), "{o:?}");
@@ -438,17 +438,17 @@ fn ohne_bild_wird_das_dach_auch_gedeckt() {
             break;
         }
         for (x, n) in b.preis().paare().collect::<Vec<_>>() {
-            let da = b.lager[x] + b.verbaut[x];
+            let da = b.lager[x] + b.verbaut()[x];
             b.lager[x] += n.saturating_sub(da);
             w.buch.rein[x as usize] += n.saturating_sub(da) as i64;
         }
-        let f = w.bau(id).unwrap().fortschritt;
+        let f = w.bau(id).unwrap().fortschritt();
         for m in w.dorf().filter(|m| (0.75..0.9).contains(&f) && abstand(m.ort, o) < 12.) {
             oben += (m.haltung == Haltung::Decken) as u32;
             boden += matches!(m.plan.front(), Some(Tun::Tu(Haltung::Haemmern, _, Wirkung::Bauen(i))) if *i == id) as u32;
         }
     }
-    assert!(w.bau(id).unwrap().fertig(), "es steht bei {}", w.bau(id).unwrap().fortschritt);
+    assert!(w.bau(id).unwrap().fertig(), "es steht bei {}", w.bau(id).unwrap().fortschritt());
     assert!(oben >= 60 && boden < oben / 10, "auf dem Dach {oben}, am Boden {boden} Zehntelsekunden");
 }
 /// How far the lowest ground at the walls lies under the floor, and the highest over it.
@@ -588,7 +588,7 @@ fn die_ferne_saege_arbeitet_auch_ohne_forsthuette() {
     let tag = |w: &mut Welt, n: f32| (0..(n * TAG / SCHRITT) as usize).for_each(|_| w.schritt());
     gib(&mut w);
     tag(&mut w, 2.);
-    assert!(w.bau(saege).unwrap().fertig(), "nach zwei Tagen noch nicht fertig: {}", w.bau(saege).unwrap().fortschritt);
+    assert!(w.bau(saege).unwrap().fertig(), "nach zwei Tagen noch nicht fertig: {}", w.bau(saege).unwrap().fortschritt());
     let gesaegt = |w: &Welt| w.buch.rein[Ware::Bretter as usize];
     gib(&mut w);
     let vorher = gesaegt(&w);
@@ -597,7 +597,7 @@ fn die_ferne_saege_arbeitet_auch_ohne_forsthuette() {
     w.befehl(Befehl::Abriss(huette)).unwrap();
     tag(&mut w, 1.);
     assert!(w.bau(huette).is_none(), "die Hütte steht noch");
-    assert_eq!(w.bau(saege).map(|b| (b.abriss, b.an)), Some((false, None)));
+    assert_eq!(w.bau(saege).map(|b| (b.abriss(), b.an)), Some((false, None)));
     gib(&mut w);
     let vorher = gesaegt(&w);
     tag(&mut w, 1.);

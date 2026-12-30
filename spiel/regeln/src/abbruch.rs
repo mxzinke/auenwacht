@@ -46,7 +46,7 @@ impl Welt {
     pub(crate) fn anhaengen(&mut self) {
         for i in 0..self.bauten.len() {
             let b = &self.bauten[i];
-            if !b.art.anbau() || b.abriss || b.an.is_some_and(|id| self.bau(id).is_some()) {
+            if !b.art.anbau() || b.abriss() || b.an.is_some_and(|id| self.bau(id).is_some()) {
                 continue;
             }
             let frei = |h: &&Bau| {
@@ -69,7 +69,7 @@ impl Welt {
         };
         for b in alle.iter().filter_map(|&i| self.bau(i)) {
             b.lager.paare().for_each(|(w, n)| f.zurueck[w] += n);
-            b.verbaut.abriss_ertrag(&mut f.zurueck);
+            b.verbaut().abriss_ertrag(&mut f.zurueck);
         }
         f
     }
@@ -97,10 +97,14 @@ impl Welt {
     pub(crate) fn abreissen(&mut self, id: u32) -> Result<(), bauen::Nein> {
         // A road is given up as a whole, or laid back as a whole.
         if let Some(b) = self.bau(id).filter(|b| b.art == Weg) {
-            let (zug, weg) = (b.an.unwrap_or(b.id), !b.abriss);
+            let (zug, weg) = (b.an.unwrap_or(b.id), !b.abriss());
             let mut stuecke = vec![];
             for b in self.bauten.iter_mut().filter(|b| b.art == Weg && b.an.unwrap_or(b.id) == zug) {
-                b.abriss = weg;
+                if weg {
+                    b.abriss_beginnen()
+                } else {
+                    b.abriss_absagen()
+                }
                 stuecke.push(b.id);
             }
             if weg {
@@ -112,19 +116,19 @@ impl Welt {
         }
         let Some(b) = self.bau(id).filter(|_| self.reissbar(id)) else { return Err(bauen::Nein::Gesperrt) };
         // What leans on a house that goes only stays together with it.
-        if let Some(h) = b.an.filter(|_| b.abriss) {
+        if let Some(h) = b.an.filter(|_| b.abriss()) {
             match self.bau(h) {
-                Some(h) if h.abriss => return self.abreissen(h.id),
+                Some(h) if h.abriss() => return self.abreissen(h.id),
                 None => return Err(bauen::Nein::Gesperrt),
                 _ => {}
             }
         }
         // Where nothing stands yet there is nothing to take down: the site is gone at once, and what was carried there lies beside it.
-        if !b.abriss && (b.unberuehrt() || b.baugrube()) {
+        if !b.abriss() && (b.unberuehrt() || b.baugrube()) {
             self.grube_raeumen(id);
             return Ok(());
         }
-        let (fertig, weg) = (b.fertig(), b.abriss);
+        let (fertig, weg) = (b.fertig(), b.abriss());
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
             let a = self.abbrueche.remove(i);
             if a.laeuft {
@@ -154,7 +158,7 @@ impl Welt {
         let haushalte = haushalte.map(|h| (h.haus = None, h.id).1).collect();
         let arbeiter = self.leute.iter().filter_map(|m| m.arbeit.filter(|a| alle.contains(a)).map(|a| (m.id, a, m.fest))).collect();
         for i in alle {
-            self.bau_mut(i).unwrap().abriss = true;
+            self.bau_mut(i).unwrap().abriss_beginnen();
         }
         if let Some(a) = self.abbrueche.iter_mut().find(|a| a.bau == id) {
             (a.laeuft, a.haushalte, a.arbeiter) = (true, haushalte, arbeiter);
@@ -169,7 +173,7 @@ impl Welt {
             a.arbeiter.extend(x.arbeiter);
         }
         for i in alle {
-            self.bau_mut(i).unwrap().abriss = false;
+            self.bau_mut(i).unwrap().abriss_absagen();
         }
         // A partly dismantled home goes through the usual allocation once it is rebuilt.
         if self.bau(a.bau).is_some_and(Bau::fertig)

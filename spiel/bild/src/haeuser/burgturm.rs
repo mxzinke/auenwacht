@@ -10,7 +10,7 @@ pub(super) struct Burgturm {
 /// As long as the tower goes up nothing else does: only then come the walls.
 pub(super) fn mauern(welt: &Welt, b: &regeln::Bau) -> f32 {
     let bau = welt.burgbaustelle().is_some_and(|x| x.id == b.id) && welt.burgturm().is_some();
-    if bau { ((b.fortschritt - regeln::stunde::TURM) / (1. - regeln::stunde::TURM)).max(0.) } else { b.fortschritt }
+    if bau { ((b.fortschritt() - regeln::stunde::TURM) / (1. - regeln::stunde::TURM)).max(0.) } else { b.fortschritt() }
 }
 impl Haeuser {
     pub fn burgturm(&mut self, welt: &Welt) {

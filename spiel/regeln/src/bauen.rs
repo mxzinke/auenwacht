@@ -10,7 +10,7 @@ mod stand;
 #[cfg(test)]
 mod tests;
 use crate::strasse::naechster;
-use crate::{Land, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+use crate::{Land, Ort, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
 pub use bau::Bau;
@@ -52,12 +52,6 @@ impl Bau {
     pub(crate) fn oberster(&mut self) -> u8 {
         self.hoelzer.resize(self.lager[Stamm] as usize + 1, 0);
         self.hoelzer.pop().unwrap()
-    }
-    pub(crate) fn hofmauer(&self) -> bool {
-        matches!(self.art, Holzfaeller | Saege | Foerster | Steinbruch) && self.fortschritt > HOFMAUER
-    }
-    pub fn fertig(&self) -> bool {
-        self.fortschritt >= 1. && !self.abriss
     }
     /// From the frame of the house to the valley.
     pub fn welt(&self, p: Ort) -> Ort {
@@ -171,7 +165,7 @@ impl Bau {
     }
     /// No walls on the empty hill or while woodcutters still need to reach the middle of the site.
     pub(crate) fn burg_ohne_mauer(&self) -> bool {
-        self.zeltlager || self.art == Burg && self.fortschritt < UNTER_BAEUMEN
+        self.zeltlager || self.art == Burg && self.fortschritt() < UNTER_BAEUMEN
     }
     pub fn drin(&self, p: Ort, rand: f32) -> bool {
         // The camp has no castle walls. Its tents, cart and fire have their own footprints in im_lager.
@@ -299,73 +293,6 @@ impl Bau {
     }
     pub(crate) fn nutze_ab(&mut self, arbeit: f32) {
         self.geschirr -= arbeit * self.art.abnutzung().unwrap_or(0.);
-    }
-    pub fn preis(&self) -> Vorrat {
-        Vorrat::von(&self.posten())
-    }
-    /// How far the walls could rise with what lies here. A hole in the ground needs nothing but spades, so they dig before the first trunk is there.
-    pub fn deckel(&self) -> f32 {
-        let grube = self.stufe == 0
-            && self.kirche.is_none()
-            && self.wehr.is_none()
-            && !self.art.burgteil()
-            && !matches!(self.art, Weg | Acker | Weide | Hopfengarten | Weinberg)
-            && !self.abriss;
-        self.gedeckt().max(if grube { GRABEN } else { 0. })
-    }
-    fn gedeckt(&self) -> f32 {
-        let (mut da, mut ganz) = (0, 0);
-        let mut luecke = false;
-        for &(w, n) in self.posten().iter() {
-            ganz += n;
-            let hier = (self.verbaut[w] + self.lager[w]).min(n);
-            if !luecke {
-                da += hier;
-            }
-            luecke |= hier < n;
-        }
-        if ganz == 0 { 1. } else { da as f32 / ganz as f32 }
-    }
-    pub fn fehlt(&self, w: Ware) -> u16 {
-        self.preis()[w].saturating_sub(self.verbaut[w] + self.lager[w])
-    }
-    /// Puts into the walls what the progress has reached.
-    pub(crate) fn verbauen(&mut self) -> Vorrat {
-        let plan = self.posten();
-        let ganz: u16 = plan.iter().map(|p| p.1).sum();
-        let mut soll = (self.fortschritt * ganz as f32 - 1e-3).ceil().max(0.) as u16;
-        let mut weg = Vorrat::default();
-        for &(w, n) in plan.iter() {
-            let t = n.min(soll);
-            soll -= t;
-            if t > self.verbaut[w] {
-                let k = self.lager.nimm(w, t - self.verbaut[w]);
-                self.verbaut[w] += k;
-                weg[w] += k;
-            }
-        }
-        weg
-    }
-    /// Not one stone of it is set.
-    pub fn unberuehrt(&self) -> bool {
-        self.fortschritt <= 0. && self.verbaut.summe() == 0
-    }
-    /// Pegs, strings and a hole in the ground, but no wall yet.
-    pub fn baugrube(&self) -> bool {
-        self.fortschritt < GRUBE && self.stufe == 0 && self.kirche.is_none() && self.wehr.as_ref().is_none_or(|w| w.steht.is_none())
-    }
-    /// Takes out again what is built in, down to so many pieces, and tells what of it is still whole: two thirds of the wood can be used again.
-    pub(crate) fn heraus(&mut self, bleibt: u16) -> Vec<Ware> {
-        let mut heil = vec![];
-        while self.verbaut.summe() > bleibt {
-            let (w, _) = self.verbaut.paare().last().unwrap();
-            self.verbaut[w] -= 1;
-            if self.verbaut.summe() % 3 != 0 {
-                self.lager[w] += 1;
-                heil.push(w);
-            }
-        }
-        heil
     }
     /// Loads that fit in; a grown castle has deeper cellars.
     pub fn raum(&self) -> u16 {

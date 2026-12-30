@@ -359,11 +359,11 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         her(10 << 40 | z.id >> 24, Was::Zier(was), z.id % 3, z.ort, z.dreh, 9., 1.);
     }
     // Sand and stones beside the road that is being laid.
-    for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss) {
+    for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss()) {
         let l = laenge(&b.zug);
         let n = b.fehlt(Ware::Stein) as f32 / b.preis()[Ware::Stein].max(1) as f32;
         let da = 1. - n;
-        for (k, z, s, bis) in [(0, Zier::Sandhaufen, 0.36, 1.), (1, Zier::Steinstapel, 0.62, if da > 0. { (da - b.fortschritt * 0.8).clamp(0.12, 1.) } else { 0. })] {
+        for (k, z, s, bis) in [(0, Zier::Sandhaufen, 0.36, 1.), (1, Zier::Steinstapel, 0.62, if da > 0. { (da - b.fortschritt() * 0.8).clamp(0.12, 1.) } else { 0. })] {
             // Where the road goes over a brook they lie on the bank before it.
             let platz = [0., 0.12, -0.12, 0.24, -0.24].into_iter().flat_map(|d| {
                 let (m, dreh) = punkt(&b.zug, l * (s + d));
@@ -426,7 +426,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     for b in welt.bauten.iter().filter(|b| b.art.burgteil()) {
         for (k, z, p, d) in [(0, Zier::Kran, [0.4, -0.6], 0.), (1, Zier::Kalkgrube, [-3.4, 1.4], 0.2), (2, Zier::Bretterstapel, [4.2, 1.6], 1.2)] {
-            her(3 << 40 | (b.id as u64) << 4 | k, Was::Zier(z), k, b.welt(p), b.dreh + d, 20., (b.deckel().max(b.fortschritt) * 6.).min(1.));
+            her(3 << 40 | (b.id as u64) << 4 | k, Was::Zier(z), k, b.welt(p), b.dreh + d, 20., (b.deckel().max(b.fortschritt()) * 6.).min(1.));
         }
     }
     for (b, (ort, dreh)) in welt.bauten.iter().filter_map(|b| b.kalkgrube().map(|k| (b, k))) {
@@ -444,16 +444,16 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let bis = if g.turm { (g.boden / regeln::bauen::LAGEN[3] + 0.02).min(1.) } else { 1. };
         her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, g.ort, g.dreh, if b.wehr.is_some() { 10. } else { 14. }, bis);
     }
-    for b in welt.bauten.iter().filter(|b| b.stufe == 0 && b.wehr.is_none() && b.kirche.is_none() && b.fortschritt > 0. && b.fortschritt < 0.8) {
+    for b in welt.bauten.iter().filter(|b| b.stufe == 0 && b.wehr.is_none() && b.kirche.is_none() && b.fortschritt() > 0. && b.fortschritt() < 0.8) {
         let Some(form) = crate::haeuser::zart(b.art).filter(|_| !b.art.offen()) else { continue };
         let (hier, n) = ((b.ort[0].to_bits() as u64) << 32 | b.ort[1].to_bits() as u64, (b.saat % 8) as u8);
-        if b.abriss {
+        if b.abriss() {
             // What comes down lies inside its walls until the last of it is shovelled away.
-            let bis = ((0.8 - b.fortschritt) / 0.5).min(b.fortschritt / 0.12).min(1.);
+            let bis = ((0.8 - b.fortschritt()) / 0.5).min(b.fortschritt() / 0.12).min(1.);
             her(20 << 40 | b.id as u64, Was::Schutt(b.art, n), hier, b.ort, b.dreh, 8., bis);
-        } else if b.fortschritt < 0.12 && zimmerei::abgesteckt(form) {
+        } else if b.fortschritt() < 0.12 && zimmerei::abgesteckt(form) {
             // The trench is dug along the line, and the wall fills it.
-            her(19 << 40 | b.id as u64, Was::Grube(b.art, n), hier, b.ort, b.dreh, 12., (b.fortschritt / 0.07).min(1.));
+            her(19 << 40 | b.id as u64, Was::Grube(b.art, n), hier, b.ort, b.dreh, 12., (b.fortschritt() / 0.07).min(1.));
         }
     }
     let staemme =

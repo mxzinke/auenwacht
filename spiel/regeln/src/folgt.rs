@@ -12,7 +12,7 @@ pub fn eltern(art: Art) -> Option<Art> {
 impl Bau {
     /// Staked out by nobody's order, and nobody has set a stone yet: it makes room for whatever the lord wants there.
     pub fn weicht(&self) -> bool {
-        self.selbst && !self.abriss && self.unberuehrt()
+        self.selbst && !self.abriss() && self.unberuehrt()
     }
     fn ecken(&self) -> impl Iterator<Item = Ort> {
         let [w, t] = self.mass();
@@ -39,7 +39,7 @@ impl Welt {
         if self.fels_gemeldet || self.gefecht() || !self.erlaubt(Steinbruch) || self.bauten.iter().any(|b| b.art == Steinbruch) {
             return false;
         }
-        let huetten = self.bauten.iter().filter(|b| b.art == Berghuette && !b.abriss && !self.wird_abgerissen(b.id));
+        let huetten = self.bauten.iter().filter(|b| b.art == Berghuette && !b.abriss() && !self.wird_abgerissen(b.id));
         self.fels_gemeldet = huetten.clone().any(|b| b.fertig()) && huetten.filter(|b| b.fertig()).all(|b| self.fels_verbaut(b.id));
         self.fels_gemeldet
     }
@@ -60,7 +60,7 @@ impl Welt {
         art.plan().preis.iter().filter(|x| matches!(x.0, Stamm | Bretter)).any(|&(w, n)| {
             // The castle takes years, or so it seems from the camp: jetty and saw do not wait for it.
             let burg = |b: &&Bau| self.lagerplatz() && b.art == Burg;
-            let fehlt: u32 = self.bauten.iter().filter(|b| !burg(b)).filter(|b| !b.fertig() && !b.abriss && !b.selbst).map(|b| b.fehlt(w) as u32).sum();
+            let fehlt: u32 = self.bauten.iter().filter(|b| !burg(b)).filter(|b| !b.fertig() && !b.abriss() && !b.selbst).map(|b| b.fehlt(w) as u32).sum();
             fehlt > 0 && self.bestand(w) < fehlt + n as u32
         })
     }

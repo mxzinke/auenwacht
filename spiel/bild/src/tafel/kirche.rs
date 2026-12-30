@@ -79,7 +79,7 @@ impl Werk {
                 if da {
                     1.
                 } else if dran {
-                    b.fortschritt
+                    b.fortschritt()
                 } else {
                     0.
                 },
@@ -104,7 +104,7 @@ impl Werk {
             z.add_child(&self.titel(if baut || b.stufe != 3 { texte::kirchenteil(a).0 } else { "Turm oder Dach?" }, 21, false));
             z.add_child(&self.luft());
             if baut {
-                z.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt)), 17, false, "So viel steht schon"));
+                z.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt())), 17, false, "So viel steht schon"));
             }
             r.add_child(&z);
         } else {
@@ -199,7 +199,7 @@ impl Werk {
             z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel hat sie bisher gekostet"));
             z.add_child(&self.zahl(&k.gekostet.to_string(), 17, false, "So viel hat sie bisher gekostet"));
             if b.stufe == 0 {
-                let hinweis = if b.fortschritt <= 0. {
+                let hinweis = if b.fortschritt() <= 0. {
                     "Wenn du jetzt absagst, bekommst du die Taler zurück."
                 } else {
                     "Der Grundstein ist schon in Arbeit. Bei einer Absage bekommst du keine Taler zurück."

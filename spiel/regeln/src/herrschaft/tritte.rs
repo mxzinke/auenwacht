@@ -25,7 +25,7 @@ impl Welt {
         // The way to us leaves the village, and most of them walk on it first.
         let hinaus = self.bauten.first().and_then(|b| self.karte.suche(tor, b.tuer())).unwrap_or_default();
         self.tritt(&mut baum, 0, &hinaus, |t| (3. * (1.2 - t / HINAUS)).min(2.4), HINAUS);
-        let mut haeuser: Vec<_> = h.dorf.bauten[1..].iter().filter(|b| b.wehr.is_none() && b.fortschritt > 0.).collect();
+        let mut haeuser: Vec<_> = h.dorf.bauten[1..].iter().filter(|b| b.wehr.is_none() && b.fortschritt() > 0.).collect();
         haeuser.sort_by(|a, b| abstand(a.tuer(), tor).total_cmp(&abstand(b.tuer(), tor)));
         for b in haeuser {
             let o = b.tuer();

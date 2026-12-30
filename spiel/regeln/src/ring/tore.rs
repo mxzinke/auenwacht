@@ -17,8 +17,8 @@ impl Welt {
         let alt = self.bau(id).unwrap().clone();
         self.bauten_fort(&[id]);
         if u != a {
-            self.setze_wehr(Mauer, a, u, dreh, stufe, alt.fortschritt >= 1.);
-            self.setze_wehr(Mauer, v, b, dreh, stufe, alt.fortschritt >= 1.);
+            self.setze_wehr(Mauer, a, u, dreh, stufe, alt.fortschritt() >= 1.);
+            self.setze_wehr(Mauer, v, b, dreh, stufe, alt.fortschritt() >= 1.);
         }
         self.setze_wehr(Tor, u, v, dreh, stufe.min(1), false);
         Ok(())
@@ -39,7 +39,7 @@ impl Welt {
     }
     /// The piece of wall under the pointer that could become a gate.
     pub fn tor_moeglich(&self, ort: Ort) -> Option<(u32, Ort, Ort, f32, u8)> {
-        let nah = |b: &&Bau| b.art == Mauer && !b.abriss && b.wehr.as_ref().is_some_and(|w| w.steht.is_none() && abstand(w.a, w.b) > 3.6 && zur_strecke(ort, w.a, w.b).0 < 3.);
+        let nah = |b: &&Bau| b.art == Mauer && !b.abriss() && b.wehr.as_ref().is_some_and(|w| w.steht.is_none() && abstand(w.a, w.b) > 3.6 && zur_strecke(ort, w.a, w.b).0 < 3.);
         let b = self.bauten.iter().filter(nah).min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)))?;
         self.pruefe_tor(b.ort).ok()?;
         let w = b.wehr.as_ref()?;
@@ -113,7 +113,7 @@ impl Welt {
         }
         let Some((id, _)) = wert.into_iter().filter(|x| x.1 > 12.).max_by(|a, b| a.1.total_cmp(&b.1)) else { return };
         // The piece may be gone by now, or somebody has begun to take it down.
-        let Some(w) = self.bau_mut(id).filter(|b| b.haelt() && !b.abriss).and_then(|b| b.wehr.as_mut()) else { return };
+        let Some(w) = self.bau_mut(id).filter(|b| b.haelt() && !b.abriss()).and_then(|b| b.wehr.as_mut()) else { return };
         (w.pforte, w.arbeit) = (true, true);
         self.hof_geaendert();
     }

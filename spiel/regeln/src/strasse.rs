@@ -664,7 +664,7 @@ impl Bau {
     }
     /// Where the last stone was laid.
     pub fn front(&self) -> (Ort, f32) {
-        punkt(&self.zug, laenge(&self.zug) * self.fortschritt)
+        punkt(&self.zug, laenge(&self.zug) * self.fortschritt())
     }
 }
 /// Metres one stone covers.
@@ -701,7 +701,7 @@ fn versperrt(b: &Bau, p: Ort, rand: f32) -> bool {
 }
 /// Within so many metres of a wall or tower. Only the passage of a gate is open, a little door is none for carts.
 fn an_der_mauer(b: &Bau, p: Ort, rand: f32) -> bool {
-    if !b.art.wehr() || b.abriss || !b.drin(p, rand) {
+    if !b.art.wehr() || b.abriss() || !b.drin(p, rand) {
         return false;
     }
     let (s, c) = b.dreh.sin_cos();
@@ -827,7 +827,7 @@ impl Welt {
                 }
                 // A second road right beside the first one is only a wider first one.
                 let fertig = self.land.strassen.iter().filter(|s| s.decke >= decke).map(|s| &s.punkte);
-                let schon: Vec<&Vec<Ort>> = fertig.chain(self.bauten.iter().filter(|b| b.art == Weg && b.decke >= decke && !b.abriss).map(|b| &b.zug)).collect();
+                let schon: Vec<&Vec<Ort>> = fertig.chain(self.bauten.iter().filter(|b| b.art == Weg && b.decke >= decke && !b.abriss()).map(|b| &b.zug)).collect();
                 if laenge(&gut) > 3. && gut.iter().all(|p| schon.iter().any(|s| naechster(s, *p).0 < 2.4)) {
                     continue;
                 }
@@ -856,7 +856,7 @@ impl Welt {
     }
     /// Roads end before a wall that was drawn across them where no gate found room.
     pub(crate) fn strassen_an_mauern(&mut self) -> bool {
-        let wehr: Vec<Bau> = self.bauten.iter().filter(|b| b.art.wehr() && !b.abriss).cloned().collect();
+        let wehr: Vec<Bau> = self.bauten.iter().filter(|b| b.art.wehr() && !b.abriss()).cloned().collect();
         let trifft = |p: Ort| wehr.iter().any(|b| an_der_mauer(b, p, 1.5));
         let an_mauer = |p: Ort| wehr.iter().any(|b| an_der_mauer(b, p, 0.5));
         // What only runs along it stays as far as it is not under a tower or the foot of the wall.
@@ -953,7 +953,7 @@ impl Welt {
                 for t in self.stuecke(&z) {
                     let id = self.setze_strasse(t, decke, erste);
                     let b = self.bau_mut(id).unwrap();
-                    (b.fortschritt, b.abriss, b.verbaut) = (1., true, b.preis());
+                    b.strasse_aufnehmen();
                     erste = erste.or(Some(id));
                 }
             }
@@ -1090,7 +1090,7 @@ impl Welt {
         self.anschluss_bei(p).unwrap_or(p)
     }
     fn anschluss_bei(&self, p: Ort) -> Option<Ort> {
-        let strassen = self.land.strassen.iter().map(|s| s.punkte.as_slice()).chain(self.bauten.iter().filter(|b| b.art == Weg && !b.abriss).map(|b| b.zug.as_slice()));
+        let strassen = self.land.strassen.iter().map(|s| s.punkte.as_slice()).chain(self.bauten.iter().filter(|b| b.art == Weg && !b.abriss()).map(|b| b.zug.as_slice()));
         let nah = strassen.map(|z| (naechster(z, p), z)).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         if let Some(((_, s), z)) = nah.filter(|x| x.0.0 < 2.6) {
             // Rather to the end than just beside it.
@@ -1238,10 +1238,10 @@ impl Welt {
     /// Bridges that masons are at work on, and how far they are.
     pub fn bruecken_im_bau(&self) -> Vec<(Bruecke, f32)> {
         let mut aus = vec![];
-        for b in self.bauten.iter().filter(|b| b.art == Weg && b.bruecke && !b.abriss) {
+        for b in self.bauten.iter().filter(|b| b.art == Weg && b.bruecke && !b.abriss()) {
             let mut hier = vec![];
             self.land.querungen(&b.zug, Some(b.decke), &mut hier);
-            aus.extend(hier.into_iter().map(|q| (q, b.fortschritt)));
+            aus.extend(hier.into_iter().map(|q| (q, b.fortschritt())));
         }
         aus
     }

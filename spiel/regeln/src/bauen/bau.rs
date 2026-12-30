@@ -1,4 +1,5 @@
 //! One building, from the first stakes to the last board.
+mod baustelle;
 mod feuer;
 use super::{Art, Betrieb, Dach, alles};
 use crate::{Ort, Vorrat, Ware, strasse::Decke};
@@ -14,10 +15,10 @@ pub struct Bau {
     /// The house it leans on.
     pub an: Option<u32>,
     /// 0 staked out, 1 done.
-    pub fortschritt: f32,
+    fortschritt: f32,
     pub lager: Vorrat,
     /// What of the price is already in its walls.
-    pub verbaut: Vorrat,
+    verbaut: Vorrat,
     pub betrieb: Betrieb,
     /// Where the woodcutter goes to, moved with the mouse.
     pub revier: Ort,
@@ -65,7 +66,7 @@ pub struct Bau {
     /// On a field: somebody has been told to put up a scarecrow, see `faelle::KRAEHEN`.
     #[serde(default)]
     pub scheuche: bool,
-    pub abriss: bool,
+    abriss: bool,
     #[serde(default)]
     pub dach: Option<Dach>,
     #[serde(default)]

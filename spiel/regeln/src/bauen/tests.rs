@@ -124,17 +124,18 @@ fn das_letzte_brett_kommt_aufs_dach() {
     w.land.baeume.retain(|b| crate::abstand(b.ort, [40.2, 3.3]) > 14.);
     let id = w.stelle_hin(Wohnhaus, [40.2, 3.3], -1.8);
     let b = w.bau_mut(id).unwrap();
-    b.verbaut = b.preis();
-    b.verbaut[Bretter] -= 1;
+    let mut verbaut = b.preis();
+    verbaut[Bretter] -= 1;
+    b.stelle_bau(b.fortschritt(), Some(verbaut));
     b.lager = Default::default();
-    b.fortschritt = b.deckel() - 5e-5;
-    assert!(b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)), "{} ist nicht am Dach", b.fortschritt);
+    b.stelle_bau(b.deckel() - 5e-5, None);
+    assert!(b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt())), "{} ist nicht am Dach", b.fortschritt());
     w.bauten[0].lager[Bretter] += 5;
     for _ in 0..(0.4 * crate::TAG / crate::SCHRITT) as usize {
         w.schritt();
     }
     let b = w.bau(id).unwrap();
-    assert!(b.fertig(), "steht bei {}, es fehlen {} Bretter", b.fortschritt, b.fehlt(Bretter));
+    assert!(b.fertig(), "steht bei {}, es fehlen {} Bretter", b.fortschritt(), b.fehlt(Bretter));
 }
 
 /// Whoever brings something to a building site puts it on the heap of its kind, not before the door, and every kind keeps its place.
@@ -146,7 +147,7 @@ fn am_bau_kommt_alles_auf_seinen_stapel() {
         let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
         let o = o.into_iter().find(|&[x, y]| (-10..=10).all(|k| (-10..=10).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
         let id = w.stelle_hin(art, o, k as f32 * 0.7);
-        w.bau_mut(id).unwrap().fortschritt = 0.1;
+        w.bau_mut(id).unwrap().stelle_bau(0.1, None);
         w.nach_dem_laden();
         let platz = |w: &crate::Welt, g| w.bau(id).unwrap().baustapel(g).unwrap();
         let (stamm, bretter) = (platz(&w, Stamm), platz(&w, Bretter));
@@ -283,7 +284,7 @@ fn burgplatz_einzug_und_wege() {
             if !w.lagerplatz() {
                 break;
             }
-            if !halb && w.burgbaustelle().unwrap().fortschritt >= 0.45 {
+            if !halb && w.burgbaustelle().unwrap().fortschritt() >= 0.45 {
                 halb = true;
                 assert!(w.zu_roden(w.burgbaustelle().unwrap()).next().is_none());
                 assert!(!w.zelte().is_empty() && w.karren().is_some());

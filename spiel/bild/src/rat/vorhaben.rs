@@ -157,7 +157,7 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
         .replace("{n}", &Art::Stadtkirche.taler().to_string());
         return geht.then(|| Rat { text, ..neubau(Art::Stadtkirche, false) });
     }
-    let b = welt.kirche().filter(|b| !b.fertig() && !b.abriss)?;
+    let b = welt.kirche().filter(|b| !b.fertig() && !b.abriss())?;
     let tu = Wunsch::Wahl(Wahl::Bau(b.id));
     if let Some(preis) = welt.kirchenangebot().iter().map(|a| a.1).min() {
         let reich = welt.taler >= preis;

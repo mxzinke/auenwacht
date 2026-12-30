@@ -60,7 +60,7 @@ impl Art {
 impl Welt {
     /// Stands and does its work.
     pub fn hat(&self, art: Art) -> bool {
-        self.bauten.iter().any(|b| b.art == art && b.fertig() && !b.abriss)
+        self.bauten.iter().any(|b| b.art == art && b.fertig() && !b.abriss())
     }
     pub fn vorhaben_fertig(&self) -> usize {
         Art::VORHABEN.into_iter().filter(|a| self.hat(*a)).count()
@@ -198,7 +198,7 @@ impl Welt {
     }
     /// Nothing done yet: the master gives the money back, if with a sigh.
     pub(crate) fn vorhaben_zurueck(&mut self, id: u32) {
-        if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.stufe == 0 && b.fortschritt <= 0. && !b.abriss) {
+        if let Some(b) = self.bau(id).filter(|b| b.art.vorhaben() && b.stufe == 0 && b.fortschritt() <= 0. && !b.abriss()) {
             let n = b.art.taler();
             self.bucht(crate::kasse::Posten::Bauen, n);
         }

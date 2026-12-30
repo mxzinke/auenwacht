@@ -128,7 +128,7 @@ impl Obst {
         let um = Umfeld::neu(welt);
         for b in &mut self.baeume {
             // When the house goes, its trees stay: nobody fells what is in nobody's way.
-            let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss);
+            let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss());
             if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE) && um.verbaut(b.baum.ort) {
                 (b.baum.gefaellt, b.baum.sturz) = (Some(0.), b.baum.dreh);
             }
@@ -188,7 +188,7 @@ mod tests {
         };
         let platz = (0..3600).map(|i| [(i % 60) as f32 * 3. - 90., (i / 60) as f32 * 3. - 90.]).find(weide).unwrap();
         let id = w.stelle_hin(Art::Wohnhaus, platz, 0.);
-        w.bau_mut(id).unwrap().fortschritt = 1.;
+        w.bau_mut(id).unwrap().stelle_bau(1., None);
         o.zeige(&w, 0.1);
         assert!(o.baeume.len() > alt && o.baeume.iter().filter(|b| b.haus == id).all(|b| b.baum.wuchs < 0.1));
         for _ in 0..40 {

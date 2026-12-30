@@ -191,9 +191,7 @@ impl Welt {
         for x in self.herrschaften.liste[nr].dorf.bauten.iter_mut().filter(|x| x.wehr.is_none()) {
             wohnt += (x.art == Wohnhaus) as usize;
             x.fremd_ausbessern();
-            let war = x.fortschritt;
-            x.fortschritt = if x.art == Wohnhaus && wohnt > steht { im_bau.unwrap_or(0.02).clamp(0.02, 0.99) } else { (war + if x.art == Wohnhaus { 1. } else { 0.15 }).min(1.) };
-            if x.fortschritt >= 1. && war < 1. {
+            if x.fremder_bautag(wohnt > steht, im_bau) {
                 x.hof_steht = crate::bauen::ALLES;
                 fertig = true;
             }

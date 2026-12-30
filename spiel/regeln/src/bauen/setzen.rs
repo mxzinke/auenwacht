@@ -92,8 +92,7 @@ impl Welt {
             b.wehr = Some(crate::ring::Wehr { a: b.welt([-l, 0.]), b: b.welt([l, 0.]), ..crate::ring::Wehr::neu() });
         }
         if fertig {
-            b.fortschritt = 1.;
-            b.verbaut = b.preis();
+            b.fertigstellen();
             // Whoever lives here already has a fence.
             b.hof_steht = ALLES;
         }

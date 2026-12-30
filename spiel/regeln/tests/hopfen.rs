@@ -150,7 +150,7 @@ fn am_brauhaus_bauen_und_mit_der_taverne_abreissen() {
     w.befehl(Befehl::Abriss(haus)).unwrap();
     w.zeit += BEDENKZEIT;
     w.schritt();
-    assert!(w.bau(g).unwrap().abriss);
+    assert!(w.bau(g).unwrap().abriss());
     w.befehl(Befehl::Abriss(g)).unwrap();
     assert!([g, brau, haus].into_iter().all(|id| w.bau(id).unwrap().fertig()));
     w.bilanz().unwrap();

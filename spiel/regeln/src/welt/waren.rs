@@ -125,7 +125,7 @@ impl Welt {
     }
     /// May this good be taken out of this house by anybody?
     pub(crate) fn abgabe(&self, b: &Bau, w: Ware) -> bool {
-        if b.abriss {
+        if b.abriss() {
             return true;
         }
         if !b.fertig() || b.art == Taverne || b.art == Wohnhaus && self.bewohnt(b.id) {

@@ -53,7 +53,7 @@ fn ein_meister_hat_bis_zum_bauende_zeit() {
     let mut w = Welt::neu(1);
     let bau = w.stelle_hin(Art::Lager, [20., 25.], 0.);
     let b = w.bauten.iter().position(|b| b.id == bau).unwrap();
-    w.bauten[b].fortschritt = 0.5;
+    w.bauten[b].stelle_bau(0.5, None);
     w.leute[0].rolle = Rolle::Fremder;
     w.baumeister.da = Some(meister::Gast { wer: 0, mensch: w.leute[0].id, bau, phase: meister::Phase::Baut, karren: None });
     let mut g = Waechter::neu(&w);
@@ -61,7 +61,7 @@ fn ein_meister_hat_bis_zum_bauende_zeit() {
     assert!(!meldet(&mut g, &w, "Gast bleibt für immer", 10));
     w.takt += 40000;
     assert!(!meldet(&mut g, &w, "Gast bleibt für immer", 10));
-    w.bauten[b].fortschritt = 1.;
+    w.bauten[b].stelle_bau(1., None);
     w.takt += 40000;
     assert!(meldet(&mut g, &w, "Gast bleibt für immer", 10));
 }

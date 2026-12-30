@@ -81,7 +81,7 @@ fn nichts_geht_unter_wert_ohne_erlaubnis() {
 fn baustellen_und_hungrige_kommen_vor_dem_haendler() {
     let mut w = dorf(7);
     for b in &mut w.bauten {
-        b.abriss = false;
+        b.abriss_absagen();
     }
     w.kerben[Ware::Bretter as usize] = Some(4);
     w.steuer.knapp = [false; 2];

@@ -32,11 +32,11 @@ impl Welt {
                 if m.plan.len() == 1
                     && m.traegt().is_none()
                     && m.haltung != Haltung::Decken
-                    && let Some(b) = self.bau(id).filter(|b| !b.abriss)
-                    && let Some(d) = b.dach.as_ref().filter(|d| d.von < 1. && (0.25..d.bis).contains(&b.fortschritt))
+                    && let Some(b) = self.bau(id).filter(|b| !b.abriss())
+                    && let Some(d) = b.dach.as_ref().filter(|d| d.von < 1. && (0.25..d.bis).contains(&b.fortschritt()))
                     && self.dachholz_unterwegs(b, d.bis)
-                    && (d.offen(b.fortschritt)
-                        || b.fortschritt < d.von && self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))))
+                    && (d.offen(b.fortschritt())
+                        || b.fortschritt() < d.von && self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))))
                     && self.dach_decken(b, &mut m.plan)
                 {
                     return true;
@@ -45,27 +45,25 @@ impl Welt {
                 let oben = if m.haltung == Haltung::Decken && self.bau(id).is_some_and(|b| b.kirche.is_none()) { 1.4 } else { 1. };
                 let dt = dt * oben * self.meister_treibt(id);
                 use crate::bauen::UNTER_BAEUMEN;
-                if self.bau(id).is_some_and(|b| b.fortschritt < UNTER_BAEUMEN && b.fortschritt + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
+                if self.bau(id).is_some_and(|b| b.fortschritt() < UNTER_BAEUMEN && b.fortschritt() + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
                     return true;
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
-                if b.fortschritt >= 1. {
+                if b.fortschritt() >= 1. {
                     return true;
                 }
                 // The roof is the work of the one on the roof.
-                if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)) {
+                if b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt())) {
                     // Prepare the fittings on the ground, leave the roof itself to the roofer.
                     return b.deckel() < 1.
                         || m.haltung != Haltung::Haemmern
                         || !self.leute.iter().any(|x| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == id));
                 }
-                let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.baubar());
-                let alt = b.fortschritt;
-                b.fortschritt = (alt + dt / b.muehe()).min(deckel);
-                let legt = alt < UNTER_BAEUMEN && b.fortschritt >= UNTER_BAEUMEN;
+                let (alt, deckel) = b.weiterbauen(dt);
+                let legt = alt < UNTER_BAEUMEN && b.fortschritt() >= UNTER_BAEUMEN;
                 // A square is dug level in a few goes, before the first stone lies.
-                if (b.art.planiert() || b.art == Burg || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
-                    let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
+                if (b.art.planiert() || b.art == Burg || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt() * 40.) as u32 {
+                    let teil = if b.fortschritt() >= 0.125 { 1. } else { 0.35 };
                     if b.am_hang { self.ebne_hang(id, teil) } else { self.ebne(id, teil) }
                 }
                 if legt {
@@ -74,15 +72,15 @@ impl Welt {
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
                 // Now comes the fence. Older saves think it stands already.
-                if b.fortschritt >= 1. && b.hof_steht == crate::bauen::ALLES {
+                if b.fortschritt() >= 1. && b.hof_steht == crate::bauen::ALLES {
                     b.hof_steht = 0;
                 }
                 let weg = b.verbauen();
-                let voll = b.fortschritt >= deckel;
+                let voll = b.fortschritt() >= deckel;
                 let mauer = b.hofmauer() && alt <= HOFMAUER;
                 // From here on its walls stand in the way.
-                let steht = alt <= HOFMAUER && b.fortschritt > HOFMAUER;
-                let (fertig, art, tuer) = (b.fortschritt >= 1., b.art, b.tuer());
+                let steht = alt <= HOFMAUER && b.fortschritt() > HOFMAUER;
+                let (fertig, art, tuer) = (b.fortschritt() >= 1., b.art, b.tuer());
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
                 }
@@ -121,16 +119,16 @@ impl Welt {
             Wirkung::Decken(id) => {
                 let schnell = self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
-                let Some(d) = b.dach.as_ref().filter(|d| (d.von..d.bis).contains(&b.fortschritt)).cloned() else { return true };
+                let Some(d) = b.dach.as_ref().filter(|d| (d.von..d.bis).contains(&b.fortschritt())).cloned() else { return true };
                 let deckel = b.deckel().min(d.bis);
                 // First over the roof to the place, then the hammer.
-                if m.seit * crate::bauen::KLETTERT > d.wege[d.stelle(b.fortschritt)] {
-                    b.fortschritt = (b.fortschritt + 2.4 * schnell * dt / b.muehe()).min(deckel).max(b.fortschritt);
+                if m.seit * crate::bauen::KLETTERT > d.wege[d.stelle(b.fortschritt())] {
+                    b.dach_decken(schnell, dt, deckel);
                 }
                 b.ruhe = 0.;
-                let fertig = b.fortschritt >= deckel - 1e-4 || b.abriss;
+                let fertig = b.fortschritt() >= deckel - 1e-4 || b.abriss();
                 let weg = b.verbauen();
-                let heim = (d.hoch + d.wege[d.stelle(b.fortschritt)]) / crate::bauen::KLETTERT;
+                let heim = (d.hoch + d.wege[d.stelle(b.fortschritt())]) / crate::bauen::KLETTERT;
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
                 }
@@ -141,15 +139,15 @@ impl Welt {
             }
             Wirkung::Abtragen(id) => {
                 // Taken back while the hammer was in the air: the house stays as it is.
-                let Some(b) = self.bau_mut(id).filter(|b| b.abriss) else { return true };
-                let (stand, alt) = (b.hofmauer(), b.fortschritt);
-                b.fortschritt = (b.fortschritt - dt * 2.5 / b.muehe()).max(0.);
-                let faellt = alt > HOFMAUER && b.fortschritt <= HOFMAUER;
+                let Some(b) = self.bau_mut(id).filter(|b| b.abriss()) else { return true };
+                let (stand, alt) = (b.hofmauer(), b.fortschritt());
+                b.abtragen(dt);
+                let faellt = alt > HOFMAUER && b.fortschritt() <= HOFMAUER;
                 b.ruhe = 0.;
                 let mauer = stand != b.hofmauer();
                 let ganz: u16 = b.preis().summe();
-                let neu = b.heraus((b.fortschritt * ganz as f32).ceil() as u16);
-                let fertig = b.fortschritt <= 0.;
+                let neu = b.heraus((b.fortschritt() * ganz as f32).ceil() as u16);
+                let fertig = b.fortschritt() <= 0.;
                 for w in neu {
                     self.buch.rein[w as usize] += 1;
                 }
@@ -207,7 +205,7 @@ impl Welt {
                     b.arbeit = (b.arbeit - dt).max(0.01);
                     let offen = b.muehe() - b.abschnitte().nth(bis as usize).unwrap_or(0.);
                     // Timber cut to fit on the spot needs just one stroke at each cut.
-                    if m.seit >= crate::land::HIEB - 0.75 && self.bauten.iter().any(|h| !h.fertig() && !h.abriss && h.baum_stoert(b)) {
+                    if m.seit >= crate::land::HIEB - 0.75 && self.bauten.iter().any(|h| !h.fertig() && !h.abriss() && h.baum_stoert(b)) {
                         b.arbeit = b.arbeit.min(offen.max(0.01));
                     }
                     fertig = b.arbeit <= offen + 0.02;

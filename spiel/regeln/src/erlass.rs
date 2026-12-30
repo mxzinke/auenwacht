@@ -121,7 +121,7 @@ impl Welt {
         s.signum() * (s.abs() - 0.15).max(0.) / 0.85
     }
     fn platzart(&self, art: Art) -> Option<&crate::Bau> {
-        self.bauten.iter().find(|b| b.art == art && b.fertig() && !b.abriss)
+        self.bauten.iter().find(|b| b.art == art && b.fertig() && !b.abriss())
     }
     pub fn prangerplatz(&self) -> Option<Ort> {
         Some(self.platzart(Art::Pranger)?.welt([0., -0.18]))
@@ -265,7 +265,7 @@ impl Welt {
         let n = self.haushalte.len().div_ceil(4).max(1) as u16;
         let mut fehlt = n;
         let mut quellen = vec![];
-        for (i, b) in self.bauten.iter().enumerate().filter(|(_, b)| b.fertig() && !b.abriss) {
+        for (i, b) in self.bauten.iter().enumerate().filter(|(_, b)| b.fertig() && !b.abriss()) {
             let k = self.uebrig(b, Ware::Bier).min(fehlt);
             if k > 0 {
                 quellen.push((i, k));

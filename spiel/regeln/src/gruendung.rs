@@ -127,7 +127,7 @@ impl Welt {
     }
     pub fn burgstand(&self) -> Burgstand {
         match self.burgbaustelle() {
-            Some(b) => Burgstand::Bau(b.fortschritt),
+            Some(b) => Burgstand::Bau(b.fortschritt()),
             None if self.lagerplatz() => Burgstand::Lager,
             None => Burgstand::Steht(self.bauten[0].stufe),
         }
@@ -250,7 +250,7 @@ impl Welt {
         let burg = &mut self.bauten[0];
         (burg.ort, burg.revier, burg.dreh) = (ort, ort, dreh);
         burg.zeltlager = false;
-        burg.verbaut = burg.preis();
+        burg.alles_verbauen();
         let (id, tor) = (burg.id, burg.tuer());
         for m in &mut self.leute {
             if m.drin == Some(id) {

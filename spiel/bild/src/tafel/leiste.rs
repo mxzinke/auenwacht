@@ -53,7 +53,7 @@ fn bauzeichen(welt: &Welt, art: Art) -> Option<(&'static str, &'static str, &'st
         }
         welt.bauten.iter().find(|b| b.art == art)?
     };
-    Some(if bau.abriss || welt.wird_abgerissen(bau.id) {
+    Some(if bau.abriss() || welt.wird_abgerissen(bau.id) {
         ("knopf", "abriss", "Zum Abriss bestimmt")
     } else if bau.fertig() {
         ("knopf", "ja", "Steht schon")

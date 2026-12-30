@@ -13,7 +13,7 @@ fn flecken() -> (Welt, u32) {
         w.stelle_hin(a, ort, dreh);
     }
     let b = w.bauten.iter_mut().find(|b| b.art == Art::Glockenturm).unwrap();
-    b.fortschritt = 0.3;
+    b.stelle_bau(0.3, None);
     let id = b.id;
     w.zeit = (1. + 9. / 24.) * TAG as f64;
     (w, id)
@@ -33,7 +33,7 @@ fn bau(w: &mut Welt, id: u32) -> &mut Bau {
 }
 /// The site stays where it is.
 fn halb(w: &mut Welt, id: u32) -> bool {
-    bau(w, id).fortschritt = 0.3;
+    bau(w, id).stelle_bau(0.3, None);
     true
 }
 fn phase(w: &Welt) -> Option<Phase> {
@@ -43,10 +43,10 @@ fn phase(w: &Welt) -> Option<Phase> {
 fn er_kommt_nur_wenn_es_sich_lohnt() {
     let (mut w, id) = flecken();
     assert_eq!(w.meister_angebot(), Some((0, id)));
-    let halb = w.bau(id).unwrap().fortschritt;
-    bau(&mut w, id).fortschritt = 0.9;
+    let halb = w.bau(id).unwrap().fortschritt();
+    bau(&mut w, id).stelle_bau(0.9, None);
     assert!(w.meister_angebot().is_none(), "für den Rest kommt keiner");
-    bau(&mut w, id).fortschritt = halb;
+    bau(&mut w, id).stelle_bau(halb, None);
     w.rang = Rang::Dorf;
     assert!(w.meister_angebot().is_none(), "ins Dorf kommt keiner");
     w.rang = Rang::Marktflecken;
@@ -74,7 +74,7 @@ fn er_treibt_schmueckt_und_geht() {
     assert!(bis(&mut w, 14., |w| halb(w, id) && (6.98..7.).contains(&w.stunde())));
     let mut vorher = w.taler;
     assert!(bis(&mut w, 0.1, |w| w.taler < std::mem::replace(&mut vorher, w.taler)), "bekommt keinen Lohn");
-    bau(&mut w, id).fortschritt = 1.;
+    bau(&mut w, id).stelle_bau(1., None);
     assert!(bis(&mut w, 30., |w| w.geschmueckt() == 1), "auf dem Dach ist nichts: {:?}", w.baumeister.da);
     let b = w.bauten.iter().find(|b| b.schmuck.is_some()).unwrap();
     assert_eq!((b.art, b.schmuck.unwrap().wer), (Art::Gaestehaus, 0));

@@ -270,7 +270,7 @@ impl Plan {
     /// Such a shape.
     pub(super) fn forme(&self, welt: &Welt, b: &regeln::bauen::Bau) -> Rohform {
         if let Some((g, _, strich)) = self.wehr.1.get(&b.id) {
-            let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
+            let pfloecke = (b.fortschritt() < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
             return Rohform::aus(g.baue_dort(*strich), pfloecke);
         }
         Rohform::am_hang(welt, b, self.eng.1.get(&b.id).copied().unwrap_or(0) as u32)

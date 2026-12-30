@@ -84,7 +84,7 @@ impl Bau {
 }
 impl Welt {
     pub fn gasthaus(&self) -> Option<&Bau> {
-        self.bauten.iter().find(|b| b.art == Gaestehaus && b.fertig() && !b.abriss)
+        self.bauten.iter().find(|b| b.art == Gaestehaus && b.fertig() && !b.abriss())
     }
     /// Boards of the gallery or a step of its stair under this point: how high, and how much of that is already climbed.
     pub fn laube(&self, p: Ort) -> Option<(f32, f32)> {

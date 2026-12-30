@@ -43,7 +43,7 @@ impl Welt {
         if !dran || self.alarm() || m.miliz > 0 || m.posten.is_some() {
             return false;
         }
-        let Some(turm) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Wachturm && b.fertig() && !b.abriss) else { return false };
+        let Some(turm) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Wachturm && b.fertig() && !b.abriss()) else { return false };
         // Where there is a walk on the wall the bows belong up there.
         let mauer = !self.ring.aufgaenge.is_empty();
         let taugt = |x: &&Mensch| x.arbeit == Some(turm.id) && self.ist_wache(x) && !(mauer && self.schuetze(x));
@@ -70,7 +70,7 @@ impl Welt {
         } else if nr > 0 && h < 15.8 && tags && !self.bauten.iter().any(|b| b.art == Wachturm && b.id < turm.id) && !self.leute.iter().any(|x| self.zum_vorposten(x)) {
             // One outpost a day, and there before it is dark: some fifty metres an hour.
             let posten: Vec<&Bau> =
-                self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig() && !b.abriss && !self.banden.iter().any(|x| abstand(x.start, b.ort) < 45.)).collect();
+                self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig() && !b.abriss() && !self.banden.iter().any(|x| abstand(x.start, b.ort) < 45.)).collect();
             posten
                 .get(self.tag() as usize % posten.len().max(1))
                 .copied()

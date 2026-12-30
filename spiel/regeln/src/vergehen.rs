@@ -778,7 +778,7 @@ impl Welt {
     }
     /// In the stocks if there are any, or else where everybody comes by: at the market, or at the well. And where one looks from there.
     pub fn schandplatz(&self) -> (Ort, Ort) {
-        if let (Some(o), Some(b)) = (self.prangerplatz(), self.bauten.iter().find(|b| b.art == Art::Pranger && b.fertig() && !b.abriss)) {
+        if let (Some(o), Some(b)) = (self.prangerplatz(), self.bauten.iter().find(|b| b.art == Art::Pranger && b.fertig() && !b.abriss())) {
             return (o, b.welt([0., 4.]));
         }
         let markt = self.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| b.tuer());

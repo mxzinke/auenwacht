@@ -182,7 +182,7 @@ impl Welt {
         if self.jahresgang() < 0.375 || self.holz_fehlt() <= 0 {
             return None;
         }
-        let huetten = || self.bauten.iter().filter(|b| b.art == Holzfaeller && !b.abriss);
+        let huetten = || self.bauten.iter().filter(|b| b.art == Holzfaeller && !b.abriss());
         if let Some(b) = huetten().find(|b| b.fertig() && b.betrieb == Betrieb::Steht) {
             return Some(Vorsorge::Weiter(b.id));
         }
@@ -193,7 +193,7 @@ impl Welt {
             return Some(Vorsorge::Wald(b.id));
         }
         // One at a time, and none that would only be ready for the thaw.
-        match self.bauten.iter().find(|b| matches!(b.art, Holzfaeller | Forsthuette) && !b.fertig() && !b.abriss) {
+        match self.bauten.iter().find(|b| matches!(b.art, Holzfaeller | Forsthuette) && !b.fertig() && !b.abriss()) {
             Some(b) => (self.zuerst != Some(b.id)).then_some(Vorsorge::Zuerst(b.id)),
             // With an axe for every third hearth it is the trunks that run short, and every further hut takes some more of them.
             None => (self.jahresgang() < 0.94 && huetten().count() <= self.haushalte.len() / 3).then_some(Vorsorge::Huette),
@@ -802,7 +802,7 @@ impl Welt {
                 // Winter corn sleeps under the snow, what was left standing is lost.
                 Acker if winter && b.reif > 0 => (b.wuchs, b.reif, b.garben) = (0.02, 0, 0),
                 Acker if winter => b.wuchs = b.wuchs.min(0.35),
-                Wohnhaus if im < KOHL && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
+                Wohnhaus if im < KOHL && b.fortschritt() >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if winter => (b.wuchs, b.reif) = (0., 0),
                 Weide => {
                     b.wuchs = b.wuchs.max(schurlang(tag));

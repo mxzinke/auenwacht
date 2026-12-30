@@ -450,7 +450,8 @@ mod tests {
         let mut w = Welt::neu(3);
         let id = w.stelle_hin(Art::Acker, [40., 10.], 0.7);
         let b = w.bau_mut(id).unwrap();
-        (b.fortschritt, b.wuchs, b.reif, b.garben) = (1., 1., 25, 25);
+        b.stelle_bau(1., None);
+        (b.wuchs, b.reif, b.garben) = (1., 25, 25);
         (w, id)
     }
     #[test]

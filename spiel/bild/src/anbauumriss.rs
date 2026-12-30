@@ -68,7 +68,7 @@ impl Marke {
 
 pub(crate) fn fehlt(w: &Welt, b: &regeln::Bau) -> Option<Art> {
     let a = *daneben(b.art).first()?;
-    (a != Art::Hopfengarten && b.fertig() && b.brand() == 0. && !w.gefecht() && !w.bauten.iter().any(|x| x.an == Some(b.id) && !x.abriss)).then_some(a)
+    (a != Art::Hopfengarten && b.fertig() && b.brand() == 0. && !w.gefecht() && !w.bauten.iter().any(|x| x.an == Some(b.id) && !x.abriss())).then_some(a)
 }
 
 impl Umrisse {

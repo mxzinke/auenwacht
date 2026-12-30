@@ -52,7 +52,7 @@ pub fn huette_bei(welt: &Welt, ader: regeln::Ort) -> bool {
 }
 /// The mine is worked out: on to the next vein we know of on our land.
 pub(super) fn neue_ader(welt: &Welt, w: Ware) -> Option<Rat> {
-    let stollen = || welt.bauten.iter().filter(|b| b.art == Art::Stollen && !b.abriss);
+    let stollen = || welt.bauten.iter().filter(|b| b.art == Art::Stollen && !b.abriss());
     let leer = stollen().find(|b| welt.lage(b.id) == Lage::Leer)?;
     if stollen().any(|b| !b.fertig() || b.schatz == Some(w) && welt.lage(b.id) != Lage::Leer) || leer.schatz.is_some_and(|s| s != w) && stollen().any(|b| b.schatz == Some(w)) {
         return None;
@@ -202,7 +202,7 @@ fn zum_lager(welt: &Welt, b: &Bau) -> f32 {
 /// The bench that has stood still longest because nobody carries its goods away, and has no store with room beside it.
 pub fn ueberlauf(welt: &Welt) -> Option<&Bau> {
     use Art::*;
-    let voll = |b: &&Bau| b.ruhe > 300. && b.fertig() && !b.abriss && !matches!(b.art, Lager | Burg | Wachturm | Karrenschuppen | Ochsenstall) && welt.lage(b.id) == Lage::Voll;
+    let voll = |b: &&Bau| b.ruhe > 300. && b.fertig() && !b.abriss() && !matches!(b.art, Lager | Burg | Wachturm | Karrenschuppen | Ochsenstall) && welt.lage(b.id) == Lage::Voll;
     welt.bauten.iter().filter(voll).filter(|b| zum_lager(welt, b) > NEBENAN).max_by(|a, b| a.ruhe.total_cmp(&b.ruhe))
 }
 /// A bench drowns in its own goods because nobody carries them away: a cart, whoever pulls it, or a store beside it.

@@ -40,7 +40,7 @@ fn liefere(w: &mut Welt, id: u32) {
 fn setze_auf(w: &mut Welt, id: u32, stufe: u8) {
     let b = w.bau_mut(id).unwrap();
     b.stufe = stufe;
-    b.fortschritt = if stufe >= TEILE { 1. } else { 0. };
+    b.stelle_bau(if stufe >= TEILE { 1. } else { 0. }, None);
     let k = b.kirche.as_mut().unwrap();
     k.bezahlt = stufe;
 }
@@ -178,16 +178,16 @@ fn eine_angefangene_kirche_wird_auch_abgetragen() {
     w.ohne_vorfaelle = true;
     vorrat(&mut w, &[(Ware::Brot, 60), (Ware::Kohl, 60), (Ware::Brennholz, 60)]);
     liefere(&mut w, id);
-    while w.bau(id).unwrap().fortschritt < 0.2 {
+    while w.bau(id).unwrap().fortschritt() < 0.2 {
         w.schritt();
-        assert!(w.zeit < 4. * TAG as f64, "niemand baut: {}", w.bau(id).unwrap().fortschritt);
+        assert!(w.zeit < 4. * TAG as f64, "niemand baut: {}", w.bau(id).unwrap().fortschritt());
     }
     w.befehl(Befehl::Abriss(id)).unwrap();
     let ab = w.zeit;
     while w.bau(id).is_some() && w.zeit < ab + 3. * TAG as f64 {
         w.schritt();
     }
-    assert!(w.bau(id).is_none(), "sie steht noch zu {:.2}", w.bau(id).unwrap().fortschritt);
+    assert!(w.bau(id).is_none(), "sie steht noch zu {:.2}", w.bau(id).unwrap().fortschritt());
     tage(&mut w, 1.);
     assert!(!w.leute.iter().any(|m| m.name == BAUMEISTER && m.tot().is_none()), "der Baumeister wartet noch");
     w.bilanz().unwrap();
@@ -210,7 +210,7 @@ fn der_chor_waechst_nicht_schneller_als_der_kran_hebt() {
         let b = w.bau(id).unwrap();
         let k = b.kirche.as_ref().unwrap();
         if b.stufe == 1 {
-            assert!(b.fortschritt <= k.oben + 1e-3, "gebaut {} aber oben liegen erst {}", b.fortschritt, k.oben);
+            assert!(b.fortschritt() <= k.oben + 1e-3, "gebaut {} aber oben liegen erst {}", b.fortschritt(), k.oben);
             assert!(k.oben <= b.deckel() + 0.06, "der Kran hebt, was nicht da ist");
             hub = hub.max(k.hub);
             trat |= w.leute.iter().any(|m| matches!(m.plan.front(), Some(Tun::Tu(leute::Haltung::Gehen, _, Wirkung::Treten(_)))));
@@ -221,7 +221,7 @@ fn der_chor_waechst_nicht_schneller_als_der_kran_hebt() {
         }
     }
     let b = w.bau(id).unwrap();
-    assert!(wartet && b.stufe == 2, "nach neun Tagen: Abschnitt {}, {:.2}, {:?}", b.stufe, b.fortschritt, w.lage(id));
+    assert!(wartet && b.stufe == 2, "nach neun Tagen: Abschnitt {}, {:.2}, {:?}", b.stufe, b.fortschritt(), w.lage(id));
     assert!(hub > 0.95 && trat && oben_da, "Haken {hub}, im Rad {trat}, oben {oben_da}");
     assert!(b.kirche.as_ref().unwrap().geruest > 0.9, "das Gerüst fällt nicht mit dem letzten Stein");
     assert!(w.meldungen.iter().any(|m| m.was == Was::Kirche(A::Chor)));
@@ -274,16 +274,18 @@ fn die_letzte_glocke_macht_die_reichsstadt() {
     liefere(&mut w, id);
     let ansehen = w.ansehen();
     let b = w.bau_mut(id).unwrap();
-    (b.fortschritt, b.kirche.as_mut().unwrap().oben) = (0.985, 1.);
+    b.stelle_bau(0.985, None);
+    b.kirche.as_mut().unwrap().oben = 1.;
     let preis = b.preis();
-    (b.verbaut, b.lager) = (preis, Vorrat::default());
+    b.stelle_bau(b.fortschritt(), Some(preis));
+    b.lager = Vorrat::default();
     for x in Ware::ALLE {
         w.buch.raus[x as usize] += preis[x] as i64;
     }
     w.zeit = (w.zeit / TAG as f64).floor() * TAG as f64 + 7. * 45.;
     tage(&mut w, 0.7);
     let b = w.bau(id).unwrap();
-    assert!(b.fertig(), "{:.3} {:?}", b.fortschritt, w.lage(id));
+    assert!(b.fertig(), "{:.3} {:?}", b.fortschritt(), w.lage(id));
     assert!(w.ansehen() > ansehen);
     assert!(w.feier.as_ref().is_some_and(|f| f.anlass == Anlass::Kirchweihe) || w.geschichte.feste > 0);
     w.zeit = (w.tag() + 1) as f64 * TAG as f64 + 12.2 * 45.;

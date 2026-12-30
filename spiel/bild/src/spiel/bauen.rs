@@ -275,7 +275,7 @@ impl Spiel {
             return "";
         }
         let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
-        let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt < 1. && !b.abriss);
+        let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt() < 1. && !b.abriss());
         if !baut && !gefragt {
             self.frage = Some((id, self.uhr));
             self.fragt("Noch ein Klick und Ihr reißt die ganze Mauer samt Türmen ab. Ich schau so lang weg.".into());
@@ -300,7 +300,7 @@ impl Spiel {
             return "fehler";
         }
         let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
-        let steht = self.welt.bau(id).is_some_and(|b| !b.abriss) && !self.welt.wird_abgerissen(id);
+        let steht = self.welt.bau(id).is_some_and(|b| !b.abriss()) && !self.welt.wird_abgerissen(id);
         if steht && !gefragt && self.welt.will_frage(id) {
             self.frage = Some((id, self.uhr));
             self.fragt(texte::abriss_frage(&self.welt, id));

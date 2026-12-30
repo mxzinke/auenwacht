@@ -13,7 +13,7 @@ fn nachbarflaechen(welt: &Welt) -> impl Iterator<Item = Flaeche> + '_ {
         let mass = b.art.plan().mass;
         let eine = |mass, art| Flaeche { ort: b.ort, dreh: b.dreh, mass, art };
         match b.art {
-            Art::Acker | Art::Weide if b.fortschritt < 1. => vec![],
+            Art::Acker | Art::Weide if b.fortschritt() < 1. => vec![],
             Art::Acker => vec![eine(mass, Belag::Acker)],
             Art::Weide => vec![eine(mass, Belag::Weide)],
             Art::Burg => vec![eine([24.4; 2], Belag::Burghof)],
@@ -32,12 +32,12 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
         let mass = b.art.plan().mass;
         let art = match b.art {
             // Grass between the terraces, soil on them.
-            Art::Weinberg if b.fortschritt >= 1. => {
+            Art::Weinberg if b.fortschritt() >= 1. => {
                 f.extend([-2.98, -0.48, 2.02].map(|z| Flaeche { ort: b.welt([0., z]), dreh: b.dreh, mass: [10.5, 1.0], art: Belag::Beet }));
                 Belag::Grab
             }
-            Art::Acker | Art::Hopfengarten if b.fortschritt >= 1. => Belag::Acker,
-            Art::Weide if b.fortschritt >= 1. => Belag::Weide,
+            Art::Acker | Art::Hopfengarten if b.fortschritt() >= 1. => Belag::Acker,
+            Art::Weide if b.fortschritt() >= 1. => Belag::Weide,
             Art::Marktplatz => Belag::Markt,
             Art::Steinbruch | Art::Stollen => Belag::Bruch,
             Art::Fischer | Art::Tor | Art::Weg | Art::Mauer | Art::Eckturm => continue,
@@ -609,9 +609,9 @@ impl Spiel {
         }
         self.anbauten.zeichne(welt, t, self.modus, halten, self.maus);
         // A staked road is nothing but stakes: until the stones lie, a quiet line says it is coming.
-        for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss && b.fortschritt < 1.) {
+        for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss() && b.fortschritt() < 1.) {
             let l = regeln::strasse::laenge(&b.zug);
-            let rest = regeln::strasse::teil(&b.zug, (l * b.fortschritt + 5. * (b.fortschritt > 0.) as u8 as f32).min(l), l);
+            let rest = regeln::strasse::teil(&b.zug, (l * b.fortschritt() + 5. * (b.fortschritt() > 0.) as u8 as f32).min(l), l);
             let kante = Color { a: 0.7, ..BLASS };
             if regeln::strasse::laenge(&rest) > 0.5 {
                 for s in [-0.5, 0.5] {
@@ -764,7 +764,7 @@ impl Spiel {
             let l = self.welt.lage(b.id);
             use regeln::bauen::Lage as L;
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
-            let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt.max(0.3));
+            let h = t.haeuser.alle.get(&b.id).map_or(2., |h| h.plan.bau.hoehe * b.fortschritt().max(0.3));
             let mut p = Vector3::new(ort[0], self.welt.land.y(ort) + h + 0.6, ort[1]);
             if self.frage.is_some_and(|f| f.0 == b.id) || self.welt.wird_abgerissen(b.id) {
                 setze(p + Vector3::new(0., 0.4, 0.), "knopf", "abriss", 92.);
@@ -775,7 +775,7 @@ impl Spiel {
             let baut = !b.fertig() && !b.art.reihe() && (b.kirche.is_none() || b.kirche_baut());
             if baut {
                 use regeln::bauen::Warten;
-                let ring = setze(p, "ring", &tafel::baustufe(b.fortschritt).to_string(), 60.);
+                let ring = setze(p, "ring", &tafel::baustufe(b.fortschritt()).to_string(), 60.);
                 blasen.extend(ring.map(|(q, px)| (q, px, Wahl::Bau(b.id))));
                 let grund = match self.welt.wartet_auf(b) {
                     Some(Warten::Ware(w)) => Some(("ware", tafel::schluessel(w.name()))),
@@ -794,7 +794,7 @@ impl Spiel {
                 p += Vector3::new(0., 2.4, 0.);
             }
             // The one site everybody goes to first.
-            if self.welt.zuerst == Some(b.id) && b.fortschritt < 1. {
+            if self.welt.zuerst == Some(b.id) && b.fortschritt() < 1. {
                 setze(p, "knopf", "zuerst", 40.);
             }
             if let Some(a) = anbauumriss::fehlt(&self.welt, b) {

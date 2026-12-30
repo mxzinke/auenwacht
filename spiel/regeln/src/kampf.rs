@@ -799,7 +799,7 @@ impl Welt {
             }
             // Leaves that are shut stop a blade as well.
             let zu = b.art == Tor && b.haelt() && b.wehr.as_ref().is_some_and(|w| w.offen < 0.5);
-            let steht = b.fortschritt > 0.3 || b.haelt();
+            let steht = b.fortschritt() > 0.3 || b.haelt();
             // Before the gate of a castle they fight right up to the leaves.
             if zu && self.bau(b.id).is_none() {
                 return kreuzt(b.ort, b.dreh, [b.mass()[0], 1.]);
@@ -877,7 +877,7 @@ impl Welt {
             let t = k as f32 / n;
             let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
             !self.bauten.iter().chain(self.fremde_bauten()).any(|b| {
-                let steht = if b.art.wehr() { !hoch && b.haelt() && !(b.art == Tor && b.wehr.as_ref().is_some_and(|w| w.offen > 0.5)) } else { b.fortschritt > 0.3 };
+                let steht = if b.art.wehr() { !hoch && b.haelt() && !(b.art == Tor && b.wehr.as_ref().is_some_and(|w| w.offen > 0.5)) } else { b.fortschritt() > 0.3 };
                 steht && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.in_der_wand(p, 0.)
             })
         })

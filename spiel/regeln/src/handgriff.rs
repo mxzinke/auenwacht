@@ -72,7 +72,7 @@ impl Welt {
     }
     /// Two sites and one pair of hands: which of them would help more people?
     fn griff_zuerst(&self) -> Option<Handgriff> {
-        let mut offen: Vec<&Bau> = self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.wehr() && b.kirche.is_none()).collect();
+        let mut offen: Vec<&Bau> = self.bauten.iter().filter(|b| !b.fertig() && !b.abriss() && !b.art.wehr() && b.kirche.is_none()).collect();
         // The order they are seen to, see `bauhilfe`.
         offen.sort_by_key(|b| (self.zuerst != Some(b.id), b.selbst));
         let (dran, andere) = offen.split_first()?;

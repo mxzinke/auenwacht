@@ -24,7 +24,7 @@ fn bis_fertig(w: &mut Welt, tage: f64) {
     let ende = w.zeit + tage * TAG as f64;
     while w.bauten.iter().any(|b| b.art == Art::Weg) {
         w.schritt();
-        assert!(w.zeit < ende, "die Straße wird nicht fertig: {:?}", w.bauten.iter().filter(|b| b.art == Art::Weg).map(|b| b.fortschritt).collect::<Vec<_>>());
+        assert!(w.zeit < ende, "die Straße wird nicht fertig: {:?}", w.bauten.iter().filter(|b| b.art == Art::Weg).map(|b| b.fortschritt()).collect::<Vec<_>>());
     }
     w.schritt();
     w.bilanz().unwrap();
@@ -63,7 +63,7 @@ fn eine_strasse_waechst_und_geht_wieder() {
     let (meter, ertrag) = neu.weg_ertrag(std::slice::from_ref(&s));
     assert!((meter - laenge(&s)).abs() < 0.5);
     neu.befehl(Befehl::Rueckbau(s.clone())).unwrap();
-    let steine: u16 = neu.bauten.iter().filter(|b| b.art == Art::Weg && b.abriss).map(|b| b.verbaut[Ware::Stein] * 2 / 3).sum();
+    let steine: u16 = neu.bauten.iter().filter(|b| b.art == Art::Weg && b.abriss()).map(|b| b.verbaut()[Ware::Stein] * 2 / 3).sum();
     assert_eq!(ertrag[Ware::Stein], steine);
     assert!(neu.land.strassen.is_empty() && neu.land.belag.iter().all(|b| *b == 0));
     bis_fertig(&mut neu, 6.);

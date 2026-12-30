@@ -337,7 +337,7 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
         return Some(r);
     }
     // A site that waits for something nobody brings.
-    for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none()) {
+    for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss() && !b.art.reihe() && b.kirche.is_none()) {
         if let Lage::WartetBau(w) = welt.lage(b.id)
             && welt.baustoff_fehlt(b)
             && let Some(r) = abhilfe(welt, w, 2)
@@ -378,7 +378,7 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
         return Some(r);
     }
     if let Some(t) = texte::baustelle(welt, None) {
-        let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none());
+        let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss() && !b.art.reihe() && b.kirche.is_none());
         let was = b.map_or(("knopf", "bauen".into()), |b| hausbild(b.art));
         let warum = match b.map(|b| welt.lage(b.id)) {
             Some(Lage::WartetBau(w)) => warenbild(w),

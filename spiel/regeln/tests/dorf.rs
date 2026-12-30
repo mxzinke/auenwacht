@@ -924,7 +924,7 @@ fn auch_der_letzte_hammerschlag_bekommt_eine_hand() {
     let mut w = Welt::neu(18);
     let id = w.stelle_hin(Art::Wohnhaus, [22., 12.], 0.);
     // The last builder stopped just before the end of his shift.
-    w.bau_mut(id).unwrap().fortschritt = 0.99941474;
+    w.bau_mut(id).unwrap().stelle_bau(0.99941474, None);
     assert_eq!(w.bau(id).unwrap().deckel(), 1.);
     schritte(&mut w, 240., false);
     assert!(w.bau(id).unwrap().fertig());
@@ -1000,7 +1000,7 @@ fn ein_setzling_haelt_keinen_bau_auf() {
     let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();
     let id = w.bauten.last().unwrap().id;
-    while w.bau(id).unwrap().fortschritt < 0.1 {
+    while w.bau(id).unwrap().fortschritt() < 0.1 {
         w.schritt();
         assert!(w.zeit < 3. * TAG as f64, "niemand baut");
     }

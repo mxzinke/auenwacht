@@ -277,7 +277,7 @@ impl Welt {
             return Ok(None);
         }
         // Beside it or at the other end of the valley: only the way is longer then. The nearest one that still takes something on.
-        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss).map(|b| (abstand(b.ort, ort), b.id)).collect();
+        let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss()).map(|b| (abstand(b.ort, ort), b.id)).collect();
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
         let frei = eltern.iter().find(|(_, id)| self.anbau_frei(*id, art));
         match frei {
@@ -291,14 +291,14 @@ impl Welt {
     }
     /// Is there a house this one could belong to, with room for one more?
     pub fn nimmt_auf(&self, art: Art) -> bool {
-        self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && b.fertig() && !b.abriss && self.anbau_frei(b.id, art))
+        self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && b.fertig() && !b.abriss() && self.anbau_frei(b.id, art))
     }
     /// What stands in its way everywhere: the house it leans on is missing, still being built, or full.
     pub fn haupthaus_fehlt(&self, art: Art) -> Option<Nein> {
         if !art.anbau() || self.nimmt_auf(art) {
             return None;
         }
-        Some(if self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && !b.abriss) { Nein::Voll } else { Nein::OhneHaus })
+        Some(if self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && !b.abriss()) { Nein::Voll } else { Nein::OhneHaus })
     }
     /// Houses may stand wall to wall, but every door stays one: not into a wall, and nobody is built in behind.
     fn tueren_frei(&self, neu: &Bau, nahe: &[&Bau]) -> Result<(), Stoss> {

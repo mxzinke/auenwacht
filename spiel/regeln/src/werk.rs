@@ -691,8 +691,11 @@ impl Welt {
         self.mache(Stamm, n);
         // On a plot the trunk stays where it is wanted.
         for j in 0..n {
-            let hier =
-                self.bauten.iter().find(|h| !h.fertig() && !h.abriss && (h.baum_stoert(&b) || h.drin(b.stueck(j), 1.3)) && h.fehlt(Stamm) > self.kommt(h.id, Stamm)).map(|h| h.id);
+            let hier = self
+                .bauten
+                .iter()
+                .find(|h| !h.fertig() && !h.abriss() && (h.baum_stoert(&b) || h.drin(b.stueck(j), 1.3)) && h.fehlt(Stamm) > self.kommt(h.id, Stamm))
+                .map(|h| h.id);
             if let Some(h) = hier.and_then(|id| self.bau_mut(id)) {
                 h.lager[Stamm] += 1;
                 h.stapelt(b.form + 1);
@@ -720,7 +723,7 @@ impl Welt {
     pub(crate) fn fall_frei(&self, o: Ort, w: f32) -> bool {
         let (s, c) = w.sin_cos();
         !self.bauten.iter().any(|b| {
-            b.fortschritt > 0.
+            b.fortschritt() > 0.
                 && !matches!(b.art, Weg | Acker | Weide | Marktplatz)
                 && abstand(b.ort, o) < 28.
                 && (0..=20).any(|k| b.drin([o[0] + s * k as f32 * 0.5, o[1] + c * k as f32 * 0.5], 0.35))
@@ -808,7 +811,7 @@ mod tests {
     fn kein_stumpf_schlaegt_auf_einer_baustelle_aus() {
         let mut w = Welt::neu(1);
         let id = w.stelle_hin(Wohnhaus, [25., 28.], 0.);
-        w.bau_mut(id).unwrap().fortschritt = 0.2;
+        w.bau_mut(id).unwrap().stelle_bau(0.2, None);
         let baum = |ort| crate::Baum { gefaellt: Some(crate::TAG * 6.), ..crate::Baum::neu(ort, 0, 0., 1.) };
         let i = w.land.baeume.len();
         w.land.baeume.extend([baum([25., 28.]), baum([25., 40.])]);
@@ -820,7 +823,7 @@ mod tests {
         for _ in 0..(1.5 * crate::TAG / crate::SCHRITT) as u32 {
             w.schritt();
         }
-        assert!(!w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.ort == [25., 28.]) && w.bau(id).unwrap().fortschritt > 0.2);
+        assert!(!w.land.baeume.iter().any(|b| b.gefaellt.is_none() && b.ort == [25., 28.]) && w.bau(id).unwrap().fortschritt() > 0.2);
         w.bilanz().unwrap();
     }
 }

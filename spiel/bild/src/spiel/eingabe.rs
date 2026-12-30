@@ -100,7 +100,7 @@ impl Spiel {
                 break;
             }
             let wo = match form {
-                Some(h) => h.trifft(a, r, if b.stufe > 0 { b.fortschritt.max(0.001) } else { b.fortschritt }),
+                Some(h) => h.trifft(a, r, if b.stufe > 0 { b.fortschritt().max(0.001) } else { b.fortschritt() }),
                 None => Some(t0),
             };
             if let Some(w) = wo.filter(|w| *w < haus.0) {

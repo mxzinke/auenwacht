@@ -69,7 +69,7 @@ fn summe(h: &mut u64, w: &Welt) {
         misch(h, m.haltung as u64 ^ (m.seit.to_bits() as u64) << 8);
     }
     for b in &w.bauten {
-        misch(h, b.id as u64 ^ (b.fortschritt.to_bits() as u64) << 32);
+        misch(h, b.id as u64 ^ (b.fortschritt().to_bits() as u64) << 32);
         b.lager.0.iter().for_each(|n| misch(h, *n as u64));
     }
     w.haushalte.iter().for_each(|x| misch(h, x.laune.to_bits() as u64));

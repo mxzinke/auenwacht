@@ -195,7 +195,7 @@ fn fels_nie_unbemerkt_zugebaut() {
             let warnung = probe.vorschau(Some((Berghuette, ort, 0.))).1;
             tal.befehl(Befehl::Bau { art: Berghuette, ort, dreh: 0. }).unwrap();
             let b = tal.bauten.last_mut().unwrap();
-            b.fortschritt = 1.;
+            b.stelle_bau(1., None);
             let id = b.id;
             assert!(tal.anbauplaetze(Steinbruch).is_empty());
             eng += 1;

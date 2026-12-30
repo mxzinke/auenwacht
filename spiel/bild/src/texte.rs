@@ -162,7 +162,7 @@ pub fn kurz(n: Nein) -> &'static str {
 /// The same, and a workshop says by name which house has to come first.
 pub fn einwand(welt: &Welt, n: Nein, a: Art) -> String {
     let Some(h) = a.plan().an.first().filter(|_| matches!(n, Nein::OhneHaus | Nein::Voll)) else { return kurz(n).into() };
-    let baut = welt.bauten.iter().any(|b| a.plan().an.contains(&b.art) && !b.fertig() && !b.abriss);
+    let baut = welt.bauten.iter().any(|b| a.plan().an.contains(&b.art) && !b.fertig() && !b.abriss());
     match n {
         _ if baut => format!("{} noch im Bau", h.name()),
         Nein::OhneHaus => format!("erst {} bauen", h.name()),

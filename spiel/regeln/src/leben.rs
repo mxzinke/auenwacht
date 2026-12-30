@@ -167,7 +167,7 @@ impl Welt {
             .haushalte
             .iter()
             .filter(|h| {
-                h.haus.is_some_and(|b| self.bau(b).is_some_and(|b| b.art == Wohnhaus && b.fertig() && !b.abriss))
+                h.haus.is_some_and(|b| self.bau(b).is_some_and(|b| b.art == Wohnhaus && b.fertig() && !b.abriss()))
                     && !h.koffer()
                     && h.kind.is_none()
                     && h.trauer <= 0.1

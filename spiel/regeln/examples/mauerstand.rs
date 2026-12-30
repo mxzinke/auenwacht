@@ -27,7 +27,7 @@ fn main() {
     }
     for b in w.bauten.iter_mut().filter(|b| b.wehr.is_some()) {
         b.stufe = stufe.min(hoechste(b.art));
-        b.fortschritt = 1.;
+        b.stelle_bau(1., None);
         let v = b.wehr.as_mut().unwrap();
         (v.schaden, v.bruch, v.steht) = (0., false, None);
     }
@@ -36,7 +36,7 @@ fn main() {
         for (b, (schaden, bruch, fertig, alt)) in w.bauten.iter_mut().filter(|b| b.art == Art::Mauer).zip(LEID) {
             let v = b.wehr.as_mut().unwrap();
             (v.schaden, v.bruch, v.steht) = (schaden, bruch, (alt && stufe > 0).then(|| stufe - 1));
-            b.fortschritt = fertig;
+            b.stelle_bau(fertig, None);
             println!("leidet: {} schaden {schaden} bruch {bruch} fertig {fertig} alt {alt}", b.id);
         }
     }

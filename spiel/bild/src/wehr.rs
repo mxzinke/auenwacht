@@ -223,14 +223,14 @@ pub fn rest(b: &Bau) -> f32 {
 }
 /// How much of the older stage still stands while the new one grows round it.
 pub fn altes(b: &Bau) -> f32 {
-    let Some(w) = &b.wehr else { return ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.) };
+    let Some(w) = &b.wehr else { return ((1. - b.fortschritt()) / 0.25).clamp(0.02, 1.) };
     if w.schaden > 0. {
         rest(b)
     } else if w.steht == Some(0) && b.art != Art::Tor {
         // Posts within masonry are pulled before the walk is laid over them, else their points come through the boards.
-        ((0.46 - b.fortschritt) / 0.2).clamp(0.02, 1.)
+        ((0.46 - b.fortschritt()) / 0.2).clamp(0.02, 1.)
     } else {
-        ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.)
+        ((1. - b.fortschritt()) / 0.25).clamp(0.02, 1.)
     }
 }
 /// The parts of a gate that move, in the order of `dreht` (zimmerei/src/mauer/tor.rs).
@@ -609,7 +609,7 @@ impl Belagerung {
 }
 /// The notches of the axes in a palisade, or the stumps once it is broken: which shape, and where. It leans with the ground.
 fn hiebe(welt: &Welt, b: &Bau) -> Option<(u32, Transform3D)> {
-    let w = b.wehr.as_ref().filter(|w| b.art == Art::Mauer && b.steht_als() == 0 && b.fortschritt >= 1. && (w.bruch || w.schaden > 0.02))?;
+    let w = b.wehr.as_ref().filter(|w| b.art == Art::Mauer && b.steht_als() == 0 && b.fortschritt() >= 1. && (w.bruch || w.schaden > 0.02))?;
     let l = abstand(w.a, w.b);
     // Beside a door and over a brook the trunks stand in rows of their own.
     if w.pforte || (-2..3).any(|k| welt.land.bachspiegel(b.welt([k as f32 * l * 0.25, 0.])).is_some()) {

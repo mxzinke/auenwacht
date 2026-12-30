@@ -375,7 +375,7 @@ fn wohin_kein_weg_fuehrt_wird_nicht_gebaut() {
     assert!((0..16).all(|k| w.pruefe(Art::Marktplatz, insel, k as f32 * 0.39) != Ok(None)), "auf der Insel ohne Weg darf man bauen");
     // An old save already has one there: the others go on.
     let id = w.stelle_hin(Art::Marktplatz, insel, 0.);
-    w.bau_mut(id).unwrap().fortschritt = 0.;
+    w.bau_mut(id).unwrap().stelle_bau(0., None);
     let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();
     while w.tag() < 3 && !w.bauten.iter().any(|b| b.art == Art::Forsthuette && b.fertig()) {
@@ -678,7 +678,7 @@ fn die_huehnerleiter_bleibt_aus_dem_acker() {
     let mut w = Welt::neu(3);
     let o = w.bauten[0].ort;
     let hof = w.stelle_hin(Art::Bauernhof, [o[0] + 40., o[1]], 0.);
-    w.bau_mut(hof).unwrap().fortschritt = 1.;
+    w.bau_mut(hof).unwrap().stelle_bau(1., None);
     let b = w.bau(hof).unwrap().clone();
     let stall = |w: &Welt| w.hof(&b).into_iter().find(|s| s.was == hof::Zeug::Huehnerstall).expect("kein Stall");
     let vorher = stall(&w);

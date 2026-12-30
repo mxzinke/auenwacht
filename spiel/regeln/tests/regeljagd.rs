@@ -54,12 +54,12 @@ fn ein_anbau_bleibt_nicht_ohne_sein_haus() {
     assert_eq!(w.bau(feld).unwrap().an, Some(hof));
     w.befehl(Befehl::Abriss(hof)).unwrap();
     lauf(&mut w, BEDENKZEIT + 1.);
-    assert!(w.bau(feld).unwrap().abriss);
+    assert!(w.bau(feld).unwrap().abriss());
     // Nothing new leans on what goes, and the field alone cannot be kept.
     assert!(!w.anbauplaetze(Art::Acker).iter().any(|p| w.pruefe(Art::Acker, p.0, p.1) == Ok(Some(hof))));
     assert!(w.pruefe(Art::Weide, ort, dreh) != Ok(Some(hof)));
     w.befehl(Befehl::Abriss(feld)).unwrap();
-    assert!(!w.bau(feld).unwrap().abriss && !w.bau(hof).unwrap().abriss, "house and field stay together");
+    assert!(!w.bau(feld).unwrap().abriss() && !w.bau(hof).unwrap().abriss(), "house and field stay together");
 }
 
 #[test]
@@ -298,11 +298,11 @@ fn was_an_einem_verschwundenen_haus_lehnt_laesst_sich_nicht_behalten() {
     lauf(&mut w, BEDENKZEIT + 1.);
     // The house is down first, on the field there is still something to clear.
     let b = w.bau_mut(hof).unwrap();
-    (b.fortschritt, b.verbaut) = (0., Vorrat::default());
+    b.stelle_bau(0., Some(Vorrat::default()));
     lauf(&mut w, 2.);
     assert!(w.bau(hof).is_none());
     w.befehl(Befehl::Abriss(feld)).unwrap_err();
-    assert!(w.bau(feld).unwrap().abriss);
+    assert!(w.bau(feld).unwrap().abriss());
 }
 
 /// Close to walls the way is short and full of corners: whoever sets out there arrives.
@@ -544,7 +544,7 @@ fn vom_abgerissenen_steg_liegt_nichts_im_wasser() {
     w.befehl(Befehl::Abriss(steg)).unwrap();
     lauf(&mut w, BEDENKZEIT + 1.);
     let b = w.bau_mut(steg).unwrap();
-    (b.fortschritt, b.verbaut) = (0., Vorrat::default());
+    b.stelle_bau(0., Some(Vorrat::default()));
     lauf(&mut w, 2.);
     assert!(w.bau(steg).is_none());
     let d = w.dinge.iter().find(|d| d.id == id).unwrap();
@@ -629,7 +629,8 @@ fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
     assert!(!w.karte_frei(innen));
     let d = w.dorf().find(|m| m.wer == leute::Wer::Mann).unwrap().id;
     let b = w.bau_mut(id).unwrap();
-    (b.fortschritt, b.stufe) = (0., 1);
+    b.stelle_bau(0., None);
+    b.stufe = 1;
     b.wehr.as_mut().unwrap().steht = Some(0);
     let p = w.leute.iter_mut().find(|m| m.id == d).unwrap();
     (p.drin, p.ort, p.arbeit) = (None, [m[0] - hin[0] * 4., m[1] - hin[1] * 4.], None);
@@ -743,7 +744,9 @@ fn ein_abriss_ohne_platz_haelt_keine_baustelle_auf() {
     let posten: Vec<_> = w.bau(neu).unwrap().posten().to_vec();
     for b in w.bauten.iter_mut() {
         if b.id == alt {
-            (b.abriss, b.fortschritt, b.hof_steht) = (true, 0., 0);
+            b.abriss_beginnen();
+            b.stelle_bau(0., None);
+            b.hof_steht = 0;
             b.lager[Ware::Stein] += 60;
             w.buch.rein[Ware::Stein as usize] += 60;
         } else if b.id == neu {
@@ -758,7 +761,7 @@ fn ein_abriss_ohne_platz_haelt_keine_baustelle_auf() {
         }
     }
     lauf(&mut w, 100.);
-    assert!(w.bau(neu).unwrap().fortschritt > 0.05, "{}", w.bau(neu).unwrap().fortschritt);
+    assert!(w.bau(neu).unwrap().fortschritt() > 0.05, "{}", w.bau(neu).unwrap().fortschritt());
 }
 
 /// The first look at the village: one of the family stood in the wall beside the door.

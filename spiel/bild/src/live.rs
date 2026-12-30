@@ -497,7 +497,7 @@ impl Spiel {
                 if z.len() > 2 {
                     w.rang = Rang::ALLE[w.bauten[0].stufe as usize + 1];
                     match w.befehl(Befehl::Burg) {
-                        Ok(()) => w.bauten.iter_mut().filter(|b| b.art.burgteil()).for_each(|b| b.fortschritt = zahl(2)),
+                        Ok(()) => w.bauten.iter_mut().filter(|b| b.art.burgteil()).for_each(|b| b.stelle_bau(zahl(2), None)),
                         Err(_) => godot_print!("SPUR ERROR burg: hier ist kein Platz für die Steinmetze"),
                     }
                 }
@@ -511,17 +511,21 @@ impl Spiel {
                 };
                 b.stufe = zahl(1).clamp(0., 6.) as u8;
                 let fertig = b.stufe >= regeln::kirche::TEILE;
-                b.fortschritt = if fertig { 1. } else { teil.unwrap_or(0.) };
+                let fortschritt = if fertig { 1. } else { teil.unwrap_or(0.) };
+                b.stelle_bau(fortschritt, None);
                 let k = b.kirche.as_mut().unwrap();
                 (k.hoch, k.krumm) = (wort("hoch"), wort("krumm"));
                 k.gesicht = wort("meister") as u8 + 2 * wort("vogt") as u8;
                 k.bezahlt = b.stufe + (teil.is_some() && !fertig) as u8;
-                (k.oben, k.hub, k.haken) = (b.fortschritt, 0., None);
+                (k.oben, k.hub, k.haken) = (fortschritt, 0., None);
                 k.geruest = wort("geruest") as u8 as f32;
-                (b.lager, b.verbaut) = Default::default();
+                b.lager = Default::default();
+                let mut verbaut = regeln::Vorrat::default();
+                b.stelle_bau(fortschritt, Some(verbaut));
                 for (w, n) in b.posten().into_owned() {
-                    b.verbaut[w] = (n as f32 * b.fortschritt).ceil() as u16;
-                    b.lager[w] = n - b.verbaut[w];
+                    verbaut[w] = (n as f32 * fortschritt).ceil() as u16;
+                    b.stelle_bau(fortschritt, Some(verbaut));
+                    b.lager[w] = n - verbaut[w];
                 }
             }
             "lagerplatz" => {
@@ -547,7 +551,7 @@ impl Spiel {
                     w.bauten.retain(|b| b.art != Art::Burg || b.id == erste);
                     w.bauten[0].zeltlager = false;
                 } else if let Some(b) = w.bauten.iter_mut().skip(1).find(|b| b.art == Art::Burg) {
-                    b.fortschritt = burg;
+                    b.stelle_bau(burg, None);
                 }
                 let burg = w.bauten[0].id;
                 w.haushalte.iter_mut().filter(|h| h.haus.is_none()).take(zahl(3) as usize).for_each(|h| h.haus = Some(burg));
@@ -615,13 +619,21 @@ impl Spiel {
                 let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
                 match self.welt.probenhand().bauten.iter_mut().find(gleich) {
                     Some(b) => {
-                        (b.fortschritt, b.abriss, b.verbaut) = (zahl(2).clamp(0., 1.), z.get(3).is_some_and(|w| w == "weg"), Default::default());
+                        let fortschritt = zahl(2).clamp(0., 1.);
+                        let mut verbaut = regeln::Vorrat::default();
+                        b.stelle_bau(fortschritt, Some(verbaut));
+                        if z.get(3).is_some_and(|w| w == "weg") {
+                            b.abriss_beginnen()
+                        } else {
+                            b.abriss_absagen()
+                        }
                         let posten = b.posten().into_owned();
-                        let mut drin = (b.fortschritt * posten.iter().map(|p| p.1).sum::<u16>() as f32).ceil() as u16;
+                        let mut drin = (b.fortschritt() * posten.iter().map(|p| p.1).sum::<u16>() as f32).ceil() as u16;
                         for (w, n) in posten {
                             let k = n.min(drin);
                             drin -= k;
-                            b.verbaut[w] = k;
+                            verbaut[w] = k;
+                            b.stelle_bau(fortschritt, Some(verbaut));
                             b.lager[w] = if z.len() > 3 { 0 } else { n - k };
                         }
                     }

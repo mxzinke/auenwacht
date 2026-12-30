@@ -230,7 +230,7 @@ impl Spiel {
                 if let Some(h) = l.get(1).and_then(|n| n.parse::<usize>().ok()).and_then(|n| liste.get_mut(n)) {
                     h.buch.mauer = l.get(2).and_then(|n| n.parse().ok()).unwrap_or(h.buch.mauer).min(3);
                     if let (Some(n), Some(b)) = (l.get(3).and_then(|n| n.parse().ok()), h.dorf.bauten.iter_mut().rfind(|b| b.art == Art::Wohnhaus)) {
-                        b.fortschritt = n;
+                        b.stelle_bau(n, None);
                     }
                 }
                 self.welt.probenhand().burgen_ausrichten();

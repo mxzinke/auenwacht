@@ -419,7 +419,7 @@ fn die_mauer_waechst_und_schuetzt_dabei() {
     }
     let gebraucht = ((w.zeit - start) / TAG as f64) as f32;
     println!("geschätzt {tage:.1} Tage, gebraucht {gebraucht:.1}");
-    assert!(w.ring.zu, "{} Stücke offen", w.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt < 1.).count());
+    assert!(w.ring.zu, "{} Stücke offen", w.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt() < 1.).count());
     assert!(gebraucht < tage * 2. && tage < gebraucht * 2.5);
     w.bilanz().unwrap();
     let (stufe, preis, _) = w.ausbau().unwrap();
@@ -847,7 +847,7 @@ fn wer_dem_hof_die_felder_nimmt_erfaehrt_es() {
                 let gesagt = w.felder_nach(&z);
                 // The same while the farm is going up.
                 let mut bau = w.clone();
-                bau.bau_mut(hof).unwrap().fortschritt = 0.4;
+                bau.bau_mut(hof).unwrap().stelle_bau(0.4, None);
                 assert_eq!(bau.felder_nach(&z), gesagt, "Saat {saat}, {quer} m");
                 let mut fertig = w.clone();
                 fertig.zug_hin(&linie, false, 0);

@@ -547,7 +547,7 @@ impl Boden {
             let stand = {
                 use std::hash::{Hash, Hasher};
                 let mut s = std::hash::DefaultHasher::new();
-                h.dorf.bauten.iter().filter(|b| b.wehr.is_none() && b.fortschritt > 0.).for_each(|b| (b.id, b.ort.map(f32::to_bits)).hash(&mut s));
+                h.dorf.bauten.iter().filter(|b| b.wehr.is_none() && b.fortschritt() > 0.).for_each(|b| (b.id, b.ort.map(f32::to_bits)).hash(&mut s));
                 s.finish() | 1
             };
             if t.0 != stand {
@@ -940,7 +940,7 @@ pub fn wildnis(x: f32, z: f32) -> f32 {
 }
 /// From the first spade on: the meadow around a site is as trodden as around a house. The last word says whether it is finished.
 fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32, bool)> + '_ {
-    let zaehlt = |b: &&regeln::Bau| b.fortschritt > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
+    let zaehlt = |b: &&regeln::Bau| b.fortschritt() > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
     welt.bauten.iter().chain(welt.fremde_bauten()).filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
 }
 

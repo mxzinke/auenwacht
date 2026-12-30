@@ -220,7 +220,7 @@ impl Welt {
     /// How much of the yard is there, the piece somebody works on in parts, and of how many. The garden is the last one.
     pub fn hof_stand(&self, b: &Bau) -> (f32, usize) {
         let n = self.hof_soll(b).len() + b.hat_garten() as usize;
-        if b.hof_steht == ALLES && !b.abriss {
+        if b.hof_steht == ALLES && !b.abriss() {
             return (n as f32, n);
         }
         let da = (b.hof_steht as usize).min(n) as f32;
@@ -235,11 +235,11 @@ impl Welt {
     }
     /// How much of the garden is dug.
     pub fn beet(&self, b: &Bau) -> f32 {
-        if !b.hat_garten() || b.fortschritt < 1. && !b.abriss {
+        if !b.hat_garten() || b.fortschritt() < 1. && !b.abriss() {
             return 0.;
         }
         // Finished long ago, as nearly all are: no need to look what stands around the house.
-        if b.hof_steht == ALLES && !b.abriss {
+        if b.hof_steht == ALLES && !b.abriss() {
             return 1.;
         }
         let (da, n) = self.hof_stand(b);
@@ -249,11 +249,11 @@ impl Welt {
     pub(crate) fn hof_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>, eigen: Option<u32>) -> bool {
         let dran = |x: &Mensch, id: u32| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(i, _)) if *i == id));
         let offen = |b: &&Bau| {
-            let zu_tun = if b.abriss { b.hof_steht > 0 } else { b.fertig() && b.hof_steht != ALLES };
+            let zu_tun = if b.abriss() { b.hof_steht > 0 } else { b.fertig() && b.hof_steht != ALLES };
             zu_tun && b.wehr.is_none() && b.art != Weg && eigen.is_none_or(|e| e == b.id) && !self.leute.iter().any(|x| dran(x, b.id))
         };
         let Some(b) = self.bauten.iter().filter(offen).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) else { return false };
-        let (id, auf) = (b.id, !b.abriss);
+        let (id, auf) = (b.id, !b.abriss());
         let v = self.hof_soll(b);
         let n = v.len() + b.hat_garten() as usize;
         let da = (b.hof_steht as usize).min(n);
@@ -288,7 +288,7 @@ impl Welt {
     }
     pub(crate) fn hof_getan(&mut self, id: u32, auf: bool) {
         // Taken back in between: what stands stays.
-        let Some(n) = self.bau(id).filter(|b| auf || b.abriss).map(|b| self.hof_stand(b).1) else { return };
+        let Some(n) = self.bau(id).filter(|b| auf || b.abriss()).map(|b| self.hof_stand(b).1) else { return };
         let b = self.bau_mut(id).unwrap();
         let da = (b.hof_steht as usize).min(n);
         b.hof_steht = match auf {
@@ -422,7 +422,7 @@ impl Welt {
     }
     /// Looks for a level place for the threshing floor of this farm, the nearest to its door, and stays with it as long as nothing is built there.
     pub fn tenne_suchen(&mut self, id: u32) {
-        let Some(b) = self.bau(id).filter(|b| b.art == Bauernhof && b.fertig() && !b.abriss).cloned() else { return };
+        let Some(b) = self.bau(id).filter(|b| b.art == Bauernhof && b.fertig() && !b.abriss()).cloned() else { return };
         let v = self.hof_soll(&b);
         if v.iter().any(|s| s.was == Tenne) {
             return;

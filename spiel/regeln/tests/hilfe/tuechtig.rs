@@ -67,7 +67,7 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
         V::Bau(Art::Stadtkirche) if !(8. ..9.).contains(&w.stunde()) => None,
         V::Bau(Art::Stadtkirche) => match w.kirchenplaetze().first() {
             Some(&(ort, dreh)) => Some(Befehl::Bau { art: Art::Stadtkirche, ort, dreh }),
-            None => w.kirche_im_weg()?.0.into_iter().find(|&i| !w.wird_abgerissen(i) && w.bau(i).is_some_and(|b| !b.abriss)).map(Befehl::Abriss),
+            None => w.kirche_im_weg()?.0.into_iter().find(|&i| !w.wird_abgerissen(i) && w.bau(i).is_some_and(|b| !b.abriss())).map(Befehl::Abriss),
         },
         V::Bau(art) if !baut => w.vorhabenplaetze(art).first().map(|&(ort, dreh)| Befehl::Bau { art, ort, dreh }),
         V::Bau(_) => None,

@@ -59,7 +59,7 @@ impl Welt {
     fn abnehmer(&self, m: &Mensch, ziel: Ort, w: Ware, n: u16, aus_dem_lager: bool) -> Option<(u32, u16, bool)> {
         let heim = self.heim(m.haushalt);
         let mut bester: Option<(u32, u16, bool)> = None;
-        for b in self.bauten.iter().filter(|b| !b.abriss && nah(b.ort, ziel, UMWEG + 12.)) {
+        for b in self.bauten.iter().filter(|b| !b.abriss() && nah(b.ort, ziel, UMWEG + 12.)) {
             if !nah(self.griff(b, w).0, ziel, UMWEG) {
                 continue;
             }
