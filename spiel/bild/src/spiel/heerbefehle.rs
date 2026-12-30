@@ -282,7 +282,7 @@ impl Spiel {
                     let q = (i as f32 - (alle.len() - 1) as f32 / 2.) * 0.95;
                     (m.ort, m.blick) = ([z(2) + q * c, z(3) - q * s], z(4).to_radians());
                     m.plan = [regeln::leute::Tun::Tu(haltung, 6000., regeln::leute::Wirkung::Nichts)].into();
-                    m.pfad.clear();
+                    m.pfad_verwerfen();
                     m.drin = None;
                     m.hergeben();
                     t.leute.probe_kleid.insert(m.id, (kleid.to_string().leak(), wie.clone()));

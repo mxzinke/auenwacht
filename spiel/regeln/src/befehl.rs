@@ -472,7 +472,7 @@ impl Welt {
         if self.leute[i].traegt().is_none() && self.leute[i].haltung != Haltung::Liegen {
             let plan = std::mem::take(&mut self.leute[i].plan);
             self.merke(&plan, -1);
-            self.leute[i].pfad.clear();
+            self.leute[i].pfad_verwerfen();
         }
     }
     /// The pieces of a wall or way along a line.

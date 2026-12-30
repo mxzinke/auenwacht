@@ -14,7 +14,9 @@ fn winter(saat: u64) -> (Welt, Vec<u32>) {
     leeren(&mut w);
     let ids: Vec<u32> = w.haushalte.iter().map(|h| h.id).collect();
     for m in &mut w.leute {
-        (m.plan, m.pfad, m.fuhre) = (Default::default(), vec![], Fuhre::Hand);
+        m.plan = Default::default();
+        m.pfad_nehmen(vec![]);
+        m.fuhre = Fuhre::Hand;
         m.hergeben();
     }
     (w, ids)

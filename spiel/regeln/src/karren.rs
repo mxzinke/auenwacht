@@ -133,7 +133,7 @@ fn hinein_vorwaerts_und_rueckwaerts_heraus() {
         let mut m = w.leute[i].clone();
         (m.ort, m.drin, m.fuhre) = (b.welt([0., 9.]), None, Fuhre::Karre);
         m.plan.clear();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         let mut p = VecDeque::new();
         w.karre_einstellen(&m, &b, &mut p);
         m.plan = p;
@@ -163,7 +163,7 @@ fn hinein_vorwaerts_und_rueckwaerts_heraus() {
         w.karre_heraus(&m, &mut p);
         assert!(matches!(p[0], Tun::Tu(_, _, Wirkung::Zurueck(_))));
         (m.plan, m.seit) = (p, 0.);
-        m.pfad.clear();
+        m.pfad_verwerfen();
         w.leute[i] = m;
         let (blick, mut da) = (w.leute[i].blick, false);
         for _ in 0..600 {

@@ -360,7 +360,7 @@ impl Welt {
             Self::haltung(m, Haltung::Stehen);
             if m.seit > 25. {
                 m.plan.clear();
-                m.pfad.clear();
+                m.pfad_verwerfen();
                 if let Some(b) = &self.bahn {
                     m.plan.push_back(Tun::Eis(b.ufer, Haltung::Gehen));
                 }

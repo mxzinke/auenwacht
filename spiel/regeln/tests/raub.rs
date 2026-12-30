@@ -98,8 +98,7 @@ fn jeder_haufen_bleibt_wo_er_liegt() {
             }
             meiste = meiste.max(liegt.len());
             lag = liegt;
-            let brennt =
-                w.leute.iter().find(|m| b.rast && m.rolle == Rolle::Raeuber(id) && abstand(m.ort, b.start) < 0.45).map(|m| (m.ort, m.haltung, m.plan.clone(), m.pfad.clone()));
+            let brennt = w.leute.iter().find(|m| b.rast && m.rolle == Rolle::Raeuber(id) && abstand(m.ort, b.start) < 0.45).map(|m| (m.ort, m.haltung, m.plan.clone(), m.pfad()));
             assert!(brennt.is_none(), "Saat {saat}: einer steht im Feuer bei {:?}, {brennt:?}", b.start);
             false
         });

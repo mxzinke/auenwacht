@@ -823,7 +823,7 @@ impl Welt {
             self.leute[i].plan.extend([Tun::Schau(z), tu(Haltung::Rufen, 1.6), tu(Haltung::Zeigen, 1.4), Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Beule(dieb))]);
             // He puts nothing down for that, and is amused first.
             let r = &mut self.leute[j];
-            r.pfad.clear();
+            r.pfad_verwerfen();
             (r.seit, r.haltung, r.tempo) = (0., Haltung::Stehen, 0.);
             for t in [tu(Haltung::Stehen, 0.5), tu(Haltung::Schlag, HIEB), tu(Haltung::Lachen, 1.84), Tun::Schau(a)] {
                 r.plan.push_front(t);

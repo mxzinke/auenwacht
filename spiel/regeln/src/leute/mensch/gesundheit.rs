@@ -69,7 +69,7 @@ impl Mensch {
         (self.traegt, self.arbeit, self.tot, self.haltung) = (None, None, Some(0.), Haltung::Tot);
         self.waffe = false;
         self.plan.clear();
-        self.pfad.clear();
+        self.pfad_verwerfen();
         self.fuhre = Fuhre::Hand;
         (self.seit, self.tempo, self.gegner) = (0., 0., None);
     }

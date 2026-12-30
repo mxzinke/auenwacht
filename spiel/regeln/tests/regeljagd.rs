@@ -97,7 +97,7 @@ fn spielende_bleiben_vor_dem_haus_und_am_ufer() {
         let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
         let hier = w.leute[i].ort;
         w.leute[i].drin = None;
-        w.leute[i].pfad.clear();
+        w.leute[i].pfad_verwerfen();
         w.leute[i].plan = [Tun::Geh(ziel), Tun::Renn(hier), Tun::Tu(Haltung::Spielen, 2., leute::Wirkung::Nichts)].into();
         let mut nah = f32::MAX;
         for _ in 0..3000 {
@@ -159,10 +159,10 @@ fn niemand_geht_durch_die_neue_mauer() {
         .unwrap();
     let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
     (w.leute[i].drin, w.leute[i].ort) = (None, a);
-    w.leute[i].pfad.clear();
+    w.leute[i].pfad_verwerfen();
     w.leute[i].plan = [Tun::Geh(b), Tun::Tu(Haltung::Stehen, 2., leute::Wirkung::Nichts)].into();
     lauf(&mut w, 1.);
-    assert!(!w.leute[i].pfad.is_empty());
+    assert!(!w.leute[i].pfad().is_empty());
     let wand = w.stelle_hin(Art::Mauer, m, 0.);
     for _ in 0..600 {
         w.schritt();
@@ -199,7 +199,7 @@ fn auf_geebnetem_grund_geht_es_nach_dem_laden_gleich_weiter() {
     for i in 0..w.leute.len() {
         let v = i as f32;
         w.leute[i].drin = None;
-        w.leute[i].pfad.clear();
+        w.leute[i].pfad_verwerfen();
         w.leute[i].ort = [ort[0] - 8. + v, ort[1] - 10.];
         w.leute[i].plan = [Tun::Geh([ort[0] - 8. + v, ort[1] - 9.]), Tun::Geh([ort[0] - 8. + v, ort[1] + 9.])].into();
     }
@@ -236,7 +236,7 @@ fn im_gedraenge_geht_niemand_durch_die_wand() {
         let y = |s: f32| m[1] + s * (1.6 + (k / 8) as f32);
         let p = &mut w.leute[i];
         (p.drin, p.ort) = (None, [x(k), y(s)]);
-        p.pfad.clear();
+        p.pfad_verwerfen();
         p.plan = [Tun::Geh([x(k + 2), y(-s)]), Tun::Geh([x(k), y(s)]), Tun::Geh([x(k + 4), y(-s)]), Tun::Tu(Haltung::Stehen, 500., leute::Wirkung::Nichts)].into();
     }
     for _ in 0..1500 {
@@ -276,7 +276,9 @@ fn im_haus((saat, seite, hinein): (u64, usize, f32)) -> u32 {
         (m.drin, m.hoch) = (None, 0.);
         m.hergeben();
         m.ort = b.welt([[x - hinein, -3.], [x - 0.3, -3.2], [x - 0.3, -2.2], [x - 0.3, -1.2]][k]);
-        (m.plan, m.pfad, m.rest) = ([Tun::Geh(ziel)].into(), vec![ziel], 20.);
+        m.plan = [Tun::Geh(ziel)].into();
+        m.pfad_nehmen(vec![ziel]);
+        m.rest = 20.;
     }
     (0..80)
         .filter(|_| {
@@ -316,7 +318,7 @@ fn am_brunnen_kommt_jeder_an() {
     // Nobody else at the well to take the place.
     for (k, m) in w.leute.iter_mut().enumerate().filter(|(k, m)| *k != i && m.id != 0) {
         (m.drin, m.ort) = (None, [30. + k as f32, 30.]);
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [Tun::Tu(Haltung::Stehen, 5000., leute::Wirkung::Nichts)].into();
     }
     let um = |r: f32, k: usize| [hof::PLATZ[0] + r * (k as f32 * 0.785).sin(), hof::PLATZ[1] + r * (k as f32 * 0.785).cos()];
@@ -325,7 +327,7 @@ fn am_brunnen_kommt_jeder_an() {
             let m = &mut w.leute[i];
             (m.drin, m.ort, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), n as f32);
             m.hergeben();
-            m.pfad.clear();
+            m.pfad_verwerfen();
             m.plan = [Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into();
             let da = (0..120).any(|_| {
                 w.schritt();
@@ -367,7 +369,7 @@ fn wer_schon_da_ist_tritt_nicht_auf_der_stelle() {
         let m = &mut w.leute[i];
         m.drin = None;
         m.hergeben();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [Tun::Geh(ziel)].into();
     };
     w.leute[i].ort = w.bau(haus).unwrap().welt([0., 9.]);
@@ -437,14 +439,14 @@ fn gespeichert_vor_dem_naechsten_schritt_geht_es_genauso_weiter() {
     let ort = platz(&w, Art::Wohnhaus);
     let i = haende(&w);
     (w.leute[i].drin, w.leute[i].ort) = (None, [ort[0] - 9., ort[1]]);
-    w.leute[i].pfad.clear();
+    w.leute[i].pfad_verwerfen();
     w.leute[i].plan = [Tun::Geh([ort[0] + 9., ort[1]])].into();
     lauf(&mut w, 0.5);
     w.stelle_hin(Art::Wohnhaus, ort, 0.);
     let mut neu = Welt::laden(&w.speichern()).unwrap();
     w.schritt();
     neu.schritt();
-    assert_eq!(w.leute[i].pfad, neu.leute[i].pfad);
+    assert_eq!(w.leute[i].pfad(), neu.leute[i].pfad());
 }
 
 /// Two logs at the rim of the valley, and all day long something lies nearer: after some days somebody goes for them all the same.
@@ -523,7 +525,7 @@ fn niemand_legt_etwas_ins_wasser() {
     let m = &mut w.leute[i];
     (m.drin, m.ort) = (None, nass);
     m.aufnehmen(Ware::Fisch, 2);
-    m.pfad.clear();
+    m.pfad_verwerfen();
     m.plan = [Tun::Tu(Haltung::Ablegen, 0.1, leute::Wirkung::Gib(Stelle::Ding(0), Ware::Fisch, 2))].into();
     lauf(&mut w, 1.);
     let d = w.dinge.iter().find(|d| d.ware == Ware::Fisch).unwrap();
@@ -601,7 +603,7 @@ fn niemand_bleibt_in_der_neuen_mauer_stehen() {
     let i = haende(&w);
     let m = &mut w.leute[i];
     (m.drin, m.ort) = (None, [ort[0] + 1., ort[1]]);
-    m.pfad.clear();
+    m.pfad_verwerfen();
     m.plan = [Tun::Tu(Haltung::Stehen, 60., leute::Wirkung::Nichts)].into();
     let haus = w.stelle_hin(Art::Wohnhaus, ort, 0.);
     lauf(&mut w, 8.);
@@ -702,7 +704,7 @@ fn vor_dem_lager_warten_nicht_alle_aufeinander() {
         let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
         (m.ort, m.drin) = (gasse[k], None);
         m.aufnehmen(Ware::Stamm, 1);
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 1.8, leute::Wirkung::Gib(Stelle::Bau(haus), Ware::Stamm, 1))].into();
         w.buch.rein[Ware::Stamm as usize] += 1;
     }

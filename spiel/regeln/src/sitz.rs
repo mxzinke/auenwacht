@@ -367,7 +367,7 @@ impl Welt {
                     continue;
                 }
                 // Who is on his way into a fight steps over a log and does not look for the way round it.
-                if kaempft && !m.pfad.is_empty() {
+                if kaempft && !m.pfad().is_empty() {
                     continue;
                 }
                 let vorher = m.ort;
@@ -376,20 +376,20 @@ impl Welt {
                 let weit = abstand(vorher, p);
                 let hoechstens = if kaempft {
                     9.
-                } else if m.am_holz > DRUEBER && !m.pfad.is_empty() {
+                } else if m.am_holz > DRUEBER && !m.pfad().is_empty() {
                     0.12
                 } else {
                     0.12 + (-b.abstand(vorher)).max(0.)
                 };
                 m.ort = [0, 1].map(|i| vorher[i] + (p[i] - vorher[i]) * (hoechstens / weit).min(1.));
-                let Some(z) = m.pfad.last_mut() else { continue };
+                let Some(z) = m.pfad().last().copied() else { continue };
                 // A waypoint in the wood is reached at its edge. Otherwise
                 // go past the nearer end instead of pushing against it.
-                if b.abstand(*z) < 0.19 {
-                    *z = p;
+                if b.abstand(z) < 0.19 {
+                    m.ecke_verlegen(p);
                     continue;
                 }
-                let ([x, y], [u, v]) = (b.lokal(p), b.lokal(*z));
+                let ([x, y], [u, v]) = (b.lokal(p), b.lokal(z));
                 let quer = y * v < 0. && x.abs() < b.halb[0] + 0.18;
                 // Straight at the end of it, with the whole length still to go.
                 let laengs = y.abs() < b.halb[1] && u * x < 0.;
@@ -404,7 +404,7 @@ impl Welt {
                 }
                 // Approach a seat from its own end. The other end may lead straight into a seated neighbour
                 // who pushes the walker back behind the bench, round the same two corners again and again.
-                let sitz = b.platz(*z).filter(|s| *s != 0.);
+                let sitz = b.platz(z).filter(|s| *s != 0.);
                 if !quer && sitz.is_none() {
                     continue;
                 }
@@ -412,7 +412,7 @@ impl Welt {
                 let ecke = |e: f32, s: f32| b.welt((b.halb[0] + 0.29).copysign(e), (b.halb[1] + 0.25).copysign(s));
                 // Still on his way round this very log: nobody sends him a second time.
                 let ecken = [ecke(1., 1.), ecke(1., -1.), ecke(-1., 1.), ecke(-1., -1.)];
-                if m.pfad.iter().any(|&o| ecken.iter().any(|&k| abstand(o, k) < 0.05)) {
+                if m.pfad().iter().any(|&o| ecken.iter().any(|&k| abstand(o, k) < 0.05)) {
                     continue;
                 }
                 // Round both corners of an end: straight from the first to a seat leads back into the wood.
@@ -422,10 +422,10 @@ impl Welt {
                     // Starting at the opposite end, turn behind the bench before walking along its back.
                     let weg = [ecke(x, -v), ecke(e, -v), ecke(e, v)];
                     if weg.iter().all(|&o| offen(o)) {
-                        m.pfad.extend(weg.into_iter().rev());
+                        m.um_das_holz(weg);
                     }
                 } else if let Some([hier, dort]) = wege.into_iter().find(|w| w.iter().all(|&o| offen(o))) {
-                    m.pfad.extend([dort, hier]);
+                    m.um_das_holz([hier, dort]);
                 }
             }
             if let Some((frei, o, vorab)) = neben_dem_tisch(self.feier.as_ref(), &holz, m.ort, true) {
@@ -436,11 +436,10 @@ impl Welt {
                 } else {
                     m.ort = frei;
                 }
-                if let Some(z) = m.pfad.last_mut() {
-                    if abstand(*z, o) < TISCHRAND {
-                        *z = frei;
+                if let Some(z) = m.pfad().last().copied() {
+                    if abstand(z, o) < TISCHRAND {
+                        m.ecke_verlegen(frei);
                     } else {
-                        let z = *z;
                         // Walk round the barrel even on a path straight through its centre.
                         let [x, y] = [frei[0] - o[0], frei[1] - o[1]];
                         // More than a second at the same rim: somebody stands on this side. Then round the other one, and all the way.
@@ -448,7 +447,7 @@ impl Welt {
                         let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1])) * if m.am_holz > 12 { -1. } else { 1. };
                         let q = [frei[0] + y * seite, frei[1] - x * seite];
                         if self.karte.frei(q) && holz.iter().all(|b| b.abstand(q) > 0.19) {
-                            m.pfad.push(q);
+                            m.zwischenziel(q);
                         }
                     }
                 }
@@ -469,7 +468,7 @@ fn ueber_die_bank_ohne_sprung_auf_der_anderen_seite() {
     m.drin = None;
     m.haltung = Haltung::Gehen;
     m.am_holz = 30;
-    m.pfad = vec![bank.welt(0., 2.)];
+    m.pfad_nehmen(vec![bank.welt(0., 2.)]);
     m.ort = bank.welt(0., -0.13);
     for k in 0..3 {
         let vorher = w.leute[0].ort;
@@ -513,14 +512,15 @@ fn am_besetzten_stamm_kommt_man_auf_den_freien_platz() {
             (sitzt.ort, sitzt.blick, sitzt.haltung, sitzt.plan) = (bank.stand(x), bank.dreh, Haltung::Sitzen, [sitzen.clone()].into());
             // Seen from behind the occupied place, the shorter way round leads straight into the neighbour.
             let ziel = bank.stand(-x);
-            (kommt.ort, kommt.blick, kommt.pfad) = (von, bank.dreh, vec![ziel]);
+            (kommt.ort, kommt.blick) = (von, bank.dreh);
+            kommt.pfad_nehmen(vec![ziel]);
             kommt.plan = [Tun::Geh(ziel), Tun::Schau(feuer), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts), sitzen].into();
             let id = kommt.id;
             for _ in 0..200 {
                 w.schritt();
             }
             let m = w.wer(id).unwrap();
-            assert!(m.haltung == Haltung::Sitzen && abstand(m.ort, ziel) < 0.1, "Von {von:?}: {:?} bei {:?}, Weg {:?}", m.haltung, m.ort, m.pfad);
+            assert!(m.haltung == Haltung::Sitzen && abstand(m.ort, ziel) < 0.1, "Von {von:?}: {:?} bei {:?}, Weg {:?}", m.haltung, m.ort, m.pfad());
         }
     }
 }

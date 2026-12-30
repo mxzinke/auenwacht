@@ -111,7 +111,7 @@ impl Welt {
             let alt = std::mem::take(&mut self.leute[i].plan);
             self.merke(&alt, -1);
             let m = &mut self.leute[i];
-            m.pfad.clear();
+            m.pfad_verwerfen();
             m.plan = plan.into();
             m.plan.push_back(Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(id)));
         }
@@ -403,7 +403,7 @@ impl Welt {
         for id in t.helfer.take().into_iter().flatten() {
             if let Some(m) = self.leute.iter_mut().find(|m| m.id == id && m.plan.iter().any(|x| matches!(x, Tun::Tu(_, _, Wirkung::Bahre(i)) if *i == t.id))) {
                 m.plan.retain(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ducken(..))));
-                m.pfad.clear();
+                m.pfad_verwerfen();
             }
         }
         t.hub = 0.;

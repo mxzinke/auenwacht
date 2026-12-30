@@ -68,7 +68,7 @@ impl Nachbarn {
             }
             if m.drin.is_none() {
                 mensch(m.ort, 0.21, 0.13);
-                if let Some(&z) = m.pfad.last()
+                if let Some(&z) = m.pfad().last()
                     && m.tempo > 0.2
                 {
                     let k = (0.45 * m.tempo / abstand(m.ort, z).max(0.01)).min(1.);

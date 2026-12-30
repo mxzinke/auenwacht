@@ -337,7 +337,7 @@ fn feldarbeit_geht_ueber_den_acker() {
             let m = w.wer(id).unwrap();
             if m.saet() {
                 saet += SCHRITT;
-                assert!(w.bau(felder[0]).unwrap().drin(m.ort, 0.3) && m.tempo < 0.9, "{:?} {} {:?} {:?}", m.ort, m.tempo, m.haltung, m.pfad);
+                assert!(w.bau(felder[0]).unwrap().drin(m.ort, 0.3) && m.tempo < 0.9, "{:?} {} {:?} {:?}", m.ort, m.tempo, m.haltung, m.pfad());
             }
             if m.haltung == was {
                 orte.push(m.ort);

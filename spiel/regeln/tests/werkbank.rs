@@ -40,7 +40,7 @@ fn aus_dem_berg_nur_durchs_mundloch() {
     let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
     let wer = m.id;
     (m.arbeit, m.drin, m.ort) = (Some(id), Some(id), b.welt([0., -3.9]));
-    m.pfad.clear();
+    m.pfad_verwerfen();
     m.plan = [Tun::Renn(ziel)].into();
     let mut z = -4.;
     while z < 4. {

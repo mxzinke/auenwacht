@@ -59,7 +59,7 @@ fn main() {
                     m.weicht,
                     m.haltung,
                     m.plan.iter().take(2).collect::<Vec<_>>(),
-                    m.pfad
+                    m.pfad()
                 );
             }
         }

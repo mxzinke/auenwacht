@@ -284,7 +284,7 @@ impl Welt {
     pub(crate) fn absprung(&self, m: &mut Mensch) {
         m.hoch = 0.;
         m.ort = self.innenfuss(m.ort);
-        m.pfad.clear();
+        m.pfad_verwerfen();
     }
 
     // Before the wall

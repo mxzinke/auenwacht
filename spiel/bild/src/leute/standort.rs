@@ -291,11 +291,11 @@ impl Figur {
 /// and whoever pushes comes round behind it.
 pub(super) fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
     const RAD: f32 = 1.91;
-    if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) || m.pfad.is_empty() {
+    if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) || m.pfad().is_empty() {
         return (Vector3::ZERO, 0.);
     }
     let (mut rad, mut rest) = ([p.x, p.z], RAD);
-    for &z in m.pfad.iter().rev() {
+    for &z in m.pfad().iter().rev() {
         let d = regeln::abstand(rad, z);
         if d >= rest {
             rad = [0, 1].map(|i| rad[i] + (z[i] - rad[i]) * rest / d);
@@ -305,7 +305,7 @@ pub(super) fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
         (rad, rest) = (z, rest - d);
     }
     // At the end of the way it stands as it has to for loading.
-    let ende = m.pfad[0];
+    let ende = m.pfad()[0];
     let (s, c) = match m.plan.get(1) {
         Some(Tun::Schau(z)) if matches!(m.plan[0], Tun::Geh(_)) && regeln::abstand(*z, ende) > 0.1 => (z[0] - ende[0]).atan2(z[1] - ende[1]),
         _ => blick,

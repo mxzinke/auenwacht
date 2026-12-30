@@ -97,7 +97,7 @@ impl Pruefer {
                         s.zuletzt,
                         m.ort,
                         m.weicht,
-                        &m.pfad[m.pfad.len().saturating_sub(4)..],
+                        &m.pfad()[m.pfad().len().saturating_sub(4)..],
                         k.1,
                         k.2
                     ),
@@ -133,7 +133,7 @@ impl Pruefer {
                     m.stau,
                     m.weicht,
                     m.tempo,
-                    m.pfad.last(),
+                    m.pfad().last(),
                     m.haltung
                 ));
             }
@@ -193,7 +193,7 @@ impl Pruefer {
                 if dreht && *steckt < 12 && std::env::var("DREHT").ok().and_then(|n| n.parse::<u32>().ok()).is_none_or(|n| n < 2 || n == m.id) {
                     *steckt += 1;
                     let v = &spuren[&m.id].schritte;
-                    println!("== steckt {} {:?} {:?}\n{}", hier(m), m.traegt(), m.pfad, v[v.len().saturating_sub(14)..].join("\n"));
+                    println!("== steckt {} {:?} {:?}\n{}", hier(m), m.traegt(), m.pfad(), v[v.len().saturating_sub(14)..].join("\n"));
                 }
                 merke("kommt nicht voran", was(m), hier(m));
             }

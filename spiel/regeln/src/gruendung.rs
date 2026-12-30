@@ -276,8 +276,7 @@ impl Welt {
                     m.plan.insert(j, Tun::Geh(tor));
                 }
                 if j == 0 {
-                    m.pfad.clear();
-                    m.umweg = None;
+                    m.weg_abbrechen();
                     m.seit = 0.;
                 }
             }
