@@ -505,8 +505,8 @@ impl Wagen {
             }
             let Some(k) = self.unterwegs.get_mut(&m.id) else { continue };
             // Taking on, the goods come into sight in front of the cart as soon as it is tipped.
-            let kippt = leute.kippt(m.id).filter(|_| m.fuhre == Fuhre::Karre && m.haltung != Haltung::Stehen).map(|u| (u, m.traegt.is_none()));
-            let traegt = m.traegt.or_else(|| match m.plan.front() {
+            let kippt = leute.kippt(m.id).filter(|_| m.fuhre == Fuhre::Karre && m.haltung != Haltung::Stehen).map(|u| (u, m.traegt().is_none()));
+            let traegt = m.traegt().or_else(|| match m.plan.front() {
                 Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(_, w, n))) if kippt.is_some_and(|k| k.0 > 0.44) => Some((*w, *n)),
                 _ if welt.ist_meister(m.id) => Some(WERKZEUG),
                 _ => None,

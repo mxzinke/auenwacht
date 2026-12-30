@@ -180,9 +180,9 @@ impl Welt {
             return false;
         }
         // The bundles go to the place of work at an ordinary walking pace.
-        let zum_bau = m.traegt.is_some() && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_))));
+        let zum_bau = m.traegt().is_some() && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_))));
         // Long timber is turned round slowly, and then carried briskly.
-        let last: f32 = m.traegt.map_or(1., |(w, _)| match w {
+        let last: f32 = m.traegt().map_or(1., |(w, _)| match w {
             Stamm | Stein | Bretter if zum_bau => 1.,
             Stamm => 0.8,
             Bretter => 0.98,
@@ -205,7 +205,7 @@ impl Welt {
         }
         let trab = m.marschiert && !rennt && (m.rotte.is_some() || m.bote.is_some());
         if trab {
-            v *= if m.traegt.is_some() || m.treibt { crate::herrschaft::rotte::BELADEN } else { crate::herrschaft::rotte::MARSCH };
+            v *= if m.traegt().is_some() || m.treibt { crate::herrschaft::rotte::BELADEN } else { crate::herrschaft::rotte::MARSCH };
         }
         if rennt {
             v *= if m.wer == Wer::Kind {
@@ -223,7 +223,7 @@ impl Welt {
         }
         if !rennt && dieb {
             // On tiptoe in, in a hurry out.
-            v = if m.traegt.is_some() { 1.7 } else { 1.05 };
+            v = if m.traegt().is_some() { 1.7 } else { 1.05 };
         }
         // After twenty seconds in the same bend a carter manoeuvres by hand, even in a queue.
         let rangiert = karre && m.umweg.is_some_and(|(_, _, n)| n >= 200);
@@ -246,7 +246,7 @@ impl Welt {
             m,
             if m.schlaf {
                 Haltung::Schlafwandeln
-            } else if rennt || trab && m.traegt.is_none() && !m.treibt {
+            } else if rennt || trab && m.traegt().is_none() && !m.treibt {
                 Haltung::Rennen
             } else {
                 Haltung::Gehen

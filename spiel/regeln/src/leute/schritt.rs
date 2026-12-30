@@ -37,7 +37,7 @@ impl Welt {
                 && m.tot().is_none()
                 && m.hand.is_none()
                 && self.leute[..i].iter().any(|x| x.tot().is_none() && x.drin.is_none() && abstand(x.ort, m.ort) < 0.7);
-            if doppelt || arbeit && m.traegt.is_none() {
+            if doppelt || arbeit && m.traegt().is_none() {
                 m.plan.clear();
                 m.pfad.clear();
                 Self::haltung(&mut m, Haltung::Stehen);
@@ -103,11 +103,11 @@ impl Welt {
             // The buckets go home first, wherever the errand ended.
             let heim = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer()));
             let mut neu = match heim {
-                Some((id, t)) if m.eimer && m.drin.is_none() && self.zufall.zahl() < 0.97 => {
+                Some((id, t)) if m.eimer() && m.drin.is_none() && self.zufall.zahl() < 0.97 => {
                     [Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Eimer(false))].into()
                 }
                 _ => {
-                    (m.eimer, m.guss) = (false, false);
+                    m.eimer_abstellen();
                     let mut p = self.plane(m);
                     for _ in 0..2 {
                         if !self.gibt_weiter(m, &mut p) {
@@ -462,7 +462,7 @@ impl Welt {
                 } else {
                     let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
                     // Long timber comes round first, then he walks on.
-                    let lang = matches!(m.traegt, Some((crate::Ware::Stamm | crate::Ware::Bretter, _)));
+                    let lang = matches!(m.traegt(), Some((crate::Ware::Stamm | crate::Ware::Bretter, _)));
                     let weit = dt * if lang { crate::platz::wendig(m) } else { 7. };
                     drehen(&mut m.blick, ziel, weit);
                     let k = v * dt / d * if lang { (ziel - m.blick).cos().max(0.) } else { 1. };

@@ -988,7 +988,7 @@ impl Welt {
         let ort = bahre.grab;
         let plan = m.plan.clone();
         self.merke(&plan, -1);
-        if let Some((w, n)) = m.traegt {
+        if let Some((w, n)) = m.traegt() {
             self.lege_dazu(m.ort, w, n);
         }
         let p = &mut self.leute[i];

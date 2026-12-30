@@ -377,7 +377,7 @@ impl Welt {
             if sz.iter().any(|s| matches!(s, S::Eimer))
                 && let Some(m) = self.leute.iter_mut().find(|m| m.id == z)
             {
-                m.guss = true;
+                m.zum_giessen(true);
             }
         }
         self.rufe(a, pa);

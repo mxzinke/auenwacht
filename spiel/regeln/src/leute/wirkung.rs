@@ -14,7 +14,7 @@ impl Welt {
         let neu = self.naechste;
         self.lege_dazu(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
         if let Some(d) = self.dinge.last_mut().filter(|d| d.id > neu) {
-            d.holz = if w == Stamm { m.holz } else { 0 };
+            d.holz = if w == Stamm { m.holz() } else { 0 };
             // A heap of long timber lies across, a trunk with its own face along.
             d.dreh = m.blick - if matches!(w, Stamm | Bretter) && d.holz == 0 { FRAC_PI_2 } else { 0. };
         }
@@ -30,7 +30,7 @@ impl Welt {
                 // One of the carpenters goes straight to the ladder while the others
                 // finish the frame. Only start early if there is enough timber for the roof.
                 if m.plan.len() == 1
-                    && m.traegt.is_none()
+                    && m.traegt().is_none()
                     && m.haltung != Haltung::Decken
                     && let Some(b) = self.bau(id).filter(|b| !b.abriss)
                     && let Some(d) = b.dach.as_ref().filter(|d| d.von < 1. && (0.25..d.bis).contains(&b.fortschritt))
@@ -277,22 +277,28 @@ impl Welt {
             Wirkung::Aufraeumen(id) => return self.abgebaut(id),
             Wirkung::Hof(id, auf) => self.hof_getan(id, auf),
             Wirkung::Fallen => {
-                if let Some((w, n)) = m.traegt.take() {
+                if let Some((w, n)) = m.hergeben() {
                     self.setzt_ab(m, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
-            Wirkung::Eimer(da) => (m.eimer, m.guss) = (da, m.guss && da),
+            Wirkung::Eimer(true) => m.eimer_nehmen(),
+            Wirkung::Eimer(false) => m.eimer_abstellen(),
             Wirkung::Tat(id) => {
                 // The poured bucket is still in his hands.
-                (m.hand, m.gefasst, m.eimer) = (None, false, m.eimer && m.guss);
+                (m.hand, m.gefasst) = (None, false);
+                if !m.guss() {
+                    m.eimer_abstellen();
+                }
                 self.tat(id, Some(m));
             }
             Wirkung::Uebergabe(id, _) => self.uebergabe(m, id),
             Wirkung::Stellen(id, k) => return self.stell_hin(m, id, k),
-            Wirkung::Festlast(l) => m.festlast = Some(l),
+            Wirkung::Festlast(l) => m.festlast_nehmen(Some(l)),
             Wirkung::Festtanne(i) => return self.festtanne_auf(m, i),
-            Wirkung::Festweg => m.festlast = None,
+            Wirkung::Festweg => {
+                m.festlast_abgeben();
+            }
             Wirkung::Hofwerk(id, g) => self.hofwerk(m, id, g),
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
             Wirkung::Waesche(id, auf) => self.waesche_wirkt(m, id, auf),
@@ -320,7 +326,7 @@ impl Welt {
             Wirkung::Zahltisch => self.kasse.tisch = true,
             Wirkung::Zahltruhe(da) => {
                 self.kasse.truhe = da;
-                m.festlast = (!da).then_some(crate::festbau::Festlast::Truhe);
+                m.festlast_nehmen((!da).then_some(crate::festbau::Festlast::Truhe));
             }
             Wirkung::Gefangen(id) => {
                 let (ich, w) = (m.ort, self.zufall.zwischen(-0.6, 0.6));
@@ -368,7 +374,7 @@ impl Welt {
                 }
                 let werktag = self.arbeitszeit();
                 let Some(z) = self.leute.iter_mut().find(|x| x.id == id) else { return false };
-                let frei = z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.hand.is_none() && z.pfad.is_empty() && z.traegt.is_none() && z.fuhre == Fuhre::Hand;
+                let frei = z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.hand.is_none() && z.pfad.is_empty() && z.traegt().is_none() && z.fuhre == Fuhre::Hand;
                 let steht = matches!(z.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Staunen | Haltung::Strecken | Haltung::Zeigen)
                     && z.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
                 // Gone already: nobody talks to the air.
@@ -436,8 +442,7 @@ impl Welt {
                 if n == 0 {
                     return false;
                 }
-                m.holz = if w == Stamm { b.oberster() } else { 0 };
-                m.traegt = Some((w, n));
+                m.aufladen(w, n, if w == Stamm { b.oberster() } else { 0 });
                 if m.haltung == Haltung::Kaufen {
                     self.geschichte.marktkauf += 1;
                 }
@@ -448,15 +453,15 @@ impl Welt {
             Wirkung::Nimm(Stelle::Ding(id), w, n) => {
                 let Some(i) = self.dinge.iter().position(|d| d.id == id && d.ware == w) else { return false };
                 let n = n.min(self.dinge[i].menge);
-                m.holz = self.dinge[i].holz;
+                let holz = self.dinge[i].holz;
                 self.dinge[i].menge -= n;
                 if self.dinge[i].menge == 0 {
                     self.dinge.swap_remove(i);
                 }
-                m.traegt = Some((w, n));
+                m.aufladen(w, n, holz);
             }
             Wirkung::Gib(s, _, _) => {
-                let Some((w, n)) = m.traegt.take() else { return false };
+                let Some((w, n)) = m.hergeben() else { return false };
                 match s {
                     Stelle::Bau(id) if self.bau(id).is_some_and(|b| b.fertig() || b.fehlt(w) > 0) => {
                         if w == Bier && id == self.heim(m.haushalt) && self.bau(id).unwrap().art == Wohnhaus {
@@ -466,7 +471,7 @@ impl Welt {
                             let b = self.bau_mut(id).unwrap();
                             b.lager[w] += n;
                             if w == Stamm {
-                                b.stapelt(m.holz);
+                                b.stapelt(m.holz());
                             }
                         }
                     }
@@ -477,11 +482,8 @@ impl Welt {
                 }
             }
             Wirkung::Verkauf(id, _, _) => {
-                let Some((w, n)) = m.traegt.take() else { return false };
-                let rest = n - self.verkaufe(id, w, n);
-                if rest > 0 {
-                    m.traegt = Some((w, rest));
-                }
+                let Some((w, n)) = m.traegt() else { return false };
+                m.teil_hergeben(self.verkaufe(id, w, n));
             }
             Wirkung::Baum(i) => {
                 if !self.land.baeume.get(i as usize).is_some_and(|b| self.fall_frei(b.ort, m.blick) || !self.faellbar(b.ort)) {
@@ -575,8 +577,9 @@ impl Welt {
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Marke(g, k) => self.marke_steht(g, k),
             Wirkung::Ruesten => {
-                if matches!(m.traegt, Some((Waffen, 1))) && m.rotte.is_some() && !m.waffe {
-                    (m.traegt, m.waffe) = (None, true);
+                if matches!(m.traegt(), Some((Waffen, 1))) && m.rotte.is_some() && !m.waffe {
+                    m.waffe = true;
+                    m.hergeben();
                 }
             }
             Wirkung::Beute(z) => self.beute_nehmen(m, z),

@@ -334,7 +334,7 @@ impl Welt {
         let matt: f32 = self.leute.iter().filter(|m| m.rolle == rolle && m.waffe && m.tot().is_none()).map(|m| (0.8 - m.leben()).max(0.) * 1.25).sum();
         // What they had in their hands was never ours: only what they picked up from the ground leaves the book.
         // Whoever is abroad walks on with his load.
-        for (w, n) in self.leute.iter().filter(|m| m.rolle == rolle && !m.auswaerts).filter_map(|m| m.traegt).collect::<Vec<_>>() {
+        for (w, n) in self.leute.iter().filter(|m| m.rolle == rolle && !m.auswaerts).filter_map(|m| m.traegt()).collect::<Vec<_>>() {
             self.verbrauche(w, n);
         }
         self.leute.retain(|m| m.rolle != rolle || m.auswaerts);

@@ -444,7 +444,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if !tut.is_empty() {
         return aus(tut);
     }
-    if m.traegt.is_some() {
+    if m.traegt().is_some() {
         return aus(&[
             "Ich schnauf doch immer so, auch wenn ich gar nichts trage!",
             "Wer hat das denn so weit weggestellt?",

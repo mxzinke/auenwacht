@@ -36,7 +36,9 @@ fn die_wache_legt_ihre_last_ab_bevor_sie_kaempft() {
         let i = w.leute.iter().position(|m| w.ist_wache(m)).unwrap();
         let (ort, id) = ([24., 20.], w.leute[i].id);
         let m = &mut w.leute[i];
-        (m.ort, m.drin, m.fuhre, m.traegt, m.eimer) = (ort, None, Fuhre::Hand, Some((Ware::Brot, 2)), false);
+        (m.ort, m.drin, m.fuhre) = (ort, None, Fuhre::Hand);
+        m.aufnehmen(Ware::Brot, 2);
+        m.eimer_verlieren();
         m.plan = [Tun::Geh([40., 20.])].into();
         m.pfad.clear();
         w.buch.rein[Ware::Brot as usize] += 2;
@@ -47,13 +49,13 @@ fn die_wache_legt_ihre_last_ab_bevor_sie_kaempft() {
             w.schritt();
             let m = w.wer(id).unwrap();
             legt += (m.haltung == Haltung::Ablegen) as u32;
-            assert!(m.gegner.is_none() || m.traegt.is_none(), "Saat {saat}: kämpft mit dem Brot im Arm");
-            assert!(!matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr) || m.traegt.is_none());
+            assert!(m.gegner.is_none() || m.traegt().is_none(), "Saat {saat}: kämpft mit dem Brot im Arm");
+            assert!(!matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr) || m.traegt().is_none());
         }
         assert!(legt >= 9, "Saat {saat}: man sieht nicht, wie die Last abgelegt wird ({legt})");
         // A quick fight, and he has already picked it up again.
         let brot = w.dinge.iter().find(|d| d.ware == Ware::Brot && d.menge == 2 && abstand(d.ort, ort) < 9.).map(|d| d.id);
-        assert!(brot.is_some() || w.wer(id).unwrap().traegt == Some((Ware::Brot, 2)), "Saat {saat}: das Brot ist weg");
+        assert!(brot.is_some() || w.wer(id).unwrap().traegt() == Some((Ware::Brot, 2)), "Saat {saat}: das Brot ist weg");
         w.bilanz().unwrap();
         w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
         for _ in 0..(1.2 * TAG * 10.) as usize {

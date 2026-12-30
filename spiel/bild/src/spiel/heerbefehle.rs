@@ -283,7 +283,8 @@ impl Spiel {
                     (m.ort, m.blick) = ([z(2) + q * c, z(3) - q * s], z(4).to_radians());
                     m.plan = [regeln::leute::Tun::Tu(haltung, 6000., regeln::leute::Wirkung::Nichts)].into();
                     m.pfad.clear();
-                    (m.drin, m.traegt) = (None, None);
+                    m.drin = None;
+                    m.hergeben();
                     t.leute.probe_kleid.insert(m.id, (kleid.to_string().leak(), wie.clone()));
                 }
                 t.leute.neu_ankleiden();

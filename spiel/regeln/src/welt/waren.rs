@@ -23,7 +23,7 @@ impl Welt {
             }
         }
         for m in &self.leute {
-            if let Some((w, n)) = m.traegt {
+            if let Some((w, n)) = m.traegt() {
                 s[w as usize] += n as i64;
             }
             // What the others carry is in their book, not in ours.

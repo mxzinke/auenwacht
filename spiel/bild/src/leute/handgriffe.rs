@@ -113,7 +113,7 @@ pub fn noch(m: &Mensch, was: Haltung) -> usize {
 }
 /// What belongs to the work and not to the store is in the hands without the books: a sheaf for the tun, an empty cask, the basket out of the gallery.
 pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
-    if m.traegt.is_some() || m.drin.is_some() || m.fuhre != Fuhre::Hand {
+    if m.traegt().is_some() || m.drin.is_some() || m.fuhre != Fuhre::Hand {
         return None;
     }
     let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Stehen);

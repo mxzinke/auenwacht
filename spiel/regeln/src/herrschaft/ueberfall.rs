@@ -193,7 +193,7 @@ impl Welt {
         let am_ziel = |m: &crate::Mensch| m.rolle == Rolle::Raeuber(id) && m.tot().is_none() && !m.fort && !m.abgang && m.gegner.is_none() && abstand(m.ort, start) < 15.;
         let mut nimmt = vec![];
         for m in self.leute.iter_mut().filter(|m| am_ziel(m)) {
-            nimmt.extend(m.traegt.take());
+            nimmt.extend(m.hergeben());
             (m.fort, z.heim) = (true, z.heim + 1);
         }
         if z.heim == 0 {

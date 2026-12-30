@@ -239,7 +239,7 @@ impl Welt {
             if self.rufe(n.mensch, vec![Tun::Geh(ort), Tun::Schau(hin), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Fallen), tu(Haltung::Verbeugen), tu(Haltung::Winken)]) {
                 self.mache(Ware::Brennholz, 1);
                 if let Some(m) = self.leute.iter_mut().find(|m| m.id == n.mensch) {
-                    m.traegt = Some((Ware::Brennholz, 1));
+                    m.aufnehmen(Ware::Brennholz, 1);
                 }
             }
             return;

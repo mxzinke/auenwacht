@@ -124,7 +124,7 @@ impl Pruefer {
                 let nah = leute
                     .iter()
                     .filter(|n| n.id != m.id)
-                    .map(|n| (abstand(n.ort, m.ort), n.haltung, [n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]], n.traegt.map(|t| t.0)))
+                    .map(|n| (abstand(n.ort, m.ort), n.haltung, [n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]], n.traegt().map(|t| t.0)))
                     .min_by(|a, b| a.0.total_cmp(&b.0));
                 s.schritte.push(format!(
                     "{t:.1} {:.2?} blick {:.2} stau {} weicht {:.2} v {:.2} pfad {:.1?} nah {nah:.2?} {:?}",
@@ -193,7 +193,7 @@ impl Pruefer {
                 if dreht && *steckt < 12 && std::env::var("DREHT").ok().and_then(|n| n.parse::<u32>().ok()).is_none_or(|n| n < 2 || n == m.id) {
                     *steckt += 1;
                     let v = &spuren[&m.id].schritte;
-                    println!("== steckt {} {:?} {:?}\n{}", hier(m), m.traegt, m.pfad, v[v.len().saturating_sub(14)..].join("\n"));
+                    println!("== steckt {} {:?} {:?}\n{}", hier(m), m.traegt(), m.pfad, v[v.len().saturating_sub(14)..].join("\n"));
                 }
                 merke("kommt nicht voran", was(m), hier(m));
             }
@@ -213,15 +213,15 @@ impl Pruefer {
             }
             let (s, c) = m.blick.sin_cos();
             // What is carried, as the picture shows it: how far to the side, from where to where along the way, how thick, over the heads of children.
-            let lasten: &[(f32, f32, f32, f32, bool)] = match m.traegt.filter(|_| m.fuhre == Fuhre::Hand && m.wer != Wer::Kind) {
+            let lasten: &[(f32, f32, f32, f32, bool)] = match m.traegt().filter(|_| m.fuhre == Fuhre::Hand && m.wer != Wer::Kind) {
                 Some((Ware::Stamm, _)) => &[(-0.22, -1.2, 1.18, 0.13, true)],
                 Some((Ware::Bretter, _)) => &[(-0.18, -0.92, 1., 0.09, false)],
                 Some((Ware::Bier | Ware::Mehl | Ware::Korn, _)) => &[(-0.27, 0., 0.5, 0.19, true)],
                 Some(_) => &[(0., 0.37, 0.37, 0.21, false)],
-                None if m.eimer && !m.guss => &[(-0.31, 0., 0., 0.13, false), (0.31, 0., 0., 0.13, false)],
+                None if m.eimer() && !m.guss() => &[(-0.31, 0., 0., 0.13, false), (0.31, 0., 0., 0.13, false)],
                 None => &[],
             };
-            let ding = m.traegt.map_or("Eimer".into(), |t| format!("{:?}", t.0));
+            let ding = m.traegt().map_or("Eimer".into(), |t| format!("{:?}", t.0));
             for &(x, von, bis, dick, hoch) in lasten {
                 let ort = |l: f32| [m.ort[0] + l * s + x * c, m.ort[1] + l * c - x * s];
                 for n in leute.iter().filter(|n| n.id != m.id && m.hand != Some(n.id) && !(hoch && n.wer == Wer::Kind)) {
@@ -235,7 +235,7 @@ impl Pruefer {
                         );
                     }
                 }
-                let hoehe = if hoch || matches!(m.traegt, Some((Ware::Bretter, _))) { SCHULTER } else { LEIB };
+                let hoehe = if hoch || matches!(m.traegt(), Some((Ware::Bretter, _))) { SCHULTER } else { LEIB };
                 // At the pile it belongs to a load may touch.
                 if let Some(b) = w
                     .bauten
@@ -246,7 +246,7 @@ impl Pruefer {
                     merke("Last in der Wand", format!("{ding} {} {}", was(m), b.art.name()), hier(m));
                 }
             }
-            if !lasten.is_empty() && matches!(m.traegt, Some((Ware::Stamm | Ware::Bretter, _))) {
+            if !lasten.is_empty() && matches!(m.traegt(), Some((Ware::Stamm | Ware::Bretter, _))) {
                 let e = spuren.get_mut(&m.id).unwrap();
                 *getragen += 1;
                 if e.wende.abs() > 1.6 {

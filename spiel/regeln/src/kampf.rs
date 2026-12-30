@@ -458,7 +458,7 @@ impl Welt {
     /// A raider on the way to the loot whom the day has caught up with, or before whom a gate was shut on the way.
     pub(crate) fn raeuber_haengt(&self, m: &Mensch) -> bool {
         let Rolle::Raeuber(id) = m.rolle else { return false };
-        if m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))) {
+        if m.traegt().is_some() || m.drin.is_some() || m.hoch > 0. || !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))) {
             return false;
         }
         if !self.banden.iter().any(|b| b.id == id && !b.dieb && b.lager.is_none()) || !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) {
@@ -499,14 +499,14 @@ impl Welt {
         }
         // Before the cocks crow nobody sets out once more.
         let hell = b.land.is_none() && self.stunde() > if b.beute > 0 && abstand(m.ort, b.start) < 12. { 4.6 } else { 5. } && self.stunde() < 20.;
-        if b.atem > 0. && !b.flieht && m.traegt.is_none() && !self.drinnen(m.ort) {
+        if b.atem > 0. && !b.flieht && m.traegt().is_none() && !self.drinnen(m.ort) {
             self.luft_holen(m, &b, &mut p);
             return p;
         }
         if !b.flieht && self.beistehen(m, &mut p) {
             return p;
         }
-        if m.traegt.is_some() && self.ungestoert(id) {
+        if m.traegt().is_some() && self.ungestoert(id) {
             if self.rastbar(b.start) {
                 self.zum_haufen(m, &b, &mut p, false);
             } else {
@@ -514,7 +514,7 @@ impl Welt {
             }
             return p;
         }
-        if m.traegt.is_some() || b.flieht || hell || b.beute > 0 && !self.ungestoert(id) && (b.gegenwehr || abstand(m.ort, b.start) < 9.) || b.traeger == m.id && b.truhe > 0 {
+        if m.traegt().is_some() || b.flieht || hell || b.beute > 0 && !self.ungestoert(id) && (b.gegenwehr || abstand(m.ort, b.start) < 9.) || b.traeger == m.id && b.truhe > 0 {
             self.zum_feuer(m, &b, &mut p);
             return p;
         }
@@ -1025,7 +1025,7 @@ impl Welt {
                 Rolle::Nachbar(_) => self.feindlicher_nachbar(m).then_some((i, m.ort, true)),
                 // First the load goes to the ground, then the spear comes up.
                 _ if m.tauglich()
-                    && (m.traegt.is_none() || m.fuhre != Fuhre::Hand)
+                    && (m.traegt().is_none() || m.fuhre != Fuhre::Hand)
                     && (m.miliz > 0 && horn || self.ist_freund(m) || self.rotte_ruft(m) || m.arbeit.is_some_and(|id| tuerme.contains(&id))) =>
                 {
                     Some((i, m.ort, false))
@@ -1066,7 +1066,7 @@ impl Welt {
                 let plan = std::mem::take(&mut self.leute[x].plan);
                 self.merke(&plan, -1);
                 // Nobody fights with a trunk on the shoulder.
-                if let Some((w, n)) = self.leute[x].traegt.take() {
+                if let Some((w, n)) = self.leute[x].hergeben() {
                     let ort = self.leute[x].ort;
                     self.lege_dazu(ort, w, n);
                 }

@@ -39,8 +39,8 @@ fn nacht(w: &mut Welt, wo: &str) {
             heiss += w.leute.iter().filter(nah).filter(|m| s < 0. && m.haltung == Haltung::Tanzen).count();
         }
         for m in w.leute.iter().filter(|m| m.haltung == Haltung::Gehen && abstand(m.ort, a.ort) < 4. && an.is_some()) {
-            holz_heim += (m.festlast == Some(Festlast::Holz)) as u32;
-            asche += (m.festlast == Some(Festlast::Korb)) as u32;
+            holz_heim += (m.festlast() == Some(Festlast::Holz)) as u32;
+            asche += (m.festlast() == Some(Festlast::Korb)) as u32;
         }
     }
     println!("{wo}: Fackel {fackel:?}, brennt {an:?}, {heiss} Takte zu nah getanzt, Asche {asche}, abgeräumt {weg:?}");

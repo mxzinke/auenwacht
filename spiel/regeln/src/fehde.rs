@@ -696,23 +696,25 @@ impl Welt {
 
     pub(crate) fn fehde_akt(&mut self, m: &mut Mensch, a: Akt) {
         let Some(f) = &mut self.fehden.laeuft else {
-            m.festlast = None;
+            m.festlast_abgeben();
             return;
         };
         let herr = f.herr;
         match a {
             Akt::Pfahl => {
-                (f.pfahl, m.festlast) = (true, None);
+                f.pfahl = true;
+                m.festlast_abgeben();
                 let ort = m.ort;
                 self.melde(Was::Fehde(herr, Kunde::Brief), ort);
             }
             Akt::PfahlWeg => {
                 f.pfahl = false;
-                m.festlast = Some(Festlast::Banner);
+                m.festlast_nehmen(Some(Festlast::Banner));
                 self.fehden.fahne = self.fehden.fahne.filter(|x| !x.1);
             }
             Akt::TruheHin => {
-                (f.truhe, m.festlast) = (true, None);
+                f.truhe = true;
+                m.festlast_abgeben();
                 if f.stand == Stand::Pfand {
                     let t = LOESEGELD;
                     self.bucht(Posten::Herren, t);
@@ -722,24 +724,25 @@ impl Welt {
             }
             Akt::TruheWeg => {
                 f.truhe = false;
-                m.festlast = Some(Festlast::Truhe);
+                m.festlast_nehmen(Some(Festlast::Truhe));
                 if matches!(f.stand, Stand::Truhe | Stand::Pfand) {
                     // Whoever had come for it takes it along.
                     self.friede();
                 }
             }
             Akt::Fahne => {
-                (f.pfahl, m.festlast) = (false, None);
+                f.pfahl = false;
+                m.festlast_abgeben();
                 self.fehden.fahne = Some((herr, true));
             }
             Akt::Beutefahne => {
-                m.festlast = None;
+                m.festlast_abgeben();
                 self.fehden.fahne = Some((herr, false));
             }
             Akt::Mahl => {
                 f.hungrig = 0;
                 let wer = f.freunde.clone();
-                let Some((w, n)) = m.traegt.take() else { return };
+                let Some((w, n)) = m.hergeben() else { return };
                 self.verbrauche(w, n);
                 m.plan.push_back(tu(Haltung::Essen, 16.));
                 for (k, id) in wer.into_iter().filter(|&i| i != m.id).enumerate() {
@@ -773,7 +776,7 @@ impl Welt {
         let truhe = self.truhenplatz();
         match f.stand {
             Stand::Brief if !f.pfahl => {
-                m.festlast = Some(Festlast::Banner);
+                m.festlast_nehmen(Some(Festlast::Banner));
                 if abstand(m.ort, davor) > 0.6 {
                     p.extend([Tun::Geh(davor), Tun::Schau(pfahl)]);
                 } else {
@@ -797,11 +800,11 @@ impl Welt {
                 p.extend((abstand(m.ort, o) > 1.2).then_some(Tun::Geh(o)));
                 p.extend([Tun::Schau(truhe), tu(Haltung::Suchen, 3.), akt(Haltung::Heben, 2., Akt::TruheWeg), tu(Haltung::Verbeugen, 2.4)]);
             }
-            Stand::Pfand if !f.truhe && m.festlast.is_none() && !self.unterwegs(Akt::TruheWeg) => {
-                m.festlast = Some(Festlast::Truhe);
+            Stand::Pfand if !f.truhe && m.festlast().is_none() && !self.unterwegs(Akt::TruheWeg) => {
+                m.festlast_nehmen(Some(Festlast::Truhe));
                 p.push_back(Tun::Geh(self.am_rand(truhe)));
             }
-            Stand::Pfand if m.festlast.is_some() => {
+            Stand::Pfand if m.festlast().is_some() => {
                 let o = self.am_rand(truhe);
                 p.extend((abstand(m.ort, o) > 1.2).then_some(Tun::Geh(o)));
                 p.extend([Tun::Schau(truhe), akt(Haltung::Ablegen, 1.6, Akt::TruheHin), tu(Haltung::Zeigen, 3.26), tu(Haltung::Verbeugen, 2.4)]);
@@ -852,7 +855,7 @@ impl Welt {
         match f.stand {
             Stand::Lager | Stand::Sturm => {
                 let platz = self.karte.nah_ort([f.feld_banner()[0] + 0.8, f.feld_banner()[1]]).unwrap_or(f.feld);
-                m.festlast = (abstand(m.ort, platz) > 1.2).then_some(Festlast::Banner);
+                m.festlast_nehmen((abstand(m.ort, platz) > 1.2).then_some(Festlast::Banner));
                 if abstand(m.ort, platz) > 1.2 {
                     p.extend([Tun::Geh(platz), Tun::Schau(f.feld_banner()), Tun::Tu(Haltung::Haemmern, 5., Wirkung::Festweg)]);
                     return;
@@ -872,7 +875,7 @@ impl Welt {
                 ));
             }
             Stand::Pfand | Stand::Friede if f.gewonnen => {
-                m.festlast = None;
+                m.festlast_abgeben();
                 if f.stand == Stand::Friede && self.stunde() > 15. {
                     return self.gast_am_tisch(m, p);
                 }
@@ -900,7 +903,7 @@ impl Welt {
             }
             Stand::Besiegt if self.fehden.fahne != Some((f.herr, true)) => {
                 let (pfahl, davor) = (self.pfahlplatz().0, self.vor_dem_pfahl(0.8));
-                m.festlast = Some(Festlast::Banner);
+                m.festlast_nehmen(Some(Festlast::Banner));
                 p.extend([
                     Tun::Geh(davor),
                     Tun::Schau(pfahl),
@@ -912,7 +915,7 @@ impl Welt {
                 ]);
             }
             _ => {
-                m.festlast = None;
+                m.festlast_abgeben();
                 p.extend([Tun::Geh(self.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
             }
         }

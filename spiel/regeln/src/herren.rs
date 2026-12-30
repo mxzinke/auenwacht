@@ -258,7 +258,7 @@ impl Welt {
                     let k = n.min(FUHRE);
                     self.buch.rein[w as usize] += k as i64;
                     if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
-                        m.traegt = Some((w, k));
+                        m.aufnehmen(w, k);
                         m.plan.clear();
                     }
                     self.auftrag_aus(a, 1);

@@ -2,6 +2,7 @@
 //! only the person changes. Fields without `pub` can be read and changed through the methods here and nowhere else.
 use super::*;
 mod gesundheit;
+mod haende;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Mensch {
@@ -50,13 +51,13 @@ pub struct Mensch {
     #[serde(default)]
     pub rest: f32,
     pub drin: Option<u32>,
-    pub traegt: Option<(Ware, u16)>,
+    traegt: Option<(Ware, u16)>,
     /// What tree the trunk on the shoulder comes from, see Ding.
     #[serde(default)]
-    pub holz: u8,
+    holz: u8,
     /// Something for a feast, no good of the village.
     #[serde(default)]
-    pub festlast: Option<crate::festbau::Festlast>,
+    festlast: Option<crate::festbau::Festlast>,
     pub fuhre: Fuhre,
     pub plan: VecDeque<Tun>,
     pub pfad: Vec<Ort>,
@@ -73,10 +74,10 @@ pub struct Mensch {
     pub stich: bool,
     /// Carries water home.
     #[serde(default)]
-    pub eimer: bool,
+    eimer: bool,
     /// Only one bucket, and not meant for drinking.
     #[serde(default)]
-    pub guss: bool,
+    guss: bool,
     /// Who walks at the hand of whom: the child knows the grown-up and the other way round.
     #[serde(default)]
     pub hand: Option<u32>,

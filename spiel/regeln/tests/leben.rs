@@ -69,7 +69,7 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
     let (h, tag) = (wiege.unwrap(), w.tag());
     let v = bis(&mut w, tag, 23.);
     assert!(!v.iter().any(|x| matches!(x.1, Was::Geboren(..))));
-    assert!(w.leben.wiege.as_ref().is_none_or(|x| x.stand == 0.) || w.leute.iter().all(|m| m.festlast.is_none()), "abends steht sie nicht mehr draußen");
+    assert!(w.leben.wiege.as_ref().is_none_or(|x| x.stand == 0.) || w.leute.iter().all(|m| m.festlast().is_none()), "abends steht sie nicht mehr draußen");
     let v = bis(&mut w, tag + 1, 9.);
     assert!(v.iter().any(|x| matches!(x.1, Was::Geboren(..))), "{v:?}");
     let name = w.haushalt(h).unwrap().kind.clone().unwrap().name;

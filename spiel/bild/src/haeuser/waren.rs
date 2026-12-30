@@ -158,7 +158,7 @@ impl Waren {
         }
         // What somebody just picks up is in their hands already.
         let (mut gehoben, mut ausgelagert) = (vec![], vec![]);
-        for m in welt.leute.iter().filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt.is_none() && m.fuhre != Fuhre::Karre) {
+        for m in welt.leute.iter().filter(|m| m.haltung == regeln::Haltung::Heben && m.traegt().is_none() && m.fuhre != Fuhre::Karre) {
             match m.plan.front() {
                 Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(id), _, n))) => gehoben.push((*id, *n)),
                 Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, n))) => ausgelagert.push((*id, *w, *n)),

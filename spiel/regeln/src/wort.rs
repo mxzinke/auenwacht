@@ -681,7 +681,7 @@ fn vorfaelle_mit_jeder_antwort() {
                         let n = w.bauten[i].lager[x].min(fehlt);
                         if n > 0 {
                             w.bauten[i].lager[x] -= n;
-                            traeger.traegt = Some((x, n));
+                            traeger.aufnehmen(x, n);
                             w.uebergabe(&mut traeger, v.id);
                             fehlt -= n;
                         }

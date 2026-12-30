@@ -24,9 +24,9 @@ fn die_fuhre_kommt_mit_dem_wagen_und_wird_abgeladen() {
         w.schritt();
         if let Some(m) = w.nachbarfuhre.da.as_ref().and_then(|f| f.mensch).and_then(|id| w.wer(id)) {
             assert!(w.tag() >= tag + TAGE, "zu früh");
-            gesehen |= m.fuhre == leute::Fuhre::Ochse && weit(&w, m) > 40. && m.traegt == Some((Ware::Stein, n as u16));
+            gesehen |= m.fuhre == leute::Fuhre::Ochse && weit(&w, m) > 40. && m.traegt() == Some((Ware::Stein, n as u16));
             nah |= weit(&w, m) < 40.;
-            halb |= m.traegt.is_some_and(|t| t.1 < n as u16);
+            halb |= m.traegt().is_some_and(|t| t.1 < n as u16);
         }
     }
     assert!(gesehen && nah && halb, "vom Waldrand mit dem Ochsen bis vor die Burg, Arm für Arm: {gesehen} {nah} {halb}");
@@ -34,7 +34,7 @@ fn die_fuhre_kommt_mit_dem_wagen_und_wird_abgeladen() {
     let da = |w: &Welt| {
         w.bestand(Ware::Stein)
             + w.dinge.iter().filter(|d| d.ware == Ware::Stein).map(|d| d.menge as u32).sum::<u32>()
-            + w.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == Ware::Stein).map(|t| t.1 as u32).sum::<u32>()
+            + w.leute.iter().filter_map(|m| m.traegt()).filter(|t| t.0 == Ware::Stein).map(|t| t.1 as u32).sum::<u32>()
     };
     assert_eq!(da(&w), vorher + n, "alles ist angekommen");
     for _ in 0..TAG as usize * 3 {

@@ -514,7 +514,7 @@ impl Tiere {
                     t.hunger.platz = None;
                     t.hunger.weg.clear();
                     let (_, ziel) = b.werk().unwrap();
-                    let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == regeln::Haltung::Scheren && m.traegt.is_none());
+                    let schert = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.haltung == regeln::Haltung::Scheren && m.traegt().is_none());
                     if schert || abstand(t.ort, ziel) < 0.14 || t.lage.is_none() {
                         t.ort = ziel;
                         t.blick = b.dreh + std::f32::consts::FRAC_PI_2;

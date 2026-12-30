@@ -108,7 +108,7 @@ impl Welt {
         let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| matches!(b.art, Art::Karrenschuppen | Art::Ochsenstall) && b.fertig()).cloned() else { return false };
         let andere = |x: &&Mensch| x.id != m.id && x.arbeit == Some(b.id);
         if m.fuhre != Fuhre::Hand
-            || m.traegt.is_some()
+            || m.traegt().is_some()
             || b.pflege == self.tag() + 1 && !nochmal
             || self.leute.iter().filter(andere).any(|x| x.haltung == Haltung::Schmieren || x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Schmieren, ..))))
         {

@@ -419,7 +419,7 @@ impl Welt {
                 let ort = frei([z[0] + (dorf[0] - z[0]) / d * 5., z[1] + (dorf[1] - z[1]) / d * 5.])?;
                 let id = self.helfer(ort, &weg).into_iter().find(|id| {
                     self.wer(*id).is_some_and(|m| {
-                        m.traegt.is_none() && !m.plan.iter().any(|t| matches!(t, crate::leute::Tun::Tu(crate::leute::Haltung::Jubeln | crate::leute::Haltung::OhrenZu, _, _)))
+                        m.traegt().is_none() && !m.plan.iter().any(|t| matches!(t, crate::leute::Tun::Tu(crate::leute::Haltung::Jubeln | crate::leute::Haltung::OhrenZu, _, _)))
                     })
                 })?;
                 weg.push(id);

@@ -379,7 +379,10 @@ mod proben {
         w.ohne_vorfaelle = true;
         w.zeit = (12. + 9. / 24.) * regeln::TAG as f64;
         w.taler = 12;
-        w.leute.iter_mut().for_each(|m| (m.plan, m.traegt) = (Default::default(), None));
+        w.leute.iter_mut().for_each(|m| {
+            m.plan = Default::default();
+            m.hergeben();
+        });
         for x in Ware::ESSEN.into_iter().chain([Ware::Brennholz, Ware::Kohle]) {
             w.bauten.iter_mut().for_each(|b| b.lager[x] = 0);
             w.dinge.retain(|d| d.ware != x);

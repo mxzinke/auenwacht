@@ -26,7 +26,7 @@ fn gekauftes_land_wird_abgesteckt() {
     let mut zugleich = 0;
     for i in 0.. {
         let da = w.land.gebiete[g].marken.iter().filter(|m| m.steht).count();
-        zugleich = zugleich.max(w.leute.iter().filter(|m| m.festlast.is_some()).count());
+        zugleich = zugleich.max(w.leute.iter().filter(|m| m.festlast().is_some()).count());
         // Whoever rams it in stands beside it.
         if da > stehen {
             let nah = w.land.gebiete[g].marken.iter().filter(|m| m.steht && w.leute.iter().any(|x| abstand(x.ort, m.ort) < 2.5)).count();
@@ -41,7 +41,7 @@ fn gekauftes_land_wird_abgesteckt() {
     }
     assert_eq!(stehen, n);
     assert!(zugleich >= 2, "ein Auszug ist mehr als einer allein");
-    assert!(w.leute.iter().all(|m| m.festlast.is_none()), "keiner trägt sein Fähnlein wieder heim");
+    assert!(w.leute.iter().all(|m| m.festlast().is_none()), "keiner trägt sein Fähnlein wieder heim");
     w.bilanz().unwrap();
 }
 #[test]

@@ -199,7 +199,7 @@ impl Welt {
             Rolle::Nachbar(h) => return self.nachbar_plan(m, h),
             Rolle::Dorf => {}
         }
-        if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
+        if self.muhme.is_some() && m.traegt().is_none() && self.zur_muhme(m, &mut p) {
             return p;
         }
         if m.rotte.is_some() && self.rotten_plan(m, &mut p) || m.bote.is_some() && self.bote_plan(m, &mut p) {
@@ -209,7 +209,7 @@ impl Welt {
         if self.ist_wache(m) && m.fuhre == Fuhre::Hand && !m.buendel && (self.alarm() || self.im_zug(m) || self.bedroht(m.ort, 16.).is_some()) && self.ans_werk(m, &mut p) {
             return p;
         }
-        if let Some((w, n)) = m.traegt {
+        if let Some((w, n)) = m.traegt() {
             // Whatever went wrong, the load goes to a store or stays where it is.
             match self.senke(m.ort, w, n) {
                 Some((id, _)) => self.bringe(&mut p, id, w, n),
@@ -217,7 +217,7 @@ impl Welt {
             }
             return p;
         }
-        if m.festlast.is_some() && !self.festgriff(m, &mut p) {
+        if m.festlast().is_some() && !self.festgriff(m, &mut p) {
             self.festlast_weg(m, &mut p);
         }
         if !p.is_empty() {
@@ -311,7 +311,7 @@ impl Welt {
             let schicht = if m.arbeit.is_none() && self.baustelle() { (m.id % 3) as f32 * 0.7 } else { 0. };
             if (12. + laune * 0.4 + schicht..18.).contains(&h) && !m.tagwerk.mittag {
                 // Whoever would sit down to it takes a bench, if one is near. The others stand.
-                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && self.himmel().nass(self.uhr()) < 0.1 && m.id % 4 != 0;
+                let setzt = m.fuhre == Fuhre::Hand && m.traegt().is_none() && m.drin.is_none() && self.jahreszeit() != 3 && self.himmel().nass(self.uhr()) < 0.1 && m.id % 4 != 0;
                 if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
                     p.extend([Tun::Geh(o), Tun::Schau(blick), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts)]);
                     p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));
@@ -324,9 +324,9 @@ impl Welt {
                 }
                 // With rain or snow in the bowl it tastes better against a wall.
                 let trocken = if self.regnet() || self.jahreszeit() == 3 { self.dachkante(m, 24.) } else { None }
-                    .filter(|_| m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none());
+                    .filter(|_| m.fuhre == Fuhre::Hand && m.traegt().is_none() && m.drin.is_none());
                 // On dry ground one eats where somebody eats already.
-                let dabei = (trocken.is_none() && !self.regnet() && m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none()).then(|| self.beim_essen(m)).flatten();
+                let dabei = (trocken.is_none() && !self.regnet() && m.fuhre == Fuhre::Hand && m.traegt().is_none() && m.drin.is_none()).then(|| self.beim_essen(m)).flatten();
                 match trocken.or(dabei.map(|(o, bei)| (o, bei, None))) {
                     Some((o, hinaus, wer)) => p.extend([Tun::Geh(o), Tun::Schau(wer.map_or(hinaus, |w| w.1))]),
                     None => p.extend(self.abseits(m).map(Tun::Geh)),
@@ -412,7 +412,7 @@ impl Welt {
             return p;
         }
         // Before the others have emptied the barrel, and before the last log is carried.
-        if h >= 17. && m.traegt.is_none() && m.fuhre == Fuhre::Hand && self.wort_bier(m) && self.schankplatz(m, &mut p) {
+        if h >= 17. && m.traegt().is_none() && m.fuhre == Fuhre::Hand && self.wort_bier(m) && self.schankplatz(m, &mut p) {
             return p;
         }
         if (frei || not || leer || !self.arbeitszeit()) && !ofen && self.besorgung(m, &mut p) {
@@ -420,7 +420,7 @@ impl Welt {
         }
         if self.arbeitszeit() && !(baeckt && self.ausgebacken()) || h < 12. && h > morgens && !frei {
             if let Some(b) = m.arbeit.and_then(|id| self.bau(id)).cloned() {
-                if b.art == Fischer && b.fertig() && b.heil() && b.betrieb != Betrieb::Steht && m.traegt.is_none() && self.voller_korb(&b, &mut p) {
+                if b.art == Fischer && b.fertig() && b.heil() && b.betrieb != Betrieb::Steht && m.traegt().is_none() && self.voller_korb(&b, &mut p) {
                     return p;
                 }
                 if b.betrieb != Betrieb::Steht && b.heil() && self.tag() >= b.kalt_bis && self.werktag(m, &b, &mut p) {

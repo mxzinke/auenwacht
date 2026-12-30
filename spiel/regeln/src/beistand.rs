@@ -246,7 +246,7 @@ impl Welt {
                 let id = self.mensch(n, Wer::Mann, 0, Rolle::Fremder, von, KUTTE);
                 self.beistand.push(id);
                 if gibt {
-                    self.leute.last_mut().unwrap().traegt = Some((w, menge));
+                    self.leute.last_mut().unwrap().aufnehmen(w, menge);
                     self.buch.rein[w as usize] += menge as i64;
                 }
             }
@@ -271,7 +271,7 @@ impl Welt {
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         if self.beistand.contains(&m.id) {
             // First what they have brought, to whoever wants for it most.
-            if let Some((w, n)) = m.traegt {
+            if let Some((w, n)) = m.traegt() {
                 let arg = |h: &&Haushalt| if w.essbar() { h.hunger } else { h.kalt };
                 let heim = self.haushalte.iter().max_by(|a, b| arg(a).total_cmp(&arg(b))).map_or(self.bauten[0].id, |h| self.heim(h.id));
                 let mut p = VecDeque::new();

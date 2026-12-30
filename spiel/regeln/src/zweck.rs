@@ -132,7 +132,7 @@ fn schritt(t: &Tun, m: &Mensch) -> Option<(Tat, Option<u32>, Option<u32>)> {
             nur(Tat::Feiert)
         }
         W::Festlast(l) => nur(buerde(l)),
-        W::Festweg => m.festlast.and_then(|l| nur(buerde(l))),
+        W::Festweg => m.festlast().and_then(|l| nur(buerde(l))),
         W::Fort => nur(Tat::Reist),
         W::Nichts | W::Zeche | W::Fallen | W::AnHand(_) => match h {
             // The neighbours' people do for the eye what ours do for the store.
@@ -199,7 +199,7 @@ impl Welt {
             Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), ..)) => Some(*id),
             _ => None,
         });
-        if let Some((w, _)) = m.traegt {
+        if let Some((w, _)) = m.traegt() {
             return aus(Tat::Bringt(w), wohin, None);
         }
         for t in plan {
@@ -215,10 +215,10 @@ impl Welt {
             };
             return aus(tat, haus, mensch);
         }
-        if m.eimer {
+        if m.eimer() {
             return aus(Tat::Wasser, Some(heim), None);
         }
-        if let Some(l) = m.festlast {
+        if let Some(l) = m.festlast() {
             return aus(buerde(l), None, None);
         }
         if m.fuhre != Fuhre::Hand {
@@ -281,7 +281,7 @@ impl Welt {
         if m.krank() || m.wund() > 0 {
             return aus(Tat::Krank, None);
         }
-        if let Some((w, _)) = m.traegt.filter(|_| !matches!(m.rolle, Rolle::Raeuber(_))) {
+        if let Some((w, _)) = m.traegt().filter(|_| !matches!(m.rolle, Rolle::Raeuber(_))) {
             return aus(Tat::Bringt(w), None);
         }
         let tat = plan.iter().find_map(|t| schritt(t, m)).map(|x| (x.0, x.2));

@@ -438,11 +438,11 @@ impl Welt {
         let z_bock = b.welt(BOCK);
         let b = b.clone();
         self.mache(w, n);
-        m.traegt = Some((w, hand));
+        m.aufnehmen(w, hand);
         if b.art == Backstube {
             // Off the peel they slid into the baskets.
             self.bau_mut(id).unwrap().lager[w] += n;
-            m.traegt = None;
+            m.hergeben();
             // And the peel back to its post.
             m.plan.extend([Tun::Geh(b.welt(BACKGANG[1])), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Werkt(id))]);
             return;
@@ -463,7 +463,7 @@ impl Welt {
             let d = self.dinge.last_mut().unwrap();
             (d.ort, d.dreh, d.hoch) = (z_bock, quer, BOCKHOCH);
             let id = d.id;
-            m.traegt = None;
+            m.hergeben();
             for k in [hand, n - hand] {
                 if k > 0 {
                     self.hole(&mut p, Stelle::Ding(id), z_bock, w, k);
@@ -487,7 +487,7 @@ impl Welt {
             let d = self.dinge.last_mut().unwrap();
             d.dreh = dreh;
             let id = d.id;
-            m.traegt = None;
+            m.hergeben();
             let mut rest = n;
             while rest > 0 {
                 let k = hand.min(rest);

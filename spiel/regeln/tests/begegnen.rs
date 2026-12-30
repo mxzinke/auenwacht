@@ -113,13 +113,13 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
         w.schritt();
         for m in w.leute.iter().filter(|m| m.tot().is_none()) {
             let alt = vorher.iter().find(|x| x.0 == m.id).map(|x| x.1);
-            if alt == Some(!m.eimer) && m.drin.is_none() {
+            if alt == Some(!m.eimer()) && m.drin.is_none() {
                 // In the open the buckets are only put down and taken up at the well.
-                geholt += m.eimer as u32;
-                assert!(abstand(m.ort, regeln::hof::PLATZ) < 2., "{}: Eimer {} bei {:?}", m.name, m.eimer, m.ort);
+                geholt += m.eimer() as u32;
+                assert!(abstand(m.ort, regeln::hof::PLATZ) < 2., "{}: Eimer {} bei {:?}", m.name, m.eimer(), m.ort);
             }
         }
-        vorher = w.leute.iter().map(|m| (m.id, m.eimer)).collect();
+        vorher = w.leute.iter().map(|m| (m.id, m.eimer())).collect();
     }
     assert!(geholt > 0, "niemand holt Wasser");
 }

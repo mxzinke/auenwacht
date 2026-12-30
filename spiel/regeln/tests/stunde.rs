@@ -460,7 +460,7 @@ fn der_dieb_kommt_zum_karren_und_laesst_die_beute_fallen() {
         let mut gesehen = false;
         while w.tag() < 2 || w.stunde() < 4. {
             w.schritt();
-            let voll = w.leute.iter().find(|m| w.ist_dieb(m) && m.traegt.is_some()).map(|m| m.id);
+            let voll = w.leute.iter().find(|m| w.ist_dieb(m) && m.traegt().is_some()).map(|m| m.id);
             if let Some(d) = voll {
                 gesehen = true;
                 if ruft {

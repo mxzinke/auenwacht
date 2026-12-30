@@ -80,7 +80,7 @@ impl Tafel {
                 letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
-                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank(), m.traegt, m.fest, m.tot().is_some(), format!("{:?}", s.modus)).hash(h);
+                (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank(), m.traegt(), m.fest, m.tot().is_some(), format!("{:?}", s.modus)).hash(h);
                 if let Some(f) = welt.haushalt(m.haushalt) {
                     beliebt::familie(f, h);
                 }

@@ -253,7 +253,7 @@ impl Welt {
                 if m.waffe && m.rolle == Rolle::Dorf {
                     self.verbrauche(crate::Ware::Waffen, 1);
                 }
-                if let Some((w, n)) = m.traegt {
+                if let Some((w, n)) = m.traegt() {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
                         let laut = !self.raeuber_rastet(&m);

@@ -220,7 +220,7 @@ impl Welt {
                 && x.drin.is_none()
                 && x.tot().is_none()
                 && x.tempo <= 0.
-                && x.traegt.is_none()
+                && x.traegt().is_none()
                 && x.fuhre == Fuhre::Hand
                 && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Lachen | Haltung::Zeigen | Haltung::Staunen)
                 && x.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts | Wirkung::Anrede(..)) | Tun::Schau(_)))
@@ -415,11 +415,11 @@ impl Welt {
     }
     pub(crate) fn waesche_wirkt(&mut self, m: &mut Mensch, id: u32, auf: bool) {
         let Some(b) = self.bau_mut(id) else { return };
-        if auf && m.festlast.take() == Some(Festlast::Waesche) {
+        if auf && m.festlast_abgeben() == Some(Festlast::Waesche) {
             b.waesche = true;
         } else if !auf && b.waesche {
             b.waesche = false;
-            m.festlast = Some(Festlast::Waesche);
+            m.festlast_nehmen(Some(Festlast::Waesche));
         }
     }
     pub(crate) fn schwelle(&mut self, m: &Mensch, p: &mut Plan) -> bool {

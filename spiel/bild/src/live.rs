@@ -472,7 +472,7 @@ impl Spiel {
                     for m in w.leute.iter().filter(|m| m.drin.is_none() && m.seit < SCHRITT * 0.5) {
                         let e = da
                             .entry(format!("{:?}", m.haltung))
-                            .or_insert_with(|| (k as f32 * SCHRITT, 0, format!("{} {} {:.0?} {:?} {:?}", m.id, m.name, m.ort, m.traegt, m.plan.front())));
+                            .or_insert_with(|| (k as f32 * SCHRITT, 0, format!("{} {} {:.0?} {:?} {:?}", m.id, m.name, m.ort, m.traegt(), m.plan.front())));
                         e.1 += 1;
                     }
                 }

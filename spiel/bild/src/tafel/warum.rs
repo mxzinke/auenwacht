@@ -298,8 +298,8 @@ pub(super) fn freie(welt: &Welt) -> [usize; 4] {
     let mut n = [0; 4];
     for m in freie_leute(welt) {
         let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Bauen(_) | W::Decken(_) | W::Abtragen(_))));
-        let traegt = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Nimm(..) | W::Gib(..) | W::Verkauf(..))));
-        let daheim = m.eimer
+        let traegt = m.traegt().is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Nimm(..) | W::Gib(..) | W::Verkauf(..))));
+        let daheim = m.eimer()
             || m.plan.iter().any(|t| {
                 matches!(
                     t,

@@ -195,7 +195,7 @@ fn es_brennt_und_wird_geflickt() {
         println!("Saat {saat}: gelöscht mit {eimer} zugleich, Schaden {schaden:.2}");
         assert!(eimer >= 1 && schaden < 0.85, "Saat {saat}: niemand löscht");
         assert!(bis(&mut w, 36., |w| w.bau(haus).unwrap().heil()), "Saat {saat}: nicht geflickt");
-        assert!(w.dorf().all(|m| !m.guss), "die Eimer sind noch unterwegs");
+        assert!(w.dorf().all(|m| !m.guss()), "die Eimer sind noch unterwegs");
         assert!(bande(&w, id).is_none_or(|b| b.brand.len() + b.gestoert.len() <= 3));
         w.bilanz().unwrap();
     }
@@ -322,7 +322,7 @@ fn keiner_kommt_unbemerkt() {
             bis(&mut w, 34., |w| bande(w, id).is_none()),
             "Tal {saat}: sie gehen nicht: {:?} {:?} um {}",
             bande(&w, id).map(|b| (b.lager, b.flieht, b.beute, b.truhe, b.koepfe, b.gemeldet)),
-            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt, m.tot(), m.plan.clone())).collect::<Vec<_>>(),
+            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt(), m.tot(), m.plan.clone())).collect::<Vec<_>>(),
             w.stunde()
         );
         let v = neu(&w);

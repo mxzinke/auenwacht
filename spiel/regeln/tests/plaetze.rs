@@ -149,7 +149,7 @@ fn fang_und_vlies_erst_in_der_hand() {
                     assert!(abstand(m.ort, o) < 0.01 && (abstand(m.ort, z) - 0.68).abs() < 0.01);
                 }
             }
-            if m.traegt == Some((ware, 1)) {
+            if m.traegt() == Some((ware, 1)) {
                 assert_eq!(w.bau(id).unwrap().lager[ware], 0);
                 weg += abstand(alt, m.ort);
                 ablegen |= m.haltung == Haltung::Ablegen;
@@ -419,7 +419,8 @@ fn vor_dem_lager_wartet_keiner_auf_den_andern() {
     let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
     for (k, &id) in leute.iter().enumerate() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-        (m.drin, m.traegt) = (None, None);
+        m.drin = None;
+        m.hergeben();
         m.pfad.clear();
         if k < 4 {
             m.ort = b.welt([[-3.25, -1.95, 1.95, 3.25][k], b.mass()[1] / 2. + 1.2]);
@@ -451,7 +452,8 @@ fn vor_dem_lager_haelt_kein_ferner_den_platz_frei() {
     let (vorn, hinten) = (b.mass()[1] / 2. + 1.2, -b.mass()[1] / 2. - 1.5);
     for (k, &id) in leute.iter().enumerate() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-        (m.drin, m.traegt) = (None, None);
+        m.drin = None;
+        m.hergeben();
         m.pfad.clear();
         let rampe = b.welt([[-3.25, -1.95, 1.95, 3.25, -0.65, 0.65][k.min(5)], vorn]);
         let steht = Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts);
@@ -487,7 +489,8 @@ fn vor_dem_lager_an_der_mauer_wartet_keiner() {
         }
         let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
         for (k, m) in w.leute.iter_mut().filter(|m| leute.contains(&m.id)).enumerate() {
-            (m.drin, m.traegt) = (None, None);
+            m.drin = None;
+            m.hergeben();
             m.pfad.clear();
             // The first comes from the far side.
             m.ort = b.welt([k as f32 * 1.2 - 4., if k == 0 { v + 12. } else { -v - 4. }]);
@@ -702,7 +705,8 @@ fn vor_dem_lager_reicht_der_weg_an_der_wand_entlang() {
     let leute: Vec<u32> = w.leute.iter().filter(|m| m.wer != Wer::Kind).take(8).map(|m| m.id).collect();
     for (k, &id) in leute.iter().enumerate() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-        (m.drin, m.traegt) = (None, None);
+        m.drin = None;
+        m.hergeben();
         m.pfad.clear();
         if k == 0 {
             // Has the one straight place in mind and is far from it.

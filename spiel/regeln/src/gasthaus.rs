@@ -302,7 +302,7 @@ impl Welt {
             }
         }
         let tag = self.tag() + 1;
-        if self.herberge.gefegt == tag || self.stunde() < 8. || m.fuhre != Fuhre::Hand || m.traegt.is_some() {
+        if self.herberge.gefegt == tag || self.stunde() < 8. || m.fuhre != Fuhre::Hand || m.traegt().is_some() {
             return false;
         }
         self.herberge.gefegt = tag;
@@ -363,7 +363,8 @@ fn dauerlauf_fuhrmann_bleibt_mit_brettern_auf_der_strasse() {
     w.nach_dem_laden();
     let b = w.gasthaus().unwrap();
     let mut m = Mensch::default();
-    (m.id, m.rolle, m.fuhre, m.traegt, m.ort) = (4074, Rolle::Fremder, Fuhre::Karre, Some((Bretter, 10)), b.welt([5.1, 4.5]));
+    (m.id, m.rolle, m.fuhre, m.ort) = (4074, Rolle::Fremder, Fuhre::Karre, b.welt([5.1, 4.5]));
+    m.aufnehmen(Bretter, 10);
     m.hoch = w.laube(m.ort).unwrap().1;
     assert!(matches!(w.fremder_plan(&mut m).back(), Some(Tun::Tu(_, _, Wirkung::Fort))));
     assert!(w.zimmer(m.id).is_none());

@@ -51,14 +51,14 @@ impl Welt {
     pub fn teppich_unterwegs(&self, b: &Bau) -> bool {
         self.leute
             .iter()
-            .any(|m| m.festlast == Some(Festlast::Teppich) && (m.drin == Some(b.id) || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(i)) if *i == b.id))))
+            .any(|m| m.festlast() == Some(Festlast::Teppich) && (m.drin == Some(b.id) || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(i)) if *i == b.id))))
     }
     pub(crate) fn an_der_stube(&self, id: u32, was: &[Kunst]) -> Option<&Mensch> {
         self.leute.iter().find(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stube(i, k)) if *i == id && was.contains(k))))
     }
     /// Idle hands from around: one at the loom, two on the bench.
     pub(crate) fn stubentag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.arbeit.is_some() || m.traegt.is_some() || m.fuhre != Fuhre::Hand || self.fremder_markt() || self.himmel().faellt(self.uhr()) {
+        if m.wer == Wer::Kind || m.arbeit.is_some() || m.traegt().is_some() || m.fuhre != Fuhre::Hand || self.fremder_markt() || self.himmel().faellt(self.uhr()) {
             return false;
         }
         let Some(von) = self.bau(self.heim(m.haushalt)).map(|b| b.ort) else { return false };
@@ -121,7 +121,7 @@ impl Welt {
             Kunst::Fertig if s.bahnen >= TEPPICH => {
                 s.bahnen = 0;
                 s.fertig += 1;
-                m.festlast = Some(Festlast::Teppich);
+                m.festlast_nehmen(Some(Festlast::Teppich));
             }
             _ => {}
         }

@@ -442,7 +442,7 @@ fn eimerwasser(m: &Mensch) -> [bool; 2] {
     let holt = || m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kurbeln, ..)));
     match m.haltung {
         Haltung::Kurbeln => [1., 2.].map(|n| m.seit > n * regeln::brunnen::UMLAUF - 0.2),
-        _ => [!m.guss && !holt(); 2],
+        _ => [!m.guss() && !holt(); 2],
     }
 }
 impl Figur {
@@ -556,11 +556,11 @@ impl Figur {
     pub(super) fn greife(&mut self, m: &Mensch, welt: &Welt, haeuser: &Haeuser, haelt: &str, c: &Clip, clip_neu: bool, uebernommen: bool, blick: f32, dt: f32, ruhe: &[Ruhe]) {
         // While it is being lifted the trunk still belongs to the pile.
         let holz = match m.plan.front() {
-            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.traegt.is_none() => welt.dinge.iter().find(|d| d.id == *id).map_or(0, |d| d.holz),
-            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Bau(id), ..))) if m.traegt.is_none() => {
+            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.traegt().is_none() => welt.dinge.iter().find(|d| d.id == *id).map_or(0, |d| d.holz),
+            Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Bau(id), ..))) if m.traegt().is_none() => {
                 welt.bau(*id).and_then(|b| b.hoelzer.get((b.lager[Ware::Stamm] as usize).wrapping_sub(1))).copied().unwrap_or(0)
             }
-            _ => m.holz,
+            _ => m.holz(),
         };
         // Boards that still lie on the trestle go up from there.
         let bock = vom_bock(m, welt).map(|d| {

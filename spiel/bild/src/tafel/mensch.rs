@@ -148,7 +148,7 @@ impl Werk {
         }
         let heim = welt.haushalt(m.haushalt).filter(|_| m.rolle == Rolle::Dorf);
         let mut z = self.zeile(8);
-        if let Some((w, n)) = m.traegt {
+        if let Some((w, n)) = m.traegt() {
             z.add_child(&self.posten(w, n, 32., false));
         }
         if m.krank() {

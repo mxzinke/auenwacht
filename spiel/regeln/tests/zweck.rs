@@ -46,11 +46,12 @@ fn der_zweck_steht_im_plan() {
     let (haus, tuer) = w.bauten.iter().find(|b| b.art == regeln::Art::Wohnhaus && b.fertig()).map(|b| (b.id, b.tuer())).unwrap();
     let i = w.leute.iter().position(|m| m.id != 0 && m.wer == Wer::Mann && m.rolle == Rolle::Dorf).unwrap();
     let m = &mut w.leute[i];
-    (m.ort, m.drin, m.traegt) = ([tuer[0] + 9., tuer[1]], None, None);
+    (m.ort, m.drin) = ([tuer[0] + 9., tuer[1]], None);
+    m.hergeben();
     m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Haemmern, 9., Wirkung::Bauen(haus))].into();
     let z = w.zweck(&w.leute[i]);
     assert_eq!((z.tat, z.haus, z.ziel), (Tat::Baut, Some(haus), Some(tuer)));
-    w.leute[i].traegt = Some((Ware::Bretter, 1));
+    w.leute[i].aufnehmen(Ware::Bretter, 1);
     w.leute[i].plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Heben, 1., Wirkung::Gib(regeln::welt::Stelle::Bau(haus), Ware::Bretter, 1))].into();
     let z = w.zweck(&w.leute[i]);
     assert_eq!((z.tat, z.haus), (Tat::Bringt(Ware::Bretter), Some(haus)));

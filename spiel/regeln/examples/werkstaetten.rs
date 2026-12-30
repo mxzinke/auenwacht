@@ -89,7 +89,8 @@ fn main() {
             let Some(m) = frei.pop() else { break };
             let ziel = w.bau(id).unwrap().tuer();
             let m = w.leute.iter_mut().find(|x| x.id == m).unwrap();
-            (m.arbeit, m.fest, m.ort, m.drin, m.traegt) = (Some(id), true, ziel, None, None);
+            (m.arbeit, m.fest, m.ort, m.drin) = (Some(id), true, ziel, None);
+            m.hergeben();
             m.plan.clear();
             m.pfad.clear();
         }

@@ -218,7 +218,7 @@ impl Welt {
         if let Some(w) = &mut self.leben.wiege {
             w.stand = stand;
             if stand <= 0. {
-                m.festlast = Some(Festlast::Wiege);
+                m.festlast_nehmen(Some(Festlast::Wiege));
             }
         }
     }

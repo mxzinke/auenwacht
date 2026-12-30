@@ -96,7 +96,8 @@ impl Welt {
                 let von = self.eingang();
                 let id = self.mensch("Fuhrmann", Wer::Mann, 0, Rolle::Fremder, von, 200);
                 if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
-                    (m.fuhre, m.traegt) = (Fuhre::Ochse, Some((w, n)));
+                    m.fuhre = Fuhre::Ochse;
+                    m.aufnehmen(w, n);
                 }
                 self.buch.rein[w as usize] += n as i64;
                 let ort = self.abladeplatz();
@@ -113,7 +114,7 @@ impl Welt {
     pub(crate) fn fuhrmann_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
         let f = self.nachbarfuhre.da.as_ref().filter(|f| f.mensch == Some(m.id))?;
         let burg = self.bauten[0].tuer();
-        if m.traegt.is_none() {
+        if m.traegt().is_none() {
             let (w, n) = (f.ware, f.menge);
             self.nachbarfuhre.da = None;
             self.melde(Was::Fuhre(w, n, true), m.ort);
@@ -126,9 +127,9 @@ impl Welt {
     }
     /// One armful from the wagon onto the heap beside it.
     pub(crate) fn fuhre_abladen(&mut self, m: &mut Mensch) {
-        let Some((w, n)) = m.traegt else { return };
+        let Some((w, n)) = m.traegt() else { return };
         let k = w.last().max(2).min(n);
-        m.traegt = Some((w, n - k)).filter(|x| x.1 > 0);
+        m.teil_hergeben(k);
         let (s, c) = m.blick.sin_cos();
         let ort = [m.ort[0] + 1.8 * c + 0.4 * s, m.ort[1] - 1.8 * s + 0.4 * c];
         match self.dinge.iter_mut().find(|d| d.ware == w && abstand(d.ort, ort) < 1.) {

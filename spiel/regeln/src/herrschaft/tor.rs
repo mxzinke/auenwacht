@@ -182,7 +182,7 @@ impl Welt {
                 .unsere_rotten()
                 .filter(dran)
                 .flat_map(|r| self.rottenleute(r))
-                .filter(|m| m.drin.is_none() && m.hoch <= 0. && m.traegt.is_none() && m.waffe_oder_gabel())
+                .filter(|m| m.drin.is_none() && m.hoch <= 0. && m.traegt().is_none() && m.waffe_oder_gabel())
                 .map(|m| (abstand(m.ort, tor.1), m.id))
                 .collect();
             da.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));

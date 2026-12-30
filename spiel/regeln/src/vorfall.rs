@@ -230,7 +230,8 @@ impl Welt {
         let Some(i) = self.leute.iter().position(|m| m.id == id && Self::rufbar(m)) else { return false };
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
-        (m.eimer, m.guss, m.schlaf) = (false, false, false);
+        m.eimer_abstellen();
+        m.schlaf = false;
         m.plan = plan.into();
         self.merke(&m.plan, 1);
         self.leute[i] = m;
@@ -241,7 +242,15 @@ impl Welt {
         self.bitten.iter().any(|b| b.stand == crate::wunsch::Stand::Offen && b.mensch == m.id) || self.meister_wartet().any(|x| x.mensch == m.id)
     }
     pub(crate) fn rufbar(m: &Mensch) -> bool {
-        m.tot().is_none() && !m.fort && m.traegt.is_none() && m.festlast.is_none() && !m.eimer && m.gegner.is_none() && m.hand.is_none() && m.fuhre == Fuhre::Hand && !Welt::oben(m)
+        m.tot().is_none()
+            && !m.fort
+            && m.traegt().is_none()
+            && m.festlast().is_none()
+            && !m.eimer()
+            && m.gegner.is_none()
+            && m.hand.is_none()
+            && m.fuhre == Fuhre::Hand
+            && !Welt::oben(m)
     }
     /// On an errand for a story, a feud, a cradle or at the poles of a stretcher, and not free for the next one before that is done.
     /// Without this the dead and a captured banner once called the same woman back and forth all day.

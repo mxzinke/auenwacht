@@ -445,7 +445,7 @@ impl Welt {
         let hat = self.baustelle_suchen(m, p);
         // As at the first house, hurry only on the outward journey with empty hands.
         if hat
-            && m.traegt.is_none()
+            && m.traegt().is_none()
             && m.fuhre == Fuhre::Hand
             && let Some(&Tun::Geh(o)) = p.front()
             && abstand(m.ort, o) > 5.
@@ -596,7 +596,7 @@ impl Welt {
         // Boards count as well, as long as a saw waits for the trunk.
         let saege = self.bestand(Bretter) == 0 && self.bauten.iter().any(|b| b.art == Saege && b.fertig());
         let Some(ort) = self.bauten.iter().find(|b| !b.fertig() && !b.abriss && (b.fehlt(Stamm) > 0 || saege && b.fehlt(Bretter) > 0)).map(|b| b.ort) else { return false };
-        if self.quelle(ort, Stamm, 1, None).is_some() || self.leute.iter().any(|x| matches!(x.traegt, Some((Stamm, _)))) {
+        if self.quelle(ort, Stamm, 1, None).is_some() || self.leute.iter().any(|x| matches!(x.traegt(), Some((Stamm, _)))) {
             return false;
         }
         let baum = self.naechster_baum(ort, m.ort).or_else(|| self.waldrand(ort).and_then(|o| self.naechster_baum(o, m.ort)));

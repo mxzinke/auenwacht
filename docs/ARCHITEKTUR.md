@@ -40,7 +40,7 @@ Prüfbefehle, Messung und Live-Werkzeug setzen Brände und füllen Lager über `
 
 Jeder Wert soll nur an einer Stelle geändert werden: bei dem Ding, zu dem er gehört. Der Umbau dahin läuft Stück für Stück.
 
-* **Die Person** liegt in [mensch.rs](../spiel/regeln/src/leute/mensch.rs). Fertig ist die [Gesundheit](../spiel/regeln/src/leute/mensch/gesundheit.rs): `krank`, `wund`, `leben` und `tot` sind von außen nur lesbar, geändert werden sie über Methoden wie `erkranken`, `getroffen` oder `verscheiden`. Die übrigen Felder sind noch offen.
+* **Die Person** liegt in [mensch.rs](../spiel/regeln/src/leute/mensch.rs). Fertig ist die [Gesundheit](../spiel/regeln/src/leute/mensch/gesundheit.rs): `krank`, `wund`, `leben` und `tot` sind von außen nur lesbar, geändert werden sie über Methoden wie `erkranken`, `getroffen` oder `verscheiden`. Was die Person in den [Händen](../spiel/regeln/src/leute/mensch/haende.rs) trägt, ändert sie selbst über Methoden wie `aufnehmen`, `hergeben` und `eimer_abstellen`. Die übrigen Felder sind noch offen.
 * **Das Dorf** (`Welt`) regelt, was daraus für die anderen folgt: Meldung, freie Stelle, Grab, Trauer.
 * **Entscheidungen** trifft eine Person, indem sie das Dorf ansieht und einen Plan bekommt. Gebucht wird im Dorf, damit nie zwei denselben Stamm holen.
 

@@ -469,7 +469,7 @@ impl Welt {
     fn setze_um(&mut self, i: usize, bau: Option<u32>, fest: bool) {
         (self.leute[i].arbeit, self.leute[i].fest) = (bau, fest);
         // The load in the hands still goes to its place.
-        if self.leute[i].traegt.is_none() && self.leute[i].haltung != Haltung::Liegen {
+        if self.leute[i].traegt().is_none() && self.leute[i].haltung != Haltung::Liegen {
             let plan = std::mem::take(&mut self.leute[i].plan);
             self.merke(&plan, -1);
             self.leute[i].pfad.clear();

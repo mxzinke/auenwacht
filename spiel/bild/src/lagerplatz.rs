@@ -442,7 +442,7 @@ impl Zelt {
         if self.buendel == Buendel::Steht {
             self.buendel = Buendel::Liegt;
         }
-        let frei = |m: &Mensch| m.wer != Wer::Kind && m.drin.is_none() && m.traegt.is_none() && m.festlast.is_none() && m.gegner.is_none() && m.tot().is_none() && !m.schlaf;
+        let frei = |m: &Mensch| m.wer != Wer::Kind && m.drin.is_none() && m.traegt().is_none() && m.festlast().is_none() && m.gegner.is_none() && m.tot().is_none() && !m.schlaf;
         if self.buendel == Buendel::Liegt {
             // Until then the place stays as it is.
             self.fort = self.fort.min(0.9);

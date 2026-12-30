@@ -25,7 +25,7 @@ fn main() {
     let mut seit = 0.;
     while w.im_jahr() + 1 != tag || !(stunde..stunde + 0.1).contains(&w.stunde()) {
         w.schritt();
-        if let Some(m) = w.leute.iter().find(|m| m.festlast == Some(Festlast::Tanne))
+        if let Some(m) = w.leute.iter().find(|m| m.festlast() == Some(Festlast::Tanne))
             && let Some(genug) = schleppt
         {
             seit += 0.1;

@@ -136,7 +136,7 @@ impl Welt {
     /// The next thing to do in the yard.
     pub(crate) fn hoftag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         // On market day whoever is free belongs on the square.
-        if m.wer == Wer::Kind || m.traegt.is_some() || m.arbeit.is_none() && self.fremder_markt() {
+        if m.wer == Wer::Kind || m.traegt().is_some() || m.arbeit.is_none() && self.fremder_markt() {
             return false;
         }
         let Some(b) = self.eigener_hof(m).cloned() else { return false };
@@ -178,7 +178,7 @@ impl Welt {
     }
     /// Nothing else to do: then the yard is swept, the hay is turned, or the hens get another handful.
     pub(crate) fn hofrunde(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.traegt.is_some() || self.fremder_markt() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
+        if m.wer == Wer::Kind || m.traegt().is_some() || self.fremder_markt() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
             return false;
         }
         let Some(b) = self.eigener_hof(m) else { return false };
@@ -295,19 +295,19 @@ impl Welt {
         match g {
             Griff::Lies => {
                 t.garben += 1;
-                m.festlast = Some(Festlast::Garbe);
+                m.festlast_nehmen(Some(Festlast::Garbe));
             }
             Griff::Stell => {
-                if m.festlast.take().is_some() {
+                if m.festlast_abgeben().is_some() {
                     t.garben = (t.garben + 1).min(STOCK);
                 }
             }
             Griff::Nimm if t.garben > 0 => {
                 t.garben -= 1;
-                m.festlast = Some(Festlast::Garbe);
+                m.festlast_nehmen(Some(Festlast::Garbe));
             }
             Griff::Leg => {
-                if m.festlast.take().is_some() {
+                if m.festlast_abgeben().is_some() {
                     t.lage = if t.lage == Lage::Leer { Lage::Eine } else { Lage::Zwei };
                 }
             }
@@ -318,15 +318,18 @@ impl Welt {
             }
             Griff::Stroh if t.lage == Lage::Stroh => {
                 t.lage = Lage::Korn;
-                m.festlast = Some(Festlast::Stroh);
+                m.festlast_nehmen(Some(Festlast::Stroh));
             }
             Griff::Korn if t.lage == Lage::Korn => {
                 t.lage = Lage::Leer;
-                m.festlast = Some(Festlast::Korn);
+                m.festlast_nehmen(Some(Festlast::Korn));
             }
             Griff::Huehner => t.huehner = heute,
             Griff::Mist => t.mist = heute,
-            Griff::Heu => (t.heu, m.festlast) = (heute, None),
+            Griff::Heu => {
+                t.heu = heute;
+                m.festlast_abgeben();
+            }
             _ => {}
         }
     }
@@ -336,9 +339,9 @@ impl Welt {
     }
     /// What was in the hands when the horn blew goes to the next barn.
     pub(crate) fn hoflast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {
-        let art = if m.festlast == Some(Festlast::Teppich) { crate::Art::Handwerkerhaus } else { Bauernhof };
+        let art = if m.festlast() == Some(Festlast::Teppich) { crate::Art::Handwerkerhaus } else { Bauernhof };
         let hof = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)));
-        let hof = if m.festlast == Some(Festlast::Waesche) { self.bau(self.heim(m.haushalt)) } else { hof };
+        let hof = if m.festlast() == Some(Festlast::Waesche) { self.bau(self.heim(m.haushalt)) } else { hof };
         if let Some(b) = hof {
             p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort)]);
         }

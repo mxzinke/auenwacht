@@ -936,7 +936,7 @@ impl Welt {
             b.reif -= n;
             if let Some((lager, _)) = self.senke(m.ort, Hopfen, n) {
                 self.mache(Hopfen, n);
-                m.traegt = Some((Hopfen, n));
+                m.aufnehmen(Hopfen, n);
                 let mut p = VecDeque::new();
                 self.bringe(&mut p, lager, Hopfen, n);
                 self.reserviere(m, &mut p);

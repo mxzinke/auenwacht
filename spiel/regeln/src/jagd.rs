@@ -168,7 +168,7 @@ impl Welt {
             // With one hand in the store already, or nearly so, he does not think of time.
             let nah = |t: &Tun| matches!(t, Tun::Geh(o) if abstand(*o, ort) < 14.);
             let m = &self.leute[i];
-            let greift = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan.iter().any(nah));
+            let greift = m.traegt().is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan.iter().any(nah));
             // Nobody about with a lantern: he has all night.
             let eile = self.dorf().any(|x| self.ist_wache(x) && x.drin.is_none() && abstand(x.ort, ort) < 60.);
             if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.her(b.seit) > if eile { GEDULD } else { 4. * GEDULD } {
@@ -185,7 +185,7 @@ impl Welt {
                 && x.drin.is_none()
                 && x.tot().is_none()
                 && !x.krank()
-                && x.traegt.is_none()
+                && x.traegt().is_none()
                 && x.hand.is_none()
                 && x.fuhre == crate::leute::Fuhre::Hand
                 && matches!(x.haltung, Haltung::Gehen | Haltung::Stehen | Haltung::Reden)
@@ -377,14 +377,14 @@ impl Welt {
     }
     /// He has got away, but only just.
     pub(crate) fn mit_leeren_haenden(&mut self, m: &Mensch) {
-        if m.traegt.is_none() && self.diebesbande(m).is_some_and(|b| b.flieht && b.gehoert && !b.gefasst && !b.gemeldet) {
+        if m.traegt().is_none() && self.diebesbande(m).is_some_and(|b| b.flieht && b.gehoert && !b.gefasst && !b.gemeldet) {
             self.melde(Was::Entwischt(m.name.clone()), m.ort);
         }
     }
     /// The shout of the lord: he drops everything and runs, and every guard who hears it runs as well.
     pub(crate) fn haltet_ihn(&mut self, id: u32) -> bool {
         let Some(d) = self.leute.iter().find(|m| m.id == id && self.ist_dieb(m)) else { return false };
-        let (ort, name, voll) = (d.ort, d.name.clone(), d.traegt.is_some());
+        let (ort, name, voll) = (d.ort, d.name.clone(), d.traegt().is_some());
         if self.diebesbande(d).is_none_or(|x| x.flieht || x.gefasst) {
             return false;
         }

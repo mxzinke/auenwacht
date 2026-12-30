@@ -112,7 +112,7 @@ impl Welt {
         let am_tag = std::mem::take(&mut self.geschichte.tagwerk);
         let feuer = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.entlassen);
         let im_wald = feuer.clone().fold((0, 0), |s, b| {
-            let traegt: u16 = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot().is_none()).filter_map(|m| m.traegt).map(|x| x.1).sum();
+            let traegt: u16 = self.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.tot().is_none()).filter_map(|m| m.traegt()).map(|x| x.1).sum();
             (s.0 + b.hort.summe() + traegt, s.1 + b.truhe.max(0))
         });
         let ort = feuer.max_by_key(|b| b.hort.summe() as i32 + b.truhe.max(0)).filter(|_| im_wald != (0, 0)).map_or(self.bauten[0].ort, |b| b.start);
@@ -245,7 +245,7 @@ impl Welt {
     pub(crate) fn dieb_plan(&mut self, m: &Mensch, b: &Bande) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
         let hell = (5. ..21.).contains(&self.stunde());
-        if m.traegt.is_some() || b.flieht || hell {
+        if m.traegt().is_some() || b.flieht || hell {
             p.push_back(if b.flieht || hell { Tun::Renn(b.start) } else { Tun::Geh(b.start) });
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort));
             return p;
