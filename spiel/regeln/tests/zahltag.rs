@@ -86,7 +86,8 @@ fn baustellen_und_hungrige_kommen_vor_dem_haendler() {
     w.kerben[Ware::Bretter as usize] = Some(4);
     w.steuer.knapp = [false; 2];
     let vorher = w.am_bau_fehlt(Ware::Bretter) as u32;
-    let ort = (0..800).map(|k| (k as f32 * 2.4, 14. + 0.05 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Wohnhaus, p, 0.).is_ok()).unwrap();
+    // However densely the village has grown, there is room further out.
+    let ort = (0..1600).map(|k| (k as f32 * 2.4, 14. + 0.05 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Wohnhaus, p, 0.).is_ok()).unwrap();
     w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
     assert_eq!(w.bleibt_hier(Ware::Bretter), Some((Bleibt::Bau, vorher + 6)));
     assert_eq!(w.kerbe_gilt(Ware::Bretter), Some((vorher + 6).max(4)));

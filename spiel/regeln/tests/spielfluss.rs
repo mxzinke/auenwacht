@@ -15,7 +15,7 @@ mod wert;
 use regeln::*;
 
 const STUNDEN: f64 = 3.;
-/// Of all minutes have a decision or a plan worth following, and so long the longest wait for a new decision is in the middle one of the valleys.
+/// Of all minutes have a decision or a plan worth following, and so long the longest wait for a new decision is in the mean of the valleys.
 /// Of 48 valleys the emptiest had 0.64, the mean was 0.78.
 const GEFUELLT: f64 = 0.6;
 const GEFUELLT_IM_MITTEL: f64 = 0.72;
@@ -57,9 +57,9 @@ fn drei_stunden_ohne_leere_minute() {
     assert!(laeufe.iter().all(|l| l.0 >= GEFUELLT), "zu viele leere Minuten: {laeufe:.2?}");
     let voll = laeufe.iter().map(|l| l.0).sum::<f64>() / laeufe.len() as f64;
     assert!(voll >= GEFUELLT_IM_MITTEL, "im Mittel zu viele leere Minuten: {voll:.2}, {laeufe:.2?}");
-    let mut stille: Vec<f64> = laeufe.iter().map(|l| l.1).collect();
-    stille.sort_by(f64::total_cmp);
-    assert!(stille[stille.len() / 2] < STILLE, "zu lange still: {stille:.0?}");
+    // The longest one is 430 or 640 seconds, hardly ever in between: the mean says more than the one in the middle. In four times eight valleys it was 497 to 541.
+    let stille: Vec<f64> = laeufe.iter().map(|l| l.1).collect();
+    assert!(stille.iter().sum::<f64>() / (stille.len() as f64) < STILLE, "zu lange still: {stille:.0?}");
     assert!(stille.iter().all(|&s| s < HOECHSTENS), "einmal viel zu lange still: {stille:.0?}");
     assert!(laeufe.iter().all(|l| l.2 == 0), "jemand schickt den Herrn etwas holen: {laeufe:.2?}");
 }

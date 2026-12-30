@@ -869,9 +869,9 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     assert!(satt >= 44, "Brot nur in {satt} von 48 vor der 185. Minute");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
     let frueh = alle.iter().filter(|x| x.3.is_some_and(|t| t < 75.)).count();
-    // Since houses go up twice as fast it is nine, all of them on the third evening, after an hour.
+    // All of them on the third evening, after an hour: seven to fifteen of 48 since nobody gets caught on a tree on his way any more, five before that.
     assert!(alle.iter().all(|x| x.3.is_none_or(|t| t > 55.)), "ein Dorf in der ersten Stunde");
-    assert!(frueh <= 14, "{frueh} von 48 schon vor 75 min ein Dorf");
+    assert!(frueh <= 20, "{frueh} von 48 schon vor 75 min ein Dorf");
     let dorf = alle.iter().filter(|x| x.3.is_some()).count();
     assert!(dorf >= 44, "Dorf nur in {dorf} von 48");
 }

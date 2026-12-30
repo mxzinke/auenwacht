@@ -518,8 +518,7 @@ impl Welt {
                     p.push_back(Tun::Geh(mitte));
                 } else if self.zufall.zahl() < 0.4 {
                     let w = self.zufall.zwischen(0., 6.28);
-                    let o = [mitte[0] + 2.4 * w.sin(), mitte[1] + 2.4 * w.cos()];
-                    p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
+                    p.push_back(Tun::Geh(self.karte.neben(mitte, 2.4, w)));
                 }
                 // Nine verses, and a sip between them.
                 p.push_back([tu(Haltung::Singen, 9.), tu(Haltung::Singen, 7.), tu(Haltung::Trinken, 4.), tu(Haltung::Tanzen, 6.)][self.zufall.unter(4)].clone());
