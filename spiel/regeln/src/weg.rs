@@ -604,6 +604,13 @@ impl Karte {
         }
         Some(summe / (zahl + 1) as f32 * l)
     }
+    /// A spot some steps away in this direction, or in the next one from where the middle can be seen:
+    /// three steps on behind the wall may be a walk of half the night.
+    pub(crate) fn neben(&self, mitte: Ort, weit: f32, richtung: f32) -> Ort {
+        let mitte = self.nah_ort(mitte).unwrap_or(mitte);
+        let rings = (0..8).map(|k| richtung + k as f32 * std::f32::consts::FRAC_PI_4);
+        rings.map(|w| [mitte[0] + weit * w.sin(), mitte[1] + weit * w.cos()]).find(|&o| self.frei(o) && self.sieht(mitte, o)).unwrap_or(mitte)
+    }
     /// Is there open ground all along the straight line?
     pub(crate) fn sieht(&self, a: Ort, b: Ort) -> bool {
         self.linie(a, b, false).is_some()
@@ -1206,4 +1213,23 @@ fn wache_am_bach_nimmt_die_furt_oder_die_bruecke() {
     assert_eq!(w.bruecken.len(), 2);
     w.wachweg(&mut p);
     assert_eq!(w.bruecken.len(), 2);
+}
+
+/// Behind the wall it is three steps on as well, and a walk round the whole valley.
+#[test]
+fn daneben_heisst_diesseits_der_mauer() {
+    let mut w = crate::Welt::neu(1);
+    let mitte = (0..4000)
+        .map(|k| [(k % 63) as f32 * 2. - 62.5, (k / 63) as f32 * 2. - 62.5])
+        .find(|&p| (0..49).all(|i| w.karte.frei([p[0] + (i % 7) as f32 - 3., p[1] + (i / 7) as f32 - 3.])))
+        .unwrap();
+    for j in -3..=3 {
+        let f = w.karte.raster.feld([mitte[0] + 2., mitte[1] + j as f32]).unwrap();
+        w.karte.kosten[f] = 0;
+    }
+    for k in 0..16 {
+        let o = w.karte.neben(mitte, 3., k as f32 * std::f32::consts::TAU / 16.);
+        assert!(w.karte.frei(o) && w.karte.sieht(mitte, o) && o[0] < mitte[0] + 2., "{k}: {o:?} von {mitte:?}");
+        assert!(abstand(mitte, o) > 2.5, "{k}: {o:?} steht in der Mitte");
+    }
 }

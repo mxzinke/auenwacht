@@ -27,7 +27,7 @@ impl Welt {
                 if erster {
                     // Arms wide, eyes on the child, and no step more: where they see each other is where they meet.
                     if abstand(m.ort, tuer) > 1.4 && d > 3. {
-                        p.push_back(Tun::Geh(tuer));
+                        p.push_back(if d > 12. { Tun::Renn(tuer) } else { Tun::Geh(tuer) });
                     }
                     p.extend([Tun::Schau(z), tu(Haltung::Winken, if d < 3. { 0.6 } else { 1.5 })]);
                 } else if wartet && d < NAH + 0.05 {
@@ -104,14 +104,13 @@ impl Welt {
             (Sache::Schlafwandler, _) => {
                 m.schlaf = true;
                 let w = self.zufall.zwischen(0., 6.28);
-                let mitte = if abstand(m.ort, v.ort) > 6. { v.ort } else { [v.ort[0] + 5. * w.sin(), v.ort[1] + 5. * w.cos()] };
-                p.push_back(Tun::Geh(self.karte.nah_ort(mitte).unwrap_or(mitte)));
+                let ziel = if abstand(m.ort, v.ort) > 6. { self.karte.nah_ort(v.ort).unwrap_or(v.ort) } else { self.karte.neben(v.ort, 5., w) };
+                p.push_back(Tun::Geh(ziel));
                 p.push_back(tu(Haltung::Stehen, 3.));
             }
             (Sache::Nachtsuche, _) => {
                 let w = self.zufall.zwischen(0., 6.28);
-                let o = [v.ort[0] + 3. * w.sin(), v.ort[1] + 3. * w.cos()];
-                p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
+                p.push_back(Tun::Geh(self.karte.neben(v.ort, 3., w)));
                 p.push_back(tu([Haltung::Suchen, Haltung::Staunen][self.zufall.unter(2)], 4.5));
             }
             (Sache::Klein(_), _) => return self.klein_plan(&v, m, p),
@@ -220,8 +219,7 @@ impl Welt {
                 return p;
             }
             let w = self.zufall.zwischen(0., 6.28);
-            let o = [platz[0] + 3.4 * w.sin(), platz[1] + 3.4 * w.cos()];
-            p.extend([Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)), tu([Haltung::Stehen, Haltung::Reden][self.zufall.unter(2)], 14.)]);
+            p.extend([Tun::Geh(self.karte.neben(platz, 3.4, w)), tu([Haltung::Stehen, Haltung::Reden][self.zufall.unter(2)], 14.)]);
             return p;
         }
         if m.drin.is_none() && (h > 20. || h < 1.) {

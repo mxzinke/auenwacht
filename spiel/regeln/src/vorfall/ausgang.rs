@@ -269,7 +269,9 @@ impl Welt {
         self.geholfen(haus, if gut { 1. } else { -0.2 });
         let ort = self.wer(kind).map_or(v.ort, |k| k.ort);
         self.melde(Was::Ausgang(v.was, v.name, gut as i32), ort);
-        let bis = self.zeit + 0.12 * TAG as f64;
+        // Whoever was looking at the far end of the valley still comes in time for the arms.
+        let weit = self.wer(mutter).map_or(0., |m| abstand(m.ort, self.vor_der_tuer(haus)));
+        let bis = self.zeit + (0.12 * TAG + 1.5 * weit) as f64;
         if let Some(v) = &mut self.vorfall {
             (v.stand, v.bis) = (Stand::Heim, bis);
         }
