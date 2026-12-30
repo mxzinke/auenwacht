@@ -76,6 +76,8 @@ impl Leute {
     /// In a fight six more draws for each piece of clothing are only spent on those whom something may hide.
     pub fn umreisse(&mut self, welt: &Welt, haeuser: &Haeuser, natur: &landschaft::Landschaft, auge: Vector3, gewaehlt: impl Fn(&regeln::Mensch) -> bool) {
         let horn = welt.alarm();
+        #[cfg(werkzeug)]
+        let horn = horn && !self.ohne_kampfumrisse;
         let mut verdeckt = false;
         if horn {
             let kaempft: Vec<&Mensch> =
