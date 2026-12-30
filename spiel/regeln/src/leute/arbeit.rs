@@ -455,6 +455,11 @@ impl Welt {
         }
         hat
     }
+    pub(crate) fn zuerst_hoert(&mut self, e: &Ereignis) {
+        if let Ereignis::HausFort { weg } = e {
+            self.zuerst = self.zuerst.filter(|id| !weg.contains(id));
+        }
+    }
     fn baustelle_suchen(&self, m: &Mensch, p: &mut Plan) -> bool {
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let eins = self.zuerst.filter(|&id| self.bau(id).is_some_and(|b| !b.fertig())).or_else(|| self.erst_dies());

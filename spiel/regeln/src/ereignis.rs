@@ -12,6 +12,8 @@ pub(crate) enum Ereignis<'a> {
     Ausgetragen { alle: &'a [Mensch], da: &'a HashSet<u32> },
     /// The builder is out of the list during this step and may be the new master.
     HausFertig { id: u32, art: Art, tuer: Ort, baut: &'a mut Mensch },
+    /// All of these have left the list together. A workshop may now find another house.
+    HausFort { weg: &'a [u32] },
 }
 
 impl Welt {
@@ -75,6 +77,12 @@ impl Welt {
                 self.stuempfe_hoert();
                 self.burg_hoert(e); // The building site itself may go now.
             }
+            Ereignis::HausFort { .. } => {
+                self.anbauten_hoert();
+                self.zuerst_hoert(e);
+                self.familie_hoert(e);
+                self.hof_hoert();
+            }
         }
     }
 }
@@ -85,6 +93,27 @@ mod proben {
     use crate::welt::Tod;
     use crate::wunsch::{Anliegen, Bitte, Meister, Stand};
     use crate::{Art, Ware, Welt};
+
+    #[test]
+    fn haus_fort_die_saege_bleibt_und_wechselt_den_hof() {
+        let mut w = Welt::neu(1);
+        let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.);
+        let alt = w.stelle_hin(Art::Forsthuette, [32., 21.], 0.);
+        let neu = w.stelle_hin(Art::Forsthuette, [49., 21.], 0.);
+        let saege = w.setze(Art::Saege, [42., 21.], 0., Some(alt), true);
+        w.haushalte[0].haus = Some(haus);
+        w.leute[0].arbeit = Some(alt);
+        w.leute[0].drin = Some(haus);
+        w.zuerst = Some(alt);
+        w.bau_mut(haus).unwrap().lager[Ware::Brot] = 3;
+        let vorher = w.alles()[Ware::Brot as usize];
+        w.bauten_fort(&[haus, alt]);
+        assert!(w.bau(haus).is_none() && w.bau(alt).is_none());
+        assert!(w.leute[0].arbeit.is_none() && w.leute[0].drin.is_none());
+        assert!(w.zuerst.is_none() && w.haushalte[0].haus.is_none());
+        assert_eq!(w.bau(saege).unwrap().an, Some(neu));
+        assert_eq!(w.alles()[Ware::Brot as usize], vorher);
+    }
 
     fn dorf() -> (Welt, u32) {
         let mut w = Welt::neu(1);
