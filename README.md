@@ -1,77 +1,77 @@
+![Auenwacht – die Stadt zwischen Kirche und Burg](docs/bilder/titel.jpg)
+
+<!-- TRAILER -->
+
 # Auenwacht
 
-**Ein mittelalterliches Aufbauspiel in einem gemalten Tal.** Zwei Familien, ein Karren und ein Feuer. Daraus wird ein Hofdorf, dann eine Burg, ein Marktflecken und mit etwas Geschick eine Stadt mit Mauer und Kirche.
+**Bau ein Dorf. Und dann versuch mal, es allen recht zu machen.**
 
-![Die Stadt unter der Burg](docs/bilder/stadt.jpg)
+November 1407, kurz nach neun am Abend. Die Ramme kracht gegen dein Tor, dass der Staub aus den Fugen rieselt. Draußen brennen Fackeln. Oben spannt Kunigunde ihren Bogen und schaut auf den leeren Platz neben sich. Da sollte Lambert stehen. Lambert ist zu Hause geblieben, denn die Sache mit dem Gemäuer hat er dir nie verziehen.
 
-*A medieval settlement builder for Mac, Linux and Windows, made with Godot and Rust. The game speaks German; [the contributor guide](CONTRIBUTING.md) is in English.*
+![Nächtlicher Angriff mit der Ramme aufs Stadttor](docs/bilder/mauer.jpg)
 
-## Was hier anders ist
+Dabei hat es so friedlich angefangen.
 
-**Nichts wird gezaubert.** Jeder Stamm wird gefällt, getragen, gesägt und verbaut. Vor dem ersten Brot siehst du Schnitter, Müller und Bäcker bei der Arbeit. Ist das Lager leer, dann weißt du, wer gerade unterwegs ist.
+## Acht Leute und ein Haus zu wenig
 
-![Am Bierstand](docs/bilder/arbeit.jpg)
+Dreieinhalb Jahre früher wächst hier nur Gras. Acht Leute klettern von einem Karren, die Gans hat gerade die Begrüßungsrede deines Vogts gefressen, und du bist der neue Burgherr, bloß ohne Burg. Das Holz reicht für ein einziges Haus. Zwei Familien schauen dich an. Die eine schläft heute Nacht im Warmen. Der anderen darfst du es selbst beibringen.
 
-**Die Leute haben ein Leben.** Sie holen Wasser, essen zusammen, spielen, streiten, heiraten und trauern. Klick jemanden an, und du weißt, wer es ist und was ihm fehlt. Freie Stellen besetzt das Dorf selbst. Du bestimmst, wo gebaut wird und was wichtig ist.
+![Am Lagerfeuer, dahinter der Karren am Fluss](docs/bilder/anfang.jpg)
 
-**Jeden Tag ist Markt.** Das Dorf verkauft, was übrig ist, und kauft, was fehlt. Fremde Händler kommen mit Ochs und Karren, wie es ihnen passt. Du legst die Steuer fest, und wie viel in der Truhe bleibt.
+## Kaum steht ein Dach, ist was los
 
-![Markt am Brunnen](docs/bilder/markt.jpg)
+Neue Familien ziehen her, du baust eine Mühle und gleich daneben eine Backstube, und auf einmal lebt das Dorf. Es duftet nach Brot, Kinder treiben ihre Reifen durch die Gasse, und irgendwer steht mit einem Baumstamm auf der Schulter allen im Weg. Keinen davon hast du losgeschickt. Klick jemanden an und lauf ein Stück mit. Jeder hier hat einen Namen, eine Familie und eine Meinung über dich.
 
-**Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Korn gern wächst und wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer. Wege entstehen, wo man geht, und werden zur Straße, wenn es sich lohnt. Jedes Land entsteht neu, einen Kilometer breit, mit See, Fluss oder Moor.
+![Mit Brot, Mehl und einem Stamm vor der Backstube](docs/bilder/arbeit.jpg)
 
-![Der erste Tag im Flusstal](docs/bilder/tal.jpg)
+## Wie du es machst, machst du es falsch
 
-**Du bist nicht allein.** Zwei bis vier Nachbarherren wirtschaften, streiten und heiraten nach denselben Regeln wie du. Du kannst mit ihnen handeln, dich verschwägern oder um ihr Land kämpfen. Wer lieber in Ruhe baut, gründet friedlich.
+Die Meinung bekommst du auch zu hören. Kunigunde hat hinterm Hügel ein altes Gemäuer entdeckt, und drinnen klingt der Boden hohl. Da liegt doch was! Lambert bekommt eine Gänsehaut. Dort haben einmal Menschen gewohnt, sagt er, da gräbt man nicht. Lässt du sie graben, grollt Lambert. Verbietest du es, grollt Kunigunde. Und wenn du nur schnell die Steine für deine Burg holen lässt, grollen alle beide.
 
-**Ein Jahr hat Gewicht.** Es beginnt am 1. April 1404 und dauert 24 Spieltage. Der Winter braucht Holz und Vorrat, und der See friert zu. Wer im Herbst nur baut, zählt im Winter Scheite.
+Du lässt sie graben.
 
-| | |
-|---|---|
-| ![Der See friert zu](docs/bilder/winter.jpg) | ![Abend in der Stadt](docs/bilder/abend.jpg) |
+![Kunigunde und Lambert vor der Burg](docs/bilder/urteil.jpg)
 
-**Die Stadt bekommt ihre Mauer.** Du ziehst den Ring mit der Maus. Erst stehen Palisaden, dann Stein und Wehrgang, nachts gehen die Tore zu. Manche Nacht bringt Diebe, manche Räuber mit Leiter und Ramme. Das Spiel zeigt Kämpfe mit Blut, im Menü lässt es sich abschalten.
+## Lambert hat leider gerade kein Geld da
 
-| | |
-|---|---|
-| ![Räuber rammen das Tor](docs/bilder/raeuber.jpg) | ![Die Burg](docs/bilder/burg.jpg) |
+Ein Dorf vergisst nichts. Als dein Eintreiber bei Lambert klopft, liegen nur noch zwei Taler im Haus, und Lambert schaut dabei sehr unschuldig. Also die Steuer hoch? Dann klingelt die Truhe, bis die ersten Familien ihre Sachen packen. Also runter? Dann kommt der Händler mit vollem Wagen, und du kannst dir nichts davon leisten.
 
-**Wendelin, der Vogt, hilft.** Er zeigt, was als Nächstes dran ist, und ein Klick auf sein Bild tut es. Wer ihn nicht braucht, stellt ihn auf „nur auf Zuruf“.
+![Die Steuer und die Rücklage für den Markt festlegen](docs/bilder/markt.jpg)
 
-![So sieht das Spiel mit Bedienung aus](docs/bilder/bedienung.jpg)
+## Und dann kommt der Januar
 
-## Stand der Dinge
+Gestern lag da noch ein ordentlicher Stapel Brennholz. Heute zerren die Leute die letzten Stämme aus dem Lager und hacken sie vor der Haustür klein, während es weiter schneit. Reicht das nicht, trifft es die Alten und die Kinder zuerst. Wer hier stirbt, kommt nicht wieder, und am nächsten Tag steht seine Familie am Grab.
 
-Auenwacht ist eine Alpha und noch in Arbeit. Die Fassungen heißen deshalb 0.0.1-Build.1, 0.0.1-Build.2 und so weiter. Spielbar ist der Weg vom ersten Holzfäller bis zur Freien Stadt mit über dreißig Bauten, vier Jahreszeiten, Handel, Fehden und Überfällen. Was noch fehlt, steht in der [Liste der offenen Punkte](docs/ALPHA.md).
+![Kinder und Holzträger auf dem verschneiten Weg am Tor](docs/bilder/winter.jpg)
 
-Der Code der alten Fassung für den Browser liegt weiter unter der Marke [v0.6.0](https://github.com/mxzinke/auenwacht/tree/v0.6.0).
+## Drüben sitzt Jakob und zählt deine Fässer
 
-## Spielen
+Kommt ihr durch, wird es ein goldener Herbst. Die Reben am Südhang hängen voll, und in der Kelter steht einer bis zu den Waden in den Trauben.
 
-Für Mac mit Apple-Chip, Linux und Windows auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald die erste Alpha öffentlich ist. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
+![Im Weinberg und an der Kelter](docs/bilder/wein.jpg)
 
-| | |
-|---|---|
-| Umsehen | links ziehen oder an den Bildrand fahren |
-| Näher heran | Rad, bis zu den Gesichtern |
-| Drehen | rechts ziehen |
-| Bauen | Bauband unten, oder auf eine freie Stelle klicken |
-| Abbrechen | rechts klicken |
+So etwas sieht man allerdings auch von der anderen Seite des Flusses. Dort hat Jakob seine Burg. Schick ihm ein Fass, verheirate eure Kinder, treib Handel mit ihm. Oder hol dir sein Dorf, bevor er sich deines holt. Die anderen Herren schauen dabei ganz genau zu.
 
-Mehr steht in der [Bedienung](docs/BEDIENUNG.md).
+![Dorf und Burg von Tiefenthal in einer Flussschleife](docs/bilder/land.jpg)
 
-**Mac:** Das Programm ist nicht von Apple beglaubigt. Beim ersten Start gibst du es unter *Systemeinstellungen → Datenschutz & Sicherheit* frei.
+## Die Ramme holt wieder aus
 
-## Werkstatt
+Ein paar Schläge hält das Tor noch. Oben auf der Mauer stehen die Leute, die zu dir halten, und bei jedem, der fehlt, weißt du genau, warum. Geht es gut aus, erzählt morgen in der Schenke jeder, er hätte die Ramme ganz allein aufgehalten.
 
-Die Regeln sind reines Rust, gezeichnet wird mit Godot 4.8. Häuser, Tal und Bewegungen entstehen im Code: Jedes Haus ist Balken für Balken gezimmert, in der Reihenfolge, in der die Leute es bauen.
+![Vor der Schenke im Regen](docs/bilder/stadt.jpg)
 
-* [Mitwirken](CONTRIBUTING.md) (englisch)
-* [Aufbau](docs/ARCHITEKTUR.md): welche Teile es gibt und warum Godot
-* [Heute im Spiel](docs/HEUTE-IM-SPIEL.md): Waren, Markt, Nachbarn und Krieg
-* [Spiellogik](docs/SPIELLOGIK.md): wo es hingeht und warum
-* [Wegweiser](docs/README.md) durch alle übrigen Unterlagen
-* [Werkzeuge](spiel/WERKZEUGE.md) für schnelle Proben und Bilder
-* [Herkunft](docs/ASSETS.md) aller Bilder und Klänge
+Und wenn nicht, hättest du vielleicht doch auf Lambert hören sollen.
 
-Fehler und Ideen gern als [Issue](https://github.com/mxzinke/auenwacht/issues), auf Deutsch oder Englisch. Der Code steht unter der [MIT-Lizenz](LICENSE).
+*In jedem neuen Spiel wartet ein anderes Tal mit anderen Nachbarn und anderen Dickköpfen.*
+
+## Selbst spielen
+
+Auenwacht ist eine [Alpha](docs/ALPHA.md) und bisher nur auf Deutsch zu haben. Es läuft auf Macs mit Apple-Chip, unter Windows und unter Linux. Die erste Fassung zum Herunterladen legen wir unter [Releases](https://github.com/mxzinke/auenwacht/releases) ab. Bis dahin kannst du das Spiel [selbst bauen](CONTRIBUTING.md#up-and-running). Der Mac fragt beim ersten Start nach, weil die App noch nicht bei Apple angemeldet ist. Du erlaubst sie einmal unter *Systemeinstellungen → Datenschutz & Sicherheit*.
+
+Eine Maus oder ein Trackpad genügt. Mit der linken Taste verschiebst du die Karte, mit der rechten drehst du sie, und mit dem Rad kommst du näher heran. Zum Bauen wählst du unten ein Gebäude aus und klickst dorthin, wo es stehen soll. Alles Weitere steht in der [Bedienung](docs/BEDIENUNG.md).
+
+## Mitmachen
+
+Du hast einen Fehler gefunden oder eine Idee? [Schreib uns](https://github.com/mxzinke/auenwacht/issues). Wenn du mitbauen willst, fang bei [CONTRIBUTING](CONTRIBUTING.md) an, das ist auf Englisch. Die Spielregeln sind in Rust geschrieben, das Bild macht Godot 4.8, und der Code steht unter der [MIT-Lizenz](LICENSE).
+
+[Was heute schon geht](docs/HEUTE-IM-SPIEL.md) · [Was wir vorhaben](docs/SPIELLOGIK.md) · [Aufbau des Codes](docs/ARCHITEKTUR.md) · [Werkzeuge](spiel/WERKZEUGE.md) · [Bilder und Klänge](docs/ASSETS.md) · [Alle Dokumente](docs/README.md) · [Alte Browserfassung](https://github.com/mxzinke/auenwacht/tree/v0.6.0)

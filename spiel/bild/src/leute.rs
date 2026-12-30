@@ -300,6 +300,8 @@ pub struct Leute {
     anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 4],
     kronen: Kronen,
+    #[cfg(werkzeug)]
+    pub ohne_kampfumrisse: bool,
     /// For looking at them: everybody in the colour of this lord.
     pub probe_rock: Option<u8>,
     /// The same for a dress: by person its name in tracht.py and what the weather asks for, see `trachten` in heerbefehle.rs.
@@ -399,6 +401,8 @@ impl Leute {
             staemme: HashMap::new(),
             raender: raender(),
             kronen: Default::default(),
+            #[cfg(werkzeug)]
+            ohne_kampfumrisse: false,
             rammtakt: 0.,
             alarm: 0.,
             blicke: Default::default(),
