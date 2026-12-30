@@ -206,7 +206,7 @@ impl Welt {
         let fern = self.totenstill() && besetzung(v.was, v.fassung).iter().all(|a| a.spaeter);
         self.wer(v.mensch).is_some_and(|m| {
             // Some doors are blocked: then as close as the way goes.
-            let steht = m.pfad.is_empty() && m.haltung != Haltung::Gehen;
+            let steht = m.pfad().is_empty() && m.haltung != Haltung::Gehen;
             m.drin.is_none()
                 && abstand(m.ort, self.treffpunkt(v, m))
                     < if fern {

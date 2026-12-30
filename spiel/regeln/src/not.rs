@@ -281,7 +281,7 @@ impl Welt {
                     self.merke(&plan, -1);
                     let m = &mut self.leute[i];
                     (m.haushalt, m.drin) = (neu, None);
-                    m.pfad.clear();
+                    m.pfad_verwerfen();
                     namen.push(m.name.clone());
                 }
             }

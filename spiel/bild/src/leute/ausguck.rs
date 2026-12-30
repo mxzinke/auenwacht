@@ -229,7 +229,10 @@ impl Figur {
         // On the rungs the movement of the ladders at the wall.
         let plan = if a.klettert() { [Tun::Steig(m.ort, a.wo == Wo::Auf)].into() } else { Default::default() };
         let tempo = if a.geht { GANG * a.eile } else { 0. };
-        Hoch::Da(m.anders(|x| (x.drin, x.haltung, x.tempo, x.plan, x.hoch, x.pfad) = (None, haltung, tempo, plan, 0., vec![])))
+        Hoch::Da(m.anders(|x| {
+            (x.drin, x.haltung, x.tempo, x.plan, x.hoch) = (None, haltung, tempo, plan, 0.);
+            x.pfad_nehmen(vec![]);
+        }))
     }
 }
 impl Ausguck {

@@ -377,7 +377,7 @@ fn rotten_kehren_sofort_um_und_finden_ihren_platz() {
     assert!(ort(&w).iter().zip(vorher).all(|(o, a)| o[1] > a[1] + 0.1));
     let jetzt = ort(&w);
     ziel(&mut w, r, Klick::Boden([-24., 25.]));
-    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| m.plan.is_empty() && m.pfad.is_empty()));
+    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| m.plan.is_empty() && m.pfad().is_empty()));
     (0..5).for_each(|_| w.schritt());
     assert!(w.rottenleute(w.rotte(r).unwrap()).zip(jetzt).all(|(m, a)| m.blick.cos() < 0. && m.ort[1] < a[1] - 0.1), "{:?}", ort(&w));
     for f in [Formation::Reihe, Formation::Locker, Formation::Block] {
@@ -617,7 +617,7 @@ fn verwundete_bleiben_beim_marsch_im_bett() {
     m.ins_bett();
     (m.drin, m.ort) = (Some(heim), ort);
     m.plan.clear();
-    m.pfad.clear();
+    m.pfad_verwerfen();
     ziel(&mut w, r, Klick::Boden([-35., 45.]));
     let mut w = Welt::laden(&w.speichern()).unwrap();
     bis(&mut w, 15., |_| false);
@@ -640,7 +640,7 @@ fn verwundete_nachbarn_bleiben_in_der_burg() {
     m.ins_bett();
     (m.drin, m.ort) = (Some(heim), ort);
     m.plan.clear();
-    m.pfad.clear();
+    m.pfad_verwerfen();
     w.herrschaften.liste[1].offen_bis = w.zeit + 40.;
     bis(&mut w, 15., |_| false);
     let m = w.wer(id).unwrap();

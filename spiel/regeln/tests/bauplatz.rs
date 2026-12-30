@@ -406,7 +406,7 @@ fn auf_dem_geplanten_steg_liegt_noch_nichts() {
         let m = &mut w.leute[wer];
         (m.ort, m.drin) = (kopf, None);
         m.aufnehmen(Ware::Fisch, 1);
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [leute::Tun::Tu(Haltung::Ablegen, 0.2, leute::Wirkung::Fallen)].into();
         let da = w.dinge.len();
         for _ in 0..12 {

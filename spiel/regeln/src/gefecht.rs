@@ -94,7 +94,7 @@ impl Welt {
         if let Some(z) = gegner.and_then(|g| self.leute.iter_mut().find(|x| x.id == g)) {
             (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
             z.plan.clear();
-            z.pfad.clear();
+            z.pfad_verwerfen();
         }
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);

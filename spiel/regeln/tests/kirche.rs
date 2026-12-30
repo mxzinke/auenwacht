@@ -332,7 +332,7 @@ fn die_kinder_laufen_in_die_kirche() {
     let kind = w.leute[i].id;
     (w.leute[i].ort, w.leute[i].drin) = (hier, None);
     w.leute[i].plan.clear();
-    w.leute[i].pfad.clear();
+    w.leute[i].pfad_verwerfen();
     w.ueberfall(feind, 3);
     let ins = |w: &Welt| w.leute.iter().find(|m| m.id == kind).unwrap().plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(x)) if *x == id));
     let mut lief = false;

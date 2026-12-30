@@ -40,7 +40,7 @@ fn die_wache_legt_ihre_last_ab_bevor_sie_kaempft() {
         m.aufnehmen(Ware::Brot, 2);
         m.eimer_verlieren();
         m.plan = [Tun::Geh([40., 20.])].into();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         w.buch.rein[Ware::Brot as usize] += 2;
         w.bilanz().unwrap();
         w.ueberfall([ort[0], ort[1] + 9.], 1);
@@ -237,7 +237,7 @@ fn der_baecker_faellt(saat: u64) -> bool {
     (m.ort, m.drin) = ([24., 20.], None);
     m.stelle_leben(0.05);
     m.plan.clear();
-    m.pfad.clear();
+    m.pfad_verwerfen();
     w.ueberfall([24., 21.], 2);
     // Whoever could still limp home would: he cannot any more.
     for _ in 0..1200 {

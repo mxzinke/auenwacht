@@ -224,7 +224,7 @@ impl Welt {
             let id = self.banden[k].id;
             for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot().is_none() && abstand(m.ort, alt) < 14.) {
                 m.ort = [m.ort[0] + neu[0] - alt[0], m.ort[1] + neu[1] - alt[1]];
-                m.pfad.clear();
+                m.pfad_verwerfen();
                 m.plan.clear();
             }
         }
@@ -245,7 +245,7 @@ impl Welt {
             };
             for m in &mut self.leute {
                 mit(&mut m.ort);
-                m.pfad.clear();
+                m.pfad_verwerfen();
                 for t in &mut m.plan {
                     if let Tun::Geh(p) | Tun::Renn(p) | Tun::Schau(p) = t {
                         mit(p);

@@ -843,7 +843,7 @@ fn dauerlauf_nach_unterbrechung_den_vollen_fangkorb_holen() {
     w.merke(&p, -1);
     let mut m = w.dorf().find(|x| x.tauglich()).unwrap().clone();
     (m.ort, m.drin, m.arbeit, m.plan) = (ort, None, Some(id), p);
-    m.pfad.clear();
+    m.pfad_verwerfen();
     w.merke(&m.plan, 1);
     w.verkehr.erfasse(&w.leute);
     for _ in 0..180 {

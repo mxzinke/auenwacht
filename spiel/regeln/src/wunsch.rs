@@ -778,9 +778,9 @@ impl Welt {
             // Whoever set out before it stood looks for a way around it.
             if let Some((o, _)) = self.buehne() {
                 for m in &mut self.leute {
-                    let weg: Vec<Ort> = m.pfad.iter().copied().chain([m.ort]).collect();
+                    let weg: Vec<Ort> = m.pfad().iter().copied().chain([m.ort]).collect();
                     if weg.windows(2).any(|p| crate::ring::zur_strecke(o, p[0], p[1]).0 < 3.2) {
-                        m.pfad.clear();
+                        m.pfad_verwerfen();
                     }
                 }
             }

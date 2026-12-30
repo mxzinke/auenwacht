@@ -75,7 +75,7 @@ impl Welt {
         sonst(einmalig(self.haushalte.iter().map(|h| h.id)), "Die Familien im Stand sind durcheinander")?;
         sonst(self.haushalte.iter().all(|h| h.haus.is_none_or(steht)), "Einer Familie im Stand fehlt ihr Haus")?;
         sonst(einmalig(self.leute.iter().map(|m| m.id)), "Die Leute im Stand sind durcheinander")?;
-        sonst(self.leute.iter().all(|m| da(m.ort) && m.pfad.iter().all(|p| da(*p))), "Von den Leuten im Stand steht einer im Nirgendwo")?;
+        sonst(self.leute.iter().all(|m| da(m.ort) && m.pfad().iter().all(|p| da(*p))), "Von den Leuten im Stand steht einer im Nirgendwo")?;
         sonst(self.dinge.iter().all(|d| da(d.ort)), "Im Stand liegt Ware im Nirgendwo")?;
         sonst(self.banden.iter().all(|b| b.lager.is_none_or(|g| g < self.land.gebiete.len())), "Dem Stand fehlt das Land eines Lagers")?;
         sonst(self.offen < crate::wunsch::REIHE.len(), "Das nächste Gewerk im Stand gibt es nicht")?;

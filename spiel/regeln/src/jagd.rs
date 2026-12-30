@@ -200,7 +200,7 @@ impl Welt {
         let plan = std::mem::take(&mut self.leute[i].plan);
         self.merke(&plan, -1);
         let m = &mut self.leute[i];
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.seit = 0.;
         m.plan.push_back(Tun::Schau(dieb));
         m.plan.push_back(Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts));

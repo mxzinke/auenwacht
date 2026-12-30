@@ -102,7 +102,7 @@ impl Welt {
         for m in self
             .leute
             .iter_mut()
-            .filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
+            .filter(|m| m.pfad().is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
         {
             let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
             if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
@@ -118,7 +118,7 @@ impl Welt {
                     || (1..=n as u32).any(|k| versperrt([a[0] + (b[0] - a[0]) * k as f32 / n, a[1] + (b[1] - a[1]) * k as f32 / n]))
             })
         };
-        self.leute.iter_mut().filter(|m| quer(m.ort, &m.pfad)).for_each(|m| m.pfad.clear());
+        self.leute.iter_mut().filter(|m| quer(m.ort, m.pfad())).for_each(|m| m.pfad_verwerfen());
         self.tragen_neu(quer);
     }
     /// A tenth of a second.
@@ -157,12 +157,12 @@ impl Welt {
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &self.leute[i];
-            let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
+            let offen = !self.karte.frei(m.ort) && m.pfad().last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
             let wachweg = self.auf_wachweg(m).then_some(self.bruecken.as_slice());
             let m = &mut self.leute[i];
             if m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
-                    Some(t @ (Tun::Geh(z) | Tun::Renn(z))) if !m.pfad.is_empty() && !m.steckt() && !kommt_an(m, *z) && !matches!(m.rolle, Rolle::Raeuber(_)) => {
+                    Some(t @ (Tun::Geh(z) | Tun::Renn(z))) if !m.pfad().is_empty() && !m.steckt() && !kommt_an(m, *z) && !matches!(m.rolle, Rolle::Raeuber(_)) => {
                         let rennt = matches!(t, Tun::Renn(_));
                         let (vor, rest) = self.leute.split_at_mut(i);
                         let (m, nach) = rest.split_first_mut().unwrap();
@@ -185,7 +185,7 @@ impl Welt {
                         m.seit += SCHRITT;
                         if Self::weitergehen(weg, m, rennt, SCHRITT, None, false) {
                             m.plan.pop_front();
-                            m.umweg = None;
+                            m.strecke_beenden();
                             m.seit = 0.;
                         }
                         continue;
@@ -213,7 +213,7 @@ impl Welt {
                 }
             }
             // Whoever has yet to look for a way waits a moment when many do.
-            if m.rolle == Rolle::Dorf && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() && m.pfad.is_empty() && !self.land.raster.klein() {
+            if m.rolle == Rolle::Dorf && m.tot().is_none() && m.gegner.is_none() && m.hand.is_none() && m.pfad().is_empty() && !self.land.raster.klein() {
                 let will = matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_)));
                 if will && crate::weg::gesucht(false) > GESUCHT {
                     m.tempo = 0.;

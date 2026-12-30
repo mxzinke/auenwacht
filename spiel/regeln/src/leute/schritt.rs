@@ -39,7 +39,7 @@ impl Welt {
                 && self.leute[..i].iter().any(|x| x.tot().is_none() && x.drin.is_none() && abstand(x.ort, m.ort) < 0.7);
             if doppelt || arbeit && m.traegt().is_none() {
                 m.plan.clear();
-                m.pfad.clear();
+                m.pfad_verwerfen();
                 Self::haltung(&mut m, Haltung::Stehen);
                 if doppelt && let Some(o) = self.daneben(m.id, m.ort) {
                     m.ort = o;
@@ -48,7 +48,7 @@ impl Welt {
                 let mut p = m.plan.clone();
                 self.reserviere(&m, &mut p);
                 if p.front() != m.plan.front() {
-                    m.pfad.clear();
+                    m.pfad_verwerfen();
                 }
                 m.plan = p;
             }
@@ -141,7 +141,7 @@ impl Welt {
             }
             self.merke(&neu, 1);
             m.plan = neu;
-            m.pfad.clear();
+            m.pfad_verwerfen();
             // Going where one is already is no pastime: it would be planned again and again, in mid stride.
             if m.plan.is_empty() || m.drin.is_none() && m.plan.iter().all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) | Tun::Renn(z) if abstand(*z, m.ort) < 0.01)) {
                 m.plan.push_back(Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts));
@@ -158,7 +158,7 @@ impl Welt {
                 // A new errand can reach a guard on an isolated piece of wall.
                 // Just as at the end of a watch, climb down before walking off.
                 None => {
-                    m.pfad.clear();
+                    m.pfad_verwerfen();
                     m.plan.push_front(Tun::Steig(self.innenfuss(m.ort), false));
                 }
             }
@@ -169,7 +169,7 @@ impl Welt {
         match tun {
             Tun::Geh(mut z) | Tun::Renn(mut z) => {
                 // A tower may have gone up between the pickup and the handover.
-                if m.pfad.is_empty()
+                if m.pfad().is_empty()
                     && let (Some(Tun::Schau(alt)), Some(Tun::Tu(_, _, Wirkung::Uebergabe(id, _)))) = (m.plan.get(1), m.plan.get(2))
                     && let Some(a) = self.herren.auftrag.as_ref().filter(|a| a.id == *id)
                     && (*alt != a.ort || !self.karte.frei(z))
@@ -179,7 +179,7 @@ impl Welt {
                     m.plan[1] = Tun::Schau(a.ort);
                 }
                 let abzug = matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Fort))) && (matches!(m.rolle, super::Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id));
-                if m.pfad.is_empty() {
+                if m.pfad().is_empty() {
                     // Out of a mountain nobody finds another way than the one he came in by.
                     let allein = !self.leute.iter().any(|n| n.id != 0 && n.drin.is_some() && n.drin == m.drin);
                     if let Some([von, hinaus @ ..]) = self.bauten.iter().find_map(|b| b.aus_dem_berg(m, allein)) {
@@ -241,29 +241,19 @@ impl Welt {
                                 if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < nah && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                     // Turned back at a fence, and this is as near as the way leads: over it, or he would come back here for ever.
-                                    if m.rest < 0. && abstand(m.ort, ende) < 1.5 {
+                                    if m.rest() < 0. && abstand(m.ort, ende) < 1.5 {
                                         p.drain(1..p.len() - 1);
                                     }
                                 }
                                 p.pop();
-                                m.pfad = p;
-                                m.weicht = 0.;
-                                if m.pfad.is_empty() {
-                                    m.pfad.push(if hin { ende } else { z });
-                                }
+                                m.pfad_gefunden(p, if hin { ende } else { z });
                                 // The way ends where one stands already: stay a moment, or the same plan comes again with every step.
                                 if hin && m.plan.len() == 1 && abstand(m.ort, ende) < 0.01 {
-                                    m.pfad.clear();
+                                    m.pfad_verwerfen();
                                     m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
                                     Self::haltung(m, Haltung::Stehen);
                                 }
-                                let irrt = m.irrt();
-                                (m.stau, m.rest) = match m.pfad.last() {
-                                    // Every new way has led back here: once with the shoulder through, or he would tread this spot for ever.
-                                    Some(n) if irrt => (crate::platz::DURCH + 20, abstand(m.ort, *n)),
-                                    Some(n) if m.rest < 0. => (27, abstand(m.ort, *n)),
-                                    _ => (0, f32::MAX),
-                                };
+                                m.nach_der_suche();
                             }
                             None => {
                                 m.abgang |= abzug;
@@ -274,20 +264,20 @@ impl Welt {
                         }
                     }
                 }
-                if !fertig && !m.pfad.is_empty() {
+                if !fertig && !m.pfad().is_empty() {
                     fertig = self.gehe(m, matches!(tun, Tun::Renn(_)), dt);
                     // In a story one stops beside whoever stands there and goes on with it.
                     // A carter can load from an arm's length away on the same side of the door.
                     if !fertig
-                        && m.pfad.len() == 1
-                        && m.stau > 12
+                        && m.pfad().len() == 1
+                        && m.stau() > 12
                         && abstand(m.ort, z) < 1.4
                         && (self.erzaehlt(m)
                             || m.fuhre != Fuhre::Hand
                                 && self.karte.sieht(m.ort, z)
                                 && m.plan.iter().skip(1).find(|t| !matches!(t, Tun::Schau(_))).is_some_and(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(..) | Wirkung::Nimm(..)))))
                     {
-                        m.pfad.clear();
+                        m.pfad_verwerfen();
                         fertig = true;
                     }
                     // A long jam in the middle of the way: make room before trying again.
@@ -298,8 +288,8 @@ impl Welt {
                         if weicht && let Some(o) = self.aus_der_ecke(m) {
                             m.plan.push_back(Tun::Geh(o));
                             if self.karte.sieht(m.ort, o) {
-                                m.pfad.push(o);
-                                (m.stau, m.rest) = (0, f32::MAX);
+                                m.zwischenziel(o);
+                                m.freie_bahn();
                             }
                         }
                         m.plan.push_back(Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts));
@@ -486,7 +476,7 @@ impl Welt {
             }
         }
         if fertig {
-            m.umweg = None;
+            m.strecke_beenden();
             if let Some(t) = m.plan.pop_front() {
                 self.merke_eins(&t, -1);
             }

@@ -58,7 +58,7 @@ impl Welt {
             Sache::Fund => {
                 let grabend: Vec<_> = self
                     .dorf()
-                    .filter(|m| frei(m) && m.drin.is_none() && m.pfad.is_empty())
+                    .filter(|m| frei(m) && m.drin.is_none() && m.pfad().is_empty())
                     .filter(|m| matches!(m.haltung, Haltung::Graben | Haltung::Jaeten | Haltung::Saeen | Haltung::Haemmern) && self.land.gebiete[self.land.gebiet(m.ort)].eigen)
                     .collect();
                 let m = grabend.get(los % grabend.len().max(1))?;
@@ -86,7 +86,7 @@ impl Welt {
             Sache::Nickerchen => {
                 let v: Vec<_> = self
                     .dorf()
-                    .filter(|m| frei(m) && m.drin.is_none() && m.arbeit.is_some() && m.pfad.is_empty())
+                    .filter(|m| frei(m) && m.drin.is_none() && m.arbeit.is_some() && m.pfad().is_empty())
                     .filter(|m| matches!(m.haltung, Haltung::Faellen | Haltung::Hacken | Haltung::Angeln | Haltung::Saegen | Haltung::Graben | Haltung::Jaeten | Haltung::Kneten))
                     .collect();
                 let m = v.get(los % v.len().max(1))?;

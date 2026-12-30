@@ -31,7 +31,7 @@ fn ein_jahr_unterwegs() {
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && abstand(m.ort, eintrag.0) < 0.02 {
                 eintrag.1 += 1;
                 if eintrag.1 > still && eintrag.1 >= 9 {
-                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad, m.stau, m.krank(), m.tempo)
+                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad(), m.stau(), m.krank(), m.tempo)
                 }
                 still = still.max(eintrag.1);
                 if eintrag.1 == 16 {
@@ -77,7 +77,7 @@ fn zwei_am_selben_ziel() {
     let mut plaene = vec![];
     for (m, dx) in w.leute[..2].iter_mut().zip([-6., 6.]) {
         m.plan.clear();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.drin = None;
         m.ort = [z[0] + dx, z[1]];
         m.posten = Some(z);
@@ -106,7 +106,7 @@ fn entgegenkommende_weichen_rechts_aus() {
     w.leute.truncate(2);
     for (m, r) in w.leute.iter_mut().zip([1., -1.]) {
         m.ort = [22., 20. - 4. * r];
-        m.pfad = vec![[22., 20. + 4. * r]];
+        m.pfad_nehmen(vec![[22., 20. + 4. * r]]);
         m.plan = [Tun::Geh([22., 20. + 4. * r]), Tun::Tu(Haltung::Stehen, 10., Wirkung::Nichts)].into();
     }
     let mut nah = 10f32;
@@ -392,7 +392,7 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
     for (k, m) in w.leute.iter_mut().filter(|m| vier.contains(&m.id)).enumerate() {
         m.ort = [tuer[0] - 3. + k as f32 * 2., tuer[1] + 14.];
         m.drin = None;
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 12., Wirkung::Gib(welt::Stelle::Bau(id), Ware::Stamm, 0))].into();
     }
     // With firewood at some other door they may stand closer.
@@ -421,7 +421,7 @@ fn vor_dem_lager_wartet_keiner_auf_den_andern() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
         m.drin = None;
         m.hergeben();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         if k < 4 {
             m.ort = b.welt([[-3.25, -1.95, 1.95, 3.25][k], b.mass()[1] / 2. + 1.2]);
             m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts)].into();
@@ -454,7 +454,7 @@ fn vor_dem_lager_haelt_kein_ferner_den_platz_frei() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
         m.drin = None;
         m.hergeben();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         let rampe = b.welt([[-3.25, -1.95, 1.95, 3.25, -0.65, 0.65][k.min(5)], vorn]);
         let steht = Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts);
         (m.ort, m.plan) = match k {
@@ -491,7 +491,7 @@ fn vor_dem_lager_an_der_mauer_wartet_keiner() {
         for (k, m) in w.leute.iter_mut().filter(|m| leute.contains(&m.id)).enumerate() {
             m.drin = None;
             m.hergeben();
-            m.pfad.clear();
+            m.pfad_verwerfen();
             // The first comes from the far side.
             m.ort = b.welt([k as f32 * 1.2 - 4., if k == 0 { v + 12. } else { -v - 4. }]);
             m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
@@ -707,7 +707,7 @@ fn vor_dem_lager_reicht_der_weg_an_der_wand_entlang() {
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
         m.drin = None;
         m.hergeben();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         if k == 0 {
             // Has the one straight place in mind and is far from it.
             m.ort = b.welt([9., vorn + 14.]);
@@ -794,7 +794,7 @@ fn zwei_angler_stehen_nebeneinander() {
                 let m = &mut w.leute[1];
                 (m.arbeit, m.ort, m.drin) = (kam.then_some(id), tuer, None);
                 m.plan.clear();
-                m.pfad.clear();
+                m.pfad_verwerfen();
             }
             w.schritt();
             let (a, b) = (&w.leute[0], &w.leute[1]);
@@ -808,7 +808,7 @@ fn zwei_angler_stehen_nebeneinander() {
                     m.name,
                     [d[0] * c - d[1] * s, d[0] * s + d[1] * c],
                     m.plan,
-                    m.pfad
+                    m.pfad()
                 );
             }
             gehackt.extend([a, b].iter().filter(|m| m.haltung == Haltung::Eishacken).map(|m| m.id));

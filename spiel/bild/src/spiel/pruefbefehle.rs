@@ -230,7 +230,7 @@ impl Spiel {
                 );
                 return;
             }
-            let geht = self.welt.dorf().filter(|m| m.tempo > 0. && m.drin.is_none() && m.pfad.len() > 3);
+            let geht = self.welt.dorf().filter(|m| m.tempo > 0. && m.drin.is_none() && m.pfad().len() > 3);
             let auge = k.get_position();
             let frei = |o: &Vector3| {
                 let r = *o + Vector3::UP - auge;
@@ -552,7 +552,7 @@ impl Spiel {
             let id = if l[1] == "nochmal" { self.nah } else { l[1].parse().ok() };
             if let (Ok(h), Some(m)) = (h, self.welt.probenhand().leute.iter_mut().find(|m| Some(m.id) == id)) {
                 m.plan = [regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into();
-                m.pfad.clear();
+                m.pfad_verwerfen();
                 m.drin = None;
                 m.hergeben();
                 if l.len() > 5 {
@@ -761,7 +761,7 @@ impl Spiel {
                     // Each beside his robber, close enough to begin at once.
                     m.ort = [o[0] + (1. + f * 0.35) * (f * 2.4).sin() + 0.2, o[1] + (1. + f * 0.35) * (f * 2.4).cos() + 1.5];
                     m.plan.clear();
-                    m.pfad.clear();
+                    m.pfad_verwerfen();
                     m.posten = Some(o);
                 }
                 return;

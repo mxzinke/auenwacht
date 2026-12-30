@@ -409,7 +409,7 @@ impl Welt {
                     .iter()
                     .flatten()
                     .filter_map(|&id| self.wer(id))
-                    .filter(|m| m.pfad.is_empty() && abstand(m.ort, v.ort) < 1.7)
+                    .filter(|m| m.pfad().is_empty() && abstand(m.ort, v.ort) < 1.7)
                     .map(|m| m.ort)
                     .collect();
                 if da.len() == 2 && abstand(da[0], da[1]) < 1.7 {
@@ -517,7 +517,7 @@ impl Welt {
         }
         for m in self.leute.iter_mut().filter(|m| m.id == v.mensch || Some(m.id) == v.zweiter) {
             m.schlaf = false;
-            if m.pfad.is_empty() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
+            if m.pfad().is_empty() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                 m.plan.clear();
             }
         }
