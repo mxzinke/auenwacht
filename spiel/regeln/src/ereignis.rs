@@ -1,6 +1,6 @@
-//! One person's fate, heard at once in the order in which the village acts.
+//! What happened in the village, heard at once in the order in which it acts.
 use crate::welt::Tod;
-use crate::{Mensch, Ort, Welt};
+use crate::{Art, Mensch, Ort, Welt};
 use std::collections::HashSet;
 
 pub(crate) enum Ereignis<'a> {
@@ -10,6 +10,8 @@ pub(crate) enum Ereignis<'a> {
     Fortgegangen { mensch: &'a Mensch },
     /// All who went in this step are off the list. `da`: whoever remains.
     Ausgetragen { alle: &'a [Mensch], da: &'a HashSet<u32> },
+    /// The builder is out of the list during this step and may be the new master.
+    HausFertig { id: u32, art: Art, tuer: Ort, baut: &'a mut Mensch },
 }
 
 impl Welt {
@@ -20,14 +22,14 @@ impl Welt {
             return;
         }
         for mensch in &alle {
-            self.geschehen(&Ereignis::Fortgegangen { mensch });
+            self.geschehen(&mut Ereignis::Fortgegangen { mensch });
         }
         self.leute.retain(|m| !m.fort);
         let da = self.leute.iter().map(|m| m.id).collect();
-        self.geschehen(&Ereignis::Ausgetragen { alle: &alle, da: &da });
+        self.geschehen(&mut Ereignis::Ausgetragen { alle: &alle, da: &da });
     }
     /// The one place where it is told. The order is part of the rules: some of them draw lots or take the nearest free place.
-    pub(crate) fn geschehen(&mut self, e: &Ereignis) {
+    pub(crate) fn geschehen(&mut self, e: &mut Ereignis) {
         match e {
             Ereignis::Gestorben { .. } => {
                 self.beutel_hoert(e); // The purse takes the first draw, before any dropped weapons.
@@ -58,6 +60,20 @@ impl Welt {
                 self.lehre_hoert(e);
                 self.verfolgung_hoert(e);
                 self.taten_hoert(e);
+            }
+            Ereignis::HausFertig { art, .. } if art.wehr() => {
+                self.wehr_hoert(e); // The wall changes the yard before the master takes his place.
+                self.meister_hoert(e);
+                self.stuempfe_hoert();
+            }
+            Ereignis::HausFertig { .. } => {
+                self.meldung_hoert(e);
+                self.gewerk_hoert(e);
+                self.anbauten_hoert();
+                self.meister_hoert(e);
+                self.hof_hoert();
+                self.stuempfe_hoert();
+                self.burg_hoert(e); // The building site itself may go now.
             }
         }
     }

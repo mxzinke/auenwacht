@@ -10,6 +10,9 @@ const BEDACHT: u32 = 12;
 /// How many fields may be looked at for ways in one step, before the rest have to wait for the next. In a small valley nobody waits.
 const GESUCHT: usize = 40_000;
 impl Welt {
+    pub(crate) fn hof_hoert(&mut self) {
+        self.hof_geaendert();
+    }
     pub(crate) fn hof_geaendert(&mut self) {
         self.sitzholz.take();
         self.grund.take();

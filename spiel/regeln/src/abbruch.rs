@@ -43,7 +43,10 @@ impl Welt {
         alle
     }
     /// A workshop whose house is gone belongs to the nearest other one with room, as soon as there is one. It works all the same meanwhile.
-    pub(crate) fn anhaengen(&mut self) {
+    pub(crate) fn anbauten_hoert(&mut self) {
+        self.anhaengen();
+    }
+    fn anhaengen(&mut self) {
         for i in 0..self.bauten.len() {
             let b = &self.bauten[i];
             if !b.art.anbau() || b.abriss() || b.an.is_some_and(|id| self.bau(id).is_some()) {

@@ -2,6 +2,39 @@ use super::*;
 use crate::bauen::{Art::*, Betrieb};
 use crate::{Welt, abstand};
 
+#[test]
+fn haus_fertig_der_meister_schlaegt_selbst_den_letzten_nagel_ein() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Saege, [21., 21.], 0.);
+    let b = w.bau_mut(id).unwrap();
+    b.stelle_bau(0.999, None);
+    let tuer = b.tuer();
+    let mut m = std::mem::take(w.leute.iter_mut().find(|m| m.tauglich() && !m.fest).unwrap());
+    w.meister.push(crate::wunsch::Meister { mensch: m.id, art: Saege, bis: w.zeit + 60. });
+    assert!(w.waehrend(&mut m, Wirkung::Bauen(id), 10.));
+    assert!(w.bau(id).unwrap().fertig());
+    assert_eq!(m.arbeit, Some(id));
+    assert!(w.meister.iter().all(|x| x.art != Saege));
+    assert!(w.meldungen.iter().any(|x| matches!(x.was, crate::welt::Was::Fertig(Saege)) && x.ort == tuer));
+}
+
+#[test]
+fn haus_fertig_nur_das_erste_tor_wird_gemeldet() {
+    let mut w = Welt::neu(1);
+    let mut m = std::mem::take(&mut w.leute[0]);
+    for x in [21., 32.] {
+        let id = w.stelle_hin(Tor, [x, 21.], 0.);
+        let b = w.bau_mut(id).unwrap();
+        b.stelle_bau(0.999, None);
+        let wehr = b.wehr.as_mut().unwrap();
+        wehr.bruch = true;
+        wehr.schaden = 1.;
+        assert!(w.waehrend(&mut m, Wirkung::Bauen(id), 10.));
+        assert!(w.bau(id).unwrap().haelt());
+        assert_eq!(w.meldungen.iter().filter(|x| matches!(x.was, crate::welt::Was::Fertig(Tor))).count(), 1);
+    }
+}
+
 /// Right beside a wall the place next to somebody lies on closed ground, and the way there led round to the other side and through it.
 #[test]
 fn gefangen_wird_nur_wo_man_stehen_kann() {

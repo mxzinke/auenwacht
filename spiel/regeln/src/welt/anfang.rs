@@ -355,6 +355,9 @@ impl Welt {
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
     }
+    pub(crate) fn stuempfe_hoert(&mut self) {
+        self.stuempfe_weg();
+    }
     /// No stump and no tree in a finished house or through what stands around it, in a wall that already stands a little or on the square, and none so close to it that stalls and wagons stand under the firs.
     pub(crate) fn stuempfe_weg(&mut self) {
         // Thousands of trees against hundreds of houses: first the cheap question. Farthest reaches the road before a gate.

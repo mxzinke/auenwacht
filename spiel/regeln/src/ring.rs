@@ -8,6 +8,7 @@ mod tore;
 mod vorschlag;
 mod zug;
 use crate::bauen::{Art, Art::*, Bau, Nein};
+use crate::ereignis::Ereignis;
 use crate::leute::{Fuhre, Mensch};
 use crate::welt::Was;
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
@@ -392,10 +393,10 @@ impl Welt {
         self.hof_geaendert();
     }
     /// The last blow of the hammer on a piece.
-    pub(crate) fn wehr_fertig(&mut self, id: u32) {
+    pub(crate) fn wehr_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::HausFertig { id, art, tuer, .. } = *e else { return };
         let erstes = self.bauten.iter().filter(|b| b.art == Tor && b.fortschritt() >= 1.).count() == 1;
         let Some(b) = self.bau_mut(id) else { return };
-        let (art, tuer) = (b.art, b.tuer());
         let Some(w) = &mut b.wehr else { return };
         let alt = w.steht.take();
         w.schaden = 0.;

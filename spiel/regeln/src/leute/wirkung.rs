@@ -1,6 +1,7 @@
 //! What work brings about, while it lasts and when it is done.
 use super::{Fuhre, Haltung, LEERER_HAKEN, Mensch, Rolle, SPALTEN, TORHAELT, Tun, Wirkung, ZAUNHAELT, drehen, griffweite};
 use crate::bauen::{Art::*, Bau, HOFMAUER};
+use crate::ereignis::Ereignis;
 use crate::welt::Stelle;
 use crate::{Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
@@ -92,25 +93,8 @@ impl Welt {
                 if mauer || legt && art == Burg {
                     self.hof_geaendert();
                 }
-                if fertig && art.wehr() {
-                    self.wehr_fertig(id);
-                    self.meister_einsetzen(m, id, art);
-                    self.stuempfe_weg();
-                } else if fertig {
-                    self.melde(crate::welt::Was::Fertig(art), tuer);
-                    self.andere_haelfte(art);
-                    self.anhaengen();
-                    self.meister_einsetzen(m, id, art);
-                    self.hof_geaendert();
-                    self.stuempfe_weg();
-                    if art == Burg {
-                        self.burg_steht(id);
-                    }
-                    if art.burgteil() {
-                        // The yard is cleared, its stones stand in the castle.
-                        self.bauten_fort(&[id]);
-                        self.bauten[0].stufe += 1;
-                    }
+                if fertig {
+                    self.geschehen(&mut Ereignis::HausFertig { id, art, tuer, baut: m });
                 }
                 voll
             }

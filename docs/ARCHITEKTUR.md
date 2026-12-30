@@ -46,7 +46,7 @@ Jeder Wert soll nur an einer Stelle geändert werden: bei dem Ding, zu dem er ge
 * **Das Dorf** (`Welt`) regelt, was daraus für die anderen folgt: Meldung, freie Stelle, Grab, Trauer.
 * **Entscheidungen** trifft eine Person, indem sie das Dorf ansieht und einen Plan bekommt. Gebucht wird im Dorf, damit nie zwei denselben Stamm holen.
 
-Was schon geschehen ist und mehrere Bereiche betrifft, gibt das Dorf als [Ereignis](../spiel/regeln/src/ereignis.rs) weiter. Es bringt den Menschen mit, wie er vorher war. Wer eine Antwort braucht, ruft die zuständige Methode direkt auf. Ein neuer Zuhörer bekommt eine Methode wie `bitten_hoert` in seinem Bereich und einen Aufruf an der passenden Stelle in `Welt::geschehen`. Die Reihenfolge zählt auch für den Zufall.
+Was schon geschehen ist und mehrere Bereiche betrifft, gibt das Dorf als [Ereignis](../spiel/regeln/src/ereignis.rs) weiter. Bei Tod und Fortgang bringt es den Menschen mit, wie er vorher war. Beim fertigen Haus ist der letzte Bauarbeiter dabei, denn er kann selbst Meister werden. Wer eine Antwort braucht, ruft die zuständige Methode direkt auf. Ein neuer Zuhörer bekommt eine Methode wie `bitten_hoert` in seinem Bereich und einen Aufruf an der passenden Stelle in `Welt::geschehen`. Die Reihenfolge zählt auch für den Zufall.
 
 Wer Code nur verschiebt, vergleicht vorher und nachher den [Abdruck](../spiel/regeln/examples/abdruck.rs) ganzer Dörfer. Jede Zeile muss gleich bleiben.
 
