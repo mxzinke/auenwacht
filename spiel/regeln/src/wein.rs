@@ -273,6 +273,7 @@ mod tests {
     fn weinwege_auch_auf_steilen_haengen() {
         for saat in 5000..5006 {
             let mut w = Welt::neu(saat);
+            w.offen = crate::wunsch::REIHE.len() - 1;
             let haus = w.bauten[0].id;
             while w.einwohner() < 40 {
                 w.familie_hin(4, haus);

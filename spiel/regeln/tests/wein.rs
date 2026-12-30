@@ -16,6 +16,7 @@ fn dorf(saat: u64) -> Welt {
     w.ohne_vorfaelle = true;
     w.steuer.von_hand = true;
     w.kerben = [None; WAREN];
+    w.offen = wunsch::REIHE.len() - 1;
     let burg = w.bauten[0].id;
     while w.einwohner() < 40 {
         w.familie_hin(4, burg);
