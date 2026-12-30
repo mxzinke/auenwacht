@@ -78,14 +78,17 @@ fn der_neue_rang_hat_eine_stunde() {
         let id = w.stelle_hin(Art::Wohnhaus, [-60. + 14. * (k % 8) as f32, -60. + 16. * (k / 8) as f32], 0.);
         w.haushalte.iter_mut().find(|x| x.id == h).unwrap().haus = Some(id);
     }
-    w.haushalte.iter_mut().for_each(|h| (h.hunger, h.kalt) = (0., 0.));
+    w.haushalte.iter_mut().for_each(|h| h.stelle_not(0., 0.));
     let bis = w.rang_steht_an().expect("alles ist da");
     assert!((7.9..8.1).contains(&bis), "{bis}");
     while w.stunde() < 16.9 {
         w.schritt();
         // Whoever arrives today has a roof as well.
         let dach = w.haushalte[0].haus;
-        w.haushalte.iter_mut().for_each(|h| (h.hunger, h.kalt, h.haus) = (0., 0., h.haus.or(dach)));
+        w.haushalte.iter_mut().for_each(|h| {
+            h.stelle_not(0., 0.);
+            h.haus = h.haus.or(dach)
+        });
         assert_eq!(w.rang, Rang::Weiler);
         assert!(w.rang_steht_an().is_some_and(|x| (x - (17. - w.stunde())).abs() < 0.01));
     }

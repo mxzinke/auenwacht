@@ -52,7 +52,7 @@ impl Welt {
                 return true;
             }
         }
-        let zaeh = self.bremst(b) * if self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.) { ELEND } else { 1. };
+        let zaeh = self.bremst(b) * if self.haushalt(m.haushalt).is_some_and(|h| h.hunger() >= 1. || h.kalt() >= 1.) { ELEND } else { 1. };
         let platz = |q: Ort| b.welt(q);
         if matches!(b.art.weise(), Weise::Fuhre) {
             return self.fuhrwerk(m, b, p);
@@ -411,7 +411,7 @@ impl Welt {
                                 )
                         )
                     })
-                    && !self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.)
+                    && !self.haushalt(m.haushalt).is_some_and(|h| h.hunger() >= 1. || h.kalt() >= 1.)
                     && self.ansprechbar(m)
                     && !self.ist_wache(m)
                     && !self.hat_frei(m.id)

@@ -54,7 +54,7 @@ impl Welt {
         (essen as f32 / self.haushalte.len().max(1) as f32, speisekammer(self.jahreszeit() >= 2))
     }
     fn hungert_lange(h: &Haushalt) -> bool {
-        h.hunger > RUFSCHAEDLICH
+        h.hunger() > RUFSCHAEDLICH
     }
     /// Why nobody new comes, and whose fault it is.
     pub fn zuzug_haelt(&self) -> Option<Haelt> {
@@ -65,7 +65,7 @@ impl Welt {
         }
         let mut hungrig = wer(&|h| Self::hungert_lange(h));
         if !hungrig.is_empty() {
-            hungrig.sort_by(|a, b| self.haushalt(*b).map(|h| h.hunger).partial_cmp(&self.haushalt(*a).map(|h| h.hunger)).unwrap());
+            hungrig.sort_by(|a, b| self.haushalt(*b).map(|h| h.hunger()).partial_cmp(&self.haushalt(*a).map(|h| h.hunger())).unwrap());
             return Some(Haelt::Hunger(hungrig));
         }
         let (da, soll) = self.essen_je_familie();

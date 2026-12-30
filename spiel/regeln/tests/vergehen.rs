@@ -42,7 +42,12 @@ fn wache(w: &mut Welt) {
 }
 /// What has to be the case every day for this one, or everything but that.
 fn lage(w: &mut Welt, tat: Untat, da: bool) {
-    w.haushalte.iter_mut().for_each(|h| (h.dank, h.laune, h.zank, h.hunger) = (0., 0., 0., 0.));
+    w.haushalte.iter_mut().for_each(|h| {
+        h.stelle_not(0., h.kalt());
+        h.dank = 0.;
+        h.laune = 0.;
+        h.zank = 0.
+    });
     w.steuer.satz = steuer::ZEHNT;
     w.steuer.gesperrt = [false; WAREN];
     essen(w, if da && tat == Untat::Mundraub { 3.8 } else { 12. });
@@ -440,7 +445,12 @@ fn ein_jahr_beliebt_und_verhasst() {
                 w.geld_zaehlen();
             }
             if w.takt % 600 == 0 {
-                w.haushalte.iter_mut().for_each(|h| (h.laune, h.dank, h.hunger, h.kalt, h.koffer) = (laune, 0.6 * laune, 0., 0., false));
+                w.haushalte.iter_mut().for_each(|h| {
+                    h.stelle_not(0., 0.);
+                    h.auspacken();
+                    h.laune = laune;
+                    h.dank = 0.6 * laune
+                });
             }
             w.schritt();
             assert!(

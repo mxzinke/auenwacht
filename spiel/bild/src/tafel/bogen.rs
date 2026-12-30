@@ -382,7 +382,7 @@ impl Familien {
                     f.id as u64,
                     stempel(|h| {
                         beliebt::familie(f, h);
-                        (b.gesundheit.round() as i32, b.krank, b.wund, f.hunger > 0., f.kalt > 0.3, d.brunnen_fehlt, f.zahlt() < regeln::beliebt::VERSTECKT).hash(h);
+                        (b.gesundheit.round() as i32, b.krank, b.wund, f.hunger() > 0., f.kalt() > 0.3, d.brunnen_fehlt, f.zahlt() < regeln::beliebt::VERSTECKT).hash(h);
                         for m in namen.get(&f.id).into_iter().flatten() {
                             (m.id, &m.name, m.gesicht, m.wer as u8).hash(h);
                         }
@@ -408,8 +408,8 @@ impl Familien {
             for (ja, zeichen, wort) in [
                 (b.krank > 0, "krank", "Jemand ist krank."),
                 (b.wund > 0, "krank", "Jemand ist verwundet."),
-                (f.hunger > 0., "hunger", "Die Familie hungert."),
-                (f.kalt > 0.3, "kalt", "Die Familie friert."),
+                (f.hunger() > 0., "hunger", "Die Familie hungert."),
+                (f.kalt() > 0.3, "kalt", "Die Familie friert."),
             ] {
                 if ja {
                     z.add_child(&w.bild(bild("grund", zeichen), 21., wort));

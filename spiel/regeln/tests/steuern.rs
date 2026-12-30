@@ -170,7 +170,7 @@ fn zu_hohe_steuern_leeren_das_dorf() {
             hinein(&mut w, Ware::Brot, 20);
             hinein(&mut w, Ware::Brennholz, 20);
             bis(&mut w, 1., |_| false);
-            gepackt = gepackt.max(w.haushalte.iter().filter(|h| h.koffer).count());
+            gepackt = gepackt.max(w.haushalte.iter().filter(|h| h.koffer()).count());
         }
         w.geldbilanz().unwrap();
         (w.einwohner(), gepackt)
@@ -277,7 +277,10 @@ fn die_ruecklage_bleibt_liegen_ausser_bei_hunger() {
     let hungert = bis(&mut w, ende, |w| w.haendler.iter().any(|h| h.da));
     assert!(hungert);
     leeren(&mut w, |x| x.essbar());
-    w.haushalte.iter_mut().for_each(|h| (h.hunger, h.beutel) = (1., 0));
+    w.haushalte.iter_mut().for_each(|h| {
+        h.stelle_not(1., h.kalt());
+        h.beutel = 0
+    });
     w.steuer.kasten = 0;
     w.geld_zaehlen();
     w.haushalten();

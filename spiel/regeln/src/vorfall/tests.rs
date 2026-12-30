@@ -112,6 +112,7 @@ fn auch_spaeter_vergeht_kein_halber_tag_ohne_frage() {
         w.anliegen_bei_tag();
         w.bitten.len()
     };
-    w.haushalte[0].hunger = 1.;
+    let h = &mut w.haushalte[0];
+    h.stelle_not(1., h.kalt());
     assert_eq!((bitten(&mut w, 110.), bitten(&mut w, 150.)), (0, 1));
 }

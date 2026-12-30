@@ -329,7 +329,7 @@ impl Welt {
         }
         let frei = |m: &Mensch| {
             m.drin.is_none()
-                && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer && h.trauer <= 0. && h.zank <= 0.)
+                && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer() && h.trauer <= 0. && h.zank <= 0.)
                 && !m.fest
                 && m.rotte.is_none()
                 && m.bote.is_none()

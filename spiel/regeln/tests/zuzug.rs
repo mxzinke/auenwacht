@@ -9,7 +9,10 @@ fn dorf() -> Welt {
     let mut w = Welt::neu(3);
     w.ohne_vorfaelle = true;
     w.zeit = (4. + 7. / 24.) * TAG as f64;
-    w.haushalte.iter_mut().for_each(|h| (h.hunger, h.laune) = (0., 0.2));
+    w.haushalte.iter_mut().for_each(|h| {
+        h.stelle_not(0., h.kalt());
+        h.laune = 0.2
+    });
     let leer = w.bauten.iter().filter(|b| b.art == Art::Wohnhaus).count();
     for k in 0..(w.haushalte.len() + 1).saturating_sub(leer) {
         w.stelle_hin(Art::Wohnhaus, [-22. - 12. * k as f32, 12.], 0.);
@@ -32,9 +35,11 @@ fn essen(w: &mut Welt, n: u16) {
 fn ein_verpasstes_abendessen_verzeihen_fremde() {
     let mut w = dorf();
     let arm = w.haushalte[2].id;
-    w.haushalte[2].hunger = RUFSCHAEDLICH;
+    let h = &mut w.haushalte[2];
+    h.stelle_not(RUFSCHAEDLICH, h.kalt());
     assert_eq!(w.zuzug_haelt(), None);
-    w.haushalte[2].hunger = 2.;
+    let h = &mut w.haushalte[2];
+    h.stelle_not(2., h.kalt());
     assert_eq!(w.zuzug_haelt(), Some(Haelt::Hunger(vec![arm])));
     assert_eq!(w.zuzug_scheut(), Some(welt::Grund::Hunger));
 }
@@ -42,12 +47,15 @@ fn ein_verpasstes_abendessen_verzeihen_fremde() {
 fn das_groesste_uebel_steht_vorn() {
     let mut w = dorf();
     let [a, b] = [0, 1].map(|i| w.haushalte[i].id);
-    (w.haushalte[0].hunger, w.haushalte[1].hunger) = (1.5, 3.);
+    let h = &mut w.haushalte[0];
+    h.stelle_not(1.5, h.kalt());
+    let h = &mut w.haushalte[1];
+    h.stelle_not(3., h.kalt());
     assert_eq!(w.zuzug_haelt(), Some(Haelt::Hunger(vec![b, a])));
     w.haushalte[0].haus = None;
     assert_eq!(w.zuzug_haelt(), Some(Haelt::Dach(vec![a])), "erst die eigenen Leute");
     // Whoever is about to leave takes nobody's house.
-    w.haushalte[0].koffer = true;
+    w.haushalte[0].packen(0);
     assert_eq!(w.zuzug_haelt(), Some(Haelt::Hunger(vec![b, a])));
 }
 #[test]

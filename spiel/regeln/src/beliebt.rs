@@ -47,7 +47,7 @@ impl Haushalt {
         if self.gruende.is_empty() { 0. } else { self.gruende.iter().map(|g| g.1).sum::<f32>().clamp(-1., 1.) - self.laune }
     }
     fn befinden(&self, n: usize, krank: usize, brunnen: bool) -> f32 {
-        (100. - 17. * self.hunger.min(2.) - 17. * self.kalt.min(2.) - 45. * krank as f32 / n.max(1) as f32 - if brunnen { 10. } else { 0. }).max(0.)
+        (100. - 17. * self.hunger().min(2.) - 17. * self.kalt().min(2.) - 45. * krank as f32 / n.max(1) as f32 - if brunnen { 10. } else { 0. }).max(0.)
     }
 
     /// Apply just the change in this family's reasons, never another evening of drift.
@@ -95,7 +95,7 @@ impl Haushalt {
         (mensch.wrapping_mul(7919) % 1009) as f32 / 1009. < mut_zum_dienst(self.laune)
     }
     pub(crate) fn sucht_dach(&self) -> bool {
-        self.haus.is_none() && !self.zieht_fort && (!self.koffer || self.hat_genug() && self.gruende.iter().any(|g| g.0 == Grund::KeinDach))
+        self.haus.is_none() && !self.zieht_fort() && (!self.koffer() || self.hat_genug() && self.gruende.iter().any(|g| g.0 == Grund::KeinDach))
     }
     /// Out of humour for so long that they look for another lord.
     pub fn hat_genug(&self) -> bool {
@@ -154,9 +154,9 @@ impl Welt {
             d.haeuser.insert(h.id, Befinden { index, ..Default::default() });
             d.beliebtheit += h.laune;
             d.zieht += h.aussicht();
-            d.koffer += h.koffer as usize;
-            d.hunger += (h.hunger > 0.) as usize;
-            d.kalt += (h.kalt > 0.3) as usize;
+            d.koffer += h.koffer() as usize;
+            d.hunger += (h.hunger() > 0.) as usize;
+            d.kalt += (h.kalt() > 0.3) as usize;
             let zahlt = h.zahlt();
             d.ehrlich &= zahlt == 1.;
             d.verstecken += (zahlt < VERSTECKT) as usize;
@@ -205,7 +205,7 @@ impl Welt {
             && m.tauglich()
             && !self.ist_wache(m)
             && m.fuhre == crate::leute::Fuhre::Hand
-            && h.is_none_or(|h| !h.koffer)
+            && h.is_none_or(|h| !h.koffer())
     }
     /// Total and volunteers, without sorting anyone into marching order.
     pub fn aufgebotszahlen(&self) -> (usize, usize) {
@@ -329,9 +329,9 @@ impl Welt {
     /// The unhappiest first, and only a few at a time: a village empties slowly.
     pub(crate) fn geht_aus_unmut(&self, h: &Haushalt) -> bool {
         h.hat_genug()
-            && self.haushalte.iter().filter(|x| x.koffer && x.gepackt >= self.tag()).count() < 1 + self.haushalte.len() / 15
+            && self.haushalte.iter().filter(|x| x.koffer() && x.gepackt() >= self.tag()).count() < 1 + self.haushalte.len() / 15
             && self.dorf().any(|m| m.haushalt == h.id && m.tot().is_none() && m.wer != Wer::Kind)
-            && self.haushalte.iter().filter(|x| x.hat_genug() && !x.koffer && !self.nur_kinder(x.id)).all(|x| x.laune >= h.laune)
+            && self.haushalte.iter().filter(|x| x.hat_genug() && !x.koffer() && !self.nur_kinder(x.id)).all(|x| x.laune >= h.laune)
     }
 }
 
@@ -462,7 +462,7 @@ mod proben {
     #[test]
     fn stand_zaehlt_wie_das_aufgebot() {
         let mut w = Welt::neu(3);
-        w.haushalte[0].koffer = true;
+        w.haushalte[0].packen(0);
         w.haushalte[1].laune = -0.8;
         let d = w.dorfstand();
         let wer = w.aufgebot();
@@ -473,7 +473,8 @@ mod proben {
         assert_eq!(d.gesundheit_zieht(), 0);
         w.leute.iter_mut().find(|m| m.rolle == Rolle::Dorf).unwrap().erkranken();
         assert_eq!(w.dorfstand().gesundheit_zieht(), 1);
-        w.haushalte[0].kalt = 1.;
+        let h = &mut w.haushalte[0];
+        h.stelle_not(h.hunger(), 1.);
         assert_eq!(w.dorfstand().gesundheit_zieht(), -1);
         w.haushalte.clear();
         w.leute.clear();
@@ -484,8 +485,7 @@ mod proben {
     fn ein_alter_koffer_haelt_niemanden_auf() {
         let mut w = Welt::neu(3);
         w.zeit += 3. * crate::TAG as f64;
-        w.haushalte[0].koffer = true;
-        w.haushalte[0].gepackt = 1;
+        w.haushalte[0].packen(1);
         w.haushalte[1].laune = -0.7;
         w.haushalte[1].verdrossen = GENUG;
         assert!(w.geht_aus_unmut(&w.haushalte[1]));

@@ -194,7 +194,7 @@ fn ein_dorf_lebt_vom_handel() {
             }
             if w.stunde() as u32 != stunde {
                 stunde = w.stunde() as u32;
-                hunger += w.haushalte.iter().filter(|h| h.hunger >= 1.).count();
+                hunger += w.haushalte.iter().filter(|h| h.hunger() >= 1.).count();
             }
         }
         w.bilanz().unwrap();

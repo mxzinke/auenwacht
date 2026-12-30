@@ -39,7 +39,7 @@ fn spiele(saat: u64, tage: u32) -> Vec<Stand> {
         }
         if w.takt % 200 == 0 {
             antworte(w);
-            s.hunger |= w.haushalte.iter().any(|h| h.hunger >= 1.);
+            s.hunger |= w.haushalte.iter().any(|h| h.hunger() >= 1.);
         }
         if w.stunde() >= 21. && abend == w.tag() {
             abend += 1;

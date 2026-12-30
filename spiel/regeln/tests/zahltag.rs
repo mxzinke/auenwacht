@@ -92,9 +92,10 @@ fn baustellen_und_hungrige_kommen_vor_dem_haendler() {
     assert_eq!(w.kerbe_gilt(Ware::Bretter), Some((vorher + 6).max(4)));
     assert_eq!(w.kerbe_gilt(Ware::Fisch), None, "was nicht verkauft wird, hat keine Marke");
     w.kerben[Ware::Fisch as usize] = Some(0);
-    w.haushalte.iter_mut().for_each(|h| h.hunger = 0.);
+    w.haushalte.iter_mut().for_each(|h| h.stelle_not(0., h.kalt()));
     assert_eq!(w.kerbe_gilt(Ware::Fisch), Some(0));
-    w.haushalte[0].hunger = 1.;
+    let h = &mut w.haushalte[0];
+    h.stelle_not(1., h.kalt());
     assert_eq!(w.bleibt_hier(Ware::Fisch).map(|b| b.0), Some(Bleibt::Hunger));
 }
 /// He is announced when he drives up, not when his stall has been standing for hours.

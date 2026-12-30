@@ -2008,7 +2008,7 @@ impl Welt {
         if !self.ort_bleibt(g) || !self.grund_bleibt(k, g.mensch, g.zweiter) {
             return false;
         }
-        let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer));
+        let da = |id| self.wer(id).filter(|m| m.tauglich() && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer()));
         let Some(a) = da(g.mensch) else { return false };
         let b = g.zweiter.and_then(da);
         // A collection or a change at the tax slider can settle these before the lord answers.
@@ -2040,7 +2040,7 @@ impl Welt {
         let eben = |m: &Mensch| self.regie.gesichter.iter().rev().position(|&x| x == m.id).map_or(0, |i| 9 - i.min(8));
         let mut v: Vec<&Mensch> = self
             .dorf()
-            .filter(|m| self.ansprechbar(m) && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer && h.trauer <= 0.3))
+            .filter(|m| self.ansprechbar(m) && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer() && h.trauer <= 0.3))
             .filter(|m| match f.wer {
                 Wer::Alle => !self.ist_wache(m),
                 Wer::In(a) => self.arbeitet_in(m, a),
@@ -2054,7 +2054,7 @@ impl Welt {
             let andere = self.dorf().filter(|x| {
                 x.haushalt != m.haushalt
                     && self.ansprechbar(x)
-                    && self.haushalt(x.haushalt).is_some_and(|h| !h.koffer)
+                    && self.haushalt(x.haushalt).is_some_and(|h| !h.koffer())
                     && match f.mit {
                         Mit::In(a) => self.arbeitet_in(x, a),
                         _ => !self.ist_wache(x),

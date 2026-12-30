@@ -179,7 +179,7 @@ pub(super) fn gefahr(welt: &Welt) -> Option<Rat> {
     }
     let g = &welt.geschichte;
     let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm);
-    if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.eingefuehrt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
+    if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.eingefuehrt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger() <= 0.) {
         let text = heute(
             welt,
             &["Baut einen Wachturm, Herrschaft. Die Räuber kennen den Weg zu uns.", "Lasst uns einen Wachturm bauen, damit wir die Räuber beim nächsten Mal früher sehen."],

@@ -242,7 +242,7 @@ impl Welt {
             .filter(|x| x.id != 0 && (x.rolle == Rolle::Dorf || self.beistand.contains(&x.id)) && x.tauglich() && Self::rufbar(x) && !x.schlaf)
             .filter(|x| !x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..)))))
             .filter_map(|x| {
-                let koffer = self.haushalt(x.haushalt).is_some_and(|h| h.koffer);
+                let koffer = self.haushalt(x.haushalt).is_some_and(|h| h.koffer());
                 let ruht = x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts) | Tun::Bis(..)));
                 let gruppe = match () {
                     _ if self.ist_wache(x) => (wartet > NOTFALLS && !self.alarm()).then_some(4),

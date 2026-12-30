@@ -23,7 +23,7 @@ pub(super) fn gunststempel(d: &Dorfstand) -> u64 {
     })
 }
 pub(super) fn familie(f: &regeln::Haushalt, h: &mut impl std::hash::Hasher) {
-    (f.id, &f.name, f.haus, f.laune.to_bits(), f.koffer, f.hat_genug(), f.trauer > 0.1, f.kind.as_ref().map(|k| &k.name)).hash(h);
+    (f.id, &f.name, f.haus, f.laune.to_bits(), f.koffer(), f.hat_genug(), f.trauer > 0.1, f.kind.as_ref().map(|k| &k.name)).hash(h);
     for &(g, n) in &f.gruende {
         (g as u8, n.to_bits()).hash(h);
     }

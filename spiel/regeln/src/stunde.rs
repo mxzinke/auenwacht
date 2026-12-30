@@ -176,7 +176,7 @@ impl Welt {
     }
     fn anwaerter(&self) -> Option<Hausfrage> {
         let f = self.erstes()?.haus.filter(|f| f.wer.is_none())?;
-        let ohne = |h: u32| self.haushalt(h).is_some_and(|h| h.haus.is_none() && !h.koffer && !self.nur_kinder(h.id));
+        let ohne = |h: u32| self.haushalt(h).is_some_and(|h| h.haus.is_none() && !h.koffer() && !self.nur_kinder(h.id));
         (self.bau(f.haus).is_some_and(|b| !b.abriss) && f.paar.iter().all(|&h| ohne(h))).then_some(f)
     }
     pub fn hausfrage(&self) -> Option<Hausfrage> {
@@ -200,7 +200,7 @@ impl Welt {
         if self.haushalte.iter().any(|h| h.haus.is_some()) {
             return;
         }
-        let mut ohne = self.haushalte.iter().filter(|h| !h.koffer && !self.nur_kinder(h.id)).map(|h| h.id);
+        let mut ohne = self.haushalte.iter().filter(|h| !h.koffer() && !self.nur_kinder(h.id)).map(|h| h.id);
         let (Some(a), Some(b)) = (ohne.next(), ohne.next()) else { return };
         drop(ohne);
         self.anlass();

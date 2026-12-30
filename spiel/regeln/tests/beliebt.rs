@@ -48,8 +48,11 @@ fn langer_unmut_vertreibt() {
     while w.tag() < 12 {
         w.schritt();
         // Fed and warm, only the lord they cannot stand any more.
-        w.haushalte.iter_mut().for_each(|h| (h.hunger, h.kalt, h.versprechen) = (0., 0., -1.));
-        let packt = w.haushalte.iter().filter(|h| h.koffer).count();
+        w.haushalte.iter_mut().for_each(|h| {
+            h.stelle_not(0., 0.);
+            h.versprechen = -1.
+        });
+        let packt = w.haushalte.iter().filter(|h| h.koffer()).count();
         assert!(packt <= 1 + w.haushalte.len() / 15, "{packt} auf einmal");
         if packt > 0 && erster.is_none() {
             erster = Some(w.tag());
@@ -70,7 +73,7 @@ fn man_sieht_es_kommen() {
     let mut w = dorf(0.5);
     let (gut, g) = (w.gesundheit(), w.beliebtheit());
     assert!(gut > 85. && (g - 75.).abs() < 0.1);
-    w.haushalte.iter_mut().for_each(|h| (h.hunger, h.kalt) = (1., 1.));
+    w.haushalte.iter_mut().for_each(|h| h.stelle_not(1., 1.));
     assert!(w.gesundheit() < gut - 25. && !w.leute.iter().any(|m| m.krank()));
     w.haushalte.iter_mut().for_each(|h| h.gruende = vec![(welt::Grund::Hunger, -0.55), (welt::Grund::Dach, 0.15)]);
     assert_eq!(w.beliebt_weil()[0].0, welt::Grund::Hunger);

@@ -52,8 +52,8 @@ fn main() {
                 w.dorf().count(),
                 w.haushalte.len(),
                 w.frohe() * 100.,
-                w.haushalte.iter().map(|h| h.hunger).fold(0., f32::max),
-                w.haushalte.iter().map(|h| h.kalt).fold(0., f32::max),
+                w.haushalte.iter().map(|h| h.hunger()).fold(0., f32::max),
+                w.haushalte.iter().map(|h| h.kalt()).fold(0., f32::max),
                 w.taler,
                 w.bauten.len(),
                 v.join(", ")

@@ -393,7 +393,10 @@ mod proben {
     #[test]
     fn am_kalten_ofen_kauft_er_keinen_kohl() {
         let mut w = kalter_morgen();
-        w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (1., 0.));
+        w.haushalte.iter_mut().for_each(|h| {
+            h.stelle_not(h.hunger(), 1.);
+            h.feuer_loeschen()
+        });
         (w.rang, w.taler) = (regeln::wunsch::Rang::Dorf, 2000);
         for krank in [false, true] {
             w.leute.iter_mut().for_each(|m| if krank { m.erkranken() } else { m.genesen() });
@@ -410,7 +413,10 @@ mod proben {
         while w.bringt_wann(Ware::Brennholz).unwrap().0 < w.tag() + 2 {
             w.zeit += regeln::TAG as f64;
         }
-        w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (4.5, 0.));
+        w.haushalte.iter_mut().for_each(|h| {
+            h.stelle_not(h.hunger(), 4.5);
+            h.feuer_loeschen()
+        });
         w.leute.iter_mut().for_each(|m| m.erkranken());
         let r = rat(&w);
         println!("{}", r.text);

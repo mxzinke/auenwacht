@@ -98,7 +98,7 @@ fn aus_dem_lagerplatz_wird_die_burg() {
     for _ in 0..12 {
         stunden(&mut w, 6.);
         for h in &mut w.haushalte {
-            (h.hunger, h.kalt) = (0., 0.);
+            h.stelle_not(0., 0.);
         }
         turm |= w.meldungen.iter().any(|m| m.was == Was::Turm);
         gemeldet |= w.meldungen.iter().any(|m| m.was == Was::Fertig(Art::Burg));

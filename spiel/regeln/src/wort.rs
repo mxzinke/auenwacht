@@ -366,8 +366,9 @@ fn jedes_winterwort() {
             }
             Stube => d.haushalte[1].unter = o.haus,
             Kalt => {
-                d.haushalte[0].glut = 0.;
-                d.haushalte[0].kalt = 1.;
+                d.haushalte[0].feuer_loeschen();
+                let h = &mut d.haushalte[0];
+                h.stelle_not(h.hunger(), 1.);
             }
             Maeuse | Frostkohl => {
                 o.haus = Some(d.bauten[1].id);

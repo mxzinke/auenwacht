@@ -25,7 +25,7 @@ fn feste_liegen_auf_ihrem_tag_und_niemand_tanzt_hungrig() {
         let mut w = Welt::neu(1);
         w.ohne_vorfaelle = true;
         w.zeit = (kalender::im_jahre(1, im) as f64 + 7.9 / 24.) * TAG as f64;
-        w.haushalte.iter_mut().for_each(|h| h.hunger = hunger);
+        w.haushalte.iter_mut().for_each(|h| h.stelle_not(hunger, h.kalt()));
         for _ in 0..900 {
             w.schritt();
         }

@@ -54,13 +54,13 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         };
         return rat(text, "wort", suche(), Wunsch::Hin(ort));
     }
-    if let Some(h) = welt.haushalte.iter().find(|h| h.koffer && h.hat_genug()) {
+    if let Some(h) = welt.haushalte.iter().find(|h| h.koffer() && h.hat_genug()) {
         let text = format!("Familie {} ist schon lange unzufrieden. Nun hat sie gepackt und will fort. Schaut Ihr nach, was ihr fehlt?", h.name);
         let tu = h.haus.map_or(Wunsch::Familien(false), |id| Wunsch::Wahl(Wahl::Bau(id)));
         return rat(text, "koffer", if h.haus.is_some() { hausbild(Art::Wohnhaus) } else { ("knopf", "leute".into()) }, tu);
     }
     // Fed, warm and on their way all the same: they do not know whether anybody is at home.
-    if let Some(h) = welt.haushalte.iter().find(|h| h.koffer).filter(|h| welt.verlassen() && h.hunger.max(h.kalt) < 1.) {
+    if let Some(h) = welt.haushalte.iter().find(|h| h.koffer()).filter(|h| welt.verlassen() && h.hunger().max(h.kalt()) < 1.) {
         let text = heute(
             welt,
             &[
@@ -126,7 +126,7 @@ fn hilfe_geht(welt: &Welt) -> Option<Rat> {
                 "Bei Familie {n} liegen alle im Bett. Holz und Suppe sind unterwegs.",
             ],
         )
-    } else if h.kalt >= h.hunger {
+    } else if h.kalt() >= h.hunger() {
         heute(welt, &["Bei Familie {n} ist es kalt. Es bringt gleich jemand Holz.", "Bei Familie {n} wird es kalt. Das Holz ist schon unterwegs."])
     } else {
         heute(welt, &["Bei Familie {n} reicht das Essen nicht. Es bringt gleich jemand etwas hinüber."])
@@ -134,7 +134,7 @@ fn hilfe_geht(welt: &Welt) -> Option<Rat> {
     let ort = h.haus.and_then(|id| welt.bau(id)).unwrap_or(&welt.bauten[0]).tuer();
     Some(Rat {
         text: text.replace("{n}", &h.name),
-        warum: ("grund", if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }.into()),
+        warum: ("grund", if h.kalt() >= h.hunger() { "eiszapfen" } else { "hunger" }.into()),
         was: ("knopf", "suche".into()),
         art: None,
         tu: Wunsch::Hin(ort),
@@ -210,7 +210,7 @@ fn unmut(welt: &Welt) -> Option<Rat> {
 fn hungert(welt: &Welt) -> Option<Rat> {
     let ganz = welt.haushalte.len() as u32;
     let essen: u32 = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum();
-    let hungrig = welt.haushalte.iter().filter(|h| h.hunger > 0.).count();
+    let hungrig = welt.haushalte.iter().filter(|h| h.hunger() > 0.).count();
     if hungrig > 0 && essen < 2 * ganz {
         if let Some(r) = essen_her(welt) {
             let text = if hungrig == 1 {
@@ -239,7 +239,7 @@ fn hungert(welt: &Welt) -> Option<Rat> {
 /// Cold ovens, and nothing in store to light them with.
 fn friert(welt: &Welt) -> Option<Rat> {
     let ganz = welt.haushalte.len() as u32;
-    if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
+    if welt.haushalte.iter().any(|h| h.kalt() > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
         if let Some(r) = holz_her(welt) {
             let r = Rat {
                 text: dazu(
@@ -935,7 +935,7 @@ fn unmut_nennt_den_grund_und_eilt_erst_beim_packen() {
     assert!(!r.eilt && r.text.contains("Steuer") && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Truhe))));
     let h = &mut welt.haushalte[0];
     h.haus = Some(42);
-    h.koffer = true;
+    h.packen(0);
     h.verdrossen = 8;
     let r = not_zuerst(&welt).unwrap();
     assert!(r.eilt && r.text.contains(&welt.haushalte[0].name) && matches!(r.tu, Wunsch::Wahl(Wahl::Bau(42))));

@@ -606,7 +606,7 @@ fn leerer_winter(k: usize) -> bool {
             schritte(dorf, 20., false);
             dorf.bilanz().unwrap();
             if dorf.geschichte.tote == 0 {
-                gepackt |= dorf.haushalte.iter().any(|h| h.koffer) || dorf.dorf().count() < anfangs;
+                gepackt |= dorf.haushalte.iter().any(|h| h.koffer()) || dorf.dorf().count() < anfangs;
             }
         }
     }
@@ -616,7 +616,7 @@ fn leerer_winter(k: usize) -> bool {
     println!("Tote im Winter ohne Eingriff {}, mit Eingriff {}", w.geschichte.tote, hilfe.geschichte.tote);
     assert_eq!(hilfe.geschichte.tote, 0);
     // At the very moment one house may be waiting for its basket: that is so in one world out of sixty.
-    assert!(hilfe.haushalte.iter().filter(|h| h.kalt >= 1. || h.hunger >= 1.).count() <= 1);
+    assert!(hilfe.haushalte.iter().filter(|h| h.kalt() >= 1. || h.hunger() >= 1.).count() <= 1);
     hilfe.dorf().count() == 24
 }
 
@@ -785,7 +785,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                 if w.bauten.iter().any(|b| b.art == Acker && b.wuchs >= 0.05) {
                     saatzeit.get_or_insert(w.tag());
                 }
-                hungrig.extend(w.haushalte.iter().filter(|h| h.koffer && h.hunger >= 1. && h.hunger >= h.kalt).map(|h| h.name.clone()));
+                hungrig.extend(w.haushalte.iter().filter(|h| h.koffer() && h.hunger() >= 1. && h.hunger() >= h.kalt()).map(|h| h.name.clone()));
             }
             let minute = (w.zeit - start) / 60.;
             for m in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize) {

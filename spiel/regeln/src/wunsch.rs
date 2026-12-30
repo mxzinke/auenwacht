@@ -261,8 +261,8 @@ impl Welt {
         let teil = |n: usize| n as f32 / ganz;
         match rang {
             Rang::Hofdorf => vec![
-                b("satt", teil(self.haushalte.iter().filter(|h| h.hunger <= 0.).count()), 1.),
-                b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
+                b("satt", teil(self.haushalte.iter().filter(|h| h.hunger() <= 0.).count()), 1.),
+                b("warm", teil(self.haushalte.iter().filter(|h| h.kalt() < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
             Rang::Dorf => {
@@ -506,8 +506,8 @@ impl Welt {
                 k.push((w, a));
             }
         };
-        wenn(h.hunger > 0., 3., Anliegen::Essen);
-        wenn(h.kalt > 0.2, 2.8, Anliegen::Holz);
+        wenn(h.hunger() > 0., 3., Anliegen::Essen);
+        wenn(h.kalt() > 0.2, 2.8, Anliegen::Holz);
         wenn(h.haus.is_none(), 2.5, Anliegen::Dach);
         let schreck = g.letzter_ueberfall > 0 && self.tag() - g.letzter_ueberfall < 4;
         wenn(schreck && self.eingefuehrt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm), 2., Anliegen::Wache);
@@ -563,7 +563,7 @@ impl Welt {
                 // Hunger may come back the day after next, a fancy only when it is new again.
                 let eilt = w >= 2.5;
                 // With the suitcase packed nobody thinks of beer.
-                if h.koffer && !eilt {
+                if h.koffer() && !eilt {
                     continue;
                 }
                 // One word at the gate a week. Whoever is hungry or cold may come any day.
@@ -659,8 +659,8 @@ impl Welt {
         }
         match b.was {
             Anliegen::Dach => h.haus.is_some(),
-            Anliegen::Holz => h.kalt < 0.05,
-            Anliegen::Essen => h.hunger <= 0.,
+            Anliegen::Holz => h.kalt() < 0.05,
+            Anliegen::Essen => h.hunger() <= 0.,
             // It was not among the last meals when they asked.
             Anliegen::Speise(w) => h.speisen.contains(&w),
             Anliegen::Bier => h.bier > 0.,

@@ -171,7 +171,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     let holz = if suche.tuechtig && w.jahreszeit() < 2 { 3 } else { 2 * JAHRESZEIT as usize };
     let winter = w.bauten.iter().map(|b| b.lager.essen() as usize).sum::<usize>() >= h * JAHRESZEIT as usize
         && w.bauten.iter().map(|b| b.lager.waerme() as usize).sum::<usize>() >= h * holz;
-    let not = w.haushalte.iter().filter(|h| h.kalt >= 0.3 || h.hunger > 0.).count();
+    let not = w.haushalte.iter().filter(|h| h.kalt() >= 0.3 || h.hunger() > 0.).count();
     let zuzug = leute < 60 || winter && not <= if suche.tuechtig { h / 12 } else { 0 };
     if w.erlaubt(Wohnhaus)
         && (zuzug || zahl(Wohnhaus) < h)

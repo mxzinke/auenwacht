@@ -52,7 +52,7 @@ impl Welt {
     /// The house with the most room at the table, if there is a bed.
     fn freies_bett(&self) -> Option<u32> {
         let koepfe = |h: u32| self.dorf().filter(|m| m.haushalt == h).count();
-        self.haushalte.iter().filter(|h| !h.koffer && h.haus.is_some() && koepfe(h.id) < BETTEN).min_by_key(|h| koepfe(h.id)).map(|h| h.id)
+        self.haushalte.iter().filter(|h| !h.koffer() && h.haus.is_some() && koepfe(h.id) < BETTEN).min_by_key(|h| koepfe(h.id)).map(|h| h.id)
     }
     /// Whether the winter has this question today: one every other day, each once a winter, the one about the ice every other winter, and only where there is a choice.
     pub(crate) fn frage_moeglich(&self, f: Frage) -> bool {

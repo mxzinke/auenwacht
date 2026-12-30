@@ -218,10 +218,10 @@ impl Welt {
     pub fn bleibt_hier(&self, w: Ware) -> Option<(Bleibt, u32)> {
         const ALLES: u32 = 9999;
         if w.essbar() || matches!(w, Korn | Mehl) {
-            return (self.steuer.knapp[0] || self.haushalte.iter().any(|h| h.hunger > 0.3)).then_some((Bleibt::Hunger, ALLES));
+            return (self.steuer.knapp[0] || self.haushalte.iter().any(|h| h.hunger() > 0.3)).then_some((Bleibt::Hunger, ALLES));
         }
         if w == Brennholz {
-            let friert = self.steuer.knapp[1] || self.haushalte.iter().any(|h| h.kalt > 0.3);
+            let friert = self.steuer.knapp[1] || self.haushalte.iter().any(|h| h.kalt() > 0.3);
             return if friert { Some((Bleibt::Frost, ALLES)) } else { self.holz_bleibt.then_some((Bleibt::Winter, ALLES)) };
         }
         let n = self.am_bau_fehlt(w) as u32;
@@ -1054,7 +1054,7 @@ impl Welt {
         if !(w.essbar() || matches!(w, Brennholz | Korn)) || uebrig < 0 {
             return false;
         }
-        let not = self.haushalte.iter().any(|h| if w == Brennholz { h.kalt > 0.3 } else { h.hunger > 0.3 });
+        let not = self.haushalte.iter().any(|h| if w == Brennholz { h.kalt() > 0.3 } else { h.hunger() > 0.3 });
         if !not {
             if uebrig < self.steuer.ruecklage {
                 return false;
@@ -1170,9 +1170,11 @@ mod truhe {
         assert_eq!(w.steuer.amt[i], 1);
         w.steuer.zusatz[i] = 1;
         assert!(w.zahlt_einer(Waffen, 1));
-        w.haushalte[0].hunger = 1.;
+        let h = &mut w.haushalte[0];
+        h.stelle_not(1., h.kalt());
         assert!(w.zahlt_einer(Kohl, 1));
-        w.haushalte[0].kalt = 1.;
+        let h = &mut w.haushalte[0];
+        h.stelle_not(h.hunger(), 1.);
         assert!(w.zahlt_einer(Brennholz, soll - 2));
         assert_eq!(w.taler, 0);
         assert_eq!(w.woche()[Posten::Hilfe as usize], 1 - soll);
