@@ -66,22 +66,22 @@ impl Welt {
             Ereignis::HausFertig { art, .. } if art.wehr() => {
                 self.wehr_hoert(e); // The wall changes the yard before the master takes his place.
                 self.meister_hoert(e);
-                self.stuempfe_hoert();
+                self.stuempfe_weg();
             }
             Ereignis::HausFertig { .. } => {
                 self.meldung_hoert(e);
                 self.gewerk_hoert(e);
                 self.anbauten_hoert();
                 self.meister_hoert(e);
-                self.hof_hoert();
-                self.stuempfe_hoert();
+                self.hof_geaendert();
+                self.stuempfe_weg();
                 self.burg_hoert(e); // The building site itself may go now.
             }
             Ereignis::HausFort { .. } => {
                 self.anbauten_hoert();
                 self.zuerst_hoert(e);
                 self.familie_hoert(e);
-                self.hof_hoert();
+                self.hof_geaendert();
             }
         }
     }
