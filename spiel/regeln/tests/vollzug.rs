@@ -86,7 +86,8 @@ fn es_wartet_und_es_entfaellt() {
     let (mut w, wer) = ruhig();
     urteil(&mut w, wer, 16, 1);
     for _ in 0..1500 {
-        w.bauten[0].brand = 0.3;
+        let b = &mut w.bauten[0];
+        b.stelle_brand(0.3, b.schaden());
         w.schritt();
     }
     assert_eq!((gesagt(&w, 16), w.im_gang().len()), (0, 1));

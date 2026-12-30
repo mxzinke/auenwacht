@@ -209,7 +209,7 @@ impl Werk {
             z.add_child(&self.bild(bild("lage", l), 30., warum));
             z.add_child(&self.text(wort, 18, false));
             let eimer = welt.dorf().filter(|m| m.guss()).count();
-            if b.brand > 0. && eimer > 0 {
+            if b.brand() > 0. && eimer > 0 {
                 z.add_child(&self.luft());
                 z.add_child(&self.bild(bild("knopf", "leute"), 30., "So viele laufen mit Eimern"));
                 z.add_child(&self.zahl(&eimer.to_string(), 18, false, "So viele laufen mit Eimern"));

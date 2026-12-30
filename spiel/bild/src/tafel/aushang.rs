@@ -239,14 +239,14 @@ impl Aushang {
             // As soon as they have it on their backs there is nothing lying there any more.
             feuer(welt).any(|b| b.hort.summe() > 0 || b.truhe > 0),
             welt.banden.iter().any(|b| b.dieb && b.gehoert && !b.gefasst && !b.gemeldet) && welt.leute.iter().any(|m| welt.ist_dieb(m)),
-            welt.bauten.iter().any(|b| b.brand > 0.),
+            welt.bauten.iter().any(|b| b.brand() > 0.),
         ];
         let art = |k: usize, w: &Was| match k {
             0 => matches!(w, Was::Feuerschein(_)),
             1 => matches!(w, Was::Raeuber(_)),
             2 => matches!(w, Was::Geraubt(..)),
             3 => matches!(w, Was::Schleicher),
-            _ => matches!(w, Was::Brand(a) if welt.bauten.iter().any(|b| b.brand > 0. && b.art == *a)),
+            _ => matches!(w, Was::Brand(a) if welt.bauten.iter().any(|b| b.brand() > 0. && b.art == *a)),
         };
         v.extend((0..WACH.len()).filter(|&k| da[k]).filter_map(|k| {
             let mut m = letzte(&|w| art(k, w))?;
@@ -326,7 +326,7 @@ impl Aushang {
             Was::Fehde(_, regeln::fehde::Kunde::Sturm) => welt.fehde().is_none_or(|f| f.stand != regeln::fehde::Stand::Sturm),
             Was::Leiter(_) => !welt.banden.iter().any(|b| b.zweite && b.stuermt()),
             Was::Raeuber(_) => !welt.banden.iter().any(|b| b.stuermt()),
-            Was::Brand(_) => welt.bauten.iter().all(|b| b.brand <= 0.),
+            Was::Brand(_) => welt.bauten.iter().all(|b| b.brand() <= 0.),
             Was::Schleicher => !welt.leute.iter().any(|m| welt.ist_dieb(m)),
             // Whoever has begun to build it knows.
             Was::Neu(a) => welt.bauten.iter().any(|b| b.art == *a),

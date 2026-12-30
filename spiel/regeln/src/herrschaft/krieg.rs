@@ -161,10 +161,10 @@ impl Welt {
                 h.beraubt(&v, taler, tiere);
                 // A roof burns, and some of them have had enough of the place.
                 let wohnt: Vec<usize> =
-                    h.dorf.bauten.iter().enumerate().filter(|b| matches!(b.1.art, Wohnhaus | Bauernhof) && b.1.fertig() && b.1.schaden <= 0.).map(|b| b.0).collect();
+                    h.dorf.bauten.iter().enumerate().filter(|b| matches!(b.1.art, Wohnhaus | Bauernhof) && b.1.fertig() && b.1.schaden() <= 0.).map(|b| b.0).collect();
                 if !wohnt.is_empty() {
                     let k = wohnt[(haus * wohnt.len() as f32) as usize % wohnt.len()];
-                    h.dorf.bauten[k].brand = 1.;
+                    h.dorf.bauten[k].in_flammen_aufgehen();
                 }
                 flieht = if h.buch.einwohner > 24. { 3 } else { 0 };
                 h.buch.einwohner -= flieht as f32;

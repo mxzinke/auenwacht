@@ -145,7 +145,7 @@ pub(super) fn gefahr(welt: &Welt) -> Option<Rat> {
         };
         return rat(text, raeuber(), suche(), Wunsch::Hin(ort));
     }
-    if let Some(b) = welt.bauten.iter().filter(|b| b.brand > 0.).max_by(|a, b| a.brand.total_cmp(&b.brand)) {
+    if let Some(b) = welt.bauten.iter().filter(|b| b.brand() > 0.).max_by(|a, b| a.brand().total_cmp(&b.brand())) {
         let text = texte::haus(&heute(welt, &["{Der} brennt! Ich zeig Euch, wo.", "{n}: Es brennt, Herrschaft! Hier seht Ihr, wo."]), b.art);
         return rat(text, ("grund", "angst".into()), suche(), Wunsch::Hin(b.ort));
     }

@@ -50,13 +50,13 @@ impl Braende {
     /// Gives back where a bucket has just gone into the flames.
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, dt: f32) -> Vec<Vector3> {
         self.uhr += dt;
-        let brennt = |b: &&Bau| b.brand > 0. || b.schaden > 0.;
+        let brennt = |b: &&Bau| b.brand() > 0. || b.schaden() > 0.;
         for b in welt.bauten.iter().filter(brennt) {
             if self.alle.get(&b.id).is_none_or(|x| !x.knoten.is_instance_valid())
                 && let Some(mut x) = lege(&mut self.vorrat, b, haeuser)
             {
                 // A roof that broke under the snow never burned: nothing glows there.
-                if b.brand <= 0. {
+                if b.brand() <= 0. {
                     x.aus = SCHWELT;
                 }
                 self.alle.insert(b.id, x);
@@ -69,7 +69,7 @@ impl Braende {
             if !x.knoten.is_instance_valid() {
                 return false;
             }
-            let (glut, schaden) = b.map_or((0., 0.), |b| (b.brand, b.schaden));
+            let (glut, schaden) = b.map_or((0., 0.), |b| (b.brand(), b.schaden()));
             if x.soll - glut > 0.1 {
                 zischt.push(x.knoten.get_global_transform() * x.mitte);
             }
@@ -197,7 +197,7 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
         gross: ((breit * tief).sqrt() / 6.5).clamp(0.85, 1.5),
         glut: 0.,
         russ: 0.,
-        soll: b.brand,
-        aus: if b.brand > 0. { 0. } else { SCHWELT },
+        soll: b.brand(),
+        aus: if b.brand() > 0. { 0. } else { SCHWELT },
     })
 }

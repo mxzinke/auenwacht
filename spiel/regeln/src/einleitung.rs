@@ -159,7 +159,7 @@ impl Welt {
         self.zimmern()
             && !self.baut
             && !self.alarm()
-            && !self.bauten.iter().any(|b| b.brand > 0.)
+            && !self.bauten.iter().any(|b| b.brand() > 0.)
             && self.offene_fragen() == 0
             && self.vorfall.is_none()
             && self.hausfrage().is_none()

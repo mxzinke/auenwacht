@@ -4,7 +4,6 @@ use super::{Herrschaft, Seite, Tat};
 use crate::bauen::{Art, Art::*};
 use crate::bulle::KALB;
 use crate::leute::{Fuhre, Mensch, Rolle};
-use crate::raub::VERBRANNT;
 use crate::{Ort, Vorrat, Ware, Welt, abstand};
 
 /// So much of it can be found, the rest stays where it is.
@@ -98,8 +97,8 @@ impl Welt {
         let Some((nr, _)) = self.fremder_bau(id) else { return };
         self.herrschaften.zuege.iter_mut().filter(|z| z.ziel == Some(id)).for_each(|z| z.brand = Some(true));
         let h = &mut self.herrschaften.liste[nr as usize];
-        let Some(b) = h.dorf.bauten.iter_mut().find(|b| b.id == id && b.brand <= 0. && b.schaden <= 0.) else { return };
-        b.brand = 0.25;
+        let Some(b) = h.dorf.bauten.iter_mut().find(|b| b.id == id && b.heil()) else { return };
+        b.anzuenden();
         if matches!(b.art, Lager | Bauernhof) {
             h.buch.essen *= 0.75;
         }
@@ -112,12 +111,8 @@ impl Welt {
             // While somebody else is at them they have no hands for buckets either.
             let andere = |z: &Zug| z.von != Seite::Wir && z.gegen == Seite::Herr(nr as u8) && z.stand == Zugstand::Rueckweg && self.her(z.seit) < 120.;
             let ruhig = !self.feindlich(nr as u8) && !self.herrschaften.zuege.iter().any(andere);
-            for b in self.herrschaften.liste[nr].dorf.bauten.iter_mut().filter(|b| b.brand > 0.) {
-                b.brand = (b.brand + if nass || ruhig { -1. / 45. } else { 1. / 65. }).min(1.);
-                b.schaden = (b.schaden + b.brand / 95.).min(VERBRANNT);
-                if b.brand <= 0. || b.schaden >= VERBRANNT {
-                    b.brand = 0.;
-                }
+            for b in self.herrschaften.liste[nr].dorf.bauten.iter_mut().filter(|b| b.brand() > 0.) {
+                b.fremder_brand(nass || ruhig);
             }
         }
     }

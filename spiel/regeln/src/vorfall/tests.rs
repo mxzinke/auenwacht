@@ -8,10 +8,12 @@ fn regisseur_laesst_den_besucher_bei_feuer_und_im_kampf_warten() {
     let v = w.vorfall.as_ref().unwrap();
     let (id, ziel) = (v.mensch, v.ort);
     w.leute.iter_mut().find(|m| m.id == id).unwrap().ort = ziel;
-    w.bauten[0].brand = 1.;
+    let b = &mut w.bauten[0];
+    b.stelle_brand(1., b.schaden());
     w.vorfall_sekunde();
     assert!(w.vorfall_fragt().is_none());
-    w.bauten[0].brand = 0.;
+    let b = &mut w.bauten[0];
+    b.stelle_brand(0., b.schaden());
     let dorf = w.leute.iter().position(|m| m.rolle == crate::leute::Rolle::Dorf).unwrap();
     w.leute[dorf].gegner = Some(id);
     w.vorfall_sekunde();

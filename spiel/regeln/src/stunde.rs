@@ -133,7 +133,7 @@ impl Welt {
     pub(crate) fn erster_bau(&mut self, id: u32) {
         let Some(a) = self.anfang_mut().filter(|a| a.zuschnitt.is_none()) else { return };
         a.zuschnitt = Some(id);
-        if self.alarm() || !self.lagerplatz() || self.bauten.iter().any(|b| b.brand > 0.) {
+        if self.alarm() || !self.lagerplatz() || self.bauten.iter().any(|b| b.brand() > 0.) {
             return;
         }
         // They lift the prefitted roof trusses from the ground with the walls.
@@ -412,7 +412,7 @@ impl Welt {
             || self.takt < a.ab
             || self.baut
             || self.alarm()
-            || self.bauten.iter().any(|b| b.brand > 0.)
+            || self.bauten.iter().any(|b| b.brand() > 0.)
             || self.banden.iter().any(|b| b.lager.is_none())
             || !self.gruendung.as_ref().is_some_and(|g| g.angezuendet)
             || self.anwaerter().is_some()

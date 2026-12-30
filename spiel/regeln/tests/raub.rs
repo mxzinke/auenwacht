@@ -179,7 +179,7 @@ fn es_brennt_und_wird_geflickt() {
         let (mut w, id) = nacht(saat, 0, 6);
         let mut brennt = None;
         bis(&mut w, 7., |w| {
-            brennt = w.bauten.iter().find(|b| b.brand > 0.).map(|b| b.id);
+            brennt = w.bauten.iter().find(|b| b.brand() > 0.).map(|b| b.id);
             brennt.is_some()
         });
         let Some(haus) = brennt else { continue };
@@ -189,9 +189,9 @@ fn es_brennt_und_wird_geflickt() {
         let mut eimer = 0;
         assert!(bis(&mut w, 8., |w| {
             eimer = eimer.max(w.dorf().filter(|m| m.haltung == Haltung::Giessen && w.bau(haus).is_some_and(|b| abstand(b.ort, m.ort) < 12.)).count());
-            w.bau(haus).unwrap().brand <= 0.
+            w.bau(haus).unwrap().brand() <= 0.
         }));
-        let schaden = w.bau(haus).unwrap().schaden;
+        let schaden = w.bau(haus).unwrap().schaden();
         println!("Saat {saat}: gelöscht mit {eimer} zugleich, Schaden {schaden:.2}");
         assert!(eimer >= 1 && schaden < 0.85, "Saat {saat}: niemand löscht");
         assert!(bis(&mut w, 36., |w| w.bau(haus).unwrap().heil()), "Saat {saat}: nicht geflickt");
@@ -209,11 +209,12 @@ fn der_eimer_kommt_an() {
         let (mut w, id) = nacht(saat, 0, 6);
         w.schritt();
         let Some(k) = w.bauten.iter().position(|b| b.fertig() && b.art.plan().haende > 0) else { continue };
-        w.bauten[k].brand = 0.25;
+        let b = &mut w.bauten[k];
+        b.stelle_brand(0.25, b.schaden());
         let haus = w.bauten[k].id;
         let _ = id;
-        bis(&mut w, 3., |w| w.bau(haus).is_none_or(|b| b.brand <= 0.));
-        aus += w.bau(haus).is_some_and(|b| b.brand <= 0. && b.schaden < 0.85) as u32;
+        bis(&mut w, 3., |w| w.bau(haus).is_none_or(|b| b.brand() <= 0.));
+        aus += w.bau(haus).is_some_and(|b| b.brand() <= 0. && b.schaden() < 0.85) as u32;
     }
     assert!(aus >= 4, "nur {aus} von 6 Häusern gelöscht");
 }

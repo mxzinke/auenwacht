@@ -457,11 +457,11 @@ pub fn lage(l: Lage) -> &'static str {
 }
 /// A house in flames, a hole in the roof, or four walls and a chimney: the sign beside it, and what is to be done.
 pub fn brandlage(b: &regeln::bauen::Bau) -> Option<(&'static str, &'static str)> {
-    if b.brand > 0. {
+    if b.brand() > 0. {
         Some(("Brennt!", "Es brennt! Wer Hände frei hat, holt Wasser."))
-    } else if b.schaden >= 0.75 {
+    } else if b.schaden() >= 0.75 {
         Some(("Ausgebrannt", "Das Gebäude ist ausgebrannt. Für die Reparatur brauchen die Leute viele Bretter."))
-    } else if b.schaden > 0. {
+    } else if b.schaden() > 0. {
         Some(("Angekokelt", "Das Feuer hat das Gebäude beschädigt. Für die Reparatur brauchen die Leute Bretter."))
     } else {
         None

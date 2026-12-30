@@ -358,7 +358,7 @@ impl Welt {
         let zieht = paare.iter().any(|p| p.0 == h.id || Some(p.1) == h.haus);
         let teilt = if zieht || h.unter.is_some() || self.haushalte.iter().any(|x| x.unter.is_some() && x.unter == h.haus) { GETEILT } else { 1. };
         let hat = |id: u32| self.leute.iter().any(|m| m.haushalt == id && m.tot().is_none() && (m.wer == Wer::Kind || m.krank()));
-        let leck = if h.unter.is_none() && h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.schaden > 0.) { 1.5 } else { 1. };
+        let leck = if h.unter.is_none() && h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.schaden() > 0.) { 1.5 } else { 1. };
         teilt * leck * if self.kuehl_bei(h, o) && !hat(h.id) { SPARSAM } else { 1. }
     }
     fn kuehl(&self, h: &crate::Haushalt) -> bool {
@@ -684,7 +684,7 @@ impl Welt {
                     if self.zufall.zahl() < p
                         && let Some(b) = o.haus.and_then(|b| self.bau_mut(b))
                     {
-                        b.schaden = b.schaden.max(0.24);
+                        b.dachbruch();
                         self.melde(Was::Dachbruch, o.ort);
                     }
                 }

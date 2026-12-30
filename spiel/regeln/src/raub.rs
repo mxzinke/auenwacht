@@ -20,8 +20,6 @@ const SACK: u16 = 3;
 const GRIFF: f32 = 0.5;
 /// So far off the hunters wait for each other.
 const SAMMELN: f32 = 24.;
-/// A bucket takes this much off a fire.
-const EIMER: f32 = 0.24;
 /// People with buckets at one fire.
 pub const LOESCHER: usize = 5;
 /// By day more of them dare to come along.
@@ -67,12 +65,6 @@ impl Bande {
     /// Lives in the wood and is no danger to anybody's life, as long as nobody goes there.
     pub fn haust(&self) -> bool {
         self.bleibt && !self.verfolgt && !self.verjagt
-    }
-}
-impl Bau {
-    /// Neither burning nor burnt.
-    pub fn heil(&self) -> bool {
-        self.brand <= 0. && self.schaden <= 0.
     }
 }
 impl Welt {
@@ -931,29 +923,23 @@ impl Welt {
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b && !x.gegenwehr) else { return };
         b.brand.push(id);
         if let Some(x) = self.bau_mut(id).filter(|x| x.fertig()) {
-            x.brand = 0.25;
+            x.anzuenden();
             let (art, ort) = (x.art, x.ort);
             self.melde(Was::Brand(art), ort);
         }
     }
     fn braende(&mut self) {
-        if self.bauten.iter().all(|b| b.brand <= 0.) {
+        if self.bauten.iter().all(|b| b.brand() <= 0.) {
             return;
         }
         let nass = self.himmel().nass(self.uhr());
         for i in 0..self.bauten.len() {
             let b = &mut self.bauten[i];
-            if b.brand <= 0. {
+            if b.brand() <= 0. {
                 continue;
             }
-            let dt = 0.5;
-            b.brand = (b.brand + dt * if nass > 0.3 { -1. / 90. } else { 1. / 65. }).min(1.);
-            b.schaden = (b.schaden + dt * b.brand / 95.).min(VERBRANNT);
-            // What can burn has burnt; the walls stand.
-            if b.schaden >= VERBRANNT {
-                b.brand = 0.;
-            }
-            let (id, ort, aus) = (b.id, b.ort, b.brand <= 0.);
+            b.brennen(nass > 0.3);
+            let (id, ort, aus) = (b.id, b.ort, b.brand() <= 0.);
             if aus {
                 self.feuer_aus(id);
                 continue;
@@ -1037,16 +1023,14 @@ impl Welt {
         })
     }
     pub(crate) fn geloescht(&mut self, id: u32) {
-        let Some(b) = self.bau_mut(id).filter(|b| b.brand > 0.) else { return };
-        b.brand -= EIMER;
-        if b.brand <= 0. {
-            b.brand = 0.;
+        let Some(b) = self.bau_mut(id).filter(|b| b.brand() > 0.) else { return };
+        if b.loeschen() {
             self.feuer_aus(id);
         }
     }
     /// Everybody with a bucket goes home and puts it back.
     fn feuer_aus(&mut self, id: u32) {
-        if self.bauten.iter().any(|b| b.id != id && b.brand > 0.) {
+        if self.bauten.iter().any(|b| b.id != id && b.brand() > 0.) {
             return;
         }
         for i in 0..self.leute.len() {
@@ -1074,7 +1058,7 @@ impl Welt {
         if self.alarm() {
             return false;
         }
-        for b in self.bauten.iter().filter(|b| b.brand <= 0. && b.schaden > 0. && !b.abriss) {
+        for b in self.bauten.iter().filter(|b| b.brand() <= 0. && b.schaden() > 0. && !b.abriss) {
             let dran = |x: &&Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausbessern(i, _)) if *i == b.id));
             if self.leute.iter().filter(dran).count() >= 2 {
                 continue;
@@ -1082,7 +1066,7 @@ impl Welt {
             let mit = self.quelle(b.ort, Bretter, 1, None);
             let mut q = Plan::new();
             if let Some((s, o, n)) = mit {
-                let n = n.min((b.schaden / JE_BRETT).ceil() as u16).min(Bretter.last()).max(1);
+                let n = n.min((b.schaden() / JE_BRETT).ceil() as u16).min(Bretter.last()).max(1);
                 self.hole(&mut q, s, o, Bretter, n);
             }
             // The boards are laid down at the wall and nailed on from there.
@@ -1105,21 +1089,18 @@ impl Welt {
     pub(crate) fn ausgebessert(&mut self, m: &mut Mensch, id: u32, legt: bool) -> bool {
         if legt {
             let Some((w, n)) = m.traegt().filter(|t| t.0 == Bretter) else { return false };
-            if self.bau(id).is_none_or(|b| b.schaden <= 0.) {
+            if self.bau(id).is_none_or(|b| b.schaden() <= 0.) {
                 return false;
             }
             m.hergeben();
             self.verbrauche(w, n);
             if let Some(b) = self.bau_mut(id) {
-                b.bretter += n;
+                b.bretter_ablegen(n);
             }
             return true;
         }
         let Some(b) = self.bau_mut(id) else { return false };
-        let n = std::mem::take(&mut b.bretter);
-        b.schaden -= if n > 0 { n as f32 * JE_BRETT } else { 0.12 };
-        if b.schaden < 0.02 {
-            b.schaden = 0.;
+        if b.ausbessern() {
             let (art, tuer) = (b.art, b.tuer());
             self.melde(Was::Heil(art), tuer);
         }

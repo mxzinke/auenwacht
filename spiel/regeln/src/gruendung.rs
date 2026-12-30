@@ -226,7 +226,7 @@ impl Welt {
         let Some(g) = self.gruendung.as_mut().filter(|g| !g.angezuendet) else { return false };
         g.angezuendet = true;
         let feuer = g.feuer;
-        if !self.lagerplatz() || self.alarm() || self.bauten.iter().any(|b| b.brand > 0.) {
+        if !self.lagerplatz() || self.alarm() || self.bauten.iter().any(|b| b.brand() > 0.) {
             return true;
         }
         for h in &mut self.haushalte {

@@ -1,4 +1,5 @@
 //! One building, from the first stakes to the last board.
+mod feuer;
 use super::{Art, Betrieb, Dach, alles};
 use crate::{Ort, Vorrat, Ware, strasse::Decke};
 use serde::{Deserialize, Serialize};
@@ -96,11 +97,11 @@ pub struct Bau {
     pub loch: [u32; 2],
     /// How high the flames are, how much the fire has eaten, and boards that lie ready to mend it.
     #[serde(default)]
-    pub brand: f32,
+    brand: f32,
     #[serde(default)]
-    pub schaden: f32,
+    schaden: f32,
     #[serde(default)]
-    pub(crate) bretter: u16,
+    bretter: u16,
     /// What tree each trunk of the pile comes from, see Ding.
     #[serde(default)]
     pub hoelzer: Vec<u8>,

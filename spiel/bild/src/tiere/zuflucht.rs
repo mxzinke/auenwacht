@@ -67,7 +67,7 @@ pub(super) fn gefahren(welt: &Welt) -> Vec<Gefahr> {
             v.push(Gefahr { was: Schreck::Kampf, ort: m.ort, weit: 13. });
         }
     }
-    for b in welt.bauten.iter().filter(|b| b.brand > 0.1) {
+    for b in welt.bauten.iter().filter(|b| b.brand() > 0.1) {
         v.push(Gefahr { was: Schreck::Feuer, ort: b.ort, weit: 10. + b.mass()[0].max(b.mass()[1]) / 2. });
     }
     if let Some(b) = welt.glockenlaeuter().and_then(|_| welt.bauten.iter().find(|b| welt.zieht_am_seil(b).is_some())) {
@@ -331,14 +331,16 @@ mod tests {
         let mut w = dorf();
         assert!(gefahren(&w).iter().all(|g| g.was == Schreck::Laerm), "{:?}", gefahren(&w));
         let ort = w.bauten[1].ort;
-        w.bauten[1].brand = 0.6;
+        let b = &mut w.bauten[1];
+        b.stelle_brand(0.6, b.schaden());
         let v = gefahren(&w);
         let schreckt = |s, weit: f32| was_schreckt(&v, s, [ort[0] + weit, ort[1]], true).map(|g| g.was);
         assert_eq!(schreckt(Sorte::Huhn, 6.), Some(Schreck::Feuer));
         assert_eq!(schreckt(Sorte::Huhn, 40.), None);
         assert_eq!(schreckt(Sorte::Reh, 34.), Some(Schreck::Feuer), "Das Reh riecht den Rauch von weitem");
         // Two who fight are one danger.
-        w.bauten[1].brand = 0.;
+        let b = &mut w.bauten[1];
+        b.stelle_brand(0., b.schaden());
         let zwei: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].rolle == Rolle::Dorf).take(2).collect();
         let [a, b] = zwei[..] else { panic!() };
         let ids = [w.leute[a].id, w.leute[b].id];

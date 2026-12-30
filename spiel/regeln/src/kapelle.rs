@@ -5,7 +5,7 @@ use crate::{Art, Art::Kapelle, Ort, Welt};
 
 impl Welt {
     pub fn versetzbare_kapelle(&self) -> Option<u32> {
-        self.bauten.iter().find(|b| b.art == Kapelle && b.fertig() && b.brand <= 0. && !self.wird_abgerissen(b.id)).map(|b| b.id)
+        self.bauten.iter().find(|b| b.art == Kapelle && b.fertig() && b.brand() <= 0. && !self.wird_abgerissen(b.id)).map(|b| b.id)
     }
 
     /// The same preview serves for a new site and for moving the one existing chapel.
@@ -30,7 +30,7 @@ impl Welt {
         if !(andacht || trauer) || m.kapellentag == self.tag() + 1 || m.fuhre != Fuhre::Hand || self.alarm() {
             return false;
         }
-        let Some(b) = self.bauten.iter().find(|b| b.art == Kapelle && b.fertig() && b.brand <= 0.) else { return false };
+        let Some(b) = self.bauten.iter().find(|b| b.art == Kapelle && b.fertig() && b.brand() <= 0.) else { return false };
         m.kapellentag = self.tag() + 1;
         let ort = if andacht { self.im_freien(b.tuer(), 1.) } else { b.tuer() };
         p.extend([Tun::Geh(ort), Tun::Schau(b.ort), Tun::Tu(if andacht { Haltung::Stehen } else { Haltung::Trauern }, 24., Wirkung::Kapellenbesuch(b.id))]);

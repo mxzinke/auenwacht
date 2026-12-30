@@ -48,7 +48,7 @@ fn einer_zieht_gegen_den_andern() {
     let z = w.herrschaften.zuege.iter().find(|z| z.gegen == gegen).unwrap().clone();
     println!("{:?}, {} von {} gehen heim, {:?} und {} Taler", z.ausgang, z.heim, z.koepfe, z.beute.paare().collect::<Vec<_>>(), z.taler);
     if z.ausgang == Ausgang::Gelungen {
-        assert!(w.herrschaften.liste[1].dorf.bauten.iter().any(|b| b.brand > 0.), "kein Rauch");
+        assert!(w.herrschaften.liste[1].dorf.bauten.iter().any(|b| b.brand() > 0.), "kein Rauch");
         assert!(z.taler > 0 || z.beute.summe() > 0);
     }
     assert!(w.gunst_von(1, Seite::Herr(0)) < -1.);

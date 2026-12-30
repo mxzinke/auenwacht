@@ -274,7 +274,7 @@ impl Fluss {
                     folge: o.folge,
                     geschichte: o.name.starts_with("Geschichte"),
                     frage: o.name.starts_with("Geschichte ") || o.name.starts_with("Frage ") || o.name.starts_with("Bitte ") || o.name == "Fehdebrief",
-                    gefahr: w.alarm() || w.bauten.iter().any(|b| b.brand > 0.) || w.dorf().any(|m| m.gegner.is_some()),
+                    gefahr: w.alarm() || w.bauten.iter().any(|b| b.brand() > 0.) || w.dorf().any(|m| m.gegner.is_some()),
                     gross: o.gross,
                     was: o.was,
                     wieder,

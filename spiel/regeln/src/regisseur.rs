@@ -164,7 +164,7 @@ impl Welt {
             || self.vor_dem_ersten_haus()
             || self.baut
             || self.alarm()
-            || self.bauten.iter().any(|b| b.brand > 0.)
+            || self.bauten.iter().any(|b| b.brand() > 0.)
             || self.dorf().any(|m| m.gegner.is_some())
             || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb && !b.haust())
     }

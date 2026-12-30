@@ -149,7 +149,7 @@ fn eine_fackel_wird_nicht_vergessen() {
         let mut hof = 0f32;
         let hier = haus(&w, Art::Bauernhof);
         let ende = bis(&mut w, 2200., |w| {
-            hof = hof.max(w.fremder_bau(hier).unwrap().1.schaden);
+            hof = hof.max(w.fremder_bau(hier).unwrap().1.schaden());
             zug(w).stand == Zugstand::Daheim
         });
         assert!(ende, "{:?}", zug(&w).stand);

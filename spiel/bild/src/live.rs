@@ -607,7 +607,7 @@ impl Spiel {
             "brand" => {
                 let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
                 match self.welt.probenhand().bauten.iter_mut().find(gleich) {
-                    Some(b) => (b.brand, b.schaden) = (zahl(2), zahl(3)),
+                    Some(b) => b.stelle_brand(zahl(2), zahl(3)),
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }

@@ -195,7 +195,7 @@ impl Welt {
         true
     }
     pub fn sicher_am_platz(&self) -> bool {
-        !self.alarm() && !self.bauten.iter().any(|b| b.brand > 0.) && !self.sperrstunde()
+        !self.alarm() && !self.bauten.iter().any(|b| b.brand() > 0.) && !self.sperrstunde()
     }
     fn platzhelfer(&self, o: Ort) -> std::vec::IntoIter<u32> {
         let mut ids = self.helfer(o, &[]);
