@@ -1,4 +1,5 @@
 //! The hunt for a thief: the dog barks, he hides under the next best tub, a lantern comes nearer, and then somebody runs.
+use crate::ereignis::Ereignis;
 use crate::hof::Zeug;
 use crate::kampf::Bande;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
@@ -376,7 +377,8 @@ impl Welt {
         self.melde(Was::Erwischt(name, geld), ort);
     }
     /// He has got away, but only just.
-    pub(crate) fn mit_leeren_haenden(&mut self, m: &Mensch) {
+    pub(crate) fn jagd_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Fortgegangen { mensch: m, .. } = e else { return };
         if m.traegt.is_none() && self.diebesbande(m).is_some_and(|b| b.flieht && b.gehoert && !b.gefasst && !b.gemeldet) {
             self.melde(Was::Entwischt(m.name.clone()), m.ort);
         }

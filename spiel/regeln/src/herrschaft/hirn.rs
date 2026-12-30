@@ -3,6 +3,7 @@ use super::raubzug::VERFOLGEN;
 use super::rotte::{Auftrag, BRICHT, FASST_SICH, KLEINSTE, LANDSTURM, Macht, RUFT, Rotte, Stand, Truppenart, aussicht};
 use super::zug::Zugstand;
 use super::{Kunde, Seite};
+use crate::ereignis::Ereignis;
 use crate::gefecht::Kampfart;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
@@ -98,7 +99,8 @@ impl Welt {
         hoch - 0.08 * wald - nacht + reihen
     }
     /// One of a Rotte has fallen, and the others have seen it.
-    pub(crate) fn rotte_verliert(&mut self, m: &Mensch) {
+    pub(crate) fn rotte_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Gestorben { mensch: m, .. } = e else { return };
         if let Some(r) = m.rotte.and_then(|r| self.rotte_mut(r)).filter(|r| r.im_dienst()) {
             r.herz = (r.herz - 0.7 / r.start.max(1) as f32).max(0.);
         }

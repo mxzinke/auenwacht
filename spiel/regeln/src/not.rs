@@ -1,5 +1,6 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
 use crate::bauen::{Art::*, BAHN, Bau, Betrieb, GEGRABEN, MAHD};
+use crate::ereignis::Ereignis;
 use crate::kalender::{self, ERNTE, JAHR, KOHL, ROGGEN, SAATSCHLUSS, SCHUR as SCHURTAG, WINTER};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
@@ -1254,6 +1255,23 @@ impl Welt {
     /// A winter without need is one that takes nobody away. A cold night or an empty pot is a fright and no more.
     fn not_im_winter(&mut self) {
         self.geschichte.not_im_winter |= self.jahreszeit() == 3;
+    }
+    pub(crate) fn familie_hoert(&mut self, e: &Ereignis) {
+        match e {
+            Ereignis::Gestorben { mensch: m, woran, .. } if m.rolle == crate::leute::Rolle::Dorf => {
+                if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
+                    h.trauer = if *woran == Tod::Alter { 0.7 } else { 1. };
+                }
+            }
+            Ereignis::Fortgegangen { alle: Some(alle), .. } => {
+                let mut gegangen: Vec<_> = alle.iter().filter(|m| m.rolle == crate::leute::Rolle::Dorf && m.tot().is_none()).map(|m| m.haushalt).collect();
+                gegangen.dedup();
+                for h in gegangen {
+                    self.weggezogen(h);
+                }
+            }
+            _ => {}
+        }
     }
     /// The last of a family has left the valley on their own feet.
     pub(crate) fn weggezogen(&mut self, h: u32) {

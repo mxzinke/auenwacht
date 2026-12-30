@@ -1,4 +1,5 @@
 //! Graves: where there is room for one, the hands that dig and fill it, and what keeps off it.
+use crate::ereignis::Ereignis;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::Grab;
 use crate::{Ort, Welt, abstand};
@@ -73,8 +74,9 @@ impl Welt {
         }
     }
     /// A place is kept for whoever has just died.
-    pub(crate) fn grab_bestellen(&mut self, m: &Mensch, ort: Ort) {
-        let g = Grab { ort, name: m.name.clone(), tag: self.tag(), wer: m.id, offen: true, tiefe: 0., zu: 0. };
+    pub(crate) fn grab_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Gestorben { mensch: m, grab, .. } = e else { return };
+        let g = Grab { ort: *grab, name: m.name.clone(), tag: self.tag(), wer: m.id, offen: true, tiefe: 0., zu: 0. };
         if m.rolle == Rolle::Dorf {
             self.graeber.push(g);
         } else {

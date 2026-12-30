@@ -1,5 +1,6 @@
 //! Ranks of the place, new trades one at a time, and the round at the gate.
 use crate::bauen::{Art, Art::*};
+use crate::ereignis::Ereignis;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::{BEGINN, Haushalt, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -447,9 +448,10 @@ impl Welt {
         self.zeit < x.bis && !self.bauten.iter().any(|b| b.art == x.art)
     }
     /// Who asked for a trade and is gone now leaves the asking to another, and the place in the finished house as well.
-    pub(crate) fn meister_ohne(&mut self) {
-        let (da, weg): (Vec<_>, Vec<_>) = std::mem::take(&mut self.meister).into_iter().partition(|x| self.wer(x.mensch).is_some());
-        self.meister = da;
+    pub(crate) fn meister_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        let (bleiben, weg): (Vec<_>, Vec<_>) = std::mem::take(&mut self.meister).into_iter().partition(|x| da.contains(&x.mensch));
+        self.meister = bleiben;
         for x in weg.into_iter().filter(|x| !self.bauten.iter().any(|b| b.art == x.art && b.fertig())) {
             let neu = self.meister_fuer(x.art).map(|n| Meister { bis: x.bis, ..n });
             self.meister.extend(neu);
@@ -687,8 +689,13 @@ impl Welt {
             Anliegen::Wache | Anliegen::Weg => false,
         }
     }
+    pub(crate) fn bitten_hoert(&mut self, e: &Ereignis) {
+        if matches!(e, Ereignis::Fortgegangen { .. }) || e.mensch().rolle == Rolle::Dorf {
+            self.bitten_ohne();
+        }
+    }
     /// Who is dead or gone asks for nothing any more, and nobody lies in bed wishing for a feast.
-    pub(crate) fn bitten_ohne(&mut self) {
+    fn bitten_ohne(&mut self) {
         let leute = &self.leute;
         let fest = self.beschafft(Anliegen::Fest);
         for b in self.bitten.iter_mut().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)) {

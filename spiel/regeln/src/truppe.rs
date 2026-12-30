@@ -1,5 +1,6 @@
 //! What makes a guard more than a spear: orders in the middle of a fight, wounds, practice, armour. And what a night costs or brings.
 use crate::bauen::Art::*;
+use crate::ereignis::Ereignis;
 use crate::kampf::{HIEB, SCHNEID, TREFFER};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::{Stelle, Was};
@@ -210,6 +211,12 @@ impl Welt {
             self.sterben(ziel, crate::welt::Tod::Kampf);
         }
     }
+    pub(crate) fn verfolgung_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        for m in &mut self.leute {
+            m.ziel = m.ziel.filter(|z| da.contains(z));
+        }
+    }
     /// While they run after somebody he runs too: look again where he is.
     pub(crate) fn hinterher(&mut self) {
         for i in 0..self.leute.len() {
@@ -265,7 +272,8 @@ impl Welt {
         }
     }
     /// What falls out of the belt of a robber: his purse, the lord's own thalers if he had them, and now and then a spear.
-    pub(crate) fn hinterlaesst(&mut self, m: &Mensch, liegt: &crate::leute::Bahre) {
+    pub(crate) fn beutel_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Gestorben { mensch: m, ursprung, blick, .. } = e else { return };
         let Rolle::Raeuber(b) = m.rolle else { return };
         let mut taler = 3 + self.zufall.unter(4) as i32;
         if let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.traeger == m.id) {
@@ -275,8 +283,8 @@ impl Welt {
         }
         self.naechste += 1;
         // Beside the body, for his weapon falls to the other side. Where somebody can bend down for it, not behind a fence.
-        let (s, c) = liegt.blick.sin_cos();
-        let neben = |quer: f32, hin: f32| [liegt.ursprung[0] + quer * c - hin * s, liegt.ursprung[1] - quer * s - hin * c];
+        let (s, c) = blick.sin_cos();
+        let neben = |quer: f32, hin: f32| [ursprung[0] + quer * c - hin * s, ursprung[1] - quer * s - hin * c];
         let ort = [[0.95, 0.35], [0.95, 1.], [-1., 0.35], [-1., 1.], [0., -0.8]].map(|[q, h]| neben(q, h)).into_iter().find(|&o| self.karte.gut(o));
         let ort = ort.or_else(|| self.karte.nah_ort(m.ort)).unwrap_or(m.ort);
         self.beutel.push(Beutel { id: self.naechste, ort, taler });

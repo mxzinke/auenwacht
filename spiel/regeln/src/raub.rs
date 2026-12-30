@@ -1,6 +1,7 @@
 //! What a raid costs and how one gets it back: the hoard in the wood, the torch on the roof, the brave one with the pan.
 use crate::bauen::Art::*;
 use crate::bauen::Weise;
+use crate::ereignis::Ereignis;
 use crate::kampf::{Bande, HIEB};
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::truppe::{Beutel, Vorsorge};
@@ -716,7 +717,11 @@ impl Welt {
         true
     }
     /// One of them falls: those at his side start back instead of stepping over him, and he who struck gets his breath.
-    pub(crate) fn erschrecken(&mut self, gefallen: &Mensch) {
+    pub(crate) fn bande_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Gestorben { mensch: gefallen, woran: crate::welt::Tod::Kampf, .. } = e else { return };
+        if !matches!(gefallen.rolle, Rolle::Raeuber(_)) {
+            return;
+        }
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
             let frei = m.id != gefallen.id && m.rolle == gefallen.rolle && m.tot().is_none() && m.gegner.is_none() && m.traegt.is_none() && m.drin.is_none() && m.hoch <= 0.;

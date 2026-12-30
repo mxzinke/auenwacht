@@ -245,38 +245,7 @@ impl Welt {
         }
         if self.leute.iter().any(|m| m.fort) {
             self.weiter_bis_zum_wald();
-        }
-        if self.leute.iter().any(|m| m.fort) {
-            for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
-                self.merke(&m.plan, -1);
-                self.mit_leeren_haenden(&m);
-                if m.waffe && m.rolle == Rolle::Dorf {
-                    self.verbrauche(crate::Ware::Waffen, 1);
-                }
-                if let Some((w, n)) = m.traegt {
-                    self.verbrauche(w, n);
-                    if matches!(m.rolle, Rolle::Raeuber(_)) {
-                        let laut = !self.raeuber_rastet(&m);
-                        self.gestohlen(m.id, m.ort, w, n, laut);
-                    }
-                }
-            }
-            let mut gegangen: Vec<u32> = self.dorf().filter(|m| m.fort && m.tot().is_none()).map(|m| m.haushalt).collect();
-            let kinder: Vec<String> = self.dorf().filter(|m| m.fort && m.tot().is_none() && self.muhme.is_some()).map(|m| m.name.clone()).collect();
-            self.geschichte.abgeholt.extend(kinder);
-            self.leute.retain(|m| !m.fort);
-            gegangen.dedup();
-            gegangen.into_iter().for_each(|h| self.weggezogen(h));
-            self.bitten_ohne();
-            self.meister_ohne();
-            // Nobody keeps after a man who has left the valley.
-            let da: std::collections::HashSet<u32> = self.leute.iter().map(|m| m.id).collect();
-            for b in &mut self.bauten {
-                b.lehre = b.lehre.filter(|(id, _)| da.contains(id));
-            }
-            self.leute.iter_mut().filter(|m| m.ziel.is_some_and(|z| !da.contains(&z))).for_each(|m| m.ziel = None);
-            let (leute, tag) = (&self.leute, self.tag());
-            self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { leute.iter().any(|m| m.id == t.dieb) });
+            self.fortgegangen();
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.

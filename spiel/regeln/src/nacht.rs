@@ -1,5 +1,6 @@
 //! What the evening at the tavern and the dark bring: gossip, quarrels, thieves.
 use crate::bauen::Art::*;
+use crate::ereignis::Ereignis;
 use crate::gebiet::Wissen;
 use crate::kampf::Bande;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
@@ -218,6 +219,38 @@ impl Welt {
         let warum = Nacht::neu(self).gruende(&vorher);
         let tag = self.tag();
         self.taten.push(crate::welt::Tat { dieb, bau, ware, menge, tag, warum, weg: false });
+    }
+    pub(crate) fn diebesgut_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Fortgegangen { mensch: m, .. } = e else { return };
+        if let (Rolle::Raeuber(_), Some((w, n))) = (m.rolle, m.traegt) {
+            let laut = !self.raeuber_rastet(m);
+            self.gestohlen(m.id, m.ort, w, n, laut);
+        }
+    }
+    pub(crate) fn taten_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        let tag = self.tag();
+        self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { da.contains(&t.dieb) });
+    }
+    /// Out of reach with it.
+    pub(crate) fn gestohlen(&mut self, wer: u32, wo: Ort, w: Ware, n: u16, laut: bool) {
+        let tag = self.tag();
+        let bau = self.taten.iter_mut().find(|t| t.dieb == wer && !t.weg).map(|t| {
+            (t.weg, t.tag) = (true, tag);
+            t.bau
+        });
+        // One wants to see the shelf, not the edge of the wood.
+        let ort = bau.and_then(|b| self.bau(b)).map_or(wo, |b| b.tuer());
+        if laut {
+            self.melde(Was::Diebstahl(w, n), ort);
+        }
+        if let Some(k) = self.karren() {
+            self.merke_entschieden(crate::stunde::Tat::Gestohlen, k.ort);
+        }
+        // They live on it, but not that fast.
+        self.geschichte.raubgut.push((w, n));
+        let zuviel = self.geschichte.raubgut.len().saturating_sub(10);
+        self.geschichte.raubgut.drain(..zuviel);
     }
     /// The last theft from a house, as long as people still talk about it.
     pub fn bestohlen(&self, bau: u32) -> Option<&crate::welt::Tat> {

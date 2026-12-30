@@ -64,9 +64,10 @@ impl Mensch {
             self.verschnaufen(1. / 16.);
         }
     }
-    /// Lets go of everything and lies down for good. Only `Welt::sterben` knows what the village has to do then.
+    /// Lets go of everything and lies down for good. The village hears of it afterwards.
     pub fn verscheiden(&mut self) {
         (self.traegt, self.arbeit, self.tot, self.haltung) = (None, None, Some(0.), Haltung::Tot);
+        self.waffe = false;
         self.plan.clear();
         self.pfad.clear();
         self.fuhre = Fuhre::Hand;
@@ -113,10 +114,11 @@ mod proben {
     fn wer_stirbt_laesst_alles_fallen() {
         let mut m = mann();
         (m.traegt, m.arbeit, m.gegner) = (Some((Ware::Stamm, 1)), Some(3), Some(4));
+        m.waffe = true;
         m.plan.push_back(Tun::Geh([1., 1.]));
         assert!(!m.ruht(1.));
         m.verscheiden();
-        assert!(m.traegt.is_none() && m.arbeit.is_none() && m.gegner.is_none() && m.plan.is_empty() && m.haltung == Haltung::Tot);
+        assert!(!m.waffe && m.traegt.is_none() && m.arbeit.is_none() && m.gegner.is_none() && m.plan.is_empty() && m.haltung == Haltung::Tot);
         assert!(m.ruht(2.) && m.tot() == Some(2.) && !m.tauglich());
     }
 }

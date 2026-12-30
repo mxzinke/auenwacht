@@ -2,6 +2,7 @@
 use super::rotte::{Auftrag, Rotte, Stand, Truppenart};
 use super::{Seite, buch::Vorhaben};
 use crate::bauen::{Art, Art::*, Bau};
+use crate::ereignis::Ereignis;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::ring::Wehr;
 use crate::{Ort, Welt, abstand};
@@ -344,7 +345,8 @@ impl Welt {
         h.dorf.da = false;
     }
     /// Losses at home are booked at once.
-    pub(crate) fn fremder_tot(&mut self, m: &Mensch) {
+    pub(crate) fn nachbar_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Gestorben { mensch: m, .. } = e else { return };
         let Rolle::Nachbar(h) = m.rolle else { return };
         let tor = m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| r.torwache);
         let Some(h) = self.herrschaften.liste.get_mut(h as usize) else { return };

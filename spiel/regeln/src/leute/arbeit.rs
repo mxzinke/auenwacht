@@ -2,6 +2,7 @@
 use super::{AM_BRUNNEN, ANGELN, BRECHEN, ELEND, FAELLEN, Fuhre, Haltung, Mensch, Plan, Rolle, SCHUERFEN, SPALTEN, Tun, WINTERGEDULD, Wirkung, bleibt_frei, fuhrlast};
 use crate::bauen::{Art::*, Bau, Betrieb, Lage, Weise};
 use crate::eis::ANGLER;
+use crate::ereignis::Ereignis;
 use crate::welt::Stelle;
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 
@@ -918,7 +919,14 @@ impl Welt {
             }
         }
     }
-    pub(crate) fn nachfolge(&mut self, m: &Mensch) {
+    pub(crate) fn lehre_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        for b in &mut self.bauten {
+            b.lehre = b.lehre.filter(|(id, _)| da.contains(id));
+        }
+    }
+    pub(crate) fn arbeit_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::Gestorben { mensch: m, .. } = e else { return };
         let Some(id) = m.arbeit else { return };
         if m.rolle != Rolle::Dorf || self.leute.iter().any(|x| x.id != m.id && x.arbeit == Some(id) && x.tauglich()) {
             return;

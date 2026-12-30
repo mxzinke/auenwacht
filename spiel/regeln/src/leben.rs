@@ -1,5 +1,6 @@
 //! The years go by: a cradle before the door, first steps, new clothes on New Year's morning, and an old one who lies down for good.
 //! None of it before the place holds a market. Together it about keeps the number of people there are.
+use crate::ereignis::Ereignis;
 use crate::festbau::Festlast;
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{NAMEN_F, NAMEN_M, Tod, Was};
@@ -79,6 +80,21 @@ fn erwachsen(kind: u8, wer: Wer) -> [u8; 2] {
     }
 }
 impl Welt {
+    pub(crate) fn geschichte_hoert(&mut self, e: &Ereignis) {
+        match e {
+            Ereignis::Gestorben { mensch: m, woran, .. } if m.rolle == crate::leute::Rolle::Dorf => {
+                self.geschichte.tote += 1;
+                if *woran == Tod::Kampf {
+                    self.geschichte.gefallene.push(m.name.clone());
+                }
+                self.melde(Was::Tot(m.name.clone(), *woran), m.ort);
+            }
+            Ereignis::Fortgegangen { alle: Some(alle), .. } if self.muhme.is_some() => {
+                self.geschichte.abgeholt.extend(alle.iter().filter(|m| m.rolle == crate::leute::Rolle::Dorf && m.tot().is_none()).map(|m| m.name.clone()));
+            }
+            _ => {}
+        }
+    }
     /// Whoever has the baby on the back.
     pub fn traegt_kind(&self, m: &Mensch) -> bool {
         self.haushalt(m.haushalt).and_then(|h| h.kind.as_ref()).is_some_and(|k| {

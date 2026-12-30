@@ -1,11 +1,35 @@
 //! Goods: what is there, what is promised, where it goes.
 use super::{Ding, Stelle, Welt};
 use crate::bauen::{Art, Art::*, Bau, Weise};
+use crate::ereignis::Ereignis;
 use crate::leute::{Tun, Wirkung};
 use crate::{Ort, WAREN, Ware, Ware::*, abstand};
 use std::collections::VecDeque;
 
 impl Welt {
+    pub(crate) fn waffe_hoert(&mut self, e: &Ereignis) {
+        use crate::leute::Rolle;
+        match e {
+            Ereignis::Gestorben { mensch: m, .. } if m.waffe => {
+                // A spear in the grass belongs to whoever picks it up.
+                self.buch.rein[Waffen as usize] += (m.rolle != Rolle::Dorf) as i64;
+                self.lege_dazu(m.ort, Waffen, 1);
+            }
+            Ereignis::Fortgegangen { mensch: m, .. } if m.waffe && m.rolle == Rolle::Dorf => self.verbrauche(Waffen, 1),
+            _ => {}
+        }
+    }
+    pub(crate) fn plan_hoert(&mut self, e: &Ereignis) {
+        self.merke(&e.mensch().plan, -1);
+    }
+    pub(crate) fn last_hoert(&mut self, e: &Ereignis) {
+        let m = e.mensch();
+        let Some((w, n)) = m.traegt else { return };
+        match e {
+            Ereignis::Gestorben { .. } => self.lege_dazu(m.ort, w, n),
+            Ereignis::Fortgegangen { .. } => self.verbrauche(w, n),
+        }
+    }
     // Goods
     pub(crate) fn mache(&mut self, w: Ware, n: u16) {
         self.buch.rein[w as usize] += n as i64;

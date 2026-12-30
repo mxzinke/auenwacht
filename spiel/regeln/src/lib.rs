@@ -20,6 +20,7 @@ pub mod dickicht;
 mod dorfwort;
 pub mod einleitung;
 pub mod eis;
+mod ereignis;
 pub mod erlass;
 pub mod faelle;
 pub mod fehde;

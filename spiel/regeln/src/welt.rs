@@ -5,6 +5,7 @@ mod pruefung;
 mod takt;
 mod waren;
 use crate::bauen::{Art, Bau};
+use crate::ereignis::Ereignis;
 use crate::gebiet::Ader;
 use crate::kampf::Bande;
 use crate::land::Land;
@@ -941,27 +942,6 @@ impl Welt {
     pub fn karte_frei(&self, p: Ort) -> bool {
         self.karte.frei(p)
     }
-    /// Somebody dies or leaves: what they carried stays.
-    /// Out of reach with it.
-    pub(crate) fn gestohlen(&mut self, wer: u32, wo: Ort, w: Ware, n: u16, laut: bool) {
-        let tag = self.tag();
-        let bau = self.taten.iter_mut().find(|t| t.dieb == wer && !t.weg).map(|t| {
-            (t.weg, t.tag) = (true, tag);
-            t.bau
-        });
-        // One wants to see the shelf, not the edge of the wood.
-        let ort = bau.and_then(|b| self.bau(b)).map_or(wo, |b| b.tuer());
-        if laut {
-            self.melde(Was::Diebstahl(w, n), ort);
-        }
-        if let Some(k) = self.karren() {
-            self.merke_entschieden(crate::stunde::Tat::Gestohlen, k.ort);
-        }
-        // They live on it, but not that fast.
-        self.geschichte.raubgut.push((w, n));
-        let zuviel = self.geschichte.raubgut.len().saturating_sub(10);
-        self.geschichte.raubgut.drain(..zuviel);
-    }
     pub fn sterben(&mut self, id: u32, woran: Tod) {
         let Some(i) = self.leute.iter().position(|m| m.id == id) else { return };
         if self.leute[i].tot().is_some() {
@@ -974,46 +954,17 @@ impl Welt {
         }
         let m = self.leute[i].clone();
         let bahre = self.fall(&m);
-        self.hinterlaesst(&m, &bahre);
-        self.rotte_verliert(&m);
-        self.fremder_tot(&m);
-        if m.waffe {
-            // A spear in the grass belongs to whoever picks it up.
-            self.buch.rein[Ware::Waffen as usize] += (m.rolle != Rolle::Dorf) as i64;
-            self.lege_dazu(m.ort, Ware::Waffen, 1);
-            self.leute[i].waffe = false;
-        }
-        self.nachfolge(&m);
-        let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
-        let ort = bahre.grab;
-        let plan = m.plan.clone();
-        self.merke(&plan, -1);
-        if let Some((w, n)) = m.traegt {
-            self.lege_dazu(m.ort, w, n);
-        }
+        let im_haus = m.drin.and_then(|h| self.bau(h)).is_some_and(|b| b.fertig() && !b.abriss);
+        let e = Ereignis::Gestorben { mensch: &m, woran, ursprung: bahre.ursprung, blick: bahre.blick, grab: bahre.grab };
         let p = &mut self.leute[i];
         p.verscheiden();
         (p.ort, p.blick) = (bahre.ursprung, bahre.blick);
         // Who dies in bed stays there until the stretcher comes.
-        if m.rolle != Rolle::Dorf || woran == Tod::Kampf || im_haus.is_none() {
+        if m.rolle != Rolle::Dorf || woran == Tod::Kampf || !im_haus {
             p.drin = None;
         }
         p.bahre = Some(Box::new(bahre));
-        if woran == Tod::Kampf && matches!(m.rolle, Rolle::Raeuber(_)) {
-            self.erschrecken(&m);
-        }
-        self.grab_bestellen(&m, ort);
-        if m.rolle == Rolle::Dorf {
-            self.geschichte.tote += 1;
-            if woran == Tod::Kampf {
-                self.geschichte.gefallene.push(m.name.clone());
-            }
-            self.melde(Was::Tot(m.name.clone(), woran), m.ort);
-            if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
-                h.trauer = if woran == Tod::Alter { 0.7 } else { 1. };
-            }
-            self.bitten_ohne();
-        }
+        self.geschehen(&e);
     }
 }
 fn korn() -> Ware {
