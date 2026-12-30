@@ -235,7 +235,7 @@ fn wort_werkzeug() {
         let b = w.bauten.iter().find(|b| b.art == Art::Holzfaeller && b.fertig()).unwrap().id;
         w.leute.iter_mut().filter(|m| m.arbeit == Some(b)).for_each(|m| m.arbeit = None);
         w.leute.iter_mut().find(|m| m.haushalt == h && m.tauglich()).unwrap().arbeit = Some(b);
-        w.bauten.iter_mut().find(|x| x.id == b).unwrap().geschirr = 0.;
+        w.bauten.iter_mut().find(|x| x.id == b).unwrap().stelle_geschirr(0.);
         w.geschichte.gemacht[Ware::Werkzeug as usize] = 1;
         let l = lager(w);
         leg_hin(w, l, Ware::Werkzeug, 2);

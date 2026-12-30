@@ -41,7 +41,7 @@ impl Welt {
                 }
                 let x = self.bau_mut(id).unwrap();
                 x.lager[Werkzeug] -= 1;
-                x.geschirr = 1.;
+                x.werkzeug_ersetzen();
                 self.verbrauche(Werkzeug, 1);
             } else if let Some(heim) = self.bau(self.heim(m.haushalt)).filter(|h| h.art == Wohnhaus && self.uebrig(h, Werkzeug) > 0 && self.kommt(id, Werkzeug) == 0) {
                 self.hole(p, Stelle::Bau(heim.id), heim.tuer(), Werkzeug, 1);

@@ -91,11 +91,11 @@ fn ein_volles_tal_erholt_sich_mit_der_zeit() {
 fn stumpf_bremst_erst_wenn_es_ein_besseres_gibt() {
     let mut w = dorf();
     let id = w.stelle_hin(Art::Saege, [20., 20.], 0.);
-    w.bau_mut(id).unwrap().geschirr = -0.01;
+    w.bau_mut(id).unwrap().stelle_geschirr(-0.01);
     assert_eq!(w.bremst(w.bau(id).unwrap()), 1.);
     w.geschichte.gemacht[Ware::Werkzeug as usize] = 1;
     assert_eq!(w.bremst(w.bau(id).unwrap()), leute::STUMPF);
-    w.bau_mut(id).unwrap().geschirr = 0.5;
+    w.bau_mut(id).unwrap().stelle_geschirr(0.5);
     assert_eq!(w.bremst(w.bau(id).unwrap()), 1.);
     assert!(bleibt_frei(6) == 2);
 }

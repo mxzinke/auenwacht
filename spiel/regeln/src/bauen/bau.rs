@@ -1,6 +1,7 @@
 //! One building, from the first stakes to the last board.
 mod baustelle;
 mod feuer;
+mod werkzeug;
 use super::{Art, Betrieb, Dach, alles};
 use crate::{Ort, Vorrat, Ware, strasse::Decke};
 use serde::{Deserialize, Serialize};
@@ -23,7 +24,7 @@ pub struct Bau {
     /// Where the woodcutter goes to, moved with the mouse.
     pub revier: Ort,
     /// Tools wear down; below zero the work goes slowly.
-    pub geschirr: f32,
+    geschirr: f32,
     /// Growth on field, garden and pasture; ore left in the mountain.
     pub wuchs: f32,
     /// Loads that stand ripe.

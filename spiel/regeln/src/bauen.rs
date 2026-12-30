@@ -291,9 +291,6 @@ impl Bau {
             _ => m,
         }
     }
-    pub(crate) fn nutze_ab(&mut self, arbeit: f32) {
-        self.geschirr -= arbeit * self.art.abnutzung().unwrap_or(0.);
-    }
     /// Loads that fit in; a grown castle has deeper cellars.
     pub fn raum(&self) -> u16 {
         self.art.platz() + BURGKELLER * self.stufe as u16

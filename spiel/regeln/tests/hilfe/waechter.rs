@@ -408,7 +408,7 @@ impl Waechter {
             sag(b.lager.summe() <= b.raum().max(b.preis().summe()) + if b.art == Burg { 24 } else { 12 }, "Haus überfüllt", &|| {
                 format!("{} von {} {}", b.lager.summe(), b.raum(), hier())
             });
-            sag(b.fortschritt().is_finite() && b.geschirr.is_finite(), "keine Zahl", &hier);
+            sag(b.fortschritt().is_finite() && b.geschirr().is_finite(), "keine Zahl", &hier);
             sag(b.lehre.is_none_or(|l| mensch(l.0)), "Lehrling", &hier);
             for g in Ware::ALLE {
                 let (ist, soll) = (w.kommt(b.id, g) as u32, kommt.get(&(b.id, g)).copied().unwrap_or(0));

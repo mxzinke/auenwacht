@@ -762,7 +762,7 @@ impl Welt {
                     *g = (*g + wie).clamp(-3, 5);
                 }
                 Taler(n) => self.bucht(crate::kasse::Posten::Dank, n),
-                Geschirr(wie) => self.bauten.iter_mut().filter(|b| b.fertig()).for_each(|b| b.geschirr = (b.geschirr + wie).min(1.)),
+                Geschirr(wie) => self.bauten.iter_mut().filter(|b| b.fertig()).for_each(|b| b.nachschaerfen(wie)),
             }
         }
     }

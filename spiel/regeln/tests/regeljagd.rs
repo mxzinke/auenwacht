@@ -717,7 +717,7 @@ fn vor_dem_lager_warten_nicht_alle_aufeinander() {
 fn der_schmied_schmiedet_auch_nach_jahren() {
     let mut w = morgens(7.);
     let haus = w.stelle_hin(Art::Schmiede, [21., 21.], 0.);
-    w.bauten.iter_mut().find(|b| b.id == haus).unwrap().geschirr = 0.;
+    w.bauten.iter_mut().find(|b| b.id == haus).unwrap().stelle_geschirr(0.);
     for (ware, n) in [(Ware::Eisen, 4), (Ware::Brennholz, 4)] {
         w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[ware] += n;
         w.buch.rein[ware as usize] += n as i64;

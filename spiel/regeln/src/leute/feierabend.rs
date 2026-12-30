@@ -32,7 +32,7 @@ impl Welt {
                             .leute
                             .iter()
                             .chain([m])
-                            .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
+                            .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr() <= 0. && b.art != Schmiede))
                 }
                 // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
                 _ if !self.fremder_markt() => w.essbar() && essen < 3 * viele,

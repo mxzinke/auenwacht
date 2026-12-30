@@ -380,9 +380,9 @@ impl Welt {
                 // Where people work with good tools, or else at any door; the castle comes last.
                 let lohnt = |b: &crate::Bau| (b.art != Art::Burg, b.art.plan().haende > 0 && !matches!(b.art, Art::Schmiede | Art::Wachturm));
                 let b = self.bauten.iter_mut().filter(|b| b.fertig());
-                let Some(b) = b.max_by(|a, b| lohnt(a).cmp(&lohnt(b)).then(a.geschirr.total_cmp(&b.geschirr)).then(b.id.cmp(&a.id))) else { return false };
-                let (heil, o) = (b.geschirr > 0., b.tuer());
-                b.geschirr = 0.;
+                let Some(b) = b.max_by(|a, b| lohnt(a).cmp(&lohnt(b)).then(a.geschirr().total_cmp(&b.geschirr())).then(b.id.cmp(&a.id))) else { return false };
+                let (heil, o) = (b.geschirr() > 0., b.tuer());
+                b.werkzeug_zerbrechen();
                 // Where nobody has good tools yet it hits the boards.
                 if !heil && let Some((n, b, w)) = vorrat(self, &|x| x == Ware::Bretter) {
                     let n = n.min(2);
