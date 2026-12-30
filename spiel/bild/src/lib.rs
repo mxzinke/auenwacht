@@ -550,13 +550,13 @@ impl INode3D for Spiel {
         if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
             // --gruendung: begins as a new game does, with the camp. --gross: on a whole wide land.
             let mit = |was: &str| args.iter().any(|a| a == was);
-            *self.welt = frisches_land(s, mit("--gruendung"), mit("--gross"));
+            self.welt.uebernimm(frisches_land(s, mit("--gruendung"), mit("--gross")));
             // The three valleys to choose from are then the same every time as well.
             self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
-                *self.welt = w;
+                self.welt.uebernimm(w);
             }
         }
         // Behind the title lies a town that has grown for two years.
@@ -572,12 +572,12 @@ impl INode3D for Spiel {
             }
         }
         if let Some(t) = zahl("--tag") {
-            self.welt.zeit = t as f64 * regeln::TAG as f64 + self.welt.zeit % regeln::TAG as f64;
+            self.welt.probenhand().zeit = t as f64 * regeln::TAG as f64 + self.welt.zeit % regeln::TAG as f64;
         }
         if let Some(h) = zahl("--stunde") {
-            self.welt.zeit = (self.welt.tag() as f64 + h as f64 / 24.) * regeln::TAG as f64;
+            self.welt.probenhand().zeit = (self.welt.tag() as f64 + h as f64 / 24.) * regeln::TAG as f64;
             for _ in 0..(zahl("--lauf").unwrap_or(40.) / SCHRITT) as i32 {
-                self.welt.schritt();
+                self.welt.probenhand().schritt();
             }
         }
         let _p2 = profil::lade("Fenster stellen");

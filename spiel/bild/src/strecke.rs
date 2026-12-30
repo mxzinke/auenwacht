@@ -1,5 +1,5 @@
 //! One road tool. The current line is a preview, only releasing the mouse places an order.
-use crate::{tafel::Hand, texte, zeichen::Zeichen};
+use crate::{nebenan::Nebenan, tafel::Hand, texte, zeichen::Zeichen};
 use godot::prelude::*;
 use regeln::{
     Art, Befehl, Ort, Welt, abstand,
@@ -131,7 +131,7 @@ impl Werkzeug {
     pub fn neu(&mut self, w: &Welt) {
         *self = Self { decke: if w.pflaster_erlaubt() { self.decke } else { Decke::Kies }, ..Self::default() };
     }
-    pub fn los(&mut self, w: &mut Welt, netz: &Netz, p: Ort, gemalt: &[Ort]) -> &'static str {
+    pub fn los(&mut self, w: &mut Nebenan, netz: &Netz, p: Ort, gemalt: &[Ort]) -> &'static str {
         self.vorschau(w, netz, p, gemalt, true);
         let zieht = self.arbeit == Arbeit::Ziehen;
         let ziel = self.ring.unwrap_or(p);
@@ -162,7 +162,7 @@ impl Werkzeug {
         self.zuletzt = (!zieht).then_some(p);
         "stone"
     }
-    pub fn zurueck(&mut self, w: &mut Welt) -> &'static str {
+    pub fn zurueck(&mut self, w: &mut Nebenan) -> &'static str {
         while let Some(a) = self.auftraege.pop() {
             if !a.offen(w) {
                 continue;
@@ -344,6 +344,7 @@ fn fuenf_klicks_vier_auftraege_und_wieder_zurueck() {
             })
         })
         .unwrap();
+    let mut w = Nebenan::neu(w);
     let vorher = w.bauten.len();
     let p = |i: usize| [18. + 8. * i as f32, z];
     for i in 0..=4 {

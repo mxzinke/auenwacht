@@ -114,6 +114,7 @@ pub mod wrack;
 pub mod wunsch;
 mod zierde;
 mod zufahrt;
+pub mod zuschauer;
 pub mod zuzug;
 pub mod zweck;
 

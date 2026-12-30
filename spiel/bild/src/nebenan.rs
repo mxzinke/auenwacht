@@ -1,9 +1,11 @@
 //! The next step of the rules on a core of its own, while Godot draws the picture. Now and then a step is dear, for instance when
 //! a new wall changes every way through the village. Whoever asks for the village waits until the step is through, so nobody
 //! ever sees half of one. A step that breaks off leaves the village half done: it stands still from then on, until another one is loaded.
-use regeln::Welt;
+use regeln::bauen::{Nein, anbauten::Platz};
+use regeln::zuschauer::Zuschauer;
+use regeln::{Befehl, Welt};
 use std::cell::{Cell, UnsafeCell};
-use std::ops::{Deref, DerefMut};
+use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -93,18 +95,52 @@ impl Nebenan {
         }
     }
 }
+/// Everything the picture may do to the village. Looking is free, see `deref`; there is no `DerefMut`, so whatever else changes it does not compile.
+impl Nebenan {
+    /// Nobody may touch it while a step runs.
+    fn allein(&mut self) -> &mut Welt {
+        self.warte();
+        self.welt.get_mut()
+    }
+    pub fn befehl(&mut self, b: Befehl) -> Result<(), Nein> {
+        self.allein().befehl(b)
+    }
+    pub fn sieht_zu(&mut self, z: Zuschauer) {
+        self.allein().sieht_zu(z);
+    }
+    /// Another village, or this one as the rules have worked it out on a copy. The old one comes back.
+    pub fn uebernimm(&mut self, welt: Welt) -> Welt {
+        std::mem::replace(self.allein(), welt)
+    }
+    pub fn anbau_klick(&mut self, p: Platz, weg: bool) -> bool {
+        self.allein().anbau_klick(p, weg)
+    }
+    pub fn mahne_fels(&mut self) -> bool {
+        self.allein().mahne_fels()
+    }
+    pub fn tempo_gewaehlt(&mut self, tempo: f32) {
+        self.allein().tempo_gewaehlt(tempo);
+    }
+    pub fn anhalten(&mut self, steht: bool) {
+        self.allein().anhalten(steht);
+    }
+    pub fn vorruecken(&mut self, stunden: f32) {
+        self.allein().vorruecken(stunden);
+    }
+    pub fn alles_baubar(&mut self) {
+        self.allein().alles_baubar();
+    }
+    /// The hand of the tools: traces, measurements and the live game set fires and fill stores with it. Never the game itself, see the test below.
+    pub fn probenhand(&mut self) -> &mut Welt {
+        self.allein()
+    }
+}
 impl Deref for Nebenan {
     type Target = Welt;
     fn deref(&self) -> &Welt {
         self.warte();
         // SAFETY: nobody else has it now, and `voran` needs `&mut self`.
         unsafe { &*self.welt.get() }
-    }
-}
-impl DerefMut for Nebenan {
-    fn deref_mut(&mut self) -> &mut Welt {
-        self.warte();
-        self.welt.get_mut()
     }
 }
 impl Drop for Nebenan {
@@ -116,6 +152,24 @@ impl Drop for Nebenan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Only what a player never sees may reach past the orders.
+    #[test]
+    fn nur_die_werkzeuge_haben_die_probenhand() {
+        const WERKZEUG: [&str; 6] = ["nebenan.rs", "live.rs", "lib.rs", "spiel/pruefbefehle.rs", "spiel/heerbefehle.rs", "spiel/messbefehle.rs"];
+        fn suche(wurzel: &std::path::Path, ordner: &std::path::Path, falsch: &mut Vec<String>) {
+            for d in std::fs::read_dir(ordner).unwrap().map(|d| d.unwrap().path()) {
+                let name = d.strip_prefix(wurzel).unwrap().to_string_lossy().replace('\\', "/");
+                if d.is_dir() {
+                    suche(wurzel, &d, falsch);
+                } else if name.ends_with(".rs") && !WERKZEUG.contains(&name.as_str()) && std::fs::read_to_string(&d).unwrap().contains("probenhand") {
+                    falsch.push(name);
+                }
+            }
+        }
+        let (wurzel, mut falsch) = (std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), vec![]);
+        suche(&wurzel, &wurzel, &mut falsch);
+        assert!(falsch.is_empty(), "das Spiel ändert das Dorf an den Befehlen vorbei: {falsch:#?}");
+    }
     #[test]
     fn nebenan_rechnet_dasselbe() {
         let mut hier = Welt::neu(3);
@@ -128,7 +182,7 @@ mod tests {
         assert_eq!(hier.speichern(), dort.speichern());
         // A new village while the old one is still busy.
         dort.voran();
-        *dort = Welt::neu(4);
+        dort.uebernimm(Welt::neu(4));
         assert_eq!(dort.zeit, Welt::neu(4).zeit);
     }
     #[test]
@@ -148,7 +202,7 @@ mod tests {
         dorf.voran();
         dorf.weiter();
         assert!(dorf.zerbrochen() && !dorf.voraus() && dorf.zeit == zeit, "it stands still");
-        *dorf = Welt::laden(&stand).unwrap();
+        dorf.uebernimm(Welt::laden(&stand).unwrap());
         assert!(!dorf.zerbrochen(), "the same village from before");
         dorf.weiter();
         assert!(dorf.zeit == zeit && !dorf.zerbrochen(), "it passes the moment where the other one broke off");

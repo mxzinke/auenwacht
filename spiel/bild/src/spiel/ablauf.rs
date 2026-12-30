@@ -136,24 +136,22 @@ impl Spiel {
             self.tagt = titel && !TITELTAG.contains(&h);
             if self.tagt {
                 let noch = (TITELTAG.start - h).rem_euclid(24.);
-                self.welt.zeit += (dt * (noch * 1.6).clamp(0.6, 6.)) as f64 * regeln::TAG as f64 / 24.;
+                self.welt.vorruecken(dt * (noch * 1.6).clamp(0.6, 6.));
                 self.leute_zeit = self.welt.zeit;
             }
         }
         // Behind the title sun, weather and calendar stand still for as long as somebody looks, and everybody goes on with his work.
         let steht = titel && self.sanft && !self.tagt && self.vermesser.is_none() && self.partie != ablage::Partie::Eigene;
-        if steht != self.welt.steht.is_some() {
-            self.welt.steht = steht.then_some(self.welt.zeit);
-        }
+        self.welt.anhalten(steht);
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
-        // Whoever is being read to waits with the end of the story.
-        self.welt.baut = self.modus.baut();
-        self.welt.eile = tempo;
-        self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
-        // Where he looks the other villages are full of people.
         let blick = t.kamera.ist;
-        self.welt.herrschaften.schaut = (blick.weit < 150.).then_some([blick.x, blick.z]);
+        self.welt.sieht_zu(regeln::zuschauer::Zuschauer {
+            baut: self.modus.baut(),
+            eile: tempo,
+            liest: if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None },
+            schaut: (blick.weit < 150.).then_some([blick.x, blick.z]),
+        });
         // The step that ran beside the last picture counts even if that picture was a little shorter than expected.
         let mut voraus = self.welt.voraus();
         while (self.rest >= 1. || voraus) && self.vermesser.is_none() {

@@ -78,7 +78,7 @@ impl Spiel {
             if b.werkstatt || self.welt.wer(b.id).is_none_or(|m| m.drin.is_none()) {
                 break;
             }
-            self.welt.schritt();
+            self.welt.weiter();
         }
         let sicht = self.base().get_viewport();
         if let (Some(t), Some(m), Some(sicht)) = (&mut self.teile, self.welt.wer(b.id), sicht) {

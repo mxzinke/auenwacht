@@ -25,6 +25,17 @@ Der [Cargo-Arbeitsbereich](../spiel/Cargo.toml) enthält `regeln` und `bild`. Di
 5. Die Szene aktualisiert Landschaft, Häuser, Menschen, Tiere, Geräusche und Kamera. [zeichnen.rs](../spiel/bild/src/spiel/zeichnen.rs) ergänzt Vorschau, Markierungen und Auswahl. Godot zeichnet die Szene und die Oberfläche.
 6. [Nebenan](../spiel/bild/src/nebenan.rs) kann während des Zeichnens schon den nächsten Schritt rechnen. Nur ein Thread hat dabei Zugriff auf die Welt. Der nächste Zugriff wartet auf das Ergebnis. Nach einem abgebrochenen Schritt darf die beschädigte Welt weder weiterlaufen noch einen intakten Spielstand überschreiben.
 
+## Die Grenze zwischen Regeln und Bild
+
+`regeln` kennt weder Godot noch Dateien. `bild` hält die Welt nur in [Nebenan](../spiel/bild/src/nebenan.rs) und darf sie dort lesen, aber nicht verändern. Ein direkter Schreibzugriff wird nicht übersetzt. Hinein führen diese Wege:
+
+* **Befehle.** `befehl` nimmt an, was der Spieler anordnet. Dazu kommen wenige einzelne Aufrufe wie `anbau_klick` und `mahne_fels`.
+* **Schritte.** `weiter` rechnet einen Schritt sofort, `voran` neben dem Zeichnen.
+* **Der Zuschauer.** `sieht_zu` übergibt je Bild [Tempo, gelesene Karte, Blickort und ob gerade gebaut wird](../spiel/regeln/src/zuschauer.rs). Davon steht nichts im Spielstand.
+* **Ein anderes Dorf.** `uebernimm` tauscht die ganze Welt aus, etwa beim Laden oder nach dem Planen einer Mauer auf einer Kopie.
+
+Prüfbefehle, Messung und Live-Werkzeug setzen Brände und füllen Lager über `probenhand`. Ein Test meldet jede andere Datei, die diesen Zugang benutzt. Eine neue Handlung des Spielers bekommt einen `Befehl`.
+
 ## Spielstände erweitern
 
 [Welt](../spiel/regeln/src/welt.rs) und ihre Teilstrukturen sind zugleich das JSON-Format. [Die Ablage](../spiel/bild/src/ablage.rs) verwaltet die Plätze und den kurzen Zettel für die Liste.

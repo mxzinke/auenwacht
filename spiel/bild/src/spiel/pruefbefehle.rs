@@ -28,7 +28,7 @@ impl Spiel {
     }
     /// For the picture a workshop wants for nothing.
     fn versorge(&mut self, haus: u32) {
-        let Some(b) = self.welt.bauten.iter_mut().find(|b| b.id == haus) else { return };
+        let Some(b) = self.welt.probenhand().bauten.iter_mut().find(|b| b.id == haus) else { return };
         b.betrieb = regeln::bauen::Betrieb::Immer;
         let (ein, aus) = b.rezept().map_or((&[][..], &[][..]), |r| (r.1, r.2));
         let mal = if b.art == regeln::Art::Salzerei { 1 } else { 2 };
@@ -114,11 +114,11 @@ impl Spiel {
                     w.schritt();
                 }
                 while self.welt.zeit < w.zeit - frueher {
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
             } else {
                 while !da(&self.welt) && self.welt.zeit < ende {
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
             }
             godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
@@ -168,13 +168,13 @@ impl Spiel {
             let tag = regeln::TAG as f64;
             // uhr heute HOUR: the same day, and the same weather front.
             if l.get(1).is_some_and(|w| w == "heute") {
-                self.welt.zeit = tag * (self.welt.tag() as f64 + z(2) as f64 / 24.);
+                self.welt.probenhand().zeit = tag * (self.welt.tag() as f64 + z(2) as f64 / 24.);
                 return;
             }
             let im = z(1) as u32 * regeln::JAHRESZEIT + z(3) as u32;
             let ziel = regeln::kalender::im_jahre(self.welt.jahr() + 1, im);
-            self.welt.zeit = tag * (ziel as f64 + z(2) as f64 / 24.);
-            self.welt.eis = self.welt.eis_um(self.welt.zeit);
+            self.welt.probenhand().zeit = tag * (ziel as f64 + z(2) as f64 / 24.);
+            self.welt.probenhand().eis = self.welt.eis_um(self.welt.zeit);
             if let Some(t) = &mut self.teile {
                 t.leute.neu_ankleiden();
             }
@@ -207,7 +207,7 @@ impl Spiel {
                     && regeln::wetter::winter(regeln::kalender::gang(*z)) == 0.
                     && if abend { 15.5..16.5 } else { 9. ..16. }.contains(&stunde)
             });
-            self.welt.zeit = k.unwrap_or(self.welt.zeit);
+            self.welt.probenhand().zeit = k.unwrap_or(self.welt.zeit);
             godot_print!("SPUR Regen {k:?}");
             return;
         }
@@ -342,7 +342,7 @@ impl Spiel {
         if l[0] == "ding" {
             let (n, ab) = (self.welt.requisiten.len(), self.welt.zeit);
             while self.welt.requisiten.len() <= n && self.welt.vorfall.is_some() && self.welt.zeit < ab + 260. {
-                self.welt.schritt();
+                self.welt.probenhand().schritt();
             }
             godot_print!("SPUR ding nach {:.0} s: {:?}, offen {}", self.welt.zeit - ab, self.welt.requisiten.last().map(|r| (r.was, r.bei)), self.welt.vorfall.is_some());
             return;
@@ -382,7 +382,7 @@ impl Spiel {
                 if id.is_some() {
                     break;
                 }
-                self.welt.schritt();
+                self.welt.probenhand().schritt();
                 id = self.wen(&l[1]);
             }
             let Some(m) = id.and_then(|i| self.welt.wer(i)).filter(|_| l.len() > 6) else {
@@ -484,7 +484,7 @@ impl Spiel {
                         None => return,
                     }
                 }
-                self.welt.schritt();
+                self.welt.probenhand().schritt();
             };
             godot_print!("SPUR werkstatt {id}, {} {:?} nach {:.0} s", self.welt.wer(wer).unwrap().name, self.welt.wer(wer).unwrap().haltung, self.welt.zeit - ab);
             // werkstatt … bei: the camera goes to where the worker is, and looks from before them.
@@ -540,7 +540,7 @@ impl Spiel {
                     self.nah = Some(m.id);
                     break;
                 }
-                self.welt.schritt();
+                self.welt.probenhand().schritt();
                 n += 1;
             }
             godot_print!("SPUR bis {} nach {:.1} s", l[2], n as f32 * SCHRITT);
@@ -550,7 +550,7 @@ impl Spiel {
         if l[0] == "tu" {
             let h = serde_json::from_value::<regeln::leute::Haltung>(serde_json::Value::String(l[2].clone()));
             let id = if l[1] == "nochmal" { self.nah } else { l[1].parse().ok() };
-            if let (Ok(h), Some(m)) = (h, self.welt.leute.iter_mut().find(|m| Some(m.id) == id)) {
+            if let (Ok(h), Some(m)) = (h, self.welt.probenhand().leute.iter_mut().find(|m| Some(m.id) == id)) {
                 m.plan = [regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into();
                 m.pfad.clear();
                 m.drin = None;
@@ -593,7 +593,7 @@ impl Spiel {
             // The thief of the night: over to him, or a click on him.
             // auftrag [N]: to the heap that lies ready for a lord, for the picture with N loads more in it.
             "auftrag" => {
-                if let Some(a) = &mut self.welt.herren.auftrag {
+                if let Some(a) = &mut self.welt.probenhand().herren.auftrag {
                     a.gebracht += z(1) as u16;
                     godot_print!("SPUR Auftrag {:?} {} von {}, {:?}", a.ziel, a.gebracht, a.menge(), a.ort);
                     self.post.borrow_mut().push(Wunsch::Hin(a.ort));
@@ -602,8 +602,8 @@ impl Spiel {
             }
             // szene NR [WORDING]: one of the scenes of the night, and over to it.
             "szene" => {
-                self.welt.szene = None;
-                let geht = self.welt.szene_beginnt(z(1) as u8, z(2) as u8, None);
+                self.welt.probenhand().szene = None;
+                let geht = self.welt.probenhand().szene_beginnt(z(1) as u8, z(2) as u8, None);
                 godot_print!("SPUR Szene {geht} {:?}", self.welt.szene);
                 if let Some(s) = &self.welt.szene {
                     self.post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(s.mensch)));
@@ -640,14 +640,14 @@ impl Spiel {
                     _ => S::Fremder(F::Spielmann),
                 };
                 if let S::Klein(k) = was {
-                    self.welt.vorgeschichte(k);
+                    self.welt.probenhand().vorgeschichte(k);
                 }
-                self.welt.vorfall = None;
+                self.welt.probenhand().vorfall = None;
                 // A second word is the wording or the case, for those that have several.
                 let geht = match l.get(2).and_then(|x| x.parse().ok()) {
-                    Some(f) if !matches!(was, S::Klein(_)) => self.welt.beginne_als(was, f),
-                    _ if was == S::Herold => self.welt.herold(),
-                    _ => self.welt.beginne(was),
+                    Some(f) if !matches!(was, S::Klein(_)) => self.welt.probenhand().beginne_als(was, f),
+                    _ if was == S::Herold => self.welt.probenhand().herold(),
+                    _ => self.welt.probenhand().beginne(was),
                 };
                 godot_print!("SPUR Geschichte {was:?} {geht}");
                 for _ in 0..4000 {
@@ -656,10 +656,10 @@ impl Spiel {
                     }
                     // However far the way is: here one wants to see it.
                     let bis = self.welt.zeit + 60.;
-                    if let Some(v) = &mut self.welt.vorfall {
+                    if let Some(v) = &mut self.welt.probenhand().vorfall {
                         v.bis = v.bis.max(bis);
                     }
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
                 return;
             }
@@ -728,7 +728,7 @@ impl Spiel {
             }
             // sturm X Z N: robbers at this spot, and nobody but the guards there are.
             "sturm" => {
-                self.welt.ueberfall([z(1), z(2)], z(3) as u16);
+                self.welt.probenhand().ueberfall([z(1), z(2)], z(3) as u16);
                 return;
             }
             // Everybody idle becomes a guard, and robbers come to meet them.
@@ -743,17 +743,17 @@ impl Spiel {
                 let turm = self.welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig()).map(|b| b.id);
                 let turm = turm.or_else(|| {
                     let mut k = (0..4000).map(|k| (k as f32 * 2.399, 10. + (k as f32).sqrt())).map(|(a, l)| [o[0] + l * a.sin(), o[1] + l * a.cos()]);
-                    k.find(|&p| self.welt.pruefe(Art::Wachturm, p, 0.).is_ok()).map(|p| self.welt.stelle_hin(Art::Wachturm, p, 0.))
+                    k.find(|&p| self.welt.pruefe(Art::Wachturm, p, 0.).is_ok()).map(|p| self.welt.probenhand().stelle_hin(Art::Wachturm, p, 0.))
                 });
-                if let Some(b) = self.welt.bauten.iter_mut().find(|b| Some(b.id) == turm) {
+                if let Some(b) = self.welt.probenhand().bauten.iter_mut().find(|b| Some(b.id) == turm) {
                     b.lager[Ware::Waffen] = 4;
                 }
-                self.welt.ueberfall([o[0], o[1] - z(4)], z(3) as u16);
+                self.welt.probenhand().ueberfall([o[0], o[1] - z(4)], z(3) as u16);
                 // Whoever has had enough goes home, and does not vanish on the square.
                 let fern = self.welt.eingang();
-                self.welt.banden.last_mut().unwrap().start = fern;
+                self.welt.probenhand().banden.last_mut().unwrap().start = fern;
                 let mut k = 0;
-                for m in self.welt.leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
+                for m in self.welt.probenhand().leute.iter_mut().filter(|m| m.wer == regeln::Wer::Mann && m.rolle == Rolle::Dorf).take(z(3) as usize) {
                     k += 1;
                     m.arbeit = turm;
                     m.drin = None;
@@ -776,7 +776,7 @@ impl Spiel {
                     if let Some(g) = self.welt.gelegenheiten().first().map(|g| g.id) {
                         let _ = self.welt.befehl(Befehl::Urteil { frage: g, weg: 0 });
                     }
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
                 let Some(g) = self.welt.gelegenheiten().iter().find(ist).cloned() else { return };
                 self.nah = Some(g.mensch);
@@ -793,7 +793,7 @@ impl Spiel {
                 let zahl = |w: &regeln::Welt| w.regie.nachspiele.iter().filter(|n| n.kam.is_some()).count();
                 let vorher = zahl(&self.welt);
                 for _ in 0..60_000 {
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                     if zahl(&self.welt) > vorher {
                         break;
                     }
@@ -808,7 +808,7 @@ impl Spiel {
             "vergehen" => {
                 let tat = regeln::vergehen::Untat::ALLE[z(1) as usize % 6];
                 if self.welt.vergehen.offen.is_none() {
-                    godot_print!("SPUR vergehen {tat:?}: {}", self.welt.begehen(tat));
+                    godot_print!("SPUR vergehen {tat:?}: {}", self.welt.probenhand().begehen(tat));
                 }
                 for k in 2..=l.len() {
                     let ist = |g: &&regeln::gelegenheit::Gelegenheit| matches!(g.was, regeln::gelegenheit::Fall::Vergehen(_));
@@ -816,7 +816,7 @@ impl Spiel {
                         if self.welt.vergehen.offen.is_none() || self.welt.gelegenheiten().iter().any(|g| ist(&g)) {
                             break;
                         }
-                        self.welt.schritt();
+                        self.welt.probenhand().schritt();
                     }
                     let Some(g) = self.welt.gelegenheiten().iter().find(ist).cloned() else { break };
                     self.nah = Some(g.mensch);
@@ -830,13 +830,13 @@ impl Spiel {
             }
             // ueberfall X Z N: a raid from there, and nobody is put anywhere.
             "ueberfall" => {
-                self.welt.ueberfall([z(1), z(2)], z(3) as u16);
+                self.welt.probenhand().ueberfall([z(1), z(2)], z(3) as u16);
                 return;
             }
             // besiegt NR [ganz]: that lord has given up; ganz: his village is ours at once.
             "besiegt" => {
                 let nr = z(1) as u8;
-                if let Some(h) = self.welt.herrschaften.liste.get_mut(nr as usize) {
+                if let Some(h) = self.welt.probenhand().herrschaften.liste.get_mut(nr as usize) {
                     h.besiegt = true;
                 }
                 if l.len() > 2 {
@@ -852,7 +852,7 @@ impl Spiel {
                     if da(&self.welt) {
                         break;
                     }
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
                 for m in self.welt.leute.iter().filter(|m| self.welt.ist_sammler(m.id)) {
                     godot_print!("SPUR Sammler {} {} {:.1?}", m.id, m.name, m.ort);
@@ -865,7 +865,7 @@ impl Spiel {
             // vergeht HOURS: that much time passes unseen.
             "vergeht" => {
                 for _ in 0..(z(1) * 45. / SCHRITT) as usize {
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
                 return;
             }
@@ -880,7 +880,7 @@ impl Spiel {
                 };
                 match a {
                     Some(a) => godot_print!("SPUR Fehde {a:?} {:?}", self.welt.befehl(Befehl::Fehde(a))),
-                    None if l.len() > 1 => self.welt.fehde_sofort(regeln::herren::Herr::ALLE[z(1) as usize % 3], l.get(2).is_some()),
+                    None if l.len() > 1 => self.welt.probenhand().fehde_sofort(regeln::herren::Herr::ALLE[z(1) as usize % 3], l.get(2).is_some()),
                     None => {}
                 }
                 let f = self.welt.fehde();
@@ -894,7 +894,7 @@ impl Spiel {
                 return;
             }
             "zuzug" => {
-                self.welt.familie_kommt(4);
+                self.welt.probenhand().familie_kommt(4);
                 return;
             }
             // Time passes unseen, as if one had waited.
@@ -907,20 +907,20 @@ impl Spiel {
                 return;
             }
             "fest" => {
-                self.welt.feste(if rest == "rang" { regeln::fest::Anlass::Rang } else { regeln::fest::Anlass::Wein });
+                self.welt.probenhand().feste(if rest == "rang" { regeln::fest::Anlass::Rang } else { regeln::fest::Anlass::Wein });
                 return;
             }
             // zeig trauer|lehrling|ader|baustelle|fremde: the rarer sheets.
             "zeig" => {
                 let wahl = match rest.as_str() {
-                    "trauer" => self.welt.haushalte.iter_mut().find(|h| h.haus.is_some()).and_then(|h| {
+                    "trauer" => self.welt.probenhand().haushalte.iter_mut().find(|h| h.haus.is_some()).and_then(|h| {
                         h.trauer = 1.;
                         h.haus.map(Wahl::Bau)
                     }),
                     "lehrling" => {
                         let wer = self.welt.dorf().find_map(|m| m.arbeit.map(|a| (m.id, a)));
                         let tag = self.welt.tag();
-                        if let Some(b) = wer.and_then(|w| self.welt.bauten.iter_mut().find(|b| b.id == w.1)) {
+                        if let Some(b) = wer.and_then(|w| self.welt.probenhand().bauten.iter_mut().find(|b| b.id == w.1)) {
                             b.lehre = wer.map(|w| (w.0, tag));
                         }
                         let bau = wer.map(|w| w.1);
@@ -939,7 +939,7 @@ impl Spiel {
                             if self.welt.bitten.iter().any(|b| b.stand == regeln::wunsch::Stand::Offen) {
                                 break;
                             }
-                            self.welt.schritt();
+                            self.welt.probenhand().schritt();
                         }
                         Some(Wahl::Bau(self.welt.bauten[0].id))
                     }
@@ -959,7 +959,7 @@ impl Spiel {
                             if legt(&self.welt).is_some() {
                                 break;
                             }
-                            self.welt.schritt();
+                            self.welt.probenhand().schritt();
                         }
                         if let (Some(o), Some(t)) = (legt(&self.welt), &mut self.teile) {
                             t.kamera.springe(o[0], o[1]);
@@ -973,7 +973,7 @@ impl Spiel {
                             if self.welt.gelegenheiten().iter().any(|g| g.zweiter.is_some()) {
                                 break;
                             }
-                            self.welt.schritt();
+                            self.welt.probenhand().schritt();
                         }
                         self.welt.gelegenheiten().iter().find(|g| g.zweiter.is_some()).map(|g| Wahl::Mensch(g.mensch))
                     }
@@ -994,7 +994,7 @@ impl Spiel {
             // folge DAYS: does nothing but what Wendelin points at, to see how far that leads.
             "folge" => {
                 let bis = self.welt.tag() + z(1) as u32;
-                folgsam::folge(&mut self.welt, bis, z(2) > 0., &mut |z| godot_print!("SPUR {z}"));
+                folgsam::folge(self.welt.probenhand(), bis, z(2) > 0., &mut |z| godot_print!("SPUR {z}"));
                 return;
             }
             "bestohlen" => {
@@ -1002,7 +1002,7 @@ impl Spiel {
                     if self.welt.taten.last().is_some_and(|x| x.weg) {
                         break;
                     }
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
                 let b = self.welt.taten.last().map(|x| (x.bau, x.ware, x.menge, x.warum));
                 godot_print!("SPUR Tat {b:?}");
@@ -1017,12 +1017,12 @@ impl Spiel {
                 return;
             }
             "aussterben" => {
-                self.welt.leute.clear();
+                self.welt.probenhand().leute.clear();
                 return;
             }
             "lauf" => {
                 for _ in 0..(z(1) / SCHRITT) as usize {
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                 }
                 return;
             }

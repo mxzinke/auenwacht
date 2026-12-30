@@ -130,7 +130,7 @@ impl Spiel {
     }
     /// `danach`: what is left to do once the village stands.
     pub(crate) fn beginne(&mut self, welt: Welt, partie: Partie, danach: impl FnOnce(&mut Self) + 'static) {
-        *self.welt = welt;
+        self.welt.uebernimm(welt);
         self.neues_dorf(partie);
         self.blatt = None;
         self.tempo = 1.;
@@ -150,7 +150,7 @@ impl Spiel {
         (self.partie, self.verzichtet, self.ungesichert) = (partie, false, None);
         // Whatever the rank allows may be built from the first day on. The steward only advises.
         if partie == Partie::Eigene {
-            self.welt.kenner = true;
+            self.welt.alles_baubar();
         }
         self.merkzettel.clear();
         self.weg.neu(&self.welt);

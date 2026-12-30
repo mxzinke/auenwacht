@@ -835,7 +835,7 @@ impl Spiel {
         }
         if let Some((welt, teile, mut beiwagen)) = fertig {
             let danach = self.umzug.take().and_then(|u| u.danach);
-            *self.welt = welt;
+            self.welt.uebernimm(welt);
             if danach.is_none() {
                 // The town behind the title has only been read by now.
                 self.neues_dorf(self.partie);

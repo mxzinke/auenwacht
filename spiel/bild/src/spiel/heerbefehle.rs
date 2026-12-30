@@ -141,7 +141,7 @@ impl Spiel {
                 };
                 let n = zahl(2).clamp(4, 10);
                 if art != Truppenart::Landsturm {
-                    self.welt.bauten[0].lager[Ware::Waffen] += n as u16;
+                    self.welt.probenhand().bauten[0].lager[Ware::Waffen] += n as u16;
                 }
                 let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: n, zwang: u8::MAX }));
                 let id = self.welt.unsere_rotten().map(|r| r.id).max();
@@ -175,12 +175,12 @@ impl Spiel {
             // From now on this lord is at war with us.
             "feind" => {
                 let bis = self.welt.zeit + 4. * regeln::TAG as f64;
-                self.welt.herrschaften.liste.iter_mut().filter(|h| h.nr == zahl(1)).for_each(|h| h.offen_bis = bis);
+                self.welt.probenhand().herrschaften.liste.iter_mut().filter(|h| h.nr == zahl(1)).for_each(|h| h.offen_bis = bis);
                 let alle: Vec<u32> = self.welt.unsere_rotten().map(|r| r.id).collect();
                 godot_print!("SPUR Feind {}, Aussicht mit allen {:.2}", zahl(1), self.welt.aussicht_gegen(&alle, zahl(1)));
             }
             "kommen" => {
-                self.welt.sie_kommen(zahl(1), z(2).max(3.) as u16);
+                self.welt.probenhand().sie_kommen(zahl(1), z(2).max(3.) as u16);
                 if let Some(z) = self.welt.herrschaften.zuege.last() {
                     godot_print!("SPUR Zug von {} mit {} bei {:.0?}", zahl(1), z.koepfe, z.wo);
                 }
@@ -188,7 +188,7 @@ impl Spiel {
             "raub" if matches!(l.get(1).map_or("", |w| w), "frage" | "hetze") => {
                 use regeln::herrschaft::zug::Zugstand;
                 let zeit = self.welt.zeit;
-                if let Some(z) = self.welt.herrschaften.zuege.last_mut() {
+                if let Some(z) = self.welt.probenhand().herrschaften.zuege.last_mut() {
                     (z.seit, z.wort) = (zeit, None);
                     (z.stand, z.verfolgt) = if l[1] == "frage" { (Zugstand::InSicht, 0.) } else { (Zugstand::Rueckweg, 1.) };
                     if l[1] == "hetze" {
@@ -205,7 +205,7 @@ impl Spiel {
                 };
                 if l.get(3).is_some_and(|w| w == "los") {
                     let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 6, zwang: u8::MAX }));
-                    for r in self.welt.herrschaften.rotten.iter_mut().filter(|r| r.stand == regeln::herrschaft::rotte::Stand::Sammelt) {
+                    for r in self.welt.probenhand().herrschaften.rotten.iter_mut().filter(|r| r.stand == regeln::herrschaft::rotte::Stand::Sammelt) {
                         r.stand = regeln::herrschaft::rotte::Stand::Bereit;
                     }
                     let plan = Raubentwurf::neu(&self.welt, id).map(|e| e.plan(&self.welt));
@@ -220,20 +220,20 @@ impl Spiel {
                 use regeln::herrschaft::{Seite, gedaechtnis::Tat};
                 let tag = self.welt.tag();
                 let tat = Tat::ALLE.into_iter().find(|t| format!("{t:?}").eq_ignore_ascii_case(l.get(2).map_or("", |w| w)));
-                if let (Some(t), Some(h)) = (tat, self.welt.herrschaften.liste.iter_mut().find(|h| h.nr == zahl(1))) {
+                if let (Some(t), Some(h)) = (tat, self.welt.probenhand().herrschaften.liste.iter_mut().find(|h| h.nr == zahl(1))) {
                     h.gedaechtnis.merke(Seite::Wir, t, if l.len() > 3 { z(3) } else { 1. }, tag, h.wesen.gedaechtnis);
                 }
                 godot_print!("SPUR Gunst {}: {:.1}, {:?}", zahl(1), self.welt.gunst_von(zahl(1), Seite::Wir), self.welt.gunst_grund(zahl(1), Seite::Wir));
             }
             "nachbar" => {
-                let liste = &mut self.welt.herrschaften.liste;
+                let liste = &mut self.welt.probenhand().herrschaften.liste;
                 if let Some(h) = l.get(1).and_then(|n| n.parse::<usize>().ok()).and_then(|n| liste.get_mut(n)) {
                     h.buch.mauer = l.get(2).and_then(|n| n.parse().ok()).unwrap_or(h.buch.mauer).min(3);
                     if let (Some(n), Some(b)) = (l.get(3).and_then(|n| n.parse().ok()), h.dorf.bauten.iter_mut().rfind(|b| b.art == Art::Wohnhaus)) {
                         b.fortschritt = n;
                     }
                 }
-                self.welt.burgen_ausrichten();
+                self.welt.probenhand().burgen_ausrichten();
                 for h in &self.welt.herrschaften.liste {
                     let o = h.platz.ort;
                     let plan = h.dorf.bauten.first().map(|b| haeuser::nachbarn::burg_von(&self.welt, h, b).plan);
@@ -262,7 +262,7 @@ impl Spiel {
                 let (s, c) = z(4).to_radians().sin_cos();
                 // Whoever stood there before makes room.
                 let vorher = std::mem::take(&mut t.leute.probe_kleid);
-                for m in self.welt.leute.iter_mut().filter(|m| vorher.contains_key(&m.id)) {
+                for m in self.welt.probenhand().leute.iter_mut().filter(|m| vorher.contains_key(&m.id)) {
                     (m.ort, m.plan) = ([0., 0.], Default::default());
                 }
                 for (i, was) in alle.iter().enumerate() {
@@ -273,7 +273,9 @@ impl Spiel {
                         "kind" => regeln::Wer::Kind,
                         _ => regeln::Wer::Mann,
                     };
-                    let Some(m) = self.welt.leute.iter_mut().find(|m| m.wer == art && m.rolle == regeln::leute::Rolle::Dorf && !t.leute.probe_kleid.contains_key(&m.id)) else {
+                    let Some(m) =
+                        self.welt.probenhand().leute.iter_mut().find(|m| m.wer == art && m.rolle == regeln::leute::Rolle::Dorf && !t.leute.probe_kleid.contains_key(&m.id))
+                    else {
                         continue;
                     };
                     m.gesicht = kopf.parse().unwrap_or(i as u8 % 6);

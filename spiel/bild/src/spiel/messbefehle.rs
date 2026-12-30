@@ -467,7 +467,7 @@ impl Spiel {
                 }
             }
             if let (Some(m), Some(v)) = (&mut self.messung, sicht) {
-                if let Some(t) = m.bild(&v, &mut self.welt) {
+                if let Some(t) = m.bild(&v, self.welt.probenhand()) {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
                     self.messung_aus();

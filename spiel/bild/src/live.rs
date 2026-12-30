@@ -223,7 +223,7 @@ impl Spiel {
                     self.teile.iter_mut().for_each(|t| t.natur.zwinge(|z| *z = Default::default()));
                     // Another season is another wardrobe.
                     let kleider = self.welt.jahreszeit() == w.jahreszeit();
-                    *self.welt = w;
+                    self.welt.uebernimm(w);
                     // The same village once more: every house and tree is there already, only people and goods go back.
                     let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
@@ -247,7 +247,7 @@ impl Spiel {
             "tal" | "gruendung" | "gross" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
                     let gross = z[0] == "gross";
-                    *self.welt = crate::frisches_land(saat, z[0] == "gruendung" || gross && z.len() < 3, gross);
+                    self.welt.uebernimm(crate::frisches_land(saat, z[0] == "gruendung" || gross && z.len() < 3, gross));
                     if gross {
                         sehenswert(&self.welt.land);
                     }
@@ -287,17 +287,17 @@ impl Spiel {
                 };
                 let Some(was) = was else {
                     let gebiet = self.welt.land.gebiete.iter().position(|g| g.eigen);
-                    self.welt.herrschaften.forderung = Some(regeln::herrschaft::eroberung::Forderung { nr, taler: 25, gebiet, bis: self.welt.zeit + 900. });
+                    self.welt.probenhand().herrschaften.forderung = Some(regeln::herrschaft::eroberung::Forderung { nr, taler: 25, gebiet, bis: self.welt.zeit + 900. });
                     return true;
                 };
-                if !self.welt.bote_kommt(nr, was) {
+                if !self.welt.probenhand().bote_kommt(nr, was) {
                     godot_print!("SPUR ERROR bote: von dort führt kein Weg her");
                 }
             }
             // Somebody has been everywhere so many metres around the village: kunde 330
             "kunde" => {
                 use regeln::orte::Kenntnis;
-                let l = &mut self.welt.land;
+                let l = &mut self.welt.probenhand().land;
                 let nah: Vec<usize> = (0..l.gebiete.len()).filter(|&g| regeln::abstand(l.gebiete[g].mitte, [0.; 2]) < zahl(1)).collect();
                 let rand: Vec<usize> = nah.iter().flat_map(|&g| l.angrenzend(g)).collect();
                 rand.into_iter().for_each(|g| l.gebiete[g].kenntnis = l.gebiete[g].kenntnis.max(Kenntnis::Gesehen));
@@ -370,7 +370,7 @@ impl Spiel {
                         Was::Fertig(Art::Wohnhaus),
                     ],
                 };
-                was.into_iter().for_each(|w| self.welt.melde(w, o));
+                was.into_iter().for_each(|w| self.welt.probenhand().melde(w, o));
             }
             "nachladen" => {
                 let r = ResourceLoader::singleton().load_ex(&rest).cache_mode(resource_loader::CacheMode::REPLACE_DEEP).done();
@@ -420,12 +420,12 @@ impl Spiel {
                     feld.alle = true;
                     for i in 0..(zahl(1) / SCHRITT) as usize {
                         if rufen && !da && i % 10 == 0 {
-                            da = self.welt.beginne_als(fuchs, 0);
+                            da = self.welt.probenhand().beginne_als(fuchs, 0);
                         }
                         if da && self.welt.vorfall_fragt().is_some_and(|v| v.was == fuchs) {
                             let _ = self.welt.befehl(regeln::Befehl::Entscheide(0));
                         }
-                        self.welt.schritt();
+                        self.welt.probenhand().schritt();
                         if self.welt.takt % 2 == 0 {
                             t.haeuser.warenprobe(&self.welt);
                         }
@@ -446,7 +446,7 @@ impl Spiel {
             "suche" if z.get(2).is_some_and(|w| w == "regeln") => {
                 let mut p = pruefer::Pruefer::default();
                 for _ in 0..(zahl(1) / SCHRITT) as usize {
-                    self.welt.schritt();
+                    self.welt.probenhand().schritt();
                     p.schritt(&self.welt);
                 }
                 p.bericht().lines().for_each(|z| godot_print!("SPUR {z}"));
@@ -491,7 +491,7 @@ impl Spiel {
             }
             "burg" => {
                 use regeln::{befehl::Befehl, wunsch::Rang};
-                let w = &mut self.welt;
+                let w = self.welt.probenhand();
                 w.bauten.retain(|b| !b.art.burgteil());
                 w.bauten[0].stufe = zahl(1).clamp(0., 4.) as u8;
                 if z.len() > 2 {
@@ -505,7 +505,7 @@ impl Spiel {
             "kirche" => {
                 let wort = |w: &str| z.iter().any(|x| x == w);
                 let teil = z.get(2).and_then(|x| x.parse::<f32>().ok());
-                let Some(b) = self.welt.bauten.iter_mut().find(|b| b.kirche.is_some()) else {
+                let Some(b) = self.welt.probenhand().bauten.iter_mut().find(|b| b.kirche.is_some()) else {
                     godot_print!("SPUR ERROR kirche: hier steht keine");
                     return true;
                 };
@@ -527,7 +527,7 @@ impl Spiel {
             "lagerplatz" => {
                 // In a valley of `gruendung`: so much of the load left, the castle built so far, so many families gone into a house.
                 use regeln::{befehl::Befehl, wunsch::Rang};
-                let w = &mut self.welt;
+                let w = self.welt.probenhand();
                 if !w.lagerplatz() {
                     godot_print!("SPUR ERROR lagerplatz: hier steht schon eine Burg");
                     return true;
@@ -554,7 +554,7 @@ impl Spiel {
             }
             "acker" => {
                 let id = z.get(1).and_then(|i| i.parse::<u32>().ok());
-                for b in self.welt.bauten.iter_mut().filter(|b| b.fertig() && id.map_or(b.art == Art::Acker, |i| i == b.id)) {
+                for b in self.welt.probenhand().bauten.iter_mut().filter(|b| b.fertig() && id.map_or(b.art == Art::Acker, |i| i == b.id)) {
                     (b.wuchs, b.reif, b.garben) = (zahl(2), zahl(3) as u16, zahl(4) as u16);
                 }
                 self.teile.iter_mut().for_each(|t| t.natur.neu_bestellt());
@@ -562,7 +562,7 @@ impl Spiel {
             // scheuche 0|1: on every field.
             "scheuche" => {
                 let steht = zahl(1) > 0.;
-                self.welt.bauten.iter_mut().filter(|b| b.art == Art::Acker).for_each(|b| b.scheuche = steht);
+                self.welt.probenhand().bauten.iter_mut().filter(|b| b.art == Art::Acker).for_each(|b| b.scheuche = steht);
             }
             "leg" => {
                 let mut n = Node3D::new_alloc();
@@ -600,20 +600,20 @@ impl Spiel {
                     x += a.size.x + luecke;
                 }
             }
-            "tor" => match self.welt.bauten.iter_mut().find(|b| b.id == zahl(1) as u32).and_then(|b| b.wehr.as_mut()) {
+            "tor" => match self.welt.probenhand().bauten.iter_mut().find(|b| b.id == zahl(1) as u32).and_then(|b| b.wehr.as_mut()) {
                 Some(w) => (w.offen, w.schaden, w.bruch) = (zahl(2), zahl(3), zahl(3) >= 1.),
                 None => godot_print!("SPUR ERROR tor: keines hat die Nummer {rest}"),
             },
             "brand" => {
                 let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
-                match self.welt.bauten.iter_mut().find(gleich) {
+                match self.welt.probenhand().bauten.iter_mut().find(gleich) {
                     Some(b) => (b.brand, b.schaden) = (zahl(2), zahl(3)),
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }
             "rohbau" => {
                 let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
-                match self.welt.bauten.iter_mut().find(gleich) {
+                match self.welt.probenhand().bauten.iter_mut().find(gleich) {
                     Some(b) => {
                         (b.fortschritt, b.abriss, b.verbaut) = (zahl(2).clamp(0., 1.), z.get(3).is_some_and(|w| w == "weg"), Default::default());
                         let posten = b.posten().into_owned();
@@ -658,8 +658,8 @@ impl Spiel {
                 let schritt = if z[0] == "trocken" { jahr } else { stunde * 0.5 };
                 match (0..40_000).map(|k| self.welt.zeit + k as f64 * schritt).find(gut) {
                     Some(t) => {
-                        self.welt.zeit = t;
-                        self.welt.eis = self.welt.eis_um(t);
+                        self.welt.probenhand().zeit = t;
+                        self.welt.probenhand().eis = self.welt.eis_um(t);
                         self.teile.iter_mut().for_each(|t| t.leute.neu_ankleiden());
                     }
                     None => godot_print!("SPUR ERROR {} kommt nicht", z[0]),
