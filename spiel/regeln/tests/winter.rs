@@ -29,7 +29,7 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
         fort += w.meldungen.iter().rev().take(neu).filter(|m| matches!(m.was, Was::Tot(_, Tod::Kaelte) | Was::Wegzug(_))).count();
         if w.stunde() as u32 != h {
             h = w.stunde() as u32;
-            stunden += w.haushalte.iter().filter(|h| h.kalt >= 1.).count();
+            stunden += w.haushalte.iter().filter(|h| h.kalt() >= 1.).count();
             warnung = warnung.or_else(|| w.vorsorge().map(|_| w.tag()));
         }
     }
@@ -288,7 +288,7 @@ fn neben_vollen_stapeln_friert_keine_familie_lange() {
         }
         w.bilanz().unwrap();
         assert!(w.bauten.iter().all(|b| b.art != Art::Holzfaeller));
-        let kalt = w.haushalte.iter().map(|h| h.kalt).sum::<f32>() / w.haushalte.len() as f32;
+        let kalt = w.haushalte.iter().map(|h| h.kalt()).sum::<f32>() / w.haushalte.len() as f32;
         (w.buch.rein[Ware::Brennholz as usize] - vorher, kalt)
     };
     let (mut mit, mut ohne) = (0., 0.);

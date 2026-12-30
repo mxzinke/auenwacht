@@ -118,7 +118,7 @@ impl Welt {
     pub(crate) fn heimkehr(&mut self) {
         let Some((kind, bis)) = &self.regie.reise else { return };
         // Be home before the family packs up.
-        if self.zeit < *bis && self.haushalt(kind.haushalt).is_some_and(|h| !h.koffer) {
+        if self.zeit < *bis && self.haushalt(kind.haushalt).is_some_and(|h| !h.koffer()) {
             return;
         }
         let (mut m, _) = self.regie.reise.take().unwrap();
@@ -234,7 +234,7 @@ impl Welt {
         if b.abriss || b.art != crate::Art::Holzfaeller || !b.fertig() {
             return None;
         }
-        self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer)).map(|m| (b.id, m.id))
+        self.dorf().find(|m| m.frei() && !m.alt() && self.ansprechbar(m) && !self.haushalt(m.haushalt).is_some_and(|h| h.koffer())).map(|m| (b.id, m.id))
     }
 
     /// Once a week from noon on. A whole day without a stroke of work was a quarter of an hour in which nothing grew.

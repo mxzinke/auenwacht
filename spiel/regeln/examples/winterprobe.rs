@@ -77,7 +77,7 @@ fn lauf(saat: u64, wirt: Wirt, jahre: u32) -> Vec<String> {
         }
         if w.stunde() as u32 != h {
             h = w.stunde() as u32;
-            let friert = w.haushalte.iter().filter(|h| h.kalt >= 1.).count();
+            let friert = w.haushalte.iter().filter(|h| h.kalt() >= 1.).count();
             kalt += friert;
             monate[(w.im_jahr() / kalender::JE_MONAT) as usize] += friert;
             if friert > 0 {
@@ -102,10 +102,10 @@ fn lauf(saat: u64, wirt: Wirt, jahre: u32) -> Vec<String> {
                     w.bestand(Ware::Brennholz),
                     w.bestand(Ware::Stamm),
                     w.haushalte.len(),
-                    w.haushalte.iter().map(|h| h.kalt).sum::<f32>()
+                    w.haushalte.iter().map(|h| h.kalt()).sum::<f32>()
                 ));
             }
-            hunger += w.haushalte.iter().filter(|h| h.hunger >= 1.).count();
+            hunger += w.haushalte.iter().filter(|h| h.hunger() >= 1.).count();
             if h == 6 && w.im_jahr() == kalender::WINTER {
                 let a = w.winteraussicht();
                 anfang = format!("{} Leute, Essen {:.1} d, Holz {:.1} d", w.einwohner(), a.essen, a.holz);

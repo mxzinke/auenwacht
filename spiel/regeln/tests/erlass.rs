@@ -69,7 +69,7 @@ fn kleine_rationen_erst_nach_stunden_und_mit_hunger() {
     assert!(normal.winteraussicht().essen < knapp.winteraussicht().essen);
     let gesund = w.gesundheit();
     bis(&mut w, 23.1);
-    assert!(w.haushalte.iter().any(|h| h.gespart > 0.));
+    assert!(w.haushalte.iter().any(|h| h.gespart() > 0.));
     assert!(w.gesundheit() < gesund && grund(&w, Grund::Hunger) < 0.);
     ruf(&mut w, KleineRationen);
     assert!(w.gesundheit() < gesund);

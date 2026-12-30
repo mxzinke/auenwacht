@@ -65,10 +65,10 @@ impl Welt {
     }
     /// Later they are helped anyway. Whoever sends somebody now spares them the evening.
     fn griff_hilf(&self) -> Option<Handgriff> {
-        let not = |h: &crate::Haushalt| h.hunger.max(h.kalt);
+        let not = |h: &crate::Haushalt| h.hunger().max(h.kalt());
         let h = self.haushalte.iter().filter(|h| not(h) > 0. && self.hilfe_liegt_bereit(h)).max_by(|a, b| not(a).total_cmp(&not(b)).then(b.id.cmp(&a.id)))?;
         let wer = self.dorf().find(|m| m.haushalt == h.id && m.tot().is_none())?.id;
-        Some(Handgriff { griff: Griff::Hilf(h.id), weil: if h.kalt > h.hunger { Weil::Kalt } else { Weil::Hunger }, wer })
+        Some(Handgriff { griff: Griff::Hilf(h.id), weil: if h.kalt() > h.hunger() { Weil::Kalt } else { Weil::Hunger }, wer })
     }
     /// Two sites and one pair of hands: which of them would help more people?
     fn griff_zuerst(&self) -> Option<Handgriff> {

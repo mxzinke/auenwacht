@@ -62,7 +62,7 @@ fn ein_gehaltenes_wort_bringt_taler_ans_tor() {
     let (wer, haushalt) = bittet(&mut w, Anliegen::Holz);
     let haus = w.haushalt(haushalt).unwrap().haus.unwrap();
     let name = w.wer(wer).unwrap().name.clone();
-    w.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.kalt = 1.);
+    w.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.stelle_not(h.hunger(), 1.));
     let weg = std::mem::take(&mut w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[Ware::Brennholz]);
     w.buch.raus[Ware::Brennholz as usize] += weg as i64;
     assert_eq!(w.bitte_menge(&w.bitten[0]), (0, 4));
@@ -191,7 +191,8 @@ fn wort_fisch() {
 #[test]
 fn wort_essen() {
     wort_halten(Anliegen::Essen, 0.5, |w, h, haus| {
-        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().hunger = 2.5;
+        let h = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
+        h.stelle_not(2.5, h.kalt());
         leg_hin(w, haus, Ware::Kohl, 1);
         let l = lager(w);
         leg_hin(w, l, Ware::Fisch, 12);
@@ -200,7 +201,8 @@ fn wort_essen() {
 #[test]
 fn wort_holz() {
     wort_halten(Anliegen::Holz, 0.5, |w, h, _| {
-        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().kalt = 1.;
+        let h = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
+        h.stelle_not(h.hunger(), 1.);
         let l = lager(w);
         leg_hin(w, l, Ware::Brennholz, 20);
     });

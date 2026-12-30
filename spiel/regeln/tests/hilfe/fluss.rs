@@ -241,9 +241,9 @@ impl Fluss {
             + w.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt && !b.still && b.bis - w.zeit < 0.2 * TAG as f64).count()
             + w.banden.iter().any(|b| b.lager.is_none() && !b.flieht) as usize
             + w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
-            + w.haushalte.iter().filter(|h| h.koffer).count()
-            + w.haushalte.iter().any(|h| h.hunger > 0.) as usize
-            + w.haushalte.iter().any(|h| h.kalt >= 0.3) as usize
+            + w.haushalte.iter().filter(|h| h.koffer()).count()
+            + w.haushalte.iter().any(|h| h.hunger() > 0.) as usize
+            + w.haushalte.iter().any(|h| h.kalt() >= 0.3) as usize
     }
     /// Everything somebody waits for until a certain hour.
     fn tickend(w: &Welt) -> usize {
@@ -251,7 +251,7 @@ impl Fluss {
             + w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count()
             + w.bitten.iter().filter(|b| b.stand == Stand::Offen || b.stand == Stand::Versprochen && !b.besorgt && !b.still).count()
             + w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
-            + w.haushalte.iter().filter(|h| h.koffer).count()
+            + w.haushalte.iter().filter(|h| h.koffer()).count()
     }
     /// Once a second.
     pub fn schau(&mut self, w: &Welt) {

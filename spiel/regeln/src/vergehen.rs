@@ -250,7 +250,7 @@ impl Welt {
     }
     /// The house that likes the lord least, if it is that bad.
     fn grollt(&self) -> Option<u32> {
-        let h = self.haushalte.iter().filter(|h| !h.koffer && (h.dank < -0.25 || h.laune < -0.35) && self.haus_frei(h.id));
+        let h = self.haushalte.iter().filter(|h| !h.koffer() && (h.dank < -0.25 || h.laune < -0.35) && self.haus_frei(h.id));
         h.min_by(|a, b| (a.laune + a.dank).total_cmp(&(b.laune + b.dank)).then(a.id.cmp(&b.id))).map(|h| h.id)
     }
     /// Not the same family over and over.
@@ -276,8 +276,8 @@ impl Welt {
             Sabotage => self.grollt().and_then(aus),
             Schlaegerei => self.zerstritten().and_then(|(a, b)| [a, b].into_iter().filter(|&h| self.haus_frei(h)).find_map(aus)),
             _ => {
-                let not = |h: &crate::welt::Haushalt| h.hunger - h.laune - h.dank - if tat == Kasse { h.beutel as f32 / (50 * PFENNIG) as f32 } else { 0. };
-                let mut v: Vec<_> = self.haushalte.iter().filter(|h| !h.koffer && h.dank < 0.25 && self.haus_frei(h.id)).collect();
+                let not = |h: &crate::welt::Haushalt| h.hunger() - h.laune - h.dank - if tat == Kasse { h.beutel as f32 / (50 * PFENNIG) as f32 } else { 0. };
+                let mut v: Vec<_> = self.haushalte.iter().filter(|h| !h.koffer() && h.dank < 0.25 && self.haus_frei(h.id)).collect();
                 v.sort_by(|a, b| not(b).total_cmp(&not(a)).then(a.id.cmp(&b.id)));
                 v.into_iter().find_map(|h| aus(h.id))
             }

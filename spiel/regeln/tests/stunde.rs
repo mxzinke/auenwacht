@@ -862,7 +862,9 @@ fn baustufen_bei_hunger_frost_und_raeubern() {
                 w.bauten.last_mut().unwrap().lager[ware] += 2;
             }
             let h = &mut w.haushalte[i];
-            (h.haus, h.hunger, h.kalt, h.glut) = (Some(id), 1., 1., 0.);
+            h.stelle_not(1., 1.);
+            h.feuer_loeschen();
+            h.haus = Some(id);
             let m = w.leute.iter_mut().find(|m| m.haushalt == h.id).unwrap();
             m.ort = tuer;
         }
@@ -871,7 +873,7 @@ fn baustufen_bei_hunger_frost_und_raeubern() {
         }
         assert_eq!(w.baustufe(), Some(8));
         for h in &w.haushalte {
-            assert!(h.hunger < 1. && h.kalt < 1., "Saat {saat}, Hunger {}, Kälte {}", h.hunger, h.kalt);
+            assert!(h.hunger() < 1. && h.kalt() < 1., "Saat {saat}, Hunger {}, Kälte {}", h.hunger(), h.kalt());
         }
         let start = [44., 60.];
         w.vorhaben = Some(nacht::Vorhaben { start, koepfe: 3, frueh: false });

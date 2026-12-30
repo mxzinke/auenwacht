@@ -227,7 +227,7 @@ impl Welt {
         if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || self.hat_urteil(m.id) || m.krank() || self.feiert().is_some()) {
             return self.wagen_heim(m);
         }
-        if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
+        if self.haushalt(m.haushalt).is_some_and(|h| h.koffer()) && self.auszug(m, &mut p) {
             m.buendel = true;
             return p;
         }
@@ -403,7 +403,7 @@ impl Welt {
             return p;
         }
         // Whoever hungers or freezes looks after the family first.
-        let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.);
+        let not = self.haushalt(m.haushalt).is_some_and(|h| h.hunger() >= 1. || h.kalt() >= 1.);
         // In the afternoon somebody sees to the supper, whatever else there is to do.
         let leer = m.fuhre == Fuhre::Hand && (h >= 14. && self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt));
         // Before dawn the oven comes first, the errands have time until it is light.
@@ -520,7 +520,7 @@ impl Welt {
     /// Not a billet to be had and the hearth is going out, but trunks lie about: then the family splits one in its own yard.
     /// It takes them longer than the woodcutter, and it is one trunk at a time.
     fn selbst_hacken(&mut self, m: &Mensch, haus: u32, p: &mut Plan) -> bool {
-        let friert = self.haushalt(m.haushalt).is_some_and(|h| h.kalt > 0.3);
+        let friert = self.haushalt(m.haushalt).is_some_and(|h| h.kalt() > 0.3);
         // In spring and summer every trunk goes to the houses first.
         if !self.ofen_leer(m.haushalt)
             || self.jahreszeit() < 2 && !friert

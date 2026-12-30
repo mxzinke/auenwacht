@@ -147,7 +147,7 @@ impl Welt {
     }
     pub fn feuerstelle(&self) -> Option<Feuerstelle> {
         let g = self.lager_da()?;
-        let glut = self.haushalte.iter().any(|h| h.haus.is_none() && h.glut > 0.05);
+        let glut = self.haushalte.iter().any(|h| h.haus.is_none() && h.glut() > 0.05);
         Some(Feuerstelle { ort: g.feuer, brennt: g.angezuendet && (glut || self.bauten[0].lager[Brennholz] > 0) })
     }
     /// Where one sits around it: on logs, looking into the flames.
@@ -194,7 +194,7 @@ impl Welt {
         self.lagerplatz() && self.haushalte.len() < AM_FEUER && self.ohne_dach() < OHNE_DACH
     }
     fn ohne_dach(&self) -> usize {
-        self.haushalte.iter().filter(|h| h.haus.is_none() && !h.koffer).count()
+        self.haushalte.iter().filter(|h| h.haus.is_none() && !h.koffer()).count()
     }
     /// Nobody is ashamed of a tent as long as there is no castle, and only few live in one.
     pub(crate) fn zelt_genuegt(&self) -> bool {

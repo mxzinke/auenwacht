@@ -79,7 +79,7 @@ impl Welt {
     /// Not where people go hungry: there nobody dances.
     pub(crate) fn termin_stunde(&mut self, h: u32) {
         let heute = [MAITANZ, JOHANNI, ERNTEDANK].contains(&self.im_jahr());
-        if h == 8 && heute && self.feiert_mit() && self.feier.is_none() && !self.alarm() && self.haushalte.iter().all(|h| h.hunger < 1.) {
+        if h == 8 && heute && self.feiert_mit() && self.feier.is_none() && !self.alarm() && self.haushalte.iter().all(|h| h.hunger() < 1.) {
             self.feste_feiern(Anlass::Kalender);
         }
     }

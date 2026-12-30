@@ -418,7 +418,7 @@ impl Welt {
     /// Whose turn it is, in one round for every handful of houses.
     fn runde_beginnen(&mut self) {
         let tag = self.tag() + 1;
-        let faellig = |h: &&Haushalt| tag >= h.besteuert + STEUERTAGE && (h.verdient > 0 || h.schuldet > 0) && !h.koffer;
+        let faellig = |h: &&Haushalt| tag >= h.besteuert + STEUERTAGE && (h.verdient > 0 || h.schuldet > 0) && !h.koffer();
         let burg = self.bauten[0].ort;
         let mut v: Vec<(f32, u32)> = self
             .haushalte
@@ -556,7 +556,7 @@ impl Welt {
     /// Somebody of the family that cannot pay, to stand before the castle.
     pub(crate) fn schuldner(&self) -> Option<&Mensch> {
         let h = self.steuer.fall?;
-        self.haushalt(h).filter(|h| h.schuldet >= PFENNIG && !h.koffer)?;
+        self.haushalt(h).filter(|h| h.schuldet >= PFENNIG && !h.koffer())?;
         self.dorf().find(|m| m.haushalt == h && m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m))
     }
     /// Thalers this family owes, rounded up.
@@ -589,7 +589,7 @@ impl Welt {
     }
     /// The tax alone drives them out: so many days they have looked for something better.
     pub(crate) fn geht_wegen_steuer(&self, h: &Haushalt) -> bool {
-        self.steuer_verleidet(h) && self.haushalte.iter().filter(|x| x.koffer && x.gepackt >= self.tag()).count() < 1 + self.haushalte.len() / 15
+        self.steuer_verleidet(h) && self.haushalte.iter().filter(|x| x.koffer() && x.gepackt() >= self.tag()).count() < 1 + self.haushalte.len() / 15
     }
     /// Word gets round on the road: how many of those who would come still do.
     pub(crate) fn steuer_schreckt(&self) -> f32 {

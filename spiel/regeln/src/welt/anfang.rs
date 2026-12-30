@@ -453,42 +453,7 @@ impl Welt {
             let start = self.zufall.unter(FAMILIEN.len());
             (0..FAMILIEN.len()).map(|k| FAMILIEN[(start + k) % FAMILIEN.len()]).find(|n| !self.haushalte.iter().any(|h| h.name == *n)).unwrap_or(FAMILIEN[start])
         };
-        self.haushalte.push(Haushalt {
-            id,
-            name: name.into(),
-            haus,
-            unter: None,
-            gespart: 0.,
-            hunger: 0.,
-            gegessen: 0,
-            kalt: 0.,
-            glut: 0.4,
-            satt: 0.,
-            laune: 0.2,
-            gruende: vec![],
-            speisen: vec![],
-            bier: 0.,
-            tuch: 0.,
-            versprechen: 0.,
-            abgewiesen: 0.,
-            trauer: 0.,
-            koffer: false,
-            zieht_fort: false,
-            gepackt: 0,
-            seit: self.tag(),
-            zank: 0.,
-            dank: 0.,
-            kind: None,
-            geburt: 0,
-            gebeten: vec![],
-            beutel: 0,
-            verdient: 0,
-            schuldet: 0,
-            saeumig: 0,
-            verdrossen: 0,
-            besteuert: 0,
-            gestundet: 0,
-        });
+        self.haushalte.push(Haushalt::neu(id, name, haus, self.tag()));
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
             let wer = match k {

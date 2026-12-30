@@ -407,7 +407,7 @@ impl Welt {
     pub(crate) fn mutige(&self, wie_viele: usize) -> Vec<u32> {
         let mut v: Vec<_> = self
             .dorf()
-            .filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m) && m.fuhre == crate::leute::Fuhre::Hand && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer))
+            .filter(|m| m.id != 0 && m.tauglich() && !self.ist_wache(m) && m.fuhre == crate::leute::Fuhre::Hand && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer()))
             .map(|m| (m.siege == 0, m.id.wrapping_mul(7919) % 1009, m.id))
             .collect();
         v.sort_unstable();

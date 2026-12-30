@@ -275,7 +275,7 @@ fn burgplatz_einzug_und_wege() {
         for i in 0..100_000 {
             if i % 600 == 0 {
                 for h in &mut w.haushalte {
-                    (h.hunger, h.kalt) = (0., 0.);
+                    h.stelle_not(0., 0.);
                 }
                 w.bilanz().unwrap();
             }

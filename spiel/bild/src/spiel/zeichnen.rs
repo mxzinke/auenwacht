@@ -713,13 +713,13 @@ impl Spiel {
         let hier: Vec<_> = w.haushalte.iter().filter(|h| if halle { h.haus.is_none() } else { h.haus == Some(b.id) }).collect();
         let da = |f: &dyn Fn(&regeln::Haushalt) -> bool| hier.iter().any(|h| f(h));
         let mut v = vec![];
-        if da(&|h| h.koffer) {
+        if da(&|h| h.koffer()) {
             v.push(("koffer", 46.));
         }
-        if da(&|h| h.hunger > 0.) {
+        if da(&|h| h.hunger() > 0.) {
             v.push(("hunger", 36.));
         }
-        if da(&|h| h.glut <= 0. && h.kalt > 0.15) {
+        if da(&|h| h.glut() <= 0. && h.kalt() > 0.15) {
             v.push(("eiszapfen", 36.));
         }
         if w.leute.iter().any(|m| m.krank() && m.tot().is_none() && m.drin == Some(b.id) && hier.iter().any(|h| h.id == m.haushalt)) {

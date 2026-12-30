@@ -331,7 +331,10 @@ impl Welt {
         self.herrschaften.rotten.retain(|r| r.seite != Seite::Wir || !r.leute.is_empty());
     }
     pub(crate) fn turmwache(&self, m: &Mensch) -> bool {
-        m.rolle == Rolle::Dorf && m.tot().is_none() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)
+        m.rolle == Rolle::Dorf
+            && m.tot().is_none()
+            && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
+            && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer())
     }
     /// Once a second: the guards of the towers are a Rotte of their own accord, and who is dead or gone is in none.
     pub(crate) fn rotten_sekunde(&mut self) {

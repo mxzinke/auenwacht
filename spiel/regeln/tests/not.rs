@@ -72,7 +72,8 @@ fn kranke_bekommen_holz_und_suppe_gebracht() {
         (m.drin, m.ort) = (Some(id), mitte);
     }
     let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
-    (x.kalt, x.hunger, x.glut) = (4.5, 4.9, 0.);
+    x.stelle_not(4.9, 4.5);
+    x.feuer_loeschen();
     fuelle(&mut w, Ware::Brennholz, 300);
     fuelle(&mut w, Ware::Kohl, 100);
     let mut traeger = std::collections::HashSet::new();
@@ -88,7 +89,7 @@ fn kranke_bekommen_holz_und_suppe_gebracht() {
     assert_eq!(w.einwohner(), koepfe, "neben vollem Lager gestorben");
     assert_eq!(traeger.len(), 2, "getragen wurde nur {traeger:?}");
     let x = w.haushalt(h).unwrap();
-    assert!(x.kalt < 1. && x.hunger < 1. && !w.liegt_danieder(h), "kalt {}, Hunger {}", x.kalt, x.hunger);
+    assert!(x.kalt() < 1. && x.hunger() < 1. && !w.liegt_danieder(h), "kalt {}, Hunger {}", x.kalt(), x.hunger());
 }
 #[test]
 fn tote_kommen_unter_die_erde_auch_wenn_alle_arbeiten() {
@@ -130,7 +131,7 @@ fn wer_im_grab_liegt_zieht_nicht_weg() {
     let (mut w, ids) = winter(7);
     fuelle(&mut w, Ware::Kohl, 200);
     fuelle(&mut w, Ware::Brennholz, 200);
-    w.haushalte.iter_mut().find(|h| h.id == ids[0]).unwrap().koffer = true;
+    w.haushalte.iter_mut().find(|h| h.id == ids[0]).unwrap().packen(0);
     let familie: Vec<u32> = w.leute.iter().filter(|m| m.haushalt == ids[0]).map(|m| m.id).collect();
     let m = w.leute.iter().find(|m| m.id == familie[0]).unwrap().clone();
     let bitte = |id, stand| Bitte {
@@ -261,18 +262,18 @@ fn jedes_haus_packt_genau_einmal_am_tag_aus() {
     w.zeit = 5. * TAG as f64 / 24.;
     let mut anzahl = std::collections::HashMap::new();
     for h in &mut w.haushalte {
-        h.koffer = true;
+        h.packen(h.gepackt());
         anzahl.insert(h.id, 0);
     }
     while w.tag() == 0 {
         w.schritt();
         for h in &mut w.haushalte {
-            if !h.koffer
+            if !h.koffer()
                 && let Some(n) = anzahl.get_mut(&h.id)
             {
                 *n += 1;
                 // Make a second visit to the same house visible too.
-                h.koffer = true;
+                h.packen(h.gepackt());
             }
         }
     }
@@ -308,7 +309,7 @@ fn verlassen(saat: u64) {
     let n = w.einwohner();
     let familien: Vec<u32> = w.haushalte.iter().map(|h| h.id).collect();
     let bleiben = |w: &Welt| familien.iter().filter(|&&f| w.haushalte.iter().any(|h| h.id == f)).count();
-    let packt = |w: &Welt| w.haushalte.iter().filter(|h| h.koffer).count();
+    let packt = |w: &Welt| w.haushalte.iter().filter(|h| h.koffer()).count();
     while packt(&w) == 0 {
         assert!(w.tag() < 24, "Saat {saat}: Nach {} Tagen packt keiner", w.allein());
         w.schritt();
@@ -327,7 +328,7 @@ fn verlassen(saat: u64) {
     assert!(da.einwohner() >= n, "{} von {n}", da.einwohner());
     assert_eq!(bleiben(&da), familien.len(), "Eine Familie ist trotz Befehl gegangen");
     for h in &da.haushalte {
-        assert!(!h.koffer, "Saat {saat}: {} packt trotz Befehl: {:?}", h.name, h.gruende);
+        assert!(!h.koffer(), "Saat {saat}: {} packt trotz Befehl: {:?}", h.name, h.gruende);
     }
 }
 /// Everybody lies in bed. Eight fish lie in the houses of two families that have gone, and the people next door starved.
@@ -346,12 +347,13 @@ fn was_die_fortgezogenen_im_regal_lassen_isst_wer_noch_da_ist() {
         m.erkranken();
         (m.drin, m.ort, m.arbeit) = (Some(id), mitte, None);
     });
-    w.haushalte[0].hunger = 4.4;
+    let h = &mut w.haushalte[0];
+    h.stelle_not(4.4, h.kalt());
     assert_eq!((w.bestand(Ware::Fisch), w.daheim(Ware::Fisch)), (8, 0), "das zählt als Vorrat für alle");
     let koepfe = w.einwohner();
     stunden(&mut w, 60., |w| w.bilanz().unwrap());
     assert_eq!(w.einwohner(), koepfe, "neben acht Fischen verhungert");
-    assert!(w.haushalte[0].hunger < 2., "{}", w.haushalte[0].hunger);
+    assert!(w.haushalte[0].hunger() < 2., "{}", w.haushalte[0].hunger());
 }
 /// A full shelf next door, none in store: whoever has gone without for a day gets of what the neighbours do not need tomorrow.
 #[test]
@@ -364,10 +366,11 @@ fn der_nachbar_gibt_ab_ehe_jemand_verhungert() {
     w.haushalte.retain(|x| x.id == ids[0] || x.id == ids[1]);
     w.bau_mut(voll).unwrap().lager[Ware::Kohl] = 12;
     w.buch.rein[Ware::Kohl as usize] += 12;
-    w.haushalte.iter_mut().find(|x| x.id == ids[0]).unwrap().hunger = 3.4;
+    let h = w.haushalte.iter_mut().find(|x| x.id == ids[0]).unwrap();
+    h.stelle_not(3.4, h.kalt());
     w.leute.iter_mut().filter(|m| m.haushalt == ids[0]).for_each(|m| m.erkranken());
     stunden(&mut w, 15., |_| {});
-    let (arm, reich) = (w.haushalt(ids[0]).unwrap().hunger, w.haushalt(ids[1]).unwrap().hunger);
+    let (arm, reich) = (w.haushalt(ids[0]).unwrap().hunger(), w.haushalt(ids[1]).unwrap().hunger());
     assert!(arm < 2. && reich <= 0., "{arm} und {reich}");
     w.bilanz().unwrap();
 }
@@ -384,7 +387,9 @@ fn alle_im_bett(not: f32) -> Welt {
         m.erkranken();
         (m.drin, m.ort, m.arbeit) = (Some(id), mitte, None);
     });
-    (w.haushalte[0].hunger, w.haushalte[0].kalt, w.haushalte[0].glut) = (not, not, 0.);
+    let h = &mut w.haushalte[0];
+    h.stelle_not(not, not);
+    h.feuer_loeschen();
     w
 }
 /// Nobody is on his feet and there is nothing left: the brothers do not come for the funeral alone, they bring bread and wood.
@@ -401,10 +406,10 @@ fn die_brueder_kommen_ehe_jemand_stirbt() {
     });
     assert_eq!((da, w.einwohner()), (wann, koepfe));
     let x = &w.haushalte[0];
-    let kalt = x.kalt;
-    assert!(x.hunger < 2. && kalt < 4., "Hunger {}, Kälte {kalt}", x.hunger);
+    let kalt = x.kalt();
+    assert!(x.hunger() < 2. && kalt < 4., "Hunger {}, Kälte {kalt}", x.hunger());
     stunden(&mut w, 24., |_| {});
-    assert!(w.haushalte[0].kalt < kalt - 0.3, "am Tag darauf {} statt {kalt}", w.haushalte[0].kalt);
+    assert!(w.haushalte[0].kalt() < kalt - 0.3, "am Tag darauf {} statt {kalt}", w.haushalte[0].kalt());
     assert!(w.beistand.is_empty(), "und dann gehen sie wieder heim");
 }
 /// The monastery makes up for one bad week, not for a lord who never does anything: after half a week somebody dies, and in the end the village is empty.

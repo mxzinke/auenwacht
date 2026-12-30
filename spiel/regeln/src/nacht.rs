@@ -404,7 +404,7 @@ impl Welt {
         })
     }
     fn streit(&mut self) -> Option<Klatsch> {
-        let v: Vec<u32> = self.haushalte.iter().filter(|h| h.zank <= 0. && !h.koffer && h.trauer <= 0.).map(|h| h.id).collect();
+        let v: Vec<u32> = self.haushalte.iter().filter(|h| h.zank <= 0. && !h.koffer() && h.trauer <= 0.).map(|h| h.id).collect();
         if v.len() < 4 || self.haushalte.iter().any(|h| h.zank > 0.) {
             return None;
         }

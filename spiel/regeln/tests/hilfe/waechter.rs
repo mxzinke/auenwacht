@@ -422,7 +422,7 @@ impl Waechter {
             sag(n > 0, "Haushalt ohne Leute", &hier);
             sag(h.haus.is_none_or(|b| w.bau(b).is_some_and(|b| b.art == Wohnhaus)), "Haus", &hier);
             sag(h.haus.is_none_or(|b| haeuser.insert(b)), "zwei Haushalte in einem Haus", &hier);
-            sag([h.hunger, h.kalt, h.laune, h.glut, h.trauer, h.dank].iter().all(|x| x.is_finite()), "Haushalt keine Zahl", &hier);
+            sag([h.hunger(), h.kalt(), h.laune, h.glut(), h.trauer, h.dank].iter().all(|x| x.is_finite()), "Haushalt keine Zahl", &hier);
         }
         sag(w.zuerst.is_none_or(bau), "Zuerst", &|| format!("{:?}", w.zuerst));
         for t in &w.tragen {

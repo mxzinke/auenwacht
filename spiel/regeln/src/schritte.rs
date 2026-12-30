@@ -170,7 +170,7 @@ impl Welt {
                 && !szene(m.id)
                 && !self.am_tor(m)
                 && !m.buendel
-                && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)
+                && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer())
                 && self.feier.as_ref().is_none_or(|f| f.paar.is_none_or(|p| p.0 != m.id && p.1 != m.id))
         };
         let gross = |m: &Mensch| kann(m) && m.tauglich() && !self.ist_wache(m);

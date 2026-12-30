@@ -374,16 +374,12 @@ impl Welt {
     /// From now on it is done like this. Not every family saves its first load on the same evening, but some do tonight.
     pub(crate) fn winter_ordnen(&mut self, o: Ordnung) {
         self.winter.ordnung = o;
-        self.haushalte.iter_mut().filter(|h| h.gespart == 0.).for_each(|h| h.gespart = (h.id as f32 * 0.618).fract());
+        self.haushalte.iter_mut().for_each(crate::Haushalt::sparen_beginnen);
     }
     /// Loads for tonight: smaller helpings add up to a load that stays in store.
     pub(crate) fn kelle(&mut self, i: usize, voll: u16) -> u16 {
         let teil = self.ration().teil();
-        let h = &mut self.haushalte[i];
-        h.gespart += (1. - teil) * voll as f32;
-        let weniger = (h.gespart as u16).min(voll);
-        h.gespart -= weniger as f32;
-        voll - weniger
+        self.haushalte[i].kelle(voll, teil)
     }
     /// Once a second: how deep it lies, and who has finished what he was sent for.
     pub(crate) fn winter_sekunde(&mut self) {
@@ -567,7 +563,7 @@ impl Welt {
                 let h = self
                     .haushalte
                     .iter()
-                    .find(|h| h.kalt > 0.3 && h.unter.is_none() && h.haus.is_some() && !self.winter.lagen.iter().any(|o| o.haus == h.haus) && self.ohne_feuer(h))?;
+                    .find(|h| h.kalt() > 0.3 && h.unter.is_none() && h.haus.is_some() && !self.winter.lagen.iter().any(|o| o.haus == h.haus) && self.ohne_feuer(h))?;
                 vor(h.haus?)
             }
             Lage::Eisfang => {
@@ -594,7 +590,7 @@ impl Welt {
             }
             Lage::Russ => {
                 let v: Vec<u32> =
-                    self.haushalte.iter().filter(|h| h.unter.is_none() && h.glut > 0.).filter_map(|h| h.haus).filter(|&b| self.bau(b).is_some_and(|b| b.heil())).collect();
+                    self.haushalte.iter().filter(|h| h.unter.is_none() && h.glut() > 0.).filter_map(|h| h.haus).filter(|&b| self.bau(b).is_some_and(|b| b.heil())).collect();
                 (!v.is_empty()).then(|| vor(v[los(v.len(), 3)])).flatten()
             }
             Lage::Vieh => {
@@ -834,7 +830,7 @@ impl Welt {
         }
         if ord.halle && !self.lagerplatz() {
             let kalt: Vec<u32> =
-                self.haushalte.iter().filter(|h| h.haus.is_some() && h.unter.is_none() && !h.koffer && (h.kalt > 0.3 || self.ohne_feuer(h))).map(|h| h.id).collect();
+                self.haushalte.iter().filter(|h| h.haus.is_some() && h.unter.is_none() && !h.koffer() && (h.kalt() > 0.3 || self.ohne_feuer(h))).map(|h| h.id).collect();
             kalt.into_iter().for_each(|h| self.umquartieren(h, burg));
         } else {
             // The hall is closed again: whoever has a hearth of their own goes back to it, unless it is cold there.
@@ -844,7 +840,7 @@ impl Welt {
         if !ord.zusammen {
             // Whoever fled a cold hearth stays until there is wood again.
             let zurueck: Vec<u32> =
-                self.haushalte.iter().filter(|h| h.unter.is_some_and(|b| b != burg) && h.kalt <= 0. && self.gibt_es(h.id, &[Kohle, Brennholz])).map(|h| h.id).collect();
+                self.haushalte.iter().filter(|h| h.unter.is_some_and(|b| b != burg) && h.kalt() <= 0. && self.gibt_es(h.id, &[Kohle, Brennholz])).map(|h| h.id).collect();
             self.haushalte.iter_mut().filter(|h| zurueck.contains(&h.id)).for_each(|h| h.unter = None);
             return;
         }
@@ -858,7 +854,7 @@ impl Welt {
     /// Who would move to whom: the smallest families first, each to the nearest one that has room and has not moved itself.
     fn zusammenziehen(&self) -> Vec<(u32, u32)> {
         let kopf = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot().is_none()).count();
-        let mut klein: Vec<(usize, u32, u32)> = self.haushalte.iter().filter(|h| h.unter.is_none() && !h.koffer).filter_map(|h| Some((kopf(h.id), h.id, h.haus?))).collect();
+        let mut klein: Vec<(usize, u32, u32)> = self.haushalte.iter().filter(|h| h.unter.is_none() && !h.koffer()).filter_map(|h| Some((kopf(h.id), h.id, h.haus?))).collect();
         klein.sort();
         let mut v: Vec<(u32, u32)> = vec![];
         for &(n, h, haus) in &klein {

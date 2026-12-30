@@ -220,7 +220,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Ob mich wohl schon einer mit „Ihr“ anredet, wenn ich durchs Dorf geh?",
         ]);
     }
-    if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank() && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
+    if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank() && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger() <= 0. && h.kalt() <= 0.3) {
         return if welt.jahreszeit() == 3 {
             aus(&[
                 "Als draußen der Wolf geheult hat, hat unser Hund unterm Bett ganz leise mitgeheult.",
@@ -235,7 +235,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             ])
         };
     }
-    if m.krank() && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
+    if m.krank() && h.is_some_and(|h| h.hunger().max(h.kalt()) >= 3.) {
         return aus(&[
             "Bitte helft mir, ich bin so krank.",
             "Ich bin zu schwach, um aufzustehen.",
@@ -251,7 +251,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Ich bin krank und hätt so gern eine heiße Suppe.",
         ]);
     }
-    if h.is_some_and(|h| h.hunger > 0.) {
+    if h.is_some_and(|h| h.hunger() > 0.) {
         return aus(&[
             "Daheim haben wir kaum noch was zu essen.",
             "Ich hab Hunger. Kann uns jemand Essen bringen?",
@@ -259,7 +259,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Ich hätt so gern eine warme Mahlzeit.",
         ]);
     }
-    if h.is_some_and(|h| h.kalt > 0.3) {
+    if h.is_some_and(|h| h.kalt() > 0.3) {
         return aus(&[
             "Wir frieren. Bringt Ihr uns bitte Holz für den Ofen?",
             "Bei uns ist es so kalt, dass sogar der Hund zu mir unter die Decke kriecht.",

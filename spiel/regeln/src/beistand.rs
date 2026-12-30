@@ -47,12 +47,12 @@ impl Welt {
         self.topf_leer(h) && !self.gibt_es(h, &Ware::ESSEN) && self.nachbar_gibt(h).is_none()
     }
     pub(crate) fn ohne_feuer(&self, h: &Haushalt) -> bool {
-        h.glut <= 0. && self.holz_im_haus(h.id) == 0 && !self.gibt_es(h.id, &[Kohle, Brennholz])
+        h.glut() <= 0. && self.holz_im_haus(h.id) == 0 && !self.gibt_es(h.id, &[Kohle, Brennholz])
     }
     /// A house where it freezes or where nobody can get up, and what lies in store for it: somebody will go there.
     pub fn zu_helfen(&self) -> Option<u32> {
-        let mut v: Vec<&Haushalt> = self.haushalte.iter().filter(|h| (h.kalt > 0.3 || h.hunger >= 1. || self.liegt_danieder(h.id)) && !self.mangel(h).is_empty()).collect();
-        v.sort_by(|a, b| b.hunger.max(b.kalt).total_cmp(&a.hunger.max(a.kalt)));
+        let mut v: Vec<&Haushalt> = self.haushalte.iter().filter(|h| (h.kalt() > 0.3 || h.hunger() >= 1. || self.liegt_danieder(h.id)) && !self.mangel(h).is_empty()).collect();
+        v.sort_by(|a, b| b.hunger().max(b.kalt()).total_cmp(&a.hunger().max(a.kalt())));
         v.into_iter().find(|h| self.mangel(h).iter().any(|w| self.gibt_es(h.id, w)) && self.dorf().any(|m| m.id != 0 && m.tauglich() && m.wer != Wer::Kind)).map(|h| h.id)
     }
     /// Something is missing in this house, a store has it, and somebody could go.
@@ -68,13 +68,13 @@ impl Welt {
         // Enough for half a day, or the fire is out again before anybody comes back.
         let halb = (self.heizbedarf() / 2.).ceil().max(2.) as u16;
         let ofen = self.heizbedarf() > 0.1 && self.holz_im_haus(h.id) < halb * viele;
-        let topf = h.haus.is_some() && self.topf_leer(h.id) && (h.hunger > 0. || self.stunde() >= 13.);
+        let topf = h.haus.is_some() && self.topf_leer(h.id) && (h.hunger() > 0. || self.stunde() >= 13.);
         let mut v = vec![];
         if ofen {
             v.push(FEUER);
         }
         if topf {
-            v.insert(if h.glut <= 0. { v.len() } else { 0 }, TOPF);
+            v.insert(if h.glut() <= 0. { v.len() } else { 0 }, TOPF);
         }
         v
     }
@@ -89,9 +89,9 @@ impl Welt {
             .iter()
             .filter(|h| {
                 // By night only where it is a matter of life and death.
-                if nachts { h.kalt >= 3. && h.glut <= 0. } else { h.kalt > 0.3 || h.hunger >= 1. || self.liegt_danieder(h.id) }
+                if nachts { h.kalt() >= 3. && h.glut() <= 0. } else { h.kalt() > 0.3 || h.hunger() >= 1. || self.liegt_danieder(h.id) }
             })
-            .map(|h| (h.hunger.max(h.kalt), h.id))
+            .map(|h| (h.hunger().max(h.kalt()), h.id))
             .collect();
         faelle.sort_by(|a, b| b.0.total_cmp(&a.0));
         // A few at a time: searching all stores for everybody costs more than one look.
@@ -149,7 +149,7 @@ impl Welt {
                     && !m.buendel
                     && !m.schlaf
                     && !self.ist_wache(m)
-                    && (m.haushalt == h || self.haushalt(m.haushalt).is_none_or(|x| !x.koffer))
+                    && (m.haushalt == h || self.haushalt(m.haushalt).is_none_or(|x| !x.koffer()))
             })
             .filter(|m| m.tauglich() || m.haushalt == h)
             .filter(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nimm(..) | Wirkung::Gib(..) | Wirkung::Tat(_)))))
@@ -173,14 +173,14 @@ impl Welt {
 
     /// How badly this one's house is off.
     pub fn not_daheim(&self, m: &Mensch) -> f32 {
-        self.haushalt(m.haushalt).filter(|_| m.rolle == Rolle::Dorf).map_or(0., |h| h.hunger.max(h.kalt))
+        self.haushalt(m.haushalt).filter(|_| m.rolle == Rolle::Dorf).map_or(0., |h| h.hunger().max(h.kalt()))
     }
     /// Cold and hungry one does not play, dance or laugh: a few steps with a hanging head, hands rubbed, a look at the store.
     pub(crate) fn matt(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         if self.not_daheim(m) < 1. {
             return false;
         }
-        let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt >= 1.);
+        let kalt = self.haushalt(m.haushalt).is_some_and(|h| h.kalt() >= 1.);
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         let heim = self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer());
         let ziele = [heim, crate::hof::PLATZ, self.bauten[0].tuer(), self.bauten.iter().find(|b| b.art == crate::Art::Lager && b.fertig()).map_or(heim, |b| b.tuer())];
@@ -218,7 +218,7 @@ impl Welt {
     }
     /// Everybody lies in bed and in one house it is getting serious: somebody has to be sent for.
     fn elend(&self) -> bool {
-        self.kloster_gibt() && self.haushalte.iter().any(|h| h.hunger.max(h.kalt) >= crate::not::FOLGEN[0] && self.liegt_danieder(h.id))
+        self.kloster_gibt() && self.haushalte.iter().any(|h| h.hunger().max(h.kalt()) >= crate::not::FOLGEN[0] && self.liegt_danieder(h.id))
     }
     /// Nobody left to carry: the day on which two come from the monastery, at seven in the morning. For the dead they come at once.
     /// For the living the word needs a day to get there: whoever was looked after so badly that it takes longer dies before.
@@ -272,7 +272,7 @@ impl Welt {
         if self.beistand.contains(&m.id) {
             // First what they have brought, to whoever wants for it most.
             if let Some((w, n)) = m.traegt() {
-                let arg = |h: &&Haushalt| if w.essbar() { h.hunger } else { h.kalt };
+                let arg = |h: &&Haushalt| if w.essbar() { h.hunger() } else { h.kalt() };
                 let heim = self.haushalte.iter().max_by(|a, b| arg(a).total_cmp(&arg(b))).map_or(self.bauten[0].id, |h| self.heim(h.id));
                 let mut p = VecDeque::new();
                 self.bringe(&mut p, heim, w, n);

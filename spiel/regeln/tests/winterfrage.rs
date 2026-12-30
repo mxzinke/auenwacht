@@ -111,7 +111,7 @@ fn holz_einteilen_wirkt_und_laesst_keinen_frieren() {
         let mut kalt = 0f32;
         while w.zeit < tag + winterfrage::TAGE as f64 * TAG as f64 {
             w.schritt();
-            kalt = w.haushalte.iter().filter(|h| h.haus.is_some()).map(|h| h.kalt).fold(kalt, f32::max);
+            kalt = w.haushalte.iter().filter(|h| h.haus.is_some()).map(|h| h.kalt()).fold(kalt, f32::max);
         }
         raus.push(w.buch.raus[Ware::Brennholz as usize] - ab);
         assert_eq!(w.stuben(), 1., "nach zwei Tagen heizt jeder wieder wie immer");

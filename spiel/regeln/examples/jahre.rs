@@ -116,8 +116,8 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
         let jahr = w.tag() as usize / TAGE_IM_JAHR;
         l.frost.resize(l.frost.len().max(jahr + 1), 0);
         l.hunger.resize(l.frost.len(), 0);
-        l.frost[jahr] = l.frost[jahr].max(w.haushalte.iter().filter(|h| h.kalt >= 1.).count());
-        l.hunger[jahr] = l.hunger[jahr].max(w.haushalte.iter().filter(|h| h.hunger >= 1.).count());
+        l.frost[jahr] = l.frost[jahr].max(w.haushalte.iter().filter(|h| h.kalt() >= 1.).count());
+        l.hunger[jahr] = l.hunger[jahr].max(w.haushalte.iter().filter(|h| h.hunger() >= 1.).count());
         summe(&mut l.summe, &w);
         match h {
             4 if w.tag() % 2 == 1 => {
@@ -132,7 +132,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
                 match w.zuzug_haelt() {
                     Some(regeln::zuzug::Haelt::Vorrat) => l.hungrig[0] += 1,
                     Some(regeln::zuzug::Haelt::Hunger(v)) => l.hungrig[1 + (v.len() > 1) as usize] += 1,
-                    None if w.haushalte.iter().any(|h| h.hunger > 0.) => l.hungrig[3] += 1,
+                    None if w.haushalte.iter().any(|h| h.hunger() > 0.) => l.hungrig[3] += 1,
                     _ => {}
                 }
             }

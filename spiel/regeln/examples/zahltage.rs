@@ -76,8 +76,8 @@ impl Stand {
         let mut verschenkt = 0;
         while w.uhr() < *start + (tag as f64) * (TAG as f64) {
             let t = w.tag();
-            let frost = w.haushalte.iter().any(|h| h.kalt > 0.3);
-            let leer = w.haushalte.iter().any(|h| h.hunger > 0.3);
+            let frost = w.haushalte.iter().any(|h| h.kalt() > 0.3);
+            let leer = w.haushalte.iter().any(|h| h.hunger() > 0.3);
             w.schritt();
             if w.takt % 100 == 0 {
                 spieler::regiere(w, s);
@@ -142,8 +142,8 @@ impl Stand {
             }
             if w.stunde() as u32 != stunde {
                 stunde = w.stunde() as u32;
-                hunger += w.haushalte.iter().filter(|h| h.hunger >= 1.).count();
-                kalt += w.haushalte.iter().filter(|h| h.kalt >= 1.).count();
+                hunger += w.haushalte.iter().filter(|h| h.hunger() >= 1.).count();
+                kalt += w.haushalte.iter().filter(|h| h.kalt() >= 1.).count();
                 stunden += w.haushalte.len();
                 laune += w.beliebtheit();
             }

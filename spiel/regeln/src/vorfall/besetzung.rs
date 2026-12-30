@@ -99,7 +99,9 @@ impl Welt {
                 // Grown-up children who live with their parents, both with a free hand: nobody waits for a bride with a stone on her back.
                 let ledig: Vec<_> = self
                     .dorf()
-                    .filter(|m| m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer && h.hunger <= 0.))
+                    .filter(|m| {
+                        m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer <= 0. && !h.koffer() && h.hunger() <= 0.)
+                    })
                     .filter(|m| self.erwachsenes_kind(m))
                     .collect();
                 let (a, b) = ledig.iter().enumerate().find_map(|(i, a)| ledig[i + 1..].iter().find(|b| b.haushalt != a.haushalt && b.wer != a.wer).map(|b| (*a, *b)))?;

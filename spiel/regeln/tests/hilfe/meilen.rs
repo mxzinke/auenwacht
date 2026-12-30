@@ -132,11 +132,11 @@ impl Meilen {
                 e.korn = 2 * (w.bestand(Ware::Korn) + w.bestand(Ware::Mehl));
             }
             e.tief = [e.tief[0].min(essen as f32 / h), e.tief[1].min(holz as f32 / h)];
-            e.hunger = e.hunger.max(w.haushalte.iter().filter(|h| h.hunger >= 1.).count());
-            if e.hunger > 0 && w.haushalte.iter().any(|h| h.hunger >= 1.) {
+            e.hunger = e.hunger.max(w.haushalte.iter().filter(|h| h.hunger() >= 1.).count());
+            if e.hunger > 0 && w.haushalte.iter().any(|h| h.hunger() >= 1.) {
                 e.tage.insert(tag);
             }
-            e.frost = e.frost.max(w.haushalte.iter().filter(|h| h.kalt >= 1.).count());
+            e.frost = e.frost.max(w.haushalte.iter().filter(|h| h.kalt() >= 1.).count());
         }
         if self.leute.len() <= tag && w.stunde() >= 12. {
             self.leute.resize(tag + 1, w.dorf().count());

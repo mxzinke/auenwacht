@@ -272,7 +272,7 @@ impl Werk {
         if h.trauer > 0.1 {
             z.add_child(&self.bild(bild("grund", "trauer"), 32., "Hier wird getrauert"));
         }
-        if h.koffer {
+        if h.koffer() {
             let hinweis = if h.hat_genug() {
                 "Die Familie ist schon lange unzufrieden und will wegziehen. Schau nach, was sie ärgert."
             } else {
