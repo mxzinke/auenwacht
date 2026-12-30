@@ -327,6 +327,8 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
         }
     }
     w.ohne_vorfaelle = false;
+    // A wish granted earlier may still be paid for just now, out of the same purse.
+    w.bitten.clear();
     let v = w.vorfall.as_ref().expect("die Geschichte beginnt nicht");
     assert_eq!(v.was, sache);
     assert_eq!(w.wer(v.mensch).unwrap().haushalt, h);
