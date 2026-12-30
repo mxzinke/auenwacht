@@ -156,6 +156,9 @@ impl Welt {
                 }
                 (tief, hoch) = (tief.min(y), hoch.max(y));
             }
+            if self.im_wasser(art, ort, dreh) {
+                return None;
+            }
             if hoch - tief > if feld { 2.6 } else { 1.5 } + steil as f32 * 1.4 {
                 return None;
             }
@@ -163,6 +166,33 @@ impl Welt {
             let stamm = |b: &crate::land::Baum| b.gefaellt.is_none() && innen(art, ort, dreh, b.ort, 0.6);
             (!self.fremde_bauten().any(eng) && !self.bauten.iter().any(eng) && !self.land.baeume.iter().any(stamm)).then_some((ort, dreh))
         })
+    }
+    /// A river is narrower than a house and runs through between the corners, so every step of the ground plan counts.
+    fn im_wasser(&self, art: Art, ort: Ort, dreh: f32) -> bool {
+        let [x, z] = art.plan().mass;
+        let (s, c) = dreh.sin_cos();
+        let (n, m) = (x.ceil() as i32, z.ceil() as i32);
+        (0..=n).flat_map(|i| (0..=m).map(move |j| [(i as f32 / n as f32 - 0.5) * x, (j as f32 / m as f32 - 0.5) * z])).any(|p| {
+            let q = [ort[0] + p[0] * c + p[1] * s, ort[1] - p[0] * s + p[1] * c];
+            self.land.nass(q) || self.land.im_bach(q) || self.land.am_bach(q, 0.6)
+        })
+    }
+    /// Villages from older saves were built right across the brook: whatever stands in it moves ashore.
+    pub(crate) fn doerfer_trocknen(&mut self) {
+        for nr in 0..self.herrschaften.liste.len() {
+            let nass: Vec<u32> =
+                self.herrschaften.liste[nr].dorf.bauten.iter().filter(|b| b.wehr.is_none() && b.art != Burg && self.im_wasser(b.art, b.ort, b.dreh)).map(|b| b.id).collect();
+            for id in nass {
+                let bauten = &mut self.herrschaften.liste[nr].dorf.bauten;
+                let i = bauten.iter().position(|b| b.id == id).unwrap();
+                let mut b = bauten.remove(i);
+                if let Some((ort, dreh)) = self.fremder_bauplatz(nr, b.art) {
+                    (b.ort, b.dreh, b.revier) = (ort, dreh, ort);
+                    b.dach = b.dachplan();
+                }
+                self.herrschaften.liste[nr].dorf.bauten.insert(i, b);
+            }
+        }
     }
     /// Brings the village up to its books. `anfang`: everything stands at once.
     pub(super) fn dorf_waechst(&mut self, nr: usize, anfang: bool) {
@@ -430,4 +460,30 @@ fn innen(art: Art, ort: Ort, dreh: f32, q: Ort, luft: f32) -> bool {
     let d = [q[0] - ort[0], q[1] - ort[1]];
     let m = art.plan().mass;
     (d[0] * c - d[1] * s).abs() < m[0] / 2. + luft && (d[0] * s + d[1] * c).abs() < m[1] / 2. + luft
+}
+
+/// Every second village of the neighbours used to have a house in the brook, for only nine points of its ground plan were looked at.
+#[test]
+fn nachbarn_bauen_nicht_in_den_bach() {
+    let nass = |w: &Welt| w.fremde_bauten().filter(|b| b.wehr.is_none() && w.im_wasser(b.art, b.ort, b.dreh)).map(|b| (b.art, b.ort)).collect::<Vec<_>>();
+    std::thread::scope(|s| {
+        for saat in [5003, 5017, 5034, 5049] {
+            s.spawn(move || {
+                let mut w = Welt::gross_gegruendet(saat, &crate::gruendung::Aufbruch::vorschlag(saat));
+                w.sitze_beziehen(false);
+                assert_eq!(nass(&w), vec![], "Land {saat}");
+                for h in &w.herrschaften.liste {
+                    let haeuser = h.dorf.bauten.iter().filter(|b| b.art == Wohnhaus).count();
+                    assert!(haeuser >= h.buch.haeuser as usize, "{}: {haeuser} Häuser", h.name);
+                }
+                // One that an older game put there.
+                let p = w.land.laeufe[0][w.land.laeufe[0].len() / 2];
+                let b = w.herrschaften.liste[0].dorf.bauten.iter_mut().find(|b| b.art == Wohnhaus).unwrap();
+                (b.ort, b.revier) = ([p[0], p[1]], [p[0], p[1]]);
+                assert_eq!(nass(&w).len(), 1);
+                let w = Welt::laden(&w.speichern()).unwrap();
+                assert_eq!(nass(&w), vec![], "Land {saat} nach dem Laden");
+            });
+        }
+    });
 }

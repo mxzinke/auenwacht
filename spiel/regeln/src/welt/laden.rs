@@ -162,6 +162,7 @@ impl Welt {
         for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt() >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
         }
+        w.doerfer_trocknen();
         w.nach_dem_laden();
         if w.leute.iter().any(|m| m.tagwerk.tag == 0) {
             w.alte_plaetze();
