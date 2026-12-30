@@ -46,8 +46,8 @@ fn main() {
                         m.drin,
                         m.arbeit,
                         m.traegt(),
-                        m.pfad.iter().rev().take(3).collect::<Vec<_>>(),
-                        m.stau,
+                        m.pfad().iter().rev().take(3).collect::<Vec<_>>(),
+                        m.stau(),
                         m.plan.iter().take(5).collect::<Vec<_>>()
                     );
                 }

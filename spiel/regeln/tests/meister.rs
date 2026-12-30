@@ -90,7 +90,7 @@ fn wer_den_letzten_nagel_schlaegt_hat_seine_stelle_schon() {
     w.befehl(Befehl::Umsetzen { mensch: a, bau: Some(id) }).unwrap();
     w.meister = vec![wunsch::Meister { mensch: b, art: Art::Saege, bis: w.zeit + 9999. }];
     let m = w.leute.iter_mut().find(|m| m.id == a).unwrap();
-    m.pfad.clear();
+    m.pfad_verwerfen();
     m.plan = [Tun::Tu(Haltung::Haemmern, 16., Wirkung::Bauen(id))].into();
     for _ in 0..200 {
         w.schritt();

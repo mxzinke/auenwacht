@@ -111,7 +111,7 @@ impl Welt {
         {
             (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
             z.plan.clear();
-            z.pfad.clear();
+            z.pfad_verwerfen();
         }
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
@@ -164,7 +164,7 @@ impl Welt {
         }
         let plan = std::mem::take(&mut self.leute[i].plan);
         self.merke(&plan, -1);
-        self.leute[i].pfad.clear();
+        self.leute[i].pfad_verwerfen();
         self.leute[i].drin = None;
     }
     /// Keeps after the one the lord has pointed at. Two may strike at the same man, one of them from the side.

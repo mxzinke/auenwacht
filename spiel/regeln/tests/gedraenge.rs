@@ -9,7 +9,7 @@ fn wiese(n: usize) -> (Welt, Vec<u32>) {
     let ids: Vec<u32> = w.leute.iter().filter(|m| m.tauglich()).map(|m| m.id).take(n).collect();
     w.leute.retain(|m| ids.contains(&m.id));
     for m in &mut w.leute {
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.drin = None;
         m.fuhre = Fuhre::Hand;
         m.hergeben();
@@ -76,8 +76,9 @@ fn durch_den_busch_geht_niemand() {
             w = morgen.clone();
         }
         let m = w.leute.iter_mut().find(|m| m.id == ids[0]).unwrap();
-        (m.ort, m.drin, m.stau) = (*a, None, 0);
-        m.pfad.clear();
+        (m.ort, m.drin) = (*a, None);
+        m.stau_vorbei();
+        m.pfad_verwerfen();
         m.plan = [Tun::Geh(*b), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         // One of these ways leads round a slope and takes 32 seconds.
         for k in 0..360 {

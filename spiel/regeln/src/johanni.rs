@@ -130,7 +130,7 @@ impl Welt {
     }
     /// They make way for the torch, and look after it.
     fn gasse(&mut self, wer: u32) {
-        let Some((o, z)) = self.wer(wer).and_then(|m| Some((m.ort, *m.pfad.last()?))) else { return };
+        let Some((o, z)) = self.wer(wer).and_then(|m| Some((m.ort, *m.pfad().last()?))) else { return };
         let l = abstand(o, z).max(0.01);
         let (x, y) = ((z[0] - o[0]) / l, (z[1] - o[1]) / l);
         let spielt = self.spielleute();

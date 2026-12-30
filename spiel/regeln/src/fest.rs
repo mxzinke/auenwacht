@@ -430,7 +430,7 @@ impl Welt {
         let seit = self.her(f.ab);
         if f.hoch.is_none() && !self.alarm() {
             let (da, alle) = self.festgaeste();
-            let paar = f.paar.is_none_or(|(a, b)| [a, b].iter().all(|&i| self.wer(i).is_some_and(|m| m.pfad.is_empty() && m.drin.is_none() && abstand(m.ort, f.ort) < 1.)));
+            let paar = f.paar.is_none_or(|(a, b)| [a, b].iter().all(|&i| self.wer(i).is_some_and(|m| m.pfad().is_empty() && m.drin.is_none() && abstand(m.ort, f.ort) < 1.)));
             let fass = f.ware.is_none_or(|(_, n)| f.gebracht >= n);
             let genug = da * 10 >= alle * 7;
             if seit > 30. && paar && (genug && fass || seit > 62.) || seit > 150. {

@@ -22,7 +22,7 @@ impl Welt {
             (Sache::Verlaufen, Stand::Heim) => {
                 let tuer = self.vor_der_tuer(m.haushalt);
                 let Some(x) = self.wer(if erster { v.zweiter.unwrap_or(0) } else { v.mensch }) else { return false };
-                let (d, wartet) = (abstand(m.ort, x.ort), x.drin.is_none() && x.pfad.is_empty() && (abstand(x.ort, tuer) < 1.7 || abstand(m.ort, x.ort) < 3.2));
+                let (d, wartet) = (abstand(m.ort, x.ort), x.drin.is_none() && x.pfad().is_empty() && (abstand(x.ort, tuer) < 1.7 || abstand(m.ort, x.ort) < 3.2));
                 let z = x.ort;
                 if erster {
                     // Arms wide, eyes on the child, and no step more: where they see each other is where they meet.
@@ -94,7 +94,7 @@ impl Welt {
                 // Eyes for the village, and more often for each other.
                 let k = self.zufall.unter(5);
                 match (self.wer(if erster { v.zweiter.unwrap_or(0) } else { v.mensch }), k) {
-                    (Some(x), k) if k > 1 && x.pfad.is_empty() && abstand(x.ort, m.ort) < 1.6 => {
+                    (Some(x), k) if k > 1 && x.pfad().is_empty() && abstand(x.ort, m.ort) < 1.6 => {
                         p.extend([Tun::Schau(x.ort), [tu(Haltung::Reden, 4.), tu(Haltung::Lachen, 1.84), tu(Haltung::Stehen, 3.)][k - 2].clone()])
                     }
                     (_, 0) => p.push_back(tu(Haltung::Winken, 2.45)),

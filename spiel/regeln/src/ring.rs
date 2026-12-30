@@ -227,7 +227,7 @@ impl Torzu {
         if self.spalt && m.fuhre == Fuhre::Hand || z.abs() < 0.35 || !self.davor(m, 0.) {
             return false;
         }
-        m.pfad.iter().rev().take(if m.fuhre == Fuhre::Hand { 1 } else { 3 }).any(|&p| {
+        m.pfad().iter().rev().take(if m.fuhre == Fuhre::Hand { 1 } else { 3 }).any(|&p| {
             let t = self.lokal(p);
             t[1] * z.signum() < 0.35 && t[0].abs() < 6.
         })

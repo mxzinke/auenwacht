@@ -146,7 +146,8 @@ impl Welt {
             if weg > 0 {
                 weg -= 1;
                 m.plan = [Tun::Geh(ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into();
-                (m.pfad, m.rotte, m.auswaerts) = (vec![], None, true);
+                m.pfad_nehmen(vec![]);
+                (m.rotte, m.auswaerts) = (None, true);
             }
         }
     }

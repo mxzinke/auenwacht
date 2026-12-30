@@ -95,7 +95,7 @@ fn der_karren_faehrt_zum_haendler() {
     for (i, m) in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a)) && m.traegt().is_none()).enumerate() {
         (m.ort, m.drin, m.seit) = ([tuer[0] + i as f32, tuer[1]], None, 0.);
         m.plan.clear();
-        m.pfad.clear();
+        m.pfad_verwerfen();
     }
     // More than bare hands get there in a morning, and dealers who never have enough.
     let waren = [Ware::Bier, Ware::Fisch, Ware::Korn, Ware::Bretter];

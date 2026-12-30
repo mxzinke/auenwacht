@@ -345,7 +345,7 @@ impl Welt {
             let m = &mut self.leute[i];
             (m.drin, m.hoch, m.ort) = (None, 0., platz);
             let plan = std::mem::take(&mut m.plan);
-            m.pfad.clear();
+            m.pfad_verwerfen();
             self.merke(&plan, -1);
         }
     }

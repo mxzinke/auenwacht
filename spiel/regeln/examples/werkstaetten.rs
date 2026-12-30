@@ -92,7 +92,7 @@ fn main() {
             (m.arbeit, m.fest, m.ort, m.drin) = (Some(id), true, ziel, None);
             m.hergeben();
             m.plan.clear();
-            m.pfad.clear();
+            m.pfad_verwerfen();
         }
     }
     // A summer morning without a market.

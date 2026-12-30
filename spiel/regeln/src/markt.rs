@@ -469,7 +469,7 @@ impl Welt {
                     m.plan.insert(i, Tun::Schau(blick));
                     m.plan.insert(i, Tun::Geh(neu));
                 }
-                m.pfad.clear();
+                m.pfad_verwerfen();
             }
         }
     }

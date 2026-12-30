@@ -660,8 +660,8 @@ impl Spiel {
         if let Some(m) = self.ueber_wem.and_then(|id| welt.wer(id)).filter(|m| self.modus == Modus::Schau && m.tot().is_none()) {
             let z = welt.zweck(m);
             if let Some(ziel) = z.ziel.filter(|_| m.drin.is_none()) {
-                let mut weg: Vec<Ort> = std::iter::once(m.ort).chain(m.pfad.iter().rev().copied()).collect();
-                if m.pfad.is_empty() {
+                let mut weg: Vec<Ort> = std::iter::once(m.ort).chain(m.pfad().iter().rev().copied()).collect();
+                if m.pfad().is_empty() {
                     weg.push(ziel);
                 }
                 t.zeichen.band(welt, &weg, 0.1, GANG, false);

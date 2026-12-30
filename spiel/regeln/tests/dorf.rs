@@ -156,7 +156,7 @@ fn pfeile_treffen() {
         (m.arbeit, m.fest, m.drin) = (Some(turm), true, None);
         m.ort = [10., 18.];
         m.plan.clear();
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.posten = Some([10., 20.]);
     }
     assert_eq!(w.leute.iter().filter(|m| w.schuetze(m)).count(), 2);
@@ -450,7 +450,7 @@ fn der_dieb_laesst_alles_fallen() {
                     let m = &mut w.leute[i];
                     (m.arbeit, m.fest, m.ort, m.drin) = (Some(turm), true, [ort[0] + 3., ort[1]], None);
                     m.plan.clear();
-                    m.pfad.clear();
+                    m.pfad_verwerfen();
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
                     schritte(&mut w, 3.5, false);
                     assert!(w.wer(id).unwrap().traegt().is_none() && w.taler > geld);

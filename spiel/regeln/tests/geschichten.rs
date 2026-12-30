@@ -672,7 +672,7 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
         if std::env::var("BILD").is_ok_and(|b| b == k.to_string()) && w.takt % 40 == 0 {
             for id in [Some(s.mensch), s.zweiter].into_iter().flatten() {
                 let m = w.wer(id).unwrap();
-                println!("{:.0} {id} {:?} {:?} drin {:?} stau {} {:?}", w.zeit - ab, m.ort, m.haltung, m.drin, m.stau, m.plan.iter().take(3).collect::<Vec<_>>());
+                println!("{:.0} {id} {:?} {:?} drin {:?} stau {} {:?}", w.zeit - ab, m.ort, m.haltung, m.drin, m.stau(), m.plan.iter().take(3).collect::<Vec<_>>());
             }
         }
         for (t, id) in tut.iter_mut().zip([Some(s.mensch), s.zweiter]) {

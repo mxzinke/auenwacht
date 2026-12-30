@@ -275,7 +275,7 @@ fn zu_zweit_vor_dem_nachttor_klopft_der_vordere() {
     for (id, ort) in ids.iter().zip([vorn, hinten]) {
         let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
         (m.ort, m.drin) = (ort, None);
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [Tun::Geh(ziel)].into();
     }
     schritte(&mut w, 40.);
@@ -295,7 +295,7 @@ fn nachts_klopft_man_und_wird_eingelassen() {
     let id = w.leute[i].id;
     let m = &mut w.leute[i];
     (m.ort, m.drin) = (draussen, None);
-    m.pfad.clear();
+    m.pfad_verwerfen();
     m.plan = [Tun::Geh(ziel)].into();
     let (mut geklopft, mut offen, mut drin) = (false, false, false);
     for _ in 0..3000 {
@@ -329,7 +329,7 @@ fn nachts_warten_karren_und_ochse_mit_abstand_auf_beide_fluegel() {
         let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
         let id = m.id;
         (m.ort, m.drin, m.fuhre) = (von, None, fuhre);
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.plan = [Tun::Geh(ziel)].into();
         let (mut durch, mut da) = (false, false);
         for _ in 0..4000 {

@@ -39,7 +39,7 @@ fn der_karre_macht_man_platz() {
     let karre = ids.remove(0);
     w.leute.retain(|m| m.id == karre || ids[..2].contains(&m.id));
     for m in &mut w.leute {
-        m.pfad.clear();
+        m.pfad_verwerfen();
         m.drin = None;
         if m.id == karre {
             m.ort = [22., 16.];
@@ -169,8 +169,8 @@ fn tritt(saat: u64) -> Vec<String> {
                     m.name,
                     m.ort,
                     m.plan.front(),
-                    m.pfad.last(),
-                    m.stau,
+                    m.pfad().last(),
+                    m.stau(),
                     m.haltung
                 ));
             }
@@ -202,14 +202,14 @@ fn seitwaerts(saat: u64) -> [f32; 2] {
                 m.ort,
                 m.haltung,
                 m.fuhre,
-                m.stau,
-                m.pfad,
+                m.stau(),
+                m.pfad(),
                 m.plan
             );
             if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
                 // The last step of a run counts for the run.
                 assert!(d < 0.16 || v.3, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
-            } else if m.stau >= GEDRAENGE {
+            } else if m.stau() >= GEDRAENGE {
                 eng += d;
             } else {
                 quer += (d * ((m.ort[0] - v.1[0]).atan2(m.ort[1] - v.1[1]) - m.blick).sin()).abs();
@@ -282,8 +282,8 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
                 w.buehne(),
                 m.haltung,
                 m.plan,
-                m.pfad,
-                m.stau
+                m.pfad(),
+                m.stau()
             );
             gespielt += (y > 0.7 && matches!(m.haltung, Haltung::Musizieren | Haltung::Jonglieren)) as u32;
         }
@@ -337,7 +337,7 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
                         abstand(m.ort, dort) < 1.9,
                         "Tag {tag}: {ware:?} liegt {:.1} m weit weg: {:?} nach {dort:?}, Markt {:?}, {:?}",
                         abstand(m.ort, dort),
-                        (&m.name, m.ort, &m.plan, &m.pfad, m.stau),
+                        (&m.name, m.ort, &m.plan, m.pfad(), m.stau()),
                         b.ort,
                         w.staende.iter().map(|s| (s.ware, s.platz, s.da)).collect::<Vec<_>>()
                     );
@@ -365,7 +365,7 @@ fn der_ochsenkarren_faehrt_nicht_durch_den_zaun() {
     w.leute.retain(|m| m.id == wer);
     let m = &mut w.leute[0];
     (m.ort, m.drin, m.fuhre, m.blick, m.zug) = (weg[0], None, Fuhre::Ochse, b.dreh, None);
-    m.pfad.clear();
+    m.pfad_verwerfen();
     m.plan = weg.into_iter().map(Tun::Geh).collect();
     m.plan.push_back(Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts));
     let (mut tief, mut fuhr) = (0f32, 0);
