@@ -67,10 +67,10 @@ fn kein_pfennig_geht_verloren() {
                     stunde = w.stunde() as u32;
                     w.geldbilanz().unwrap_or_else(|e| panic!("Saat {saat}, Tag {} um {stunde}: {e}", w.tag()));
                     w.bilanz().unwrap();
-                    assert!(w.haushalte.iter().all(|h| h.beutel >= 0) && w.steuer.kasten >= 0 && w.taler >= 0);
+                    assert!(w.haushalte.iter().all(|h| h.beutel() >= 0) && w.steuer.kasten >= 0 && w.taler >= 0);
                     if stunde == 23 {
                         assert!(w.tag() >= kalender::RUNDE || w.taler == start + w.woche().iter().sum::<i32>(), "im Buch steht etwas anderes");
-                        let spaet = w.haushalte.iter().filter(|h| w.tag() + 1 > h.besteuert + STEUERTAGE + 2 && h.verdient > 0).count();
+                        let spaet = w.haushalte.iter().filter(|h| w.tag() + 1 > h.besteuert() + STEUERTAGE + 2 && h.verdient() > 0).count();
                         assert!(spaet * 4 <= w.haushalte.len(), "Saat {saat}, Tag {}: bei {spaet} Häusern war lange keiner", w.tag());
                     }
                 }
@@ -91,7 +91,7 @@ fn das_geld_zaehlt_erst_in_der_burg() {
     w.bestellt = [0; WAREN];
     w.bitten.clear();
     (w.regie, w.vorfall) = Default::default();
-    w.haushalte.iter_mut().for_each(|h| (h.verdient, h.beutel, h.besteuert) = (900, 1500, 0));
+    w.haushalte.iter_mut().for_each(|h| h.stelle_beutel(1500, 900, h.schuldet(), 0));
     w.geld_zaehlen();
     let taler = w.taler;
     assert!(bis(&mut w, 0.5, |w| w.steuer.sammler.iter().any(|s| s.geld > 0)), "niemand geht los");
@@ -107,7 +107,7 @@ fn das_geld_zaehlt_erst_in_der_burg() {
         w.geldbilanz().unwrap();
     }
     assert_eq!(w.speichern(), v.speichern());
-    let da = w.haushalte.iter().filter(|h| h.besteuert == w.tag() + 1).count();
+    let da = w.haushalte.iter().filter(|h| h.besteuert() == w.tag() + 1).count();
     assert!(da * 3 >= w.haushalte.len() * 2, "nur an {da} von {} Türen", w.haushalte.len());
 }
 /// The lever is felt over days, not at once, it has a name, and up to the tithe nobody minds.
@@ -252,7 +252,7 @@ fn die_ruecklage_bleibt_liegen_ausser_bei_hunger() {
         let mut w = Welt::neu(1);
         w.ohne_vorfaelle = true;
         w.taler = 40;
-        w.haushalte.iter_mut().for_each(|h| h.beutel = 0);
+        w.haushalte.iter_mut().for_each(|h| h.beutel_leeren());
         w.steuer.kasten = 0;
         w
     };
@@ -279,7 +279,7 @@ fn die_ruecklage_bleibt_liegen_ausser_bei_hunger() {
     leeren(&mut w, |x| x.essbar());
     w.haushalte.iter_mut().for_each(|h| {
         h.stelle_not(1., h.kalt());
-        h.beutel = 0
+        h.beutel_leeren()
     });
     w.steuer.kasten = 0;
     w.geld_zaehlen();
@@ -301,7 +301,7 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
     for _ in 0..3 * STEUERTAGE {
         // They earn, but every evening it is gone.
         let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
-        (x.beutel, x.verdient) = (0, 2500);
+        x.stelle_beutel(0, 2500, x.schuldet(), x.besteuert());
         w.geld_zaehlen();
         w.vorfall = None;
         if bis(&mut w, 1., |w| w.steuer.fall.is_some()) {
@@ -334,7 +334,7 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
     let nach = |k: u8| {
         let mut w = basis.clone();
         let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
-        x.beutel = 300;
+        x.stelle_beutel(300, x.verdient(), x.schuldet(), x.besteuert());
         w.geld_zaehlen();
         assert!(bis(&mut w, 0.3, |w| w.vorfall_offen().is_some()), "sie kommen nicht an");
         w.befehl(Befehl::Entscheide(k)).unwrap();
@@ -342,7 +342,7 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
         w.geldbilanz().unwrap();
         assert_eq!(w.steuer.fall, None);
         let x = w.haushalt(h).unwrap().clone();
-        (x.schuldet, x.gestundet > 0, x.beutel)
+        (x.schuldet(), x.gestundet() > 0, x.beutel())
     };
     let (erlassen, stunden, eintreiben) = (nach(0), nach(1), nach(2));
     assert!(erlassen.0 == 0 && !erlassen.1 && erlassen.2 == 300, "{erlassen:?}");
@@ -354,7 +354,7 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
 fn raeuber_nehmen_den_beutel() {
     let mut w = dorf(1, 6, 6.);
     w.ohne_vorfaelle = true;
-    w.haushalte.iter_mut().for_each(|h| (h.verdient, h.beutel, h.besteuert) = (2000, 2500, 0));
+    w.haushalte.iter_mut().for_each(|h| h.stelle_beutel(2500, 2000, h.schuldet(), 0));
     w.geld_zaehlen();
     assert!(bis(&mut w, 0.5, |w| w.steuer.sammler.iter().any(|s| s.geld >= 3 * PFENNIG)));
     let start = w.versteck();
@@ -378,7 +378,7 @@ fn ein_alter_stand_bekommt_beutel() {
         }
     }
     let mut w = Welt::laden(&v.to_string()).unwrap();
-    assert!(w.steuer.satz == ZEHNT && w.haushalte.iter().all(|h| h.beutel >= MITGIFT));
+    assert!(w.steuer.satz == ZEHNT && w.haushalte.iter().all(|h| h.beutel() >= MITGIFT));
     w.geldbilanz().unwrap();
     bis(&mut w, 1., |_| false);
     w.geldbilanz().unwrap();

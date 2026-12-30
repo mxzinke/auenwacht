@@ -276,7 +276,7 @@ impl Welt {
             Sabotage => self.grollt().and_then(aus),
             Schlaegerei => self.zerstritten().and_then(|(a, b)| [a, b].into_iter().filter(|&h| self.haus_frei(h)).find_map(aus)),
             _ => {
-                let not = |h: &crate::welt::Haushalt| h.hunger() - h.laune - h.dank - if tat == Kasse { h.beutel as f32 / (50 * PFENNIG) as f32 } else { 0. };
+                let not = |h: &crate::welt::Haushalt| h.hunger() - h.laune - h.dank - if tat == Kasse { h.beutel() as f32 / (50 * PFENNIG) as f32 } else { 0. };
                 let mut v: Vec<_> = self.haushalte.iter().filter(|h| !h.koffer() && h.dank < 0.25 && self.haus_frei(h.id)).collect();
                 v.sort_by(|a, b| not(b).total_cmp(&not(a)).then(a.id.cmp(&b.id)));
                 v.into_iter().find_map(|h| aus(h.id))
@@ -446,7 +446,7 @@ impl Welt {
     }
     fn beutel_mut(&mut self, haus: u32, pfennig: i32) {
         match self.haushalte.iter_mut().find(|h| h.id == haus) {
-            Some(h) => h.beutel += pfennig,
+            Some(h) => h.umbuchen(pfennig),
             None => self.steuer.kasten += pfennig,
         }
     }
@@ -732,11 +732,7 @@ impl Welt {
                 // What was taken goes back where it was. What the lord asks for on top belongs to the village: nobody gets rich by judging.
                 let n = v.taler * PFENNIG;
                 let h = self.haushalte.iter_mut().find(|h| h.id == haus);
-                let zahlt = h.map_or(0, |h| {
-                    let n = (n * if k == BUSSE { 2 } else { 1 }).min(h.beutel).max(0);
-                    h.beutel -= n;
-                    n
-                });
+                let zahlt = h.map_or(0, |h| h.busse_zahlen(n * if k == BUSSE { 2 } else { 1 }));
                 let truhe = if v.tat == Kasse { zahlt.min(n) / PFENNIG } else { 0 };
                 self.bucht_innen(Posten::Dank, truhe);
                 self.steuer.kasten += zahlt - truhe * PFENNIG;

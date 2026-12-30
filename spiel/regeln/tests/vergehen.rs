@@ -396,7 +396,8 @@ fn keine_schlupfloecher() {
     let fehlt = truhe - w.taler;
     assert!(fehlt > 0);
     let haus = w.vergehen.offen.as_ref().unwrap().haus;
-    w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().beutel += 10_000;
+    let h = w.haushalte.iter_mut().find(|h| h.id == haus).unwrap();
+    h.stelle_beutel(h.beutel() + 10_000, h.verdient(), h.schuldet(), h.besteuert());
     w.geld_zaehlen();
     let g = frage(&mut w, SPUR, 5);
     antwort(&mut w, &g, 0);

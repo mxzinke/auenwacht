@@ -1988,7 +1988,7 @@ impl Welt {
                 self.bund(a, b) <= -ZWIST || zank(a) && zank(b) || (dank(a) - dank(b)).abs() > NEID
             }),
             Woran::Freunde => b.is_some_and(|b| self.bund(a, b) >= crate::gelegenheit::FREUNDE),
-            Woran::Abgabe => self.haushalt(a).is_some_and(|h| h.verdient as i64 * self.steuer.satz as i64 >= 100 * crate::steuer::PFENNIG as i64),
+            Woran::Abgabe => self.haushalt(a).is_some_and(|h| h.verdient() as i64 * self.steuer.satz as i64 >= 100 * crate::steuer::PFENNIG as i64),
             Woran::Ruecklage => self.taler < self.steuer.ruecklage,
             Woran::Steuer => self.steuer.satz > crate::steuer::ZEHNT,
             Woran::Unmut => self.beliebtheit() < 50.,

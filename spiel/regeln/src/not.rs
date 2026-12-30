@@ -1223,7 +1223,7 @@ impl Welt {
         // Whoever still waits for a grave eats nothing, needs no fire and no roof.
         let da: Vec<u32> = self.leute.iter().filter(|m| m.tot().is_none()).map(|m| m.haushalt).collect();
         // What the last of a family leaves behind belongs to everybody.
-        self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
+        self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel()).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
         self.regie.naechstes_haus = self.regie.naechstes_haus.filter(|&id| self.haushalt(id).is_some_and(|h| h.sucht_dach()) && !self.nur_kinder(id));
     }
@@ -1259,7 +1259,7 @@ impl Welt {
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
         let h = self.haushalte.remove(i);
         self.steuerfreiheit_beenden(h.id);
-        self.fremdes_geld(-h.beutel);
+        self.fremdes_geld(-h.beutel());
         if h.koffer() {
             if h.hunger().max(h.kalt()) >= 1. {
                 self.not_im_winter();

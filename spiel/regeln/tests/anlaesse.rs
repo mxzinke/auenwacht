@@ -66,7 +66,7 @@ fn ein_ganzer_posten() {
     // Nobody can pay: then it is no question.
     let mut arm = w.clone();
     (arm.taler, arm.steuer.kasten) = (0, 0);
-    arm.haushalte.iter_mut().for_each(|h| h.beutel = 0);
+    arm.haushalte.iter_mut().for_each(|h| h.beutel_leeren());
     assert!(arm.anlaesse().iter().all(|x| x.id != a.id), "eine Frage mit nur einer Antwort");
     // Too dear for us: the way is barred. And nobody waits for ever.
     w.taler = 0;
@@ -110,7 +110,7 @@ fn wer_nicht_zahlt_ist_auch_ein_anlass() {
     let mut w = dorf(1, 6);
     let h = w.haushalte[2].id;
     let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
-    (x.schuldet, x.beutel) = (500, 300);
+    x.stelle_beutel(300, x.verdient(), 500, x.besteuert());
     (w.steuer.fall, w.steuer.fall_seit) = (Some(h), w.zeit);
     w.geld_zaehlen();
     let a = w.anlaesse().into_iter().find(|a| a.id == SCHULD).unwrap();
@@ -123,7 +123,7 @@ fn wer_nicht_zahlt_ist_auch_ein_anlass() {
         stimmt(&w);
         let x = w.haushalt(h).unwrap();
         assert!(w.steuer.fall.is_none() && w.anlaesse().iter().all(|a| a.id != SCHULD));
-        (x.schuldet, x.beutel, x.gestundet > 0)
+        (x.schuldet(), x.beutel(), x.gestundet() > 0)
     };
     assert_eq!([nach(0), nach(1), nach(2)], [(0, 300, false), (500, 300, true), (0, 0, false)]);
 }
@@ -168,7 +168,7 @@ fn alles_kommt_als_frage() {
     }
     let h = w.haushalte[2].id;
     let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
-    (x.schuldet, x.beutel) = (500, 0);
+    x.stelle_beutel(0, x.verdient(), 500, x.besteuert());
     (w.steuer.fall, w.steuer.fall_seit) = (Some(h), w.zeit);
     w.geld_zaehlen();
     assert!(bis(&mut w, 1., |w| gezeigt(w, handelsfrage::SCHULD).is_some()), "niemand kommt");
@@ -177,9 +177,9 @@ fn alles_kommt_als_frage() {
     let ruf = w.leumund();
     let mut mild = w.clone();
     mild.befehl(Befehl::Urteil { frage: g.id, weg: 0 }).unwrap();
-    assert!(mild.haushalt(h).unwrap().schuldet == 0 && mild.leumund() != ruf);
+    assert!(mild.haushalt(h).unwrap().schuldet() == 0 && mild.leumund() != ruf);
     assert!(bis(&mut w, 1., |w| w.gelegenheit(g.id).is_none()));
-    assert_eq!((w.haushalt(h).unwrap().schuldet, w.steuer.fall), (250, None));
+    assert_eq!((w.haushalt(h).unwrap().schuldet(), w.steuer.fall), (250, None));
 }
 /// More than the three old neighbours fit into the list, and what somebody owes us every day comes along with the next wagon.
 #[test]

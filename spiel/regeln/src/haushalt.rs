@@ -1,5 +1,6 @@
 //! One family and its hearth.
 mod aufbruch;
+mod beutel;
 mod not;
 use crate::{Ware, welt::Grund};
 use serde::{Deserialize, Serialize};
@@ -61,22 +62,22 @@ pub struct Haushalt {
     pub gebeten: Vec<(crate::wunsch::Anliegen, u8)>,
     /// What is in the purse, in pennies: a hundred to the thaler. See steuer.rs.
     #[serde(default)]
-    pub beutel: i32,
+    beutel: i32,
     /// Earned since somebody last came for the tax, what of it is still owed, and how often it was not there.
     #[serde(default)]
-    pub verdient: i32,
+    verdient: i32,
     #[serde(default)]
-    pub schuldet: i32,
+    schuldet: i32,
     #[serde(default)]
-    pub saeumig: u8,
+    saeumig: u8,
     /// Evenings in a row on which they were out of humour. See beliebt.rs.
     #[serde(default)]
     pub verdrossen: u8,
     /// The day the tax was last collected here, counted from one, and until when it may wait.
     #[serde(default)]
-    pub besteuert: u32,
+    besteuert: u32,
     #[serde(default)]
-    pub gestundet: u32,
+    gestundet: u32,
 }
 
 impl Haushalt {

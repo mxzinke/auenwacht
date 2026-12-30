@@ -218,12 +218,12 @@ impl Welt {
     /// The half of it is let go, and they pay the rest when they can.
     fn schuld_halb(&mut self) {
         let Some(haushalt) = self.steuer.fall else { return };
-        let halb = self.haushalt(haushalt).map_or(0, |h| h.schuldet / 2);
+        let halb = self.haushalt(haushalt).map_or(0, |h| h.schuldet() / 2);
         let leumund = self.regie.leumund;
         self.schuldspruch(haushalt, 1);
         // The lord has said nothing, so nobody has anything to say about him.
         self.regie.leumund = leumund;
-        self.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.schuldet = halb);
+        self.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.teilerlass(halb));
     }
     fn gunst_bei(&mut self, wer: u32, n: i32) {
         let Some(p) = self.handel.partner.iter_mut().find(|p| p.id == wer) else { return };
@@ -359,7 +359,7 @@ impl Welt {
     }
     /// Whether the families could pay that much between them.
     fn legt_zusammen(&self, taler: i32) -> bool {
-        self.steuer.kasten + self.haushalte.iter().map(|h| h.beutel / 3).sum::<i32>() >= taler * PFENNIG * 5 / 4
+        self.steuer.kasten + self.haushalte.iter().map(|h| h.beutel() / 3).sum::<i32>() >= taler * PFENNIG * 5 / 4
     }
 }
 /// How much gladder one step makes every family.

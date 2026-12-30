@@ -353,8 +353,8 @@ impl Welt {
         self.naechste += 1;
         let id = self.naechste;
         // Two begin with a wish for a house and a part of what the parents have.
-        let beutel = alt.beutel / 3;
-        self.haushalte.iter_mut().filter(|h| h.id == alt.id).for_each(|h| h.beutel -= beutel);
+        let beutel = alt.beutel() / 3;
+        self.haushalte.iter_mut().filter(|h| h.id == alt.id).for_each(|h| h.ausgeben(beutel));
         let neu = Haushalt::nach_trauung(alt, id, self.tag(), beutel);
         self.haushalte.push(neu);
         // Who marries here is no newcomer: no days free of tax.
