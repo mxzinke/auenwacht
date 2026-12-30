@@ -35,7 +35,7 @@ impl Welt {
                     self.verbrauche(w, n);
                 }
             }
-            Ereignis::Ausgetragen { .. } => {}
+            _ => {}
         }
     }
     // Goods

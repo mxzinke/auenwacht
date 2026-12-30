@@ -818,6 +818,11 @@ impl Welt {
     pub fn einwohner(&self) -> usize {
         self.dorf().filter(|m| m.tot().is_none()).count() + usize::from(self.regie.reise.is_some())
     }
+    pub(crate) fn meldung_hoert(&mut self, e: &Ereignis) {
+        if let Ereignis::HausFertig { art, tuer, .. } = *e {
+            self.melde(Was::Fertig(art), tuer);
+        }
+    }
     pub fn melde(&mut self, was: Was, ort: Ort) {
         self.gemeldet += 1;
         if matches!(
@@ -882,7 +887,7 @@ impl Welt {
         let m = self.leute[i].clone();
         let bahre = self.fall(&m);
         let im_haus = m.drin.and_then(|h| self.bau(h)).is_some_and(|b| b.fertig() && !b.abriss());
-        let e = Ereignis::Gestorben { mensch: &m, woran, ursprung: bahre.ursprung, blick: bahre.blick, grab: bahre.grab };
+        let mut e = Ereignis::Gestorben { mensch: &m, woran, ursprung: bahre.ursprung, blick: bahre.blick, grab: bahre.grab };
         let p = &mut self.leute[i];
         p.verscheiden();
         (p.ort, p.blick) = (bahre.ursprung, bahre.blick);
@@ -891,7 +896,7 @@ impl Welt {
             p.drin = None;
         }
         p.bahre = Some(Box::new(bahre));
-        self.geschehen(&e);
+        self.geschehen(&mut e);
     }
 }
 fn korn() -> Ware {

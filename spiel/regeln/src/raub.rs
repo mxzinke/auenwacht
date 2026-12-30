@@ -1107,3 +1107,29 @@ impl Welt {
         true
     }
 }
+
+#[test]
+fn brand_vorbei_erst_nach_dem_letzten_feuer_gehen_die_loescher_heim() {
+    let mut w = Welt::neu(1);
+    let eins = w.stelle_hin(Wohnhaus, [21., 21.], 0.);
+    let zwei = w.stelle_hin(Wohnhaus, [34., 21.], 0.);
+    let i = w.leute.iter().position(|m| m.rolle == Rolle::Dorf && m.tauglich()).unwrap();
+    let heim = w.heim(w.leute[i].haushalt);
+    w.leute[i].zum_giessen(true);
+    w.leute[i].eimer_nehmen();
+    for eimer in [true, false] {
+        w.bau_mut(eins).unwrap().stelle_brand(0.1, 0.);
+        w.bau_mut(zwei).unwrap().stelle_brand(0.1, VERBRANNT - 0.0001);
+        w.leute[i].plan = Plan::from([Tun::Tu(Haltung::Giessen, 1., Wirkung::Loeschen(zwei))]);
+        w.geloescht(eins);
+        assert!(matches!(w.leute[i].plan.back(), Some(Tun::Tu(_, _, Wirkung::Loeschen(_)))));
+        if eimer {
+            w.geloescht(zwei);
+        } else {
+            w.braende();
+        }
+        let p = &w.leute[i].plan;
+        assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(id)) if *id == heim)));
+        assert!(matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Eimer(false)))));
+    }
+}

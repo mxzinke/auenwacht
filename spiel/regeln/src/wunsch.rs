@@ -401,7 +401,8 @@ impl Welt {
         self.melde(Was::Neu(Mauer), ort);
     }
     /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
-    pub(crate) fn andere_haelfte(&mut self, art: Art) {
+    pub(crate) fn gewerk_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::HausFertig { art, .. } = *e else { return };
         let folgt = REIHE[self.offen] == art && self.naechste_lehre().is_some_and(|k| REIHE[k].plan().an.contains(&art));
         if self.baustufe().is_none() && self.gefuehrt && folgt {
             self.oeffne();
@@ -448,8 +449,11 @@ impl Welt {
         self.zeit < x.bis && !self.bauten.iter().any(|b| b.art == x.art)
     }
     /// Who asked for a trade and is gone now leaves the asking to another, and the place in the finished house as well.
-    pub(crate) fn meister_hoert(&mut self, e: &Ereignis) {
-        let fort = |id: u32| match e {
+    pub(crate) fn meister_hoert(&mut self, e: &mut Ereignis) {
+        if let Ereignis::HausFertig { id, art, baut, .. } = e {
+            return self.meister_einsetzen(baut, *id, *art);
+        }
+        let fort = |id: u32| match &*e {
             Ereignis::Gestorben { mensch, .. } => mensch.id == id,
             Ereignis::Ausgetragen { da, .. } => !da.contains(&id),
             _ => false,
@@ -491,7 +495,7 @@ impl Welt {
             && abstand(m.ort, platz) < 7.5
     }
     /// The house stands: whoever asked for it takes the first place in it.
-    pub(crate) fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
+    fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
         let Some(k) = self.meister.iter().position(|x| x.art == art) else { return };
         let x = self.meister.remove(k);
         // Whoever drives the last nail is out of the list right now, and may have been given the place long ago.

@@ -1,6 +1,7 @@
 //! The founding: two families, a cart and a fire before a hill without a castle. The first building of the village is this
 //! camp until the first castle is finished. Its stock and household keep the same building id.
 use crate::bauen::{Art::*, Bau};
+use crate::ereignis::Ereignis;
 use crate::lagerstapel::{HERRENZELT, Kasten, ZELT, auf_dem_karren, drin, getrennt, ladeplatz, von};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Ort, Ware, Ware::*, Welt, Zufall, abstand};
@@ -241,6 +242,17 @@ impl Welt {
             self.rufe(id, vec![Tun::Geh(ort), Tun::Schau(feuer), Tun::Tu(Haltung::Jubeln, 2.5, Wirkung::Nichts), Tun::Tu(Haltung::Stehen, 7., Wirkung::Nichts)]);
         }
         true
+    }
+    pub(crate) fn burg_hoert(&mut self, e: &Ereignis) {
+        let Ereignis::HausFertig { id, art, .. } = *e else { return };
+        if art == Burg {
+            self.burg_steht(id);
+        }
+        if art.burgteil() {
+            // The yard is cleared, its stones stand in the castle.
+            self.bauten_fort(&[id]);
+            self.bauten[0].stufe += 1;
+        }
     }
     /// The castle stands: tents and cart are gone, and what lay on the cart lies in its cellar.
     pub(crate) fn burg_steht(&mut self, baustelle: u32) {

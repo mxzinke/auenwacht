@@ -1235,6 +1235,13 @@ impl Welt {
                     h.trauern(if *woran == Tod::Alter { 0.7 } else { 1. });
                 }
             }
+            Ereignis::HausFort { weg } => {
+                for h in &mut self.haushalte {
+                    h.haus = h.haus.filter(|id| !weg.contains(id));
+                    // Whoever shared a fire there goes back to their own.
+                    h.unter = h.unter.filter(|id| !weg.contains(id));
+                }
+            }
             Ereignis::Ausgetragen { alle, .. } => {
                 let mut gegangen: Vec<_> = alle.iter().filter(|m| m.rolle == crate::leute::Rolle::Dorf && m.tot().is_none()).map(|m| m.haushalt).collect();
                 gegangen.dedup();

@@ -1,6 +1,6 @@
-//! One person's fate, heard at once in the order in which the village acts.
+//! What happened in the village, heard at once in the order in which it acts.
 use crate::welt::Tod;
-use crate::{Mensch, Ort, Welt};
+use crate::{Art, Mensch, Ort, Welt};
 use std::collections::HashSet;
 
 pub(crate) enum Ereignis<'a> {
@@ -10,6 +10,10 @@ pub(crate) enum Ereignis<'a> {
     Fortgegangen { mensch: &'a Mensch },
     /// All who went in this step are off the list. `da`: whoever remains.
     Ausgetragen { alle: &'a [Mensch], da: &'a HashSet<u32> },
+    /// The builder is out of the list during this step and may be the new master.
+    HausFertig { id: u32, art: Art, tuer: Ort, baut: &'a mut Mensch },
+    /// All of these have left the list together. A workshop may now find another house.
+    HausFort { weg: &'a [u32] },
 }
 
 impl Welt {
@@ -20,14 +24,14 @@ impl Welt {
             return;
         }
         for mensch in &alle {
-            self.geschehen(&Ereignis::Fortgegangen { mensch });
+            self.geschehen(&mut Ereignis::Fortgegangen { mensch });
         }
         self.leute.retain(|m| !m.fort);
         let da = self.leute.iter().map(|m| m.id).collect();
-        self.geschehen(&Ereignis::Ausgetragen { alle: &alle, da: &da });
+        self.geschehen(&mut Ereignis::Ausgetragen { alle: &alle, da: &da });
     }
     /// The one place where it is told. The order is part of the rules: some of them draw lots or take the nearest free place.
-    pub(crate) fn geschehen(&mut self, e: &Ereignis) {
+    pub(crate) fn geschehen(&mut self, e: &mut Ereignis) {
         match e {
             Ereignis::Gestorben { .. } => {
                 self.beutel_hoert(e); // The purse takes the first draw, before any dropped weapons.
@@ -60,6 +64,26 @@ impl Welt {
                 self.verfolgung_hoert(e);
                 self.taten_hoert(e);
             }
+            Ereignis::HausFertig { art, .. } if art.wehr() => {
+                self.wehr_hoert(e); // The wall changes the yard before the master takes his place.
+                self.meister_hoert(e);
+                self.stuempfe_hoert();
+            }
+            Ereignis::HausFertig { .. } => {
+                self.meldung_hoert(e);
+                self.gewerk_hoert(e);
+                self.anbauten_hoert();
+                self.meister_hoert(e);
+                self.hof_hoert();
+                self.stuempfe_hoert();
+                self.burg_hoert(e); // The building site itself may go now.
+            }
+            Ereignis::HausFort { .. } => {
+                self.anbauten_hoert();
+                self.zuerst_hoert(e);
+                self.familie_hoert(e);
+                self.hof_hoert();
+            }
         }
     }
 }
@@ -70,6 +94,30 @@ mod proben {
     use crate::welt::Tod;
     use crate::wunsch::{Anliegen, Bitte, Meister, Stand};
     use crate::{Art, Ware, Welt};
+
+    #[test]
+    fn haus_fort_die_saege_bleibt_und_wechselt_den_hof() {
+        let mut w = Welt::neu(1);
+        let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.);
+        let alt = w.stelle_hin(Art::Forsthuette, [32., 21.], 0.);
+        let neu = w.stelle_hin(Art::Forsthuette, [49., 21.], 0.);
+        let saege = w.setze(Art::Saege, [42., 21.], 0., Some(alt), true);
+        w.haushalte[0].haus = Some(haus);
+        w.haushalte[1].unter = Some(haus);
+        w.leute[0].arbeit = Some(alt);
+        w.leute[0].drin = Some(haus);
+        w.zuerst = Some(alt);
+        w.bau_mut(haus).unwrap().lager[Ware::Brot] = 3;
+        let vorher = w.alles()[Ware::Brot as usize];
+        w.bauten_fort(&[haus, alt]);
+        assert!(w.bau(haus).is_none() && w.bau(alt).is_none());
+        assert!(w.leute[0].arbeit.is_none() && w.leute[0].drin.is_none());
+        assert!(w.zuerst.is_none() && w.haushalte[0].haus.is_none());
+        let gast = w.haushalte[1].id;
+        assert!(w.haushalte[1].unter.is_none() && w.bau(w.heim(gast)).is_some());
+        assert_eq!(w.bau(saege).unwrap().an, Some(neu));
+        assert_eq!(w.alles()[Ware::Brot as usize], vorher);
+    }
 
     fn dorf() -> (Welt, u32) {
         let mut w = Welt::neu(1);

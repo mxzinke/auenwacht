@@ -1,4 +1,5 @@
 //! Tearing down gets a moment to think it over, and can be taken back whole.
+use crate::ereignis::Ereignis;
 use crate::{Art::*, *};
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +44,7 @@ impl Welt {
         alle
     }
     /// A workshop whose house is gone belongs to the nearest other one with room, as soon as there is one. It works all the same meanwhile.
-    pub(crate) fn anhaengen(&mut self) {
+    pub(crate) fn anbauten_hoert(&mut self) {
         for i in 0..self.bauten.len() {
             let b = &self.bauten[i];
             if !b.art.anbau() || b.abriss() || b.an.is_some_and(|id| self.bau(id).is_some()) {
@@ -191,7 +192,7 @@ impl Welt {
         }
         self.hof_geaendert();
     }
-    /// Gone for good, and nothing may name them any more. Goods left inside lie before the door.
+    /// Clear people and goods while the doors are still there. Remove the whole group before looking for new neighbours.
     pub(crate) fn bauten_fort(&mut self, weg: &[u32]) {
         for &id in weg {
             self.raeume_bau(id, true);
@@ -202,12 +203,7 @@ impl Welt {
             }
         }
         self.bauten.retain(|b| !weg.contains(&b.id));
-        self.anhaengen();
-        self.zuerst = self.zuerst.filter(|id| !weg.contains(id));
-        for h in &mut self.haushalte {
-            h.haus = h.haus.filter(|id| !weg.contains(id));
-        }
-        self.hof_geaendert();
+        self.geschehen(&mut Ereignis::HausFort { weg });
     }
     pub(crate) fn abbruch_schritt(&mut self) {
         if self.abbrueche.is_empty() {

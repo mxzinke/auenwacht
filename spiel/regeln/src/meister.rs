@@ -140,7 +140,8 @@ impl Welt {
             self.baumeister.fort = self.tag() + 1;
             return;
         };
-        if h == 7 && g.phase == Phase::Baut {
+        // No site, no day's work.
+        if h == 7 && g.phase == Phase::Baut && self.bau(g.bau).is_some_and(|b| !b.abriss()) {
             if self.taler >= TAGELOHN {
                 self.meistergeld(TAGELOHN);
             } else {
@@ -208,7 +209,7 @@ impl Welt {
                 p.extend([Tun::Geh(ort), Tun::Schau(b.ort), Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Meister(0)), tu(Haltung::Strecken, 3.7), tu(Haltung::Staunen, 5.)]);
             }
             Phase::Baut => {
-                let Some(b) = self.bau(g.bau).filter(|b| !b.fertig()).cloned() else {
+                let Some(b) = self.bau(g.bau).filter(|b| !b.fertig() && !b.abriss()).cloned() else {
                     let haus = self.schmuckhaus(g.bau);
                     if let Some(g) = &mut self.baumeister.da {
                         (g.phase, g.bau) = (if haus.is_some() { Phase::Schmueckt } else { Phase::Geht }, haus.unwrap_or(0));
@@ -298,4 +299,18 @@ impl Welt {
         }
         s.stand >= 1.
     }
+}
+
+#[test]
+fn ohne_baustelle_kein_tagelohn() {
+    let mut w = Welt::neu(1);
+    let bau = w.stelle_hin(Wohnhaus, [21., 21.], 0.);
+    w.bau_mut(bau).unwrap().stelle_bau(0.5, None);
+    w.baumeister.da = Some(Gast { wer: 0, mensch: w.leute[0].id, bau, phase: Phase::Baut, karren: None });
+    w.taler = 50;
+    w.meister_stunde(7);
+    assert_eq!(w.taler, 50 - TAGELOHN);
+    w.bauten_fort(&[bau]);
+    w.meister_stunde(7);
+    assert_eq!(w.taler, 50 - TAGELOHN);
 }
