@@ -11,7 +11,8 @@ impl Welt {
     pub(super) fn an_der_hand(&self, m: &mut Mensch, e: u32, dt: f32) -> bool {
         let Some(a) = self.wer(e).filter(|a| a.hand == Some(m.id) && a.drin.is_none() && a.tot().is_none()) else { return false };
         let z = an_seite(a);
-        let d = abstand(m.ort, z);
+        let z = self.land.aus_dem_stamm(z, 0.05).unwrap_or(z);
+        let (d, von) = (abstand(m.ort, z), m.ort);
         if d < 0.12 || m.gefasst && d < 0.6 {
             // Where the grown-up only turns, the child walks round on its own feet.
             let k = ((a.tempo + 1.5) * dt / d.max(0.001)).min(1.);
@@ -31,7 +32,7 @@ impl Welt {
             m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
         }
         // Drawn along beside the grown-up it still has to go round the trees.
-        m.ort = self.land.aus_dem_stamm(m.ort, 0.05).unwrap_or(m.ort);
+        m.ort = m.mitgezogen(&self.land, von, m.ort, z);
         true
     }
     pub(crate) fn haltung(m: &mut Mensch, h: Haltung) {
@@ -98,8 +99,13 @@ impl Welt {
                 m.ort = quer(-0.4 * dt);
             }
             let (z, blick) = (an_seite(m), m.blick);
+            let z = self.land.aus_dem_stamm(z, 0.05).unwrap_or(z);
+            // Whoever is led keeps level, but nobody is flung to the other side when the grown-up turns or steps aside.
+            let zug = (m.tempo + 0.6) * dt;
             if let Some(k) = self.leute.iter_mut().find(|x| x.id == k && x.gefasst) {
-                (k.ort, k.blick) = (z, blick);
+                let t = (zug / abstand(k.ort, z).max(0.001)).min(1.);
+                k.ort = [0, 1].map(|i| k.ort[i] + (z[i] - k.ort[i]) * t);
+                k.blick = blick;
             }
         }
         fertig

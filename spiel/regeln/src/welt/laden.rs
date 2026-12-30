@@ -67,7 +67,9 @@ impl Welt {
         if faellig {
             self.wege_neu(&gemerkt);
         } else {
-            self.karte.erinnern(gemerkt);
+            if !self.karte.erinnern(&gemerkt) {
+                self.wege_neu(&gemerkt);
+            }
             if let Some(z) = zertreten {
                 self.land.dickicht_erinnern(z);
             }

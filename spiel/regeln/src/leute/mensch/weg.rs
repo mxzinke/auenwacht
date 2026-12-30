@@ -92,6 +92,10 @@ impl Mensch {
         }
         land.aussen(self.ort, p, z, &mut self.seite, self.stau < 15)
     }
+    /// At somebody's hand: round trunks and walls, but through any bush.
+    pub(crate) fn mitgezogen(&mut self, land: &crate::Land, von: Ort, p: Ort, z: Ort) -> Ort {
+        land.aussen(von, p, z, &mut self.seite, false)
+    }
     /// Out of somebody's way at once, back onto the line at leisure.
     pub(crate) fn ausweichen(&mut self, soll: f32, dt: f32) {
         let soll = soll.clamp(-1.6, 1.6);

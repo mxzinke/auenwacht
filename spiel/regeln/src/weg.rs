@@ -424,11 +424,14 @@ impl Karte {
         self.spuren_pruefen(&vorher);
     }
     /// Takes over the costs from a save, if the same fields are open.
-    pub(crate) fn erinnern(&mut self, kosten: Geteilt<u8>) {
-        if kosten.len() == self.kosten.len() && kosten.iter().zip(&self.kosten).all(|(a, b)| (*a == 0) == (*b == 0)) {
-            self.kosten = kosten;
+    /// Says whether they still fit: between the stall going up and the next step the save has the ways of before.
+    pub(crate) fn erinnern(&mut self, kosten: &Geteilt<u8>) -> bool {
+        let passt = kosten.len() == self.kosten.len() && kosten.iter().zip(&self.kosten).all(|(a, b)| (*a == 0) == (*b == 0));
+        if passt {
+            self.kosten = kosten.clone();
             self.wagen = None;
         }
+        passt
     }
     /// A search that never looked at a changed field would find the same again.
     fn spuren_pruefen(&mut self, vorher: &[u8]) {
