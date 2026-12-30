@@ -32,7 +32,10 @@ fn ruhig() -> Welt {
     w.ohne_vorfaelle = false;
     w.taler = 60;
     w.geld_zaehlen();
-    w.haushalte.iter_mut().for_each(|h| (h.dank, h.laune, h.zank) = (0., 0., 0.));
+    w.haushalte.iter_mut().for_each(|h| {
+        h.stelle_stimmung(0., 0., h.verdrossen());
+        h.streiten(0.);
+    });
     w
 }
 fn wache(w: &mut Welt) {
@@ -44,9 +47,8 @@ fn wache(w: &mut Welt) {
 fn lage(w: &mut Welt, tat: Untat, da: bool) {
     w.haushalte.iter_mut().for_each(|h| {
         h.stelle_not(0., h.kalt());
-        h.dank = 0.;
-        h.laune = 0.;
-        h.zank = 0.
+        h.stelle_stimmung(0., 0., h.verdrossen());
+        h.streiten(0.)
     });
     w.steuer.satz = steuer::ZEHNT;
     w.steuer.gesperrt = [false; WAREN];
@@ -69,13 +71,16 @@ fn lage(w: &mut Welt, tat: Untat, da: bool) {
                 b.lager[Ware::Bier] += n;
                 w.buch.rein[Ware::Bier as usize] += n as i64;
                 if da {
-                    w.haushalte[0].zank = 3.;
-                    w.haushalte[1].zank = 3.;
+                    w.haushalte[0].streiten(3.);
+                    w.haushalte[1].streiten(3.);
                 }
             }
         }
         Untat::Schwarz => w.steuer.gesperrt[Ware::Kohl as usize] = da,
-        Untat::Sabotage => w.haushalte[2].dank = if da { -0.6 } else { 0. },
+        Untat::Sabotage => {
+            let h = &mut w.haushalte[2];
+            h.stelle_stimmung(h.laune(), if da { -0.6 } else { 0. }, h.verdrossen());
+        }
     }
 }
 /// Steps on; all other questions are out of the way.
@@ -114,7 +119,7 @@ fn frage(w: &mut Welt, ab: u8, bis: u8) -> Gelegenheit {
 }
 /// Whoever is content with the lord stays awake at his post and tells what he has seen.
 fn zufrieden(w: &mut Welt) {
-    w.haushalte.iter_mut().for_each(|h| h.laune = 0.5);
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(0.5, h.dank(), h.verdrossen()));
 }
 fn antwort(w: &mut Welt, g: &Gelegenheit, weg: u8) {
     w.befehl(Befehl::Urteil { frage: g.id, weg }).unwrap();
@@ -133,7 +138,7 @@ fn ertappt(tat: Untat) -> (Welt, Gelegenheit) {
     (w, g)
 }
 fn dank(w: &Welt, h: u32) -> f32 {
-    w.haushalt(h).unwrap().dank
+    w.haushalt(h).unwrap().dank()
 }
 
 #[test]
@@ -202,7 +207,7 @@ fn klaeren() {
     lage(&mut w, Untat::Mundraub, true);
     w.begehen(Untat::Mundraub);
     let g = frage(&mut w, SPUR, 5);
-    w.haushalte.iter_mut().for_each(|h| h.laune = -0.5);
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(-0.5, h.dank(), h.verdrossen()));
     antwort(&mut w, &g, 0);
     let g = frage(&mut w, VERDACHT, 15);
     assert_eq!(g.namen.split('|').count(), 3);
@@ -214,7 +219,7 @@ fn sechs_urteile() {
     for weg in 0..6 {
         let (mut w, g) = ertappt(Untat::Mundraub);
         let v = w.vergehen.offen.clone().unwrap();
-        w.haushalte.iter_mut().for_each(|h| (h.dank, h.laune) = (0., 0.1));
+        w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(0.1, 0., h.verdrossen()));
         let (truhe, kasten, lockt) = (w.taler, w.steuer.kasten, w.vergehen.lockt);
         antwort(&mut w, &g, weg);
         assert!(w.vergehen.offen.is_none());
@@ -287,7 +292,7 @@ fn den_falschen_strafen_kostet_bei_allen() {
     assert_eq!((g.was, g.mensch), (Fall::Vergehen(LEUGNET), v.verdacht[falsch]));
     // Before the answer it is said that this may go wrong.
     assert!(w.weg_nachhall(&g, PRANGER as usize).iter().any(|n| n.gut().is_none()));
-    w.haushalte.iter_mut().for_each(|h| h.dank = 0.);
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(h.laune(), 0., h.verdrossen()));
     let haus = w.wer(g.mensch).unwrap().haushalt;
     antwort(&mut w, &g, PRANGER);
     let tag = w.tag();
@@ -298,8 +303,8 @@ fn den_falschen_strafen_kostet_bei_allen() {
     }
     // That is what comes of it. Nobody sulks on top.
     assert!(w.tag() > tag && w.regie.nachspiele.iter().all(|n| n.stumm));
-    assert!(w.haushalte.iter().all(|h| h.dank < -0.05), "{:?}", w.haushalte.iter().map(|h| h.dank).collect::<Vec<_>>());
-    assert!(w.haushalte.iter().all(|h| h.id == haus || dank(&w, haus) < h.dank));
+    assert!(w.haushalte.iter().all(|h| h.dank() < -0.05), "{:?}", w.haushalte.iter().map(|h| h.dank()).collect::<Vec<_>>());
+    assert!(w.haushalte.iter().all(|h| h.id == haus || dank(&w, haus) < h.dank()));
 }
 /// Whoever lets everything go has a band in the wood; it can be bought off, taken on or driven out.
 #[test]
@@ -396,7 +401,8 @@ fn keine_schlupfloecher() {
     let fehlt = truhe - w.taler;
     assert!(fehlt > 0);
     let haus = w.vergehen.offen.as_ref().unwrap().haus;
-    w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().beutel += 10_000;
+    let h = w.haushalte.iter_mut().find(|h| h.id == haus).unwrap();
+    h.stelle_beutel(h.beutel() + 10_000, h.verdient(), h.schuldet(), h.besteuert());
     w.geld_zaehlen();
     let g = frage(&mut w, SPUR, 5);
     antwort(&mut w, &g, 0);
@@ -448,8 +454,7 @@ fn ein_jahr_beliebt_und_verhasst() {
                 w.haushalte.iter_mut().for_each(|h| {
                     h.stelle_not(0., 0.);
                     h.auspacken();
-                    h.laune = laune;
-                    h.dank = 0.6 * laune
+                    h.stelle_stimmung(laune, 0.6 * laune, h.verdrossen())
                 });
             }
             w.schritt();

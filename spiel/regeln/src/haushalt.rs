@@ -1,6 +1,8 @@
 //! One family and its hearth.
 mod aufbruch;
+mod beutel;
 mod not;
+mod stimmung;
 use crate::{Ware, welt::Grund};
 use serde::{Deserialize, Serialize};
 
@@ -26,17 +28,17 @@ pub struct Haushalt {
     glut: f32,
     pub satt: f32,
     /// -1 miserable .. 1 glad, and why.
-    pub laune: f32,
-    pub gruende: Vec<(Grund, f32)>,
+    laune: f32,
+    gruende: Vec<(Grund, f32)>,
     /// What was eaten in the last days, for the wish of variety.
     pub speisen: Vec<Ware>,
     pub bier: f32,
     pub tuch: f32,
-    pub versprechen: f32,
+    versprechen: f32,
     /// Sent home from the gate with a no; fades with the days.
     #[serde(default)]
-    pub abgewiesen: f32,
-    pub trauer: f32,
+    abgewiesen: f32,
+    trauer: f32,
     koffer: bool,
     /// Once the first has left, the others follow even if the mood turns.
     #[serde(default)]
@@ -47,10 +49,10 @@ pub struct Haushalt {
     pub seit: u32,
     /// Days a quarrel with the neighbours still lasts.
     #[serde(default)]
-    pub zank: f32,
+    zank: f32,
     /// What the last story left behind: thanks or a grudge.
     #[serde(default)]
-    pub dank: f32,
+    dank: f32,
     /// The baby, and the day the last one was born, counted from one.
     #[serde(default)]
     pub kind: Option<crate::leben::Saeugling>,
@@ -61,22 +63,22 @@ pub struct Haushalt {
     pub gebeten: Vec<(crate::wunsch::Anliegen, u8)>,
     /// What is in the purse, in pennies: a hundred to the thaler. See steuer.rs.
     #[serde(default)]
-    pub beutel: i32,
+    beutel: i32,
     /// Earned since somebody last came for the tax, what of it is still owed, and how often it was not there.
     #[serde(default)]
-    pub verdient: i32,
+    verdient: i32,
     #[serde(default)]
-    pub schuldet: i32,
+    schuldet: i32,
     #[serde(default)]
-    pub saeumig: u8,
+    saeumig: u8,
     /// Evenings in a row on which they were out of humour. See beliebt.rs.
     #[serde(default)]
-    pub verdrossen: u8,
+    verdrossen: u8,
     /// The day the tax was last collected here, counted from one, and until when it may wait.
     #[serde(default)]
-    pub besteuert: u32,
+    besteuert: u32,
     #[serde(default)]
-    pub gestundet: u32,
+    gestundet: u32,
 }
 
 impl Haushalt {

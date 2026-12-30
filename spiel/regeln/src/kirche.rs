@@ -553,7 +553,7 @@ impl Welt {
         // Who is content has something left over for it, one house after the other.
         if h == 18 && !fertig && stufe > 0 {
             let tag = self.tag() as usize;
-            let gibt = self.haushalte.iter().enumerate().filter(|(i, x)| (i + tag) % 3 == 0 && x.haus.is_some() && x.laune > 0.2).count() as i32;
+            let gibt = self.haushalte.iter().enumerate().filter(|(i, x)| (i + tag) % 3 == 0 && x.haus.is_some() && x.laune() > 0.2).count() as i32;
             let k = self.bau_mut(id).unwrap().kirche.as_mut().unwrap();
             k.kasten = (k.kasten + gibt).min(HALB);
         }

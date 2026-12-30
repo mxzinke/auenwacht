@@ -334,7 +334,7 @@ impl Welt {
         }
         if let Some([a, b]) = g.beutel(k) {
             let reicht =
-                |id, n| self.wer(id).filter(|m| m.tot().is_none() && !m.fort).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel + n * crate::steuer::PFENNIG >= 0);
+                |id, n| self.wer(id).filter(|m| m.tot().is_none() && !m.fort).and_then(|m| self.haushalt(m.haushalt)).is_some_and(|h| h.beutel() + n * crate::steuer::PFENNIG >= 0);
             if !reicht(g.mensch, a) || !g.zweiter.is_some_and(|id| reicht(id, b)) {
                 return false;
             }
@@ -365,7 +365,7 @@ impl Welt {
                 if let Some(h) = id.and_then(|id| self.wer(id)).map(|m| m.haushalt)
                     && let Some(h) = self.haushalte.iter_mut().find(|x| x.id == h)
                 {
-                    h.beutel += n * crate::steuer::PFENNIG;
+                    h.umbuchen(n * crate::steuer::PFENNIG);
                 }
             }
             self.bucht_innen(crate::kasse::Posten::Dank, -a - b);
@@ -432,7 +432,7 @@ impl Welt {
                         self.geholfen(h, wie);
                     }
                 }
-                Folge::DankAllen(wie) => self.haushalte.iter_mut().for_each(|h| h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.))),
+                Folge::DankAllen(wie) => self.haushalte.iter_mut().for_each(|h| h.entscheidung(|h| h.dank_oder_groll(wie))),
                 Folge::Bund(wie) => {
                     if let (Some(a), Some(b)) = (er, sie) {
                         self.verbinde(a, b, wie);

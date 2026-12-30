@@ -414,7 +414,7 @@ fn nach_dem_baecker() {
     m.arbeit = Some(id);
     let (wer, hh) = (m.id, m.haushalt);
     w.sterben(wer, crate::welt::Tod::Kampf);
-    assert!(w.haushalt(hh).unwrap().trauer > 0.);
+    assert!(w.haushalt(hh).unwrap().trauer() > 0.);
     let nachfolger = w.dorf().find(|m| m.tauglich()).unwrap().id;
     w.befehl(crate::Befehl::Umsetzen { mensch: nachfolger, bau: Some(id) }).unwrap();
     w.bau_mut(id).unwrap().betrieb = Betrieb::Immer;

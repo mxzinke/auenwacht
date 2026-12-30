@@ -124,8 +124,8 @@ fn spaetes_urteil(vor: &Welt, nach: &Welt, nr: u8, k: u8) {
     for (i, id) in [g.mensch, g.zweiter.unwrap()].into_iter().enumerate() {
         let haus = vor.wer(id).unwrap().haushalt;
         let h = neu.haushalt(haus).unwrap();
-        assert_eq!(h.beutel - vor.haushalt(haus).unwrap().beutel, beutel[i] * crate::steuer::PFENNIG, "{nr}/{k}");
-        let dank = h.dank - vor.haushalt(haus).unwrap().dank;
+        assert_eq!(h.beutel() - vor.haushalt(haus).unwrap().beutel(), beutel[i] * crate::steuer::PFENNIG, "{nr}/{k}");
+        let dank = h.dank() - vor.haushalt(haus).unwrap().dank();
         let ansage = vor.weg_nachhall(g, k as usize).into_iter().find(|r| r.wer == crate::wirkt::Wen::Mensch(id)).unwrap();
         assert_eq!(ansage.wie, [dank; 2], "{nr}/{k}");
         assert_eq!(dank > 0., froh[i], "{nr}/{k}");
@@ -183,14 +183,15 @@ fn eine_neue_steuerentscheidung_ueberholt_die_frage() {
     assert!(w.gelegenheit(id).is_none());
 
     for h in &mut w.haushalte {
-        h.verdient = 1500;
+        h.stelle_beutel(h.beutel(), 1500, h.schuldet(), h.besteuert());
     }
     let g = w.fall_besetzt(STEUERHILFE).unwrap();
     let haus = w.wer(g.mensch).unwrap().haushalt;
     w.regie_zeigt(g);
     let id = w.gelegenheiten()[0].id;
     assert!(w.weg_moeglich(w.gelegenheit(id).unwrap(), 0));
-    w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().verdient = 0;
+    let h = w.haushalte.iter_mut().find(|h| h.id == haus).unwrap();
+    h.stelle_beutel(h.beutel(), 0, h.schuldet(), h.besteuert());
     assert!(!w.richte(id, 0));
 }
 
@@ -228,9 +229,9 @@ fn alle_dorffragen_mit_jeder_antwort() {
                         rest -= b.lager[x];
                     }
                 }
-                Woran::Abgabe => w.haushalte.iter_mut().for_each(|h| h.verdient = 1500),
+                Woran::Abgabe => w.haushalte.iter_mut().for_each(|h| h.stelle_beutel(h.beutel(), 1500, h.schuldet(), h.besteuert())),
                 Woran::Ruecklage => w.steuer.ruecklage = w.taler + 1,
-                Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.zank = 0.4),
+                Woran::Zwist => w.haushalte.iter_mut().for_each(|h| h.streiten(0.4)),
                 Woran::Voll => {
                     let h = w.haushalte[0].id;
                     for name in ["Ida", "Hugo"] {
@@ -555,7 +556,7 @@ fn bitten_ja_und_nein() {
             if ja {
                 assert_eq!(b.bis, seit + was.frist(false) * TAG as f64);
             } else {
-                assert_eq!(w.haushalte[0].abgewiesen, 1.);
+                assert_eq!(w.haushalte[0].abgewiesen(), 1.);
             }
         }
     }
@@ -782,7 +783,7 @@ fn beim_fest_bittet_niemand_mehr_um_ein_fest() {
     w.bitten_pruefen();
     assert_eq!(w.bitten[0].stand, Stand::Vorbei);
     spaet.versprich(1, false);
-    assert_eq!(spaet.haushalte[0].abgewiesen, 0.);
+    assert_eq!(spaet.haushalte[0].abgewiesen(), 0.);
 }
 
 #[test]
@@ -796,9 +797,9 @@ fn wer_die_truhe_bekam_freut_sich_ueber_die_taler() {
         let id = g.id;
         w.regie_zeigt(g);
         let mut w = Welt::laden(&w.speichern()).unwrap();
-        let vorher = w.haushalte[k as usize].dank;
+        let vorher = w.haushalte[k as usize].dank();
         assert!(w.richte(id, 0));
-        assert!(w.haushalte[k as usize].dank > vorher, "Truhe an Seite {k}");
+        assert!(w.haushalte[k as usize].dank() > vorher, "Truhe an Seite {k}");
     }
 }
 
@@ -924,7 +925,7 @@ fn das_geld_fuer_das_wunderoel_wechselt_wirklich_den_beutel() {
     let mut w = dorf();
     w.zeit = TAG as f64 * 2.5;
     let id = zeige(&mut w, 54);
-    let geld = |w: &Welt| [0, 1].map(|i| w.haushalte[i].beutel);
+    let geld = |w: &Welt| [0, 1].map(|i| w.haushalte[i].beutel());
     let [a, b] = geld(&w);
     assert!(w.richte(id, 0));
     assert_eq!(geld(&w), [a + 200, b - 200]);
@@ -954,12 +955,12 @@ fn die_strafe_kommt_aus_dem_beutel_des_nachbarn() {
             }
         }
         let id = zeige(&mut w, fall);
-        let b = w.haushalte[1].beutel;
+        let b = w.haushalte[1].beutel();
         let k = w.taler;
         w.geld_zaehlen();
         assert!(w.richte(id, 0));
         assert_eq!(w.taler, k + n);
-        assert_eq!(w.haushalte[1].beutel, b - 100 * n);
+        assert_eq!(w.haushalte[1].beutel(), b - 100 * n);
     }
 }
 
@@ -967,8 +968,7 @@ fn die_strafe_kommt_aus_dem_beutel_des_nachbarn() {
 fn schulden_beim_klick_zeigen_den_wirklich_pfaendbaren_betrag() {
     let mut w = dorf();
     let h = &mut w.haushalte[0];
-    h.schuldet = 500;
-    h.beutel = 300;
+    h.stelle_beutel(300, h.verdient(), 500, h.besteuert());
     w.steuer.fall = Some(h.id);
     w.steuer.fall_seit = w.zeit;
     w.geld_zaehlen();
@@ -976,7 +976,8 @@ fn schulden_beim_klick_zeigen_den_wirklich_pfaendbaren_betrag() {
     let g = w.regie.wartet.pop().unwrap();
     let id = g.id;
     w.regie_zeigt(g);
-    w.haushalte[0].beutel = 100;
+    let h = &mut w.haushalte[0];
+    h.stelle_beutel(100, h.verdient(), h.schuldet(), h.besteuert());
     w.geld_zaehlen();
     w.regie_sekunde();
     let vorher = w.taler;
@@ -1172,7 +1173,8 @@ fn alle_geschaefte_bis_zum_schuldspruch() {
         if let Schuld { haushalt, .. } = was {
             d.steuer.fall = Some(haushalt);
             d.steuer.fall_seit = d.zeit;
-            d.haushalte[0].schuldet = 500;
+            let h = &mut d.haushalte[0];
+            h.stelle_beutel(h.beutel(), h.verdient(), 500, h.besteuert());
         } else {
             let a = Anlass { id, was: was.clone(), ort, seit: d.zeit, bis: d.zeit + 300. };
             d.handel = serde_json::from_value(serde_json::json!({"offen":[a]})).unwrap();
@@ -1210,23 +1212,23 @@ fn wer_den_vorschuss_erhaelt_und_wer_ihn_zurueckzahlt() {
     let id = zeige(&mut w, 15);
     let mut sofort = w.clone();
     assert!(sofort.richte(id, 0));
-    assert_eq!(sofort.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
-    assert_eq!(sofort.haushalte[1].beutel, vorher.haushalte[1].beutel - 3 * crate::steuer::PFENNIG);
+    assert_eq!(sofort.haushalte[0].beutel(), vorher.haushalte[0].beutel() + 3 * crate::steuer::PFENNIG);
+    assert_eq!(sofort.haushalte[1].beutel(), vorher.haushalte[1].beutel() - 3 * crate::steuer::PFENNIG);
     sofort.geldbilanz().unwrap();
     assert!(w.richte(id, 2));
-    assert_eq!(w.haushalte[0].beutel, vorher.haushalte[0].beutel + 3 * crate::steuer::PFENNIG);
+    assert_eq!(w.haushalte[0].beutel(), vorher.haushalte[0].beutel() + 3 * crate::steuer::PFENNIG);
     let mut w = Welt::laden(&w.speichern()).unwrap();
     let g = w.regie.wartet.pop().unwrap();
     assert_eq!(g.was, Fall::Dorf(RUECKZAHLUNG));
     let rueck = g.id;
     w.regie.offen.push(g);
     let mut arm = w.clone();
-    arm.haushalte[1].beutel = 0;
+    arm.haushalte[1].beutel_leeren();
     assert!(!arm.richte(rueck, 0));
     assert_eq!(arm.taler, vorher.taler - 3);
     assert!(w.richte(rueck, 0));
     assert_eq!(w.taler, vorher.taler + 1);
-    assert_eq!(w.haushalte[1].beutel, vorher.haushalte[1].beutel - 4 * crate::steuer::PFENNIG);
+    assert_eq!(w.haushalte[1].beutel(), vorher.haushalte[1].beutel() - 4 * crate::steuer::PFENNIG);
     w.geldbilanz().unwrap();
 }
 

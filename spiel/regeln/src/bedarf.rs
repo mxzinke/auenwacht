@@ -186,7 +186,7 @@ impl Welt {
         }
         // Cloth and wine when the purses are full, and not all coats in the same week.
         if reich >= 3 {
-            let nackt = self.haushalte.iter().filter(|h| h.tuch <= 0. && h.beutel > crate::steuer::MITGIFT).count() as u32;
+            let nackt = self.haushalte.iter().filter(|h| h.tuch <= 0. && h.beutel() > crate::steuer::MITGIFT).count() as u32;
             if self.einwohner() >= 60 || reich >= 6 {
                 dorf[Tuch as usize] = bis(nackt.min(4), Tuch);
             }

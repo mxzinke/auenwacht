@@ -61,7 +61,7 @@ fn entschieden() -> (Welt, u32, u32) {
         }
     }
     let (a, b) = (v[0], v[1]);
-    w.haushalte.iter_mut().for_each(|h| (h.dank, h.laune) = (0., 0.3));
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(0.3, 0., h.verdrossen()));
     let mut g = Gelegenheit::neu(Fall::Dorf(107), a.0)
         .mit(b.0)
         .drang(Drang::Jetzt)
@@ -81,14 +81,14 @@ fn entschieden() -> (Welt, u32, u32) {
     w.ohne_vorfaelle = true;
     let id = w.gelegenheiten()[0].id;
     assert_eq!(w.gelegenheiten()[0].was, Fall::Dorf(107));
-    let vorher = [a.1, b.1].map(|h| w.haushalt(h).unwrap().laune);
+    let vorher = [a.1, b.1].map(|h| w.haushalt(h).unwrap().laune());
     w.befehl(Befehl::Urteil { frage: id, weg: 0 }).unwrap();
     // Here both of them come back to it, and as early as can be.
     let tag = w.tag();
     w.regie.nachspiele.iter_mut().for_each(|n| (n.stumm, n.ab) = (false, tag + 2));
     // At once: hearts and clouds, and the moods move.
     assert!(w.regungen().any(|r| r.mensch == a.0 && r.froh) && w.regungen().any(|r| r.mensch == b.0 && !r.froh));
-    assert!(w.haushalt(a.1).unwrap().laune > vorher[0] && w.haushalt(b.1).unwrap().laune < vorher[1]);
+    assert!(w.haushalt(a.1).unwrap().laune() > vorher[0] && w.haushalt(b.1).unwrap().laune() < vorher[1]);
     (w, a.1, b.1)
 }
 fn tage(w: &mut Welt, n: u32) -> Vec<Was> {
@@ -139,7 +139,7 @@ fn es_gibt_einen_ausweg() {
     w.feste(fest::Anlass::Wein);
     let v = tage(&mut w, 2);
     assert!(v.iter().any(|x| matches!(x, Was::Vergessen(_, _, Ausweg::Fest))), "{v:?}");
-    assert!(w.haushalt(b).unwrap().dank >= 0. && w.nachspiel(b).is_none());
+    assert!(w.haushalt(b).unwrap().dank() >= 0. && w.nachspiel(b).is_none());
     // What was missing is there. In this village there is no landing stage at all, so the quarrel about the only one is void.
     let (mut w, _, b) = entschieden();
     let v = tage(&mut w, 2);
@@ -157,7 +157,7 @@ fn es_gibt_einen_ausweg() {
         }
     };
     w.befehl(Befehl::Urteil { frage: id, weg: 0 }).unwrap();
-    assert!(w.nachspiel(b).is_none() && w.haushalt(b).unwrap().dank > 0.);
+    assert!(w.nachspiel(b).is_none() && w.haushalt(b).unwrap().dank() > 0.);
 }
 /// Loaded in the middle of it, it goes on just the same.
 #[test]

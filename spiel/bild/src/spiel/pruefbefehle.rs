@@ -914,7 +914,7 @@ impl Spiel {
             "zeig" => {
                 let wahl = match rest.as_str() {
                     "trauer" => self.welt.probenhand().haushalte.iter_mut().find(|h| h.haus.is_some()).and_then(|h| {
-                        h.trauer = 1.;
+                        h.trauern(1.);
                         h.haus.map(Wahl::Bau)
                     }),
                     "lehrling" => {

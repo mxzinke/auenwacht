@@ -156,7 +156,7 @@ impl Welt {
         self.taler as i64 * PFENNIG as i64
             + [s.krume, s.kasten, s.stand].into_iter().map(i64::from).sum::<i64>()
             + s.sammler.iter().map(|x| x.geld as i64).sum::<i64>()
-            + self.haushalte.iter().map(|h| h.beutel as i64).sum::<i64>()
+            + self.haushalte.iter().map(|h| h.beutel() as i64).sum::<i64>()
     }
     /// No penny is conjured either.
     pub fn geldbilanz(&self) -> Result<(), String> {
@@ -181,8 +181,7 @@ impl Welt {
         let tag = self.tag() + 1;
         let (koepfe, _) = self.koepfe_und_haende();
         for h in &mut self.haushalte {
-            h.beutel = MITGIFT * koepfe.get(&h.id).copied().unwrap_or(0);
-            h.besteuert = tag.saturating_sub(h.id % STEUERTAGE);
+            h.mitgift(MITGIFT * koepfe.get(&h.id).copied().unwrap_or(0), tag);
         }
         self.geld_zaehlen();
     }
@@ -191,8 +190,7 @@ impl Welt {
         let n = MITGIFT * koepfe as i32;
         let tag = self.tag() + 1;
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == id) {
-            // Not all of them on the same day.
-            (h.beutel, h.besteuert) = (n, tag.saturating_sub(h.id % STEUERTAGE));
+            h.mitgift(n, tag);
             self.fremdes_geld(n);
         }
     }
@@ -208,20 +206,14 @@ impl Welt {
     pub(crate) fn in_den_beutel(&mut self, haushalt: u32, taler: i32) {
         let tag = self.tag();
         match self.haushalte.iter_mut().find(|h| h.id == haushalt) {
-            Some(h) => {
-                h.beutel += taler * PFENNIG;
-                if !self.erlasse.steuerfrei(h, tag) {
-                    h.verdient += taler * PFENNIG;
-                }
-            }
+            Some(h) => h.lohn(taler * PFENNIG, &self.erlasse, tag),
             None => self.steuer.kasten += taler * PFENNIG,
         }
     }
     /// A family pays the lord, as much of it as it has.
     pub(crate) fn aus_dem_beutel(&mut self, was: Posten, haushalt: u32, taler: i32) -> i32 {
         let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) else { return 0 };
-        let n = taler.min(h.beutel / PFENNIG).max(0);
-        h.beutel -= n * PFENNIG;
+        let n = h.taler_zahlen(taler);
         self.bucht_innen(was, n);
         n
     }
@@ -247,7 +239,7 @@ impl Welt {
     }
     /// Thalers all families have together.
     pub fn volksvermoegen(&self) -> i32 {
-        self.haushalte.iter().map(|h| h.beutel).sum::<i32>() / PFENNIG
+        self.haushalte.iter().map(|h| h.beutel()).sum::<i32>() / PFENNIG
     }
     fn steuergrund(&mut self, wo: usize, pfennig: i32) {
         let (tag, s) = (self.tag(), &mut self.steuer);
@@ -303,8 +295,8 @@ impl Welt {
         let (mut handel, mut gezeigt) = (0, 0);
         for h in &mut self.haushalte {
             let n = koepfe.get(&h.id).copied().unwrap_or(0).max(1);
-            let kauf = (n * leben + h.beutel / WOHLLEBEN).min(h.beutel / HOECHSTENS);
-            h.beutel -= kauf;
+            let kauf = (n * leben + h.beutel() / WOHLLEBEN).min(h.beutel() / HOECHSTENS);
+            h.ausgeben(kauf);
             handel += kauf;
             gezeigt += mal(kauf, h.zahlt());
         }
@@ -316,10 +308,7 @@ impl Welt {
         let (topf, summe) = ((self.steuer.kasten - VORSCHUSS[self.jahreszeit() as usize % 4] * alle).max(0) as i64, teile.values().sum::<i32>().max(1) as i64);
         for h in &mut self.haushalte {
             let n = (topf * teile.get(&h.id).copied().unwrap_or(0) as i64 / summe) as i32;
-            h.beutel += n;
-            if !self.erlasse.steuerfrei(h, tag) {
-                h.verdient += n;
-            }
+            h.lohn(n, &self.erlasse, tag);
             self.steuer.kasten -= n;
         }
     }
@@ -352,9 +341,9 @@ impl Welt {
         let mut fehlt = n + abgabe - self.steuer.kasten;
         while fehlt > 0 {
             // Nobody gives his last pennies, and each only a part of what is there.
-            let Some(h) = self.haushalte.iter_mut().max_by_key(|h| h.beutel).filter(|h| h.beutel > 4 * NOTGROSCHEN) else { break };
-            let k = fehlt.min(h.beutel / 4);
-            h.beutel -= k;
+            let Some(h) = self.haushalte.iter_mut().max_by_key(|h| h.beutel()).filter(|h| h.beutel() > 4 * NOTGROSCHEN) else { break };
+            let k = fehlt.min(h.beutel() / 4);
+            h.ausgeben(k);
             self.steuer.kasten += k;
             fehlt -= k;
         }
@@ -418,7 +407,7 @@ impl Welt {
     /// Whose turn it is, in one round for every handful of houses.
     fn runde_beginnen(&mut self) {
         let tag = self.tag() + 1;
-        let faellig = |h: &&Haushalt| tag >= h.besteuert + STEUERTAGE && (h.verdient > 0 || h.schuldet > 0) && !h.koffer();
+        let faellig = |h: &&Haushalt| tag >= h.besteuert() + STEUERTAGE && (h.verdient() > 0 || h.schuldet() > 0) && !h.koffer();
         let burg = self.bauten[0].ort;
         let mut v: Vec<(f32, u32)> = self
             .haushalte
@@ -495,37 +484,27 @@ impl Welt {
         let (tag, satz) = (self.tag() + 1, self.steuer.satz);
         let koepfe = self.dorf().filter(|m| m.haushalt == haushalt && m.tot().is_none()).count() as i32;
         let Some(i) = self.haushalte.iter().position(|h| h.id == haushalt) else { return };
-        let ehrlich = if self.haushalte[i].besteuert == tag { 1. } else { self.nachspiel_an_der_tuer(haushalt, self.haushalte[i].zahlt()) };
+        let ehrlich = if self.haushalte[i].besteuert() == tag { 1. } else { self.nachspiel_an_der_tuer(haushalt, self.haushalte[i].zahlt()) };
         let Some(s) = self.steuer.sammler.iter_mut().find(|s| s.mensch == sammler) else { return };
         s.haeuser.retain(|h| *h != haushalt);
         let h = &mut self.haushalte[i];
-        if h.besteuert == tag {
+        if h.besteuert() == tag {
             return;
         }
-        let brutto = h.verdient;
+        let brutto = h.verdient();
         let gezeigt = mal(brutto, ehrlich);
-        let wartet = tag < h.gestundet;
-        let soll = anteil(gezeigt, satz) + if wartet { 0 } else { h.schuldet };
-        let n = soll.min(h.beutel - NOTGROSCHEN * koepfe).max(0);
-        h.beutel -= n;
+        let wartet = tag < h.gestundet();
+        let soll = anteil(gezeigt, satz) + if wartet { 0 } else { h.schuldet() };
+        let n = soll.min(h.beutel() - NOTGROSCHEN * koepfe).max(0);
+        h.ausgeben(n);
         s.geld += n;
-        h.schuldet += soll - n - if wartet { 0 } else { h.schuldet };
-        (h.verdient, h.besteuert) = (0, tag);
-        if h.schuldet >= PFENNIG && !wartet {
-            h.saeumig = h.saeumig.saturating_add(1);
-        } else if !wartet {
-            // The word was kept, and that is remembered on both sides.
-            if h.gestundet > 0 {
-                (h.gestundet, h.dank) = (0, (h.dank + 0.2).min(1.));
-            }
-            h.saeumig = 0;
-        }
-        if h.saeumig >= GEDULD && self.steuer.fall.is_none() {
+        h.steuer_abrechnen(tag, soll, n);
+        if h.saeumig() >= GEDULD && self.steuer.fall.is_none() {
             if tag >= self.steuer.letzter_fall + FALLRUHE {
                 (self.steuer.fall, self.steuer.fall_seit) = (Some(haushalt), self.zeit);
             } else {
                 // Said quietly at the door: half of it is let go.
-                h.schuldet /= 2;
+                h.teilerlass(h.schuldet() / 2);
             }
         }
         self.steuergrund(0, brutto);
@@ -556,16 +535,16 @@ impl Welt {
     /// Somebody of the family that cannot pay, to stand before the castle.
     pub(crate) fn schuldner(&self) -> Option<&Mensch> {
         let h = self.steuer.fall?;
-        self.haushalt(h).filter(|h| h.schuldet >= PFENNIG && !h.koffer())?;
+        self.haushalt(h).filter(|h| h.schuldet() >= PFENNIG && !h.koffer())?;
         self.dorf().find(|m| m.haushalt == h && m.tauglich() && Self::rufbar(m) && !self.ist_wache(m) && !self.am_tor(m))
     }
     /// Thalers this family owes, rounded up.
     pub fn steuerschuld(&self, haushalt: u32) -> i32 {
-        self.haushalt(haushalt).map_or(0, |h| (h.schuldet + PFENNIG - 1) / PFENNIG)
+        self.haushalt(haushalt).map_or(0, |h| (h.schuldet() + PFENNIG - 1) / PFENNIG)
     }
     /// What could be taken from them by force.
     pub fn pfaendbar(&self, haushalt: u32) -> i32 {
-        self.haushalt(haushalt).map_or(0, |h| h.schuldet.min(h.beutel) / PFENNIG)
+        self.haushalt(haushalt).map_or(0, |h| h.schuldet().min(h.beutel()) / PFENNIG)
     }
     /// Let go, given time, or taken from them.
     pub(crate) fn schuldspruch(&mut self, haushalt: u32, k: u8) {
@@ -574,18 +553,17 @@ impl Welt {
         (self.steuer.fall, self.steuer.letzter_fall) = (None, tag);
         let pfand = self.pfaendbar(haushalt);
         let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) else { return };
-        h.saeumig = 0;
         match k {
-            0 => h.schuldet = 0,
-            1 => h.gestundet = tag + AUFSCHUB,
+            0 => h.schulden_beglichen(),
+            1 => h.aufschub(tag + AUFSCHUB),
             _ => {
-                h.schuldet = 0;
+                h.schulden_beglichen();
                 self.aus_dem_beutel(Posten::Zehnt, haushalt, pfand);
             }
         }
     }
     pub(crate) fn steuer_verleidet(&self, h: &Haushalt) -> bool {
-        self.steuer.gefuehlt >= FLUCHT && h.laune < 0.
+        self.steuer.gefuehlt >= FLUCHT && h.laune() < 0.
     }
     /// The tax alone drives them out: so many days they have looked for something better.
     pub(crate) fn geht_wegen_steuer(&self, h: &Haushalt) -> bool {
@@ -604,17 +582,17 @@ fn groll_aendert_die_vorschau_auch_mit_vollen_buechern() {
     let mut w = Welt::neu(3);
     w.steuer.tage = vec![[10000, 0]; STEUERTAGE as usize + 1].into();
     for h in &mut w.haushalte {
-        (h.laune, h.dank) = (0.5, 0.5);
+        h.stelle_stimmung(0.5, 0.5, h.verdrossen());
     }
     let ganz = w.steuer_vorschau(ZEHNT).taler;
     for h in &mut w.haushalte {
-        h.dank = -0.5;
+        h.stelle_stimmung(h.laune(), -0.5, h.verdrossen());
     }
     assert!(ganz > 0. && w.steuer_vorschau(ZEHNT).taler <= ganz * 0.5);
     let mut w = Welt::laden(&w.speichern()).unwrap();
     assert_eq!(w.steuer.tage.len(), STEUERTAGE as usize + 1);
     for h in &mut w.haushalte {
-        h.laune = -1.;
+        h.stelle_stimmung(-1., h.dank(), h.verdrossen());
     }
     assert_eq!(w.steuer_vorschau(ZEHNT).taler, 0.);
 }

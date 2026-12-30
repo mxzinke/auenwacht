@@ -17,7 +17,7 @@ fn bis(w: &mut Welt, h: f32) {
     }
 }
 fn grund(w: &Welt, g: Grund) -> f32 {
-    w.haushalte.iter().flat_map(|h| h.gruende.iter()).filter(|(x, _)| *x == g).map(|p| p.1).sum()
+    w.haushalte.iter().flat_map(|h| h.gruende().iter()).filter(|(x, _)| *x == g).map(|p| p.1).sum()
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn steuerfreiheit_nur_beim_ersten_zuzug() {
     assert!(w.erlasse.steuerfrei(&gleichnamig, w.tag()));
     bis(&mut w, 23.1);
     assert!(grund(&w, Grund::Erlass) < 0.);
-    assert_eq!(w.haushalt(h.id).unwrap().verdient, 0);
+    assert_eq!(w.haushalt(h.id).unwrap().verdient(), 0);
     ruf(&mut w, Steuerfrei);
     assert!(w.erlasse.steuerfrei(&h, w.tag()));
     assert!(!w.erlasse.steuerfrei(&h, w.tag() + 4));

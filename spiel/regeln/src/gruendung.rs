@@ -230,7 +230,7 @@ impl Welt {
             return true;
         }
         for h in &mut self.haushalte {
-            h.entscheidung(|h| h.dank = (h.dank + 0.32).min(1.));
+            h.entscheidung(|h| h.danken(0.32));
         }
         self.launen();
         let mut leute: Vec<_> = self.dorf().filter(|m| !m.buendel && !m.krank() && !Self::beauftragt(m)).map(|m| (m.id, m.ort)).collect();

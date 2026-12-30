@@ -1156,7 +1156,7 @@ mod truhe {
         w.kasse.ab = 5;
         w.steuer.ruecklage = 2;
         w.steuer.kasten = 0;
-        w.haushalte.iter_mut().for_each(|h| h.beutel = 0);
+        w.haushalte.iter_mut().for_each(|h| h.beutel_leeren());
         let soll = w.eiserne_taler();
         assert!(soll > 3 && w.essen_reicht() >= 1.);
         w.taler = soll + 1;

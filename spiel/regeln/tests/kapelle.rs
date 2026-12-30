@@ -77,7 +77,7 @@ fn die_leute_bauen_sie_und_trauern_vor_der_tuer() {
     while !(8. ..8.1).contains(&w.stunde()) {
         w.schritt();
     }
-    w.haushalte[0].trauer = 1.;
+    w.haushalte[0].trauern(1.);
     let haus = w.haushalte[0].id;
     let mut besucht = std::collections::HashSet::new();
     while w.stunde() < 18. {
@@ -98,7 +98,7 @@ fn die_leute_bauen_sie_und_trauern_vor_der_tuer() {
 #[test]
 fn erst_das_fertige_haus_troestet() {
     let mut w = Welt::neu(3);
-    w.haushalte[0].trauer = 1.;
+    w.haushalte[0].trauern(1.);
     w.zeit = TAG as f64 * (23. / 24.) - 0.01;
     let ort = platz(&w);
     w.befehl(Befehl::Bau { art: Kapelle, ort, dreh: 0. }).unwrap();
@@ -106,8 +106,8 @@ fn erst_das_fertige_haus_troestet() {
     v.bauten.last_mut().unwrap().stelle_bau(1., None);
     w.schritt();
     v.schritt();
-    assert_eq!(w.haushalte[0].trauer, 0.75);
-    assert_eq!(v.haushalte[0].trauer, 0.6);
+    assert_eq!(w.haushalte[0].trauer(), 0.75);
+    assert_eq!(v.haushalte[0].trauer(), 0.6);
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn niemand_trauert_auf_dem_leeren_platz() {
     let alt = platz(&w);
     w.stelle_hin(Kapelle, alt, 0.);
     let neu = platz(&w);
-    w.haushalte[0].trauer = 1.;
+    w.haushalte[0].trauern(1.);
     let besuch = |w: &Welt| w.dorf().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Schau(o) if *o == alt)) && m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trauern, ..))));
     for _ in 0..12000 {
         w.schritt();

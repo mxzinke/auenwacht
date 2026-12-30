@@ -26,7 +26,7 @@ impl Welt {
     pub(crate) fn zur_kapelle(&self, m: &mut Mensch, stunde: f32, p: &mut Plan) -> bool {
         // Stagger the visit so a family does not all stand on the same step.
         let andacht = self.andacht() && m.wer != crate::Wer::Kind && !self.ist_wache(m);
-        let trauer = (9. + (m.id % 7) as f32 * 0.6..17.).contains(&stunde) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer > 0.);
+        let trauer = (9. + (m.id % 7) as f32 * 0.6..17.).contains(&stunde) && self.haushalt(m.haushalt).is_some_and(|h| h.trauer() > 0.);
         if !(andacht || trauer) || m.kapellentag == self.tag() + 1 || m.fuhre != Fuhre::Hand || self.alarm() {
             return false;
         }

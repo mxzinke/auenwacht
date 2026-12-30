@@ -206,7 +206,7 @@ impl Welt {
     /// Pleased or cross, also about things that happen in the village without him.
     pub(crate) fn danke(&mut self, haushalt: u32, wie: f32) {
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
-            h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.));
+            h.entscheidung(|h| h.dank_oder_groll(wie));
         }
     }
     pub(crate) fn danke_mensch(&mut self, id: u32, wie: f32) {

@@ -28,7 +28,7 @@ fn spiele(saat: u64) -> Ergebnis {
                 "{saat} Tag {} {:?} Laune {:.1?}",
                 w.tag() + 1,
                 w.bitten.iter().map(|b| (b.was, b.stand)).collect::<Vec<_>>(),
-                w.haushalte.iter().map(|h| h.laune).collect::<Vec<_>>()
+                w.haushalte.iter().map(|h| h.laune()).collect::<Vec<_>>()
             );
         }
         if takt % 50 == 0 {

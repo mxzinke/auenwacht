@@ -543,7 +543,7 @@ fn zum_rang(welt: &Welt) -> Rat {
     // Another empty house brings nobody, as long as something keeps them away.
     let leer = welt.leere_haeuser();
     let leeres = welt.bauten.iter().find(|b| b.art == Wohnhaus && b.fertig() && !welt.haushalte.iter().any(|h| h.haus == Some(b.id))).map(|b| b.id);
-    let trueb = || welt.haushalte.iter().filter(|h| h.haus.is_some()).min_by(|a, b| a.laune.total_cmp(&b.laune));
+    let trueb = || welt.haushalte.iter().filter(|h| h.haus.is_some()).min_by(|a, b| a.laune().total_cmp(&b.laune()));
     if (leer > 1 || leer > 0 && welt.zuzug_scheut().is_some()) && fehlt.as_ref().is_some_and(|b| b.was == "leute") {
         let frei = if leer == 1 { "Ein Haus steht leer".to_string() } else { format!("{leer} Häuser stehen leer") };
         let warum = ("rang", schluessel(welt.naechster_rang().unwrap_or(welt.rang).name()));
@@ -926,17 +926,17 @@ fn unmut_nennt_den_grund_und_eilt_erst_beim_packen() {
     use regeln::welt::Grund;
     let mut welt = Welt::neu(3);
     for h in &mut welt.haushalte {
-        h.gruende = vec![(Grund::Satt, 0.2), (Grund::Matsch, -0.05), (Grund::Steuer, -0.15)];
-        h.laune = 0.;
+        h.gruende_festhalten(vec![(Grund::Satt, 0.2), (Grund::Matsch, -0.05), (Grund::Steuer, -0.15)]);
+        h.stelle_stimmung(0., h.dank(), h.verdrossen());
     }
     assert!(unmut(&welt).is_none());
-    welt.haushalte.iter_mut().for_each(|h| h.laune = -0.3);
+    welt.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(-0.3, h.dank(), h.verdrossen()));
     let r = unmut(&welt).unwrap();
     assert!(!r.eilt && r.text.contains("Steuer") && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Truhe))));
     let h = &mut welt.haushalte[0];
     h.haus = Some(42);
     h.packen(0);
-    h.verdrossen = 8;
+    h.stelle_stimmung(h.laune(), h.dank(), 8);
     let r = not_zuerst(&welt).unwrap();
     assert!(r.eilt && r.text.contains(&welt.haushalte[0].name) && matches!(r.tu, Wunsch::Wahl(Wahl::Bau(42))));
 }

@@ -160,7 +160,7 @@ impl Werk {
         if welt.liegt_im_sterben(m) {
             z.add_child(&self.bild(bild("grund", "trauer"), 34., "Diese Person ist alt und müde."));
         }
-        if heim.is_some_and(|h| h.trauer > 0.1) {
+        if heim.is_some_and(|h| h.trauer() > 0.1) {
             z.add_child(&self.bild(bild("grund", "trauer"), 34., "Die Trauer dauert ein paar Tage."));
         }
         if arbeit.and_then(|b| b.lehre).is_some_and(|l| l.0 == id && welt.tag() < l.1 + 2) {

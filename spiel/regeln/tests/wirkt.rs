@@ -63,7 +63,7 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
     if !offen(&w) {
         return (vec![], 0);
     }
-    w.haushalte.iter_mut().for_each(|h| h.dank = 0.);
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(h.laune(), 0., h.verdrossen()));
     w.bitten.clear();
     w.nichts_offen();
     let bekam = |w: &Welt| w.woche()[kasse::Posten::Dank as usize];
@@ -82,7 +82,7 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
         while w.vorfall.as_ref().is_some_and(|x| x.id == v.id) && w.zeit < ab + 0.3 * TAG as f64 {
             w.schritt();
         }
-        let ist: BTreeMap<u32, f32> = w.haushalte.iter().map(|h| (h.id, h.dank)).collect();
+        let ist: BTreeMap<u32, f32> = w.haushalte.iter().map(|h| (h.id, h.dank())).collect();
         // Nobody free to go there, or somebody was called away: then nothing comes of it.
         if ist.values().all(|d| *d == 0.) {
             continue;
@@ -171,7 +171,7 @@ fn ein_brautpaar_dankt_wie_versprochen() {
             w.schritt();
         }
         assert!(paar(&w) > alt, "Antwort {k}: kein neuer Haushalt");
-        let d = w.haushalt(paar(&w)).unwrap().dank;
+        let d = w.haushalt(paar(&w)).unwrap().dank();
         assert!((d - l[0].wie[0]).abs() < 0.01, "Antwort {k}: {d:.2}, versprochen {:?}", l[0].wie);
     }
 }

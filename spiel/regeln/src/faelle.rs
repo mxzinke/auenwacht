@@ -1983,18 +1983,18 @@ impl Welt {
             Woran::Hunger => self.essen_reicht() < KNAPP,
             Woran::Haende => self.bauten.iter().any(|b| b.fertig() && b.art.plan().haende as usize > self.haende(b.id)),
             Woran::Zwist => b.is_some_and(|b| {
-                let dank = |h: u32| self.haushalt(h).map_or(0., |h| h.dank);
-                let zank = |h: u32| self.haushalt(h).is_some_and(|h| h.zank > 0.);
+                let dank = |h: u32| self.haushalt(h).map_or(0., |h| h.dank());
+                let zank = |h: u32| self.haushalt(h).is_some_and(|h| h.zank() > 0.);
                 self.bund(a, b) <= -ZWIST || zank(a) && zank(b) || (dank(a) - dank(b)).abs() > NEID
             }),
             Woran::Freunde => b.is_some_and(|b| self.bund(a, b) >= crate::gelegenheit::FREUNDE),
-            Woran::Abgabe => self.haushalt(a).is_some_and(|h| h.verdient as i64 * self.steuer.satz as i64 >= 100 * crate::steuer::PFENNIG as i64),
+            Woran::Abgabe => self.haushalt(a).is_some_and(|h| h.verdient() as i64 * self.steuer.satz as i64 >= 100 * crate::steuer::PFENNIG as i64),
             Woran::Ruecklage => self.taler < self.steuer.ruecklage,
             Woran::Steuer => self.steuer.satz > crate::steuer::ZEHNT,
             Woran::Unmut => self.beliebtheit() < 50.,
             Woran::Krank => self.dorf().any(|m| m.krank() && m.tot().is_none()),
             Woran::Genug => self.essen_reicht() >= KNAPP,
-            Woran::Dank => self.haushalt(a).is_some_and(|h| h.dank > crate::wirkt::MERKT),
+            Woran::Dank => self.haushalt(a).is_some_and(|h| h.dank() > crate::wirkt::MERKT),
             Woran::Name | Woran::Zeit => true,
         }
     }
@@ -2040,7 +2040,7 @@ impl Welt {
         let eben = |m: &Mensch| self.regie.gesichter.iter().rev().position(|&x| x == m.id).map_or(0, |i| 9 - i.min(8));
         let mut v: Vec<&Mensch> = self
             .dorf()
-            .filter(|m| self.ansprechbar(m) && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer() && h.trauer <= 0.3))
+            .filter(|m| self.ansprechbar(m) && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer() && h.trauer() <= 0.3))
             .filter(|m| match f.wer {
                 Wer::Alle => !self.ist_wache(m),
                 Wer::In(a) => self.arbeitet_in(m, a),

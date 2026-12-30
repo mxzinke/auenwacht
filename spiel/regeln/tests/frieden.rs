@@ -74,7 +74,7 @@ fn mit_weiler() -> Welt {
     w.sitze_beziehen(true);
     w.taler = 100;
     for h in &mut w.haushalte {
-        h.laune = 0.8;
+        h.stelle_stimmung(0.8, h.dank(), h.verdrossen());
     }
     w.geschichte.feste = 1;
     w.geschichte.letztes_fest = w.tag();
@@ -106,7 +106,7 @@ fn ein_festtag_reicht_nicht_und_der_balken_faellt() {
     assert_eq!(w.weiler_aussicht(0).unwrap().tage, 0);
     w.geschichte.feste = 1;
     w.geschichte.letztes_fest = w.tag();
-    w.haushalte.iter_mut().for_each(|h| h.laune = 0.);
+    w.haushalte.iter_mut().for_each(|h| h.stelle_stimmung(0., h.dank(), h.verdrossen()));
     w.herren_allein(1);
     assert_eq!(w.weiler_aussicht(0).unwrap().tage, 0);
 }

@@ -223,7 +223,7 @@ impl Welt {
     fn zerstritten(&self) -> Option<(u32, u32)> {
         let offen = self.regie.bande.iter().filter(|x| x.2 <= -FREUNDE * 0.75).min_by(|a, b| a.2.total_cmp(&b.2)).map(|x| (x.0, x.1));
         offen.or_else(|| {
-            let mut v = self.haushalte.iter().filter(|h| h.zank > 0.).map(|h| h.id);
+            let mut v = self.haushalte.iter().filter(|h| h.zank() > 0.).map(|h| h.id);
             v.next().zip(v.next())
         })
     }
@@ -250,8 +250,8 @@ impl Welt {
     }
     /// The house that likes the lord least, if it is that bad.
     fn grollt(&self) -> Option<u32> {
-        let h = self.haushalte.iter().filter(|h| !h.koffer() && (h.dank < -0.25 || h.laune < -0.35) && self.haus_frei(h.id));
-        h.min_by(|a, b| (a.laune + a.dank).total_cmp(&(b.laune + b.dank)).then(a.id.cmp(&b.id))).map(|h| h.id)
+        let h = self.haushalte.iter().filter(|h| !h.koffer() && (h.dank() < -0.25 || h.laune() < -0.35) && self.haus_frei(h.id));
+        h.min_by(|a, b| (a.laune() + a.dank()).total_cmp(&(b.laune() + b.dank())).then(a.id.cmp(&b.id))).map(|h| h.id)
     }
     /// Not the same family over and over.
     fn haus_frei(&self, h: u32) -> bool {
@@ -276,8 +276,8 @@ impl Welt {
             Sabotage => self.grollt().and_then(aus),
             Schlaegerei => self.zerstritten().and_then(|(a, b)| [a, b].into_iter().filter(|&h| self.haus_frei(h)).find_map(aus)),
             _ => {
-                let not = |h: &crate::welt::Haushalt| h.hunger() - h.laune - h.dank - if tat == Kasse { h.beutel as f32 / (50 * PFENNIG) as f32 } else { 0. };
-                let mut v: Vec<_> = self.haushalte.iter().filter(|h| !h.koffer() && h.dank < 0.25 && self.haus_frei(h.id)).collect();
+                let not = |h: &crate::welt::Haushalt| h.hunger() - h.laune() - h.dank() - if tat == Kasse { h.beutel() as f32 / (50 * PFENNIG) as f32 } else { 0. };
+                let mut v: Vec<_> = self.haushalte.iter().filter(|h| !h.koffer() && h.dank() < 0.25 && self.haus_frei(h.id)).collect();
                 v.sort_by(|a, b| not(b).total_cmp(&not(a)).then(a.id.cmp(&b.id)));
                 v.into_iter().find_map(|h| aus(h.id))
             }
@@ -446,7 +446,7 @@ impl Welt {
     }
     fn beutel_mut(&mut self, haus: u32, pfennig: i32) {
         match self.haushalte.iter_mut().find(|h| h.id == haus) {
-            Some(h) => h.beutel += pfennig,
+            Some(h) => h.umbuchen(pfennig),
             None => self.steuer.kasten += pfennig,
         }
     }
@@ -650,7 +650,7 @@ impl Welt {
         self.fragt_nach();
     }
     fn mag_den_herrn(&self, haus: u32) -> bool {
-        self.haushalt(haus).is_none_or(|h| h.laune >= 0. && h.dank >= -crate::wirkt::MERKT)
+        self.haushalt(haus).is_none_or(|h| h.laune() >= 0. && h.dank() >= -crate::wirkt::MERKT)
     }
     /// Whether this way is open at all, apart from what it costs.
     pub(crate) fn vergehen_moeglich(&self, g: &Gelegenheit, k: u8) -> bool {
@@ -732,11 +732,7 @@ impl Welt {
                 // What was taken goes back where it was. What the lord asks for on top belongs to the village: nobody gets rich by judging.
                 let n = v.taler * PFENNIG;
                 let h = self.haushalte.iter_mut().find(|h| h.id == haus);
-                let zahlt = h.map_or(0, |h| {
-                    let n = (n * if k == BUSSE { 2 } else { 1 }).min(h.beutel).max(0);
-                    h.beutel -= n;
-                    n
-                });
+                let zahlt = h.map_or(0, |h| h.busse_zahlen(n * if k == BUSSE { 2 } else { 1 }));
                 let truhe = if v.tat == Kasse { zahlt.min(n) / PFENNIG } else { 0 };
                 self.bucht_innen(Posten::Dank, truhe);
                 self.steuer.kasten += zahlt - truhe * PFENNIG;
@@ -768,7 +764,7 @@ impl Welt {
         let Some((haus, namen, _)) = self.vergehen.irrtum.take_if(|x| x.2 <= tag) else { return };
         for h in &mut self.haushalte {
             let wie = IRRTUM + if h.id == haus { IRRTUM_HAUS } else { 0. };
-            h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.));
+            h.entscheidung(|h| h.dank_oder_groll(wie));
         }
         self.launen();
         self.rege(haus, false);

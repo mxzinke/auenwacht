@@ -248,7 +248,7 @@ fn schweigen_nimmt_niemand_uebel() {
     });
     bis(&mut w, 1, 18.05, false);
     assert!(w.bitten.iter().any(|b| b.id == 77777 && b.stand == Stand::Vorbei));
-    assert_eq!(w.haushalt(m.haushalt).unwrap().abgewiesen, 0.);
+    assert_eq!(w.haushalt(m.haushalt).unwrap().abgewiesen(), 0.);
 }
 #[test]
 fn unsinn_wird_abgelehnt() {

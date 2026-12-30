@@ -262,7 +262,7 @@ fn der_baecker_faellt(saat: u64) -> bool {
     );
     assert_eq!(w.bau(ofen).unwrap().lager[Ware::Brot], 0);
     assert!(!w.graeber.is_empty());
-    assert!(w.haushalt(heim).is_none_or(|h| h.trauer > 0.), "daheim trauert niemand");
+    assert!(w.haushalt(heim).is_none_or(|h| h.trauer() > 0.), "daheim trauert niemand");
     w.bilanz().unwrap();
     true
 }

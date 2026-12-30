@@ -254,7 +254,7 @@ impl Welt {
         let Some(i) = self.regie.nachspiele.iter().position(|n| n.haus == haus && !n.froh) else { return };
         let n = self.regie.nachspiele.remove(i);
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haus) {
-            h.entscheidung(|h| h.dank = h.dank.max(0.));
+            h.entscheidung(crate::Haushalt::verzeihen);
         }
         if let Some((a, _)) = n.andere {
             let b = self.bund(haus, a);

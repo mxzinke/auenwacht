@@ -725,7 +725,7 @@ impl Spiel {
         if w.leute.iter().any(|m| m.krank() && m.tot().is_none() && m.drin == Some(b.id) && hier.iter().any(|h| h.id == m.haushalt)) {
             v.push(("krank", 32.));
         }
-        if v.is_empty() && da(&|h| h.trauer > 0.1) {
+        if v.is_empty() && da(&|h| h.trauer() > 0.1) {
             v.push(("trauer", 32.));
         }
         v

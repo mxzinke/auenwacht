@@ -269,7 +269,7 @@ impl Werk {
     pub(super) fn familienkopf(&self, h: &regeln::welt::Haushalt) -> Gd<HBoxContainer> {
         let mut z = self.zeile(7);
         z.add_child(&self.titel(&h.name, 21, false));
-        if h.trauer > 0.1 {
+        if h.trauer() > 0.1 {
             z.add_child(&self.bild(bild("grund", "trauer"), 32., "Hier wird getrauert"));
         }
         if h.koffer() {
@@ -281,7 +281,7 @@ impl Werk {
             z.add_child(&self.bild(bild("grund", "koffer"), 30., hinweis));
         }
         z.add_child(&self.luft());
-        let mut b = self.balken((h.laune + 1.) / 2., 74., 12., launenfarbe(h.laune));
+        let mut b = self.balken((h.laune() + 1.) / 2., 74., 12., launenfarbe(h.laune()));
         self.sag(&b.clone().upcast(), "Hier siehst du die Stimmung der Familie und darunter die Gründe.");
         b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         z.add_child(&b);
@@ -290,7 +290,7 @@ impl Werk {
     /// What lifts the mood and what presses it down, the strongest first.
     pub(super) fn gruende(&self, h: &regeln::welt::Haushalt) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
-        let mut g = h.gruende.clone();
+        let mut g = h.gruende().to_vec();
         g.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
         for (was, wie) in g.into_iter().take(5) {
             let mut p = self.stapel(0);

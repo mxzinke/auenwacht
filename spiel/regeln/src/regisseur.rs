@@ -323,13 +323,13 @@ impl Welt {
             || self.fest > 0.
             || self.geruecht.as_ref().is_some_and(|g| g.tag == tag)
             || self.gehoertes().is_some()
-            || !lang && self.haushalte.iter().any(|h| h.zank > 0.)
+            || !lang && self.haushalte.iter().any(|h| h.zank() > 0.)
         {
             return;
         }
         let frei = |m: &Mensch| {
             m.drin.is_none()
-                && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer() && h.trauer <= 0. && h.zank <= 0.)
+                && self.haushalt(m.haushalt).is_some_and(|h| !h.koffer() && h.trauer() <= 0. && h.zank() <= 0.)
                 && !m.fest
                 && m.rotte.is_none()
                 && m.bote.is_none()
@@ -361,7 +361,7 @@ impl Welt {
         self.regie.strassenzank = Some((a, b, tag));
         self.geruecht = Some(crate::nacht::Geruecht { mensch: er, name, was: crate::nacht::Klatsch::Zank(a, b, grund), gehoert: true, tag });
         for h in self.haushalte.iter_mut().filter(|h| h.id == a || h.id == b) {
-            h.zank = 3.;
+            h.streiten(3.);
         }
         self.launen();
     }
@@ -628,9 +628,9 @@ mod tests {
         let g = w.gehoertes().unwrap();
         assert!(w.wer(g.mensch).unwrap().plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Rufen, ..))));
         assert!(w.getuschel().is_none() && w.offene_fragen() == 0);
-        assert!(w.haushalt(a).unwrap().zank > 0. && w.haushalt(b).unwrap().zank > 0.);
+        assert!(w.haushalt(a).unwrap().zank() > 0. && w.haushalt(b).unwrap().zank() > 0.);
         w.befehl(crate::Befehl::Schlichten(crate::nacht::Urteil::Recht(a))).unwrap();
-        assert!(w.haushalt(a).unwrap().zank == 0. && w.haushalt(b).unwrap().zank > 0.);
+        assert!(w.haushalt(a).unwrap().zank() == 0. && w.haushalt(b).unwrap().zank() > 0.);
         assert!(w.gehoertes().is_none());
     }
 

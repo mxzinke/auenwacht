@@ -497,7 +497,7 @@ impl Welt {
                 Ausgang::Geschlagen => -0.15,
                 _ => 0.,
             };
-            h.laune = (h.laune + dabei * wie - 0.08 * (z.brand == Some(true)) as u8 as f32).clamp(-1., 1.);
+            h.heimkehr_vom_raubzug(dabei * wie, 0.08 * (z.brand == Some(true)) as u8 as f32);
         }
         if z.stand != Zugstand::Ruestet && !leute.is_empty() {
             self.zug_meldet(z, Kunde::Heimgekehrt(gewinn));

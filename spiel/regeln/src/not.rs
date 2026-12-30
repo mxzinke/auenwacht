@@ -319,8 +319,8 @@ impl Welt {
             self.mangel_melden(Brot, &v);
             self.launen();
             for h in &mut self.haushalte {
-                let ziel = h.gruende.iter().map(|g| g.1).sum::<f32>();
-                h.laune = (h.laune + (ziel - h.laune) * 0.6).clamp(-1., 1.);
+                let ziel = h.gruende().iter().map(|g| g.1).sum::<f32>();
+                h.abendlaune(ziel);
             }
             self.verdruss();
         }
@@ -388,13 +388,10 @@ impl Welt {
     }
     /// What fades from one evening to the next.
     fn abend_vorbei(&mut self, i: usize) {
-        let trost = if self.haushalte[i].trauer > 0. && self.hat(Kapelle) { 0.4 } else { 0.25 };
+        let trost = if self.haushalte[i].trauer() > 0. && self.hat(Kapelle) { 0.4 } else { 0.25 };
         let h = &mut self.haushalte[i];
         h.bier = (h.bier - 0.3).max(-1.);
-        h.trauer = (h.trauer - trost).max(0.);
-        h.versprechen *= crate::wunsch::WORT.0;
-        h.abgewiesen *= crate::wunsch::ABSAGE.0;
-        h.dank *= crate::wirkt::VERBLASST;
+        h.verblassen(trost);
     }
     /// The own shelf does not do for tonight: one of the family fetches it from the nearest store and carries it home.
     fn essen_holen(&mut self, h: u32) {
@@ -539,7 +536,7 @@ impl Welt {
             && self.haushalte.iter().all(|h| !h.koffer())
             // The worst mood can change during the day. A family that has already
             // decided to stay cannot take the turn of one still to be asked.
-            && self.haushalte.iter().filter(|h| Self::hauszeit(h.id) >= Self::hauszeit(id) && !self.nur_kinder(h.id)).min_by(|a, b| a.laune.total_cmp(&b.laune)).is_some_and(|h| h.id == id)
+            && self.haushalte.iter().filter(|h| Self::hauszeit(h.id) >= Self::hauszeit(id) && !self.nur_kinder(h.id)).min_by(|a, b| a.laune().total_cmp(&b.laune())).is_some_and(|h| h.id == id)
     }
     /// So many hearths are cold this morning: said once a day, before anybody is ill.
     pub(crate) fn ofen_kalt(&mut self) {
@@ -609,13 +606,13 @@ impl Welt {
             } else if h.tuch <= 0. && leute >= 60 {
                 g.push(w(Grund::KeinTuch, klein));
             }
-            if h.versprechen > crate::wunsch::WORT.1 {
-                g.push(w(Grund::Wort, h.versprechen));
-            } else if h.versprechen < -crate::wunsch::WORT.1 {
-                g.push(w(Grund::Wortbruch, h.versprechen));
+            if h.versprechen() > crate::wunsch::WORT.1 {
+                g.push(w(Grund::Wort, h.versprechen()));
+            } else if h.versprechen() < -crate::wunsch::WORT.1 {
+                g.push(w(Grund::Wortbruch, h.versprechen()));
             }
-            if h.abgewiesen > crate::wunsch::ABSAGE.1 {
-                g.push(w(Grund::Abgewiesen, h.abgewiesen));
+            if h.abgewiesen() > crate::wunsch::ABSAGE.1 {
+                g.push(w(Grund::Abgewiesen, h.abgewiesen()));
             }
             if steuer.abs() >= 0.02 {
                 g.push((if steuer < 0. { Grund::Steuer } else { Grund::Milde }, steuer));
@@ -623,13 +620,13 @@ impl Welt {
             if allein >= VERSTIMMT {
                 g.push(w(Grund::Allein, (allein / VERSTIMMT).min(6) as f32));
             }
-            if h.dank > crate::wirkt::MERKT {
-                g.push(w(Grund::Dank, h.dank));
-            } else if h.dank < -crate::wirkt::MERKT {
-                g.push(w(Grund::Groll, h.dank));
+            if h.dank() > crate::wirkt::MERKT {
+                g.push(w(Grund::Dank, h.dank()));
+            } else if h.dank() < -crate::wirkt::MERKT {
+                g.push(w(Grund::Groll, h.dank()));
             }
-            if h.trauer > 0. {
-                g.push(w(Grund::Trauer, h.trauer));
+            if h.trauer() > 0. {
+                g.push(w(Grund::Trauer, h.trauer()));
             }
             let fest = self.fest > 0. || self.geschichte.feste > 0 && tag.saturating_sub(self.geschichte.letztes_fest) < 3;
             if fest {
@@ -651,7 +648,7 @@ impl Welt {
             if let Some(n) = ohne_sold.get(&h.id) {
                 g.push(w(Grund::KeinSold, (*n).min(3) as f32));
             }
-            if h.zank > 0. {
+            if h.zank() > 0. {
                 g.push(w(Grund::Zank, 1.));
             }
             if matsch && nass {
@@ -660,15 +657,15 @@ impl Welt {
                 g.push(w(Grund::Strasse, 1.));
             }
             g.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
-            h.gruende = g;
+            h.gruende_festhalten(g);
         }
     }
     pub fn frohe(&self) -> f32 {
-        self.haushalte.iter().filter(|h| h.laune > FROH).count() as f32 / self.haushalte.len().max(1) as f32
+        self.haushalte.iter().filter(|h| h.laune() > FROH).count() as f32 / self.haushalte.len().max(1) as f32
     }
     /// Relative output per working second. Walking and individual gestures keep their pace.
     pub fn arbeitslust(&self, m: &Mensch) -> f32 {
-        (1. + LUST * self.haushalt(m.haushalt).map_or(0., |h| h.laune.clamp(-1., 1.))) * self.arbeitserlass()
+        (1. + LUST * self.haushalt(m.haushalt).map_or(0., |h| h.laune().clamp(-1., 1.))) * self.arbeitserlass()
     }
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
@@ -1201,11 +1198,11 @@ impl Welt {
             };
             let h = &mut self.haushalte[i];
             if h.koffer() && h.hat_genug() {
-                let druck = h.gruende.iter().find(|g| g.0 == Grund::KeinDach).map_or(0., |g| g.1);
-                h.laune = (h.laune + Grund::Dach.wiegt(1.) - druck).min(1.);
+                let druck = h.gruende().iter().find(|g| g.0 == Grund::KeinDach).map_or(0., |g| g.1);
+                h.dach_in_sicht(druck);
                 if !h.hat_genug() && h.hunger().max(h.kalt()) < 1. && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) {
                     self.haushalte[i].auspacken();
-                    self.haushalte[i].verdrossen = 0;
+                    self.haushalte[i].besaenftigen();
                     self.melde(Was::Bleibt(self.haushalte[i].name.clone()), self.bau(haus).unwrap().tuer());
                 }
             }
@@ -1223,7 +1220,7 @@ impl Welt {
         // Whoever still waits for a grave eats nothing, needs no fire and no roof.
         let da: Vec<u32> = self.leute.iter().filter(|m| m.tot().is_none()).map(|m| m.haushalt).collect();
         // What the last of a family leaves behind belongs to everybody.
-        self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
+        self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel()).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
         self.regie.naechstes_haus = self.regie.naechstes_haus.filter(|&id| self.haushalt(id).is_some_and(|h| h.sucht_dach()) && !self.nur_kinder(id));
     }
@@ -1235,7 +1232,7 @@ impl Welt {
         match e {
             Ereignis::Gestorben { mensch: m, woran, .. } if m.rolle == crate::leute::Rolle::Dorf => {
                 if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
-                    h.trauer = if *woran == Tod::Alter { 0.7 } else { 1. };
+                    h.trauern(if *woran == Tod::Alter { 0.7 } else { 1. });
                 }
             }
             Ereignis::Ausgetragen { alle, .. } => {
@@ -1259,7 +1256,7 @@ impl Welt {
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
         let h = self.haushalte.remove(i);
         self.steuerfreiheit_beenden(h.id);
-        self.fremdes_geld(-h.beutel);
+        self.fremdes_geld(-h.beutel());
         if h.koffer() {
             if h.hunger().max(h.kalt()) >= 1. {
                 self.not_im_winter();
@@ -1545,7 +1542,8 @@ fn arbeitslust_aendert_die_pause_und_nicht_den_schlag() {
     let id = w.stelle_hin(Steinbruch, [19., 12.], 0.);
     let m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
     for (laune, faktor) in [(-1., 0.85), (0., 1.), (1., 1.15)] {
-        w.haushalte.iter_mut().find(|h| h.id == m.haushalt).unwrap().laune = laune;
+        let h = w.haushalte.iter_mut().find(|h| h.id == m.haushalt).unwrap();
+        h.stelle_stimmung(laune, h.dank(), h.verdrossen());
         let mut p = VecDeque::from([Tun::Tu(Haltung::Graben, 78., Wirkung::Brocken(id))]);
         w.arbeitspause(&m, w.bau(id).unwrap(), &mut p);
         let Some(Tun::Tu(Haltung::Graben, dauer, Wirkung::Brocken(_))) = p.pop_back() else { panic!() };
@@ -1689,10 +1687,11 @@ mod unmut_proben {
         let frueh = w.haushalte.iter().min_by_key(|h| Welt::hauszeit(h.id)).unwrap().id;
         let spaet = w.haushalte.iter().max_by_key(|h| Welt::hauszeit(h.id)).unwrap().id;
         for h in &mut w.haushalte {
-            h.laune = if h.id == spaet { 0.1 } else { 0.2 };
+            h.stelle_stimmung(if h.id == spaet { 0.1 } else { 0.2 }, h.dank(), h.verdrossen());
         }
         assert!(!w.geht_aus_verdruss(frueh));
-        w.haushalte.iter_mut().find(|h| h.id == frueh).unwrap().laune = 0.;
+        let h = w.haushalte.iter_mut().find(|h| h.id == frueh).unwrap();
+        h.stelle_stimmung(0., h.dank(), h.verdrossen());
         assert!(w.geht_aus_verdruss(spaet));
     }
     fn gepackt() -> (Welt, u32) {
@@ -1701,8 +1700,7 @@ mod unmut_proben {
         w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 4, zwang: 4 })).unwrap();
         let id = w.wer(w.unsere_rotten().next().unwrap().leute[0]).unwrap().haushalt;
         let h = w.haushalte.iter_mut().find(|h| h.id == id).unwrap();
-        h.verdrossen = 5;
-        h.laune = -0.7;
+        h.stelle_stimmung(-0.7, h.dank(), 5);
         w.folge(id);
         assert!(w.haushalt(id).unwrap().koffer());
         (w, id)
@@ -1716,8 +1714,8 @@ mod unmut_proben {
         while w.tag() < ende && w.haushalt(id).is_some() {
             if let Some(h) = w.haushalte.iter_mut().find(|h| h.id == id) {
                 h.stelle_not(0., 0.);
-                h.versprechen = -1.;
-                h.dank = -1.;
+                h.wort_gehalten(false);
+                h.stelle_stimmung(h.laune(), -1., h.verdrossen());
             }
             w.schritt();
         }
@@ -1727,7 +1725,8 @@ mod unmut_proben {
     #[test]
     fn rechtzeitig_versoehnt_packt_wieder_aus() {
         let (mut w, id) = gepackt();
-        w.haushalte.iter_mut().find(|h| h.id == id).unwrap().laune = 0.1;
+        let h = w.haushalte.iter_mut().find(|h| h.id == id).unwrap();
+        h.stelle_stimmung(0.1, h.dank(), h.verdrossen());
         w.folge(id);
         assert!(!w.haushalt(id).unwrap().koffer());
         assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Bleibt(_))));
@@ -1739,9 +1738,8 @@ mod unmut_proben {
         let id = h.id;
         h.haus = None;
         h.packen(0);
-        h.laune = -0.3;
-        h.verdrossen = 5;
-        h.gruende = vec![(Grund::KeinDach, -0.48)];
+        h.stelle_stimmung(-0.3, h.dank(), 5);
+        h.gruende_festhalten(vec![(Grund::KeinDach, -0.48)]);
         w.stelle_hin(Wohnhaus, [20., 20.], 0.);
         w.einziehen();
         let h = w.haushalt(id).unwrap();
