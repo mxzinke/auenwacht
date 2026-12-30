@@ -41,7 +41,8 @@ impl Welt {
                 self.grab_hoert(e);
                 self.geschichte_hoert(e);
                 self.familie_hoert(e);
-                self.bitten_hoert(e);
+                self.bitten_hoert(e); // An open request rules out a new master.
+                self.meister_hoert(e);
             }
             Ereignis::Fortgegangen { .. } => {
                 self.plan_hoert(e);
@@ -128,7 +129,8 @@ mod proben {
         // Until burial the dead are still on the list.
         assert!(w.leute.iter().any(|m| m.ziel == Some(id)));
         assert!(w.taten.iter().any(|t| t.dieb == id));
-        assert!(w.meister.iter().any(|x| x.mensch == id));
+        // But the trade cannot wait: another one speaks for it at once.
+        assert!(w.meister.iter().any(|x| x.art == Art::Saege) && w.meister.iter().all(|x| x.mensch != id));
         fort(&mut w, id);
     }
 

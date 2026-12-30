@@ -53,11 +53,11 @@ impl Haushalt {
     }
 
     pub(crate) fn dank_oder_groll(&mut self, wie: f32) {
-        self.dank = (self.dank + wie).clamp(-1., 1.);
+        self.dank = (self.dank + wie).clamp(-1., self.dank.max(1.));
     }
-    /// A favour has only an upper limit. A decision can cut both ways.
+    /// More thanks than one can feel for a favour, as after a birth, are not taken back by the next good turn.
     pub(crate) fn danken(&mut self, wie: f32) {
-        self.dank = (self.dank + wie).min(1.);
+        self.dank = (self.dank + wie).min(self.dank.max(1.));
     }
     pub(crate) fn niederlage(&mut self) {
         self.dank = (self.dank - 0.2).max(-1.);
@@ -72,8 +72,9 @@ impl Haushalt {
         self.dank = self.dank.max(0.) + 0.8;
     }
 
+    /// A second loss never makes the first one lighter.
     pub fn trauern(&mut self, wie: f32) {
-        self.trauer = wie;
+        self.trauer = self.trauer.max(wie);
     }
     pub fn streiten(&mut self, tage: f32) {
         self.zank = tage;
@@ -115,7 +116,20 @@ mod proben {
         h.niederlage();
         assert_eq!(h.dank(), 1.3);
         h.danken(0.2);
+        assert_eq!(h.dank(), 1.3);
+        h.dank_oder_groll(0.1);
+        assert_eq!(h.dank(), 1.3);
+        h.dank_oder_groll(-0.5);
+        h.danken(0.7);
         assert_eq!(h.dank(), 1.);
+    }
+
+    #[test]
+    fn ein_zweiter_tod_macht_den_ersten_nicht_leichter() {
+        let mut h = Haushalt::neu(1, "Berg", None, 0);
+        h.trauern(1.);
+        h.trauern(0.7);
+        assert_eq!(h.trauer(), 1.);
     }
 
     #[test]

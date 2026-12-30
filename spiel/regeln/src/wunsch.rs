@@ -449,8 +449,12 @@ impl Welt {
     }
     /// Who asked for a trade and is gone now leaves the asking to another, and the place in the finished house as well.
     pub(crate) fn meister_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Ausgetragen { da, .. } = e else { return };
-        let (bleiben, weg): (Vec<_>, Vec<_>) = std::mem::take(&mut self.meister).into_iter().partition(|x| da.contains(&x.mensch));
+        let fort = |id: u32| match e {
+            Ereignis::Gestorben { mensch, .. } => mensch.id == id,
+            Ereignis::Ausgetragen { da, .. } => !da.contains(&id),
+            _ => false,
+        };
+        let (weg, bleiben): (Vec<_>, Vec<_>) = std::mem::take(&mut self.meister).into_iter().partition(|x| fort(x.mensch));
         self.meister = bleiben;
         for x in weg.into_iter().filter(|x| !self.bauten.iter().any(|b| b.art == x.art && b.fertig())) {
             let neu = self.meister_fuer(x.art).map(|n| Meister { bis: x.bis, ..n });
