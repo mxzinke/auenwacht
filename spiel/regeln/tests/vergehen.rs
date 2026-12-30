@@ -100,6 +100,11 @@ fn bis_zur_tat(w: &mut Welt, tat: Untat, da: bool, tage: u32) -> Option<Untat> {
             heut = w.tag();
             lage(w, tat, da);
         }
+        if tat == Untat::Schlaegerei && !da {
+            // A quarrel that comes up by itself in these days would be a cause all right.
+            w.haushalte.iter_mut().for_each(|h| h.streiten(0.));
+            w.regie.bande.retain(|b| b.2 > 0.);
+        }
         schritt(w);
         if let Some(v) = &w.vergehen.offen {
             return Some(v.tat);

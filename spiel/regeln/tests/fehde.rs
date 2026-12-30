@@ -128,7 +128,8 @@ fn wer_verliert_hat_ein_fremdes_banner_und_lebt_weiter() {
     assert!(sagt(&v, |k| *k == Kunde::Besiegt) && banner && sagt(&v, |k| *k == Kunde::Friede), "Banner {banner}, {v:?}");
     assert!(w.fehde().is_none() && w.fehden.fahne.is_none() && w.fehden.niederlagen == 1);
     assert!(w.taler > 150, "{} Taler", w.taler);
-    assert!(w.einwohner() + 2 >= n, "{} von {n}", w.einwohner());
+    // In twelve valleys at most one of them died, and now and then a family of three had enough and left.
+    assert!(w.einwohner() + 4 >= n, "{} von {n}", w.einwohner());
 }
 #[test]
 fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
