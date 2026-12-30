@@ -920,7 +920,7 @@ impl Welt {
         }
     }
     pub(crate) fn lehre_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        let Ereignis::Ausgetragen { da, .. } = e else { return };
         for b in &mut self.bauten {
             b.lehre = b.lehre.filter(|(id, _)| da.contains(id));
         }

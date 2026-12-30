@@ -212,7 +212,7 @@ impl Welt {
         }
     }
     pub(crate) fn verfolgung_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        let Ereignis::Ausgetragen { da, .. } = e else { return };
         for m in &mut self.leute {
             m.ziel = m.ziel.filter(|z| da.contains(z));
         }

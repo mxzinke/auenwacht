@@ -89,7 +89,7 @@ impl Welt {
                 }
                 self.melde(Was::Tot(m.name.clone(), *woran), m.ort);
             }
-            Ereignis::Fortgegangen { alle: Some(alle), .. } if self.muhme.is_some() => {
+            Ereignis::Ausgetragen { alle, .. } if self.muhme.is_some() => {
                 self.geschichte.abgeholt.extend(alle.iter().filter(|m| m.rolle == crate::leute::Rolle::Dorf && m.tot().is_none()).map(|m| m.name.clone()));
             }
             _ => {}

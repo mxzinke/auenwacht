@@ -378,7 +378,7 @@ impl Welt {
     }
     /// He has got away, but only just.
     pub(crate) fn jagd_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Fortgegangen { mensch: m, .. } = e else { return };
+        let Ereignis::Fortgegangen { mensch: m } = e else { return };
         if m.traegt.is_none() && self.diebesbande(m).is_some_and(|b| b.flieht && b.gehoert && !b.gefasst && !b.gemeldet) {
             self.melde(Was::Entwischt(m.name.clone()), m.ort);
         }

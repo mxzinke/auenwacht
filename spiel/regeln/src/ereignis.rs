@@ -4,33 +4,29 @@ use crate::{Mensch, Ort, Welt};
 use std::collections::HashSet;
 
 pub(crate) enum Ereignis<'a> {
+    /// `mensch` as he was in his last moment, `ursprung` and `blick` how he lies now.
     Gestorben { mensch: &'a Mensch, woran: Tod, ursprung: Ort, blick: f32, grab: Ort },
-    // The last one carries the whole group for the work that must wait until all are gone.
-    Fortgegangen { mensch: &'a Mensch, alle: Option<&'a [Mensch]>, da: &'a HashSet<u32> },
-}
-
-impl Ereignis<'_> {
-    pub(crate) fn mensch(&self) -> &Mensch {
-        match self {
-            Self::Gestorben { mensch, .. } | Self::Fortgegangen { mensch, .. } => mensch,
-        }
-    }
+    /// Out of the valley, or carried to the grave: with everything he has on him.
+    Fortgegangen { mensch: &'a Mensch },
+    /// All who went in this step are off the list. `da`: whoever remains.
+    Ausgetragen { alle: &'a [Mensch], da: &'a HashSet<u32> },
 }
 
 impl Welt {
-    /// Leaving the list is distinct from dying. The dead leave only when buried.
-    pub(crate) fn fortgegangen(&mut self) {
-        let fort: Vec<_> = self.leute.iter().filter(|m| m.fort).cloned().collect();
-        if fort.is_empty() {
+    /// Whoever is gone leaves the list. The dead do so only when they are buried.
+    pub(crate) fn austragen(&mut self) {
+        let alle: Vec<_> = self.leute.iter().filter(|m| m.fort).cloned().collect();
+        if alle.is_empty() {
             return;
         }
-        let da = self.leute.iter().filter(|m| !m.fort).map(|m| m.id).collect();
-        for (i, mensch) in fort.iter().enumerate() {
-            let alle = (i + 1 == fort.len()).then_some(fort.as_slice());
-            self.geschehen(&Ereignis::Fortgegangen { mensch, alle, da: &da });
+        for mensch in &alle {
+            self.geschehen(&Ereignis::Fortgegangen { mensch });
         }
+        self.leute.retain(|m| !m.fort);
+        let da = self.leute.iter().map(|m| m.id).collect();
+        self.geschehen(&Ereignis::Ausgetragen { alle: &alle, da: &da });
     }
-
+    /// The one place where it is told. The order is part of the rules: some of them draw lots or take the nearest free place.
     pub(crate) fn geschehen(&mut self, e: &Ereignis) {
         match e {
             Ereignis::Gestorben { .. } => {
@@ -43,28 +39,27 @@ impl Welt {
                 self.last_hoert(e);
                 self.bande_hoert(e); // A startled robber changes plans after the fallen man's claims are gone.
                 self.grab_hoert(e);
+                self.geschichte_hoert(e);
+                self.familie_hoert(e);
+                self.bitten_hoert(e);
             }
-            Ereignis::Fortgegangen { alle, .. } => {
+            Ereignis::Fortgegangen { .. } => {
                 self.plan_hoert(e);
                 self.jagd_hoert(e);
                 self.waffe_hoert(e);
                 self.last_hoert(e);
-                self.diebesgut_hoert(e); // Only a load carried clear of the valley counts as stolen.
-                if alle.is_none() {
-                    return;
-                }
+                self.diebesgut_hoert(e); // Dates the theft, see `taten_hoert`.
+            }
+            Ereignis::Ausgetragen { .. } => {
+                self.geschichte_hoert(e);
+                self.familie_hoert(e);
+                self.bitten_hoert(e); // An open request rules out a new master.
+                self.meister_hoert(e);
+                self.lehre_hoert(e);
+                self.verfolgung_hoert(e);
+                self.taten_hoert(e);
             }
         }
-        self.geschichte_hoert(e);
-        if let Ereignis::Fortgegangen { .. } = e {
-            self.leute.retain(|m| !m.fort); // Families count whoever remains after the entire group has left.
-        }
-        self.familie_hoert(e);
-        self.bitten_hoert(e); // An open request rules out a new master.
-        self.meister_hoert(e);
-        self.lehre_hoert(e);
-        self.verfolgung_hoert(e);
-        self.taten_hoert(e); // Successful thefts now have their date and stay on record.
     }
 }
 
@@ -148,7 +143,7 @@ mod proben {
             w.leute.iter_mut().find(|m| m.id == id).unwrap().fort = true;
         }
         w.leute[ende - 2].traegt = Some((Ware::Brot, 1));
-        w.fortgegangen();
+        w.austragen();
         assert!(w.wer(a).is_none() && w.wer(b).is_none());
         assert_eq!(w.geschichte.raubgut, [(Ware::Brot, 1)]);
         assert_eq!(w.taten.len(), 1);

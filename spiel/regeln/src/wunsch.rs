@@ -449,7 +449,7 @@ impl Welt {
     }
     /// Who asked for a trade and is gone now leaves the asking to another, and the place in the finished house as well.
     pub(crate) fn meister_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        let Ereignis::Ausgetragen { da, .. } = e else { return };
         let (bleiben, weg): (Vec<_>, Vec<_>) = std::mem::take(&mut self.meister).into_iter().partition(|x| da.contains(&x.mensch));
         self.meister = bleiben;
         for x in weg.into_iter().filter(|x| !self.bauten.iter().any(|b| b.art == x.art && b.fertig())) {
@@ -690,7 +690,7 @@ impl Welt {
         }
     }
     pub(crate) fn bitten_hoert(&mut self, e: &Ereignis) {
-        if matches!(e, Ereignis::Fortgegangen { .. }) || e.mensch().rolle == Rolle::Dorf {
+        if !matches!(e, Ereignis::Gestorben { mensch, .. } if mensch.rolle != Rolle::Dorf) {
             self.bitten_ohne();
         }
     }

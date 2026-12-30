@@ -221,14 +221,14 @@ impl Welt {
         self.taten.push(crate::welt::Tat { dieb, bau, ware, menge, tag, warum, weg: false });
     }
     pub(crate) fn diebesgut_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Fortgegangen { mensch: m, .. } = e else { return };
+        let Ereignis::Fortgegangen { mensch: m } = e else { return };
         if let (Rolle::Raeuber(_), Some((w, n))) = (m.rolle, m.traegt) {
             let laut = !self.raeuber_rastet(m);
             self.gestohlen(m.id, m.ort, w, n, laut);
         }
     }
     pub(crate) fn taten_hoert(&mut self, e: &Ereignis) {
-        let Ereignis::Fortgegangen { da, .. } = e else { return };
+        let Ereignis::Ausgetragen { da, .. } = e else { return };
         let tag = self.tag();
         self.taten.retain(|t| if t.weg { t.tag + 4 > tag } else { da.contains(&t.dieb) });
     }

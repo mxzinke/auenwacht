@@ -245,7 +245,7 @@ impl Welt {
         }
         if self.leute.iter().any(|m| m.fort) {
             self.weiter_bis_zum_wald();
-            self.fortgegangen();
+            self.austragen();
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.

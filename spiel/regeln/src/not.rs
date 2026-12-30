@@ -1263,7 +1263,7 @@ impl Welt {
                     h.trauer = if *woran == Tod::Alter { 0.7 } else { 1. };
                 }
             }
-            Ereignis::Fortgegangen { alle: Some(alle), .. } => {
+            Ereignis::Ausgetragen { alle, .. } => {
                 let mut gegangen: Vec<_> = alle.iter().filter(|m| m.rolle == crate::leute::Rolle::Dorf && m.tot().is_none()).map(|m| m.haushalt).collect();
                 gegangen.dedup();
                 for h in gegangen {

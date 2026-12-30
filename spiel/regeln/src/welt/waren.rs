@@ -15,19 +15,27 @@ impl Welt {
                 self.buch.rein[Waffen as usize] += (m.rolle != Rolle::Dorf) as i64;
                 self.lege_dazu(m.ort, Waffen, 1);
             }
-            Ereignis::Fortgegangen { mensch: m, .. } if m.waffe && m.rolle == Rolle::Dorf => self.verbrauche(Waffen, 1),
+            Ereignis::Fortgegangen { mensch: m } if m.waffe && m.rolle == Rolle::Dorf => self.verbrauche(Waffen, 1),
             _ => {}
         }
     }
     pub(crate) fn plan_hoert(&mut self, e: &Ereignis) {
-        self.merke(&e.mensch().plan, -1);
+        let (Ereignis::Gestorben { mensch, .. } | Ereignis::Fortgegangen { mensch }) = e else { return };
+        self.merke(&mensch.plan, -1);
     }
     pub(crate) fn last_hoert(&mut self, e: &Ereignis) {
-        let m = e.mensch();
-        let Some((w, n)) = m.traegt else { return };
         match e {
-            Ereignis::Gestorben { .. } => self.lege_dazu(m.ort, w, n),
-            Ereignis::Fortgegangen { .. } => self.verbrauche(w, n),
+            Ereignis::Gestorben { mensch: m, .. } => {
+                if let Some((w, n)) = m.traegt {
+                    self.lege_dazu(m.ort, w, n);
+                }
+            }
+            Ereignis::Fortgegangen { mensch: m } => {
+                if let Some((w, n)) = m.traegt {
+                    self.verbrauche(w, n);
+                }
+            }
+            Ereignis::Ausgetragen { .. } => {}
         }
     }
     // Goods
