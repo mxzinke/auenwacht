@@ -199,13 +199,12 @@ impl Werk {
     fn fach(&self, welt: &Welt, g: usize, platz: f32, s: Stand2) -> Gd<PanelContainer> {
         let alles = welt.baustufe().is_some();
         let da: Vec<Art> = GRUPPEN[g].iter().copied().filter(|&a| alles || a == Art::Burg || welt.erlaubt(a)).collect();
-        let haus = |a: Art| a.plan().an.iter().copied().find(|h| da.contains(h));
         let (weg, wehr, feiern) = (da.contains(&Art::Weg), da.contains(&Art::Burg), GRUPPEN[g].contains(&Art::Festplatz));
         let viele = (da.len() + usize::from(weg) + usize::from(wehr) + usize::from(feiern)) as f32;
         let breit = ((platz - 40.) / viele - 14.).min(112. * SCHRIFT.get()).floor();
         let mut z = self.zeile(8);
-        for &a in da.iter().filter(|&&a| haus(a).is_none()) {
-            let dazu: Vec<Art> = da.iter().copied().filter(|&x| haus(x) == Some(a)).collect();
+        for lade in laden(&da) {
+            let (a, dazu) = (lade[0], &lade[1..]);
             let karte = self.baukarte(welt, a, breit, s);
             if dazu.is_empty() {
                 let mut r = MarginContainer::new_alloc();
@@ -225,7 +224,7 @@ impl Werk {
             lade.add_theme_stylebox_override("panel", &kasten);
             let mut r = self.zeile(4);
             r.add_child(&karte);
-            for x in dazu {
+            for &x in dazu {
                 r.add_child(&self.baukarte(welt, x, breit, s));
             }
             lade.add_child(&r);
@@ -252,6 +251,22 @@ impl Werk {
         r.add_child(&z);
         r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
         r
+    }
+}
+/// Each house with everything that leans on it, also what leans on its workshop: the hops stand by the brewhouse, and that by the tavern.
+fn laden(da: &[Art]) -> Vec<Vec<Art>> {
+    let haus = |a: Art| a.plan().an.iter().copied().find(|h| da.contains(h));
+    let oben = |a: Art| std::iter::successors(Some(a), |&a| haus(a)).last().unwrap();
+    let mit = |a: Art| std::iter::once(a).chain(da.iter().copied().filter(move |&x| x != a && oben(x) == a)).collect();
+    da.iter().copied().filter(|&a| haus(a).is_none()).map(mit).collect()
+}
+#[test]
+fn jede_karte_liegt_in_einer_lade() {
+    for g in GRUPPEN {
+        let mut da: Vec<Art> = laden(g).concat();
+        assert_eq!(da.len(), g.len(), "{da:?}");
+        da.retain(|a| !g.contains(a));
+        assert!(da.is_empty(), "{da:?}");
     }
 }
 fn weinfest(welt: &Welt) -> bool {

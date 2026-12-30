@@ -13,7 +13,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, abends
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Drei Runden mit Prüfern sind eingearbeitet. Offen aus der letzten: Fehlen der Burg Bretter und Steine, schaut man zu lange nur auf die Zahlen. Jetzt zählt das Urteil von echten Spielern.
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Erlasse und die Wahl zwischen streng und gütig sind da. Streits und Vergehen haben Folgen, vom geklauten Käse bis zur Bande. Offen ist die Abstimmung im Spiel.
 - [ ] **Bauen fühlt sich flott an.** Ein Wohnhaus steht nach gut einer Minute statt nach fast drei, die erste Burg nach gut fünf statt acht, spätere Ausbauten nach vier bis neun. Ob das Tempo so passt, zeigt das Spielen.
-- [ ] **Wein am Hang.** Reben wachsen nur an Hängen mit Sonne, nie am Nordhang. Schnitt im Frühjahr, Lese im Oktober, Kelter und Weinfest gibt es, am Aussehen wird gearbeitet.
+- [ ] **Wein am Hang.** Reben wachsen nur an Hängen mit Sonne, nie am Nordhang. Schnitt im Frühjahr, Lese im Oktober, Kelter und Weinfest gibt es, Terrassen, Reben und Presse auch. Kommt mit Build.17, dann zeigt das Spielen, ob es sich lohnt.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Neue Spiele beginnen im großen Land** mit zwei bis vier Nachbarherren und 1024 Metern Kantenlänge. Zu bestätigen sind Ladezeit und Bildrate auf dem MacBook Air.
 - [ ] **Freigaben fühlen sich richtig an.** Gebäude hängen nur noch an der Zahl der Einwohner, nie mehr an einem Rang. Ob die Stufen passen, zeigt das Spielen.
