@@ -4,69 +4,71 @@
 
 # Auenwacht
 
-**Bau ein Dorf. Und dann versuch mal, es allen recht zu machen.**
+In Auenwacht baust du im Mittelalter ein Dorf auf, und mit den Jahren wird daraus eine Stadt. Deine Leute arbeiten ganz von allein. Sie streiten sich allerdings auch von allein, und dann stehen sie bei dir vor der Tür.
 
-April 1404. Ein Karren holpert durchs nasse Gras und bleibt am Fluss stecken. Acht Leute klettern herunter, strecken sich und schauen dich an, denn du bist ab heute ihr Burgherr. Eine Burg hast du nicht. Du hast ein leeres Tal, einen Vogt, dem die Gans gerade die Begrüßungsrede weggefressen hat, und bald wird es dunkel.
+## Acht Leute und ein Karren
 
-Mach eine Stadt daraus.
+Im April 1404 kommst du mit acht Leuten in einem leeren Tal an. Wendelin, dein Vogt, hatte für diesen Augenblick eine Rede vorbereitet, doch die hat unterwegs die Gans gefressen. Also macht ihr erst einmal ein Feuer und schaut nach, was auf dem Karren liegt.
 
 ![Am Lagerfeuer, dahinter der Karren am Fluss](docs/bilder/anfang.jpg)
 
-## Acht Leute und ein Haus zu wenig
+Die Bretter reichen genau für ein Haus. Am Feuer sitzen aber zwei Familien, und beide haben Wendelin schon danach gefragt. Die eine hat es heute Nacht schön warm. Der anderen musst du erklären, warum sie noch eine Weile im Zelt schläft.
 
-Das Holz auf dem Karren reicht für ein einziges Haus. Am Feuer sitzen aber zwei Familien, und beide haben schon gefragt. Die eine schläft heute Nacht im Warmen. Der anderen darfst du es selbst beibringen.
+## Bald riecht es nach Brot
 
-## Kaum steht ein Dach, ist was los
+Das zweite Haus steht wenig später, und es spricht sich herum, dass es bei euch Arbeit gibt. Immer mehr Familien ziehen zu, und die wollen alle essen. Also lässt du einen Acker anlegen und baust eine Mühle und eine Backstube.
 
-Neue Familien ziehen her, du baust eine Mühle und gleich daneben eine Backstube, und auf einmal lebt das Dorf. Es duftet nach Brot, Kinder treiben ihre Reifen durch die Gasse, und irgendwer steht mit einem Baumstamm auf der Schulter allen im Weg. Keinen davon hast du losgeschickt. Klick jemanden an und lauf ein Stück mit. Jeder hier hat einen Namen, eine Familie und eine Meinung über dich.
+Im Herbst zieht der Geruch von frischem Brot durchs ganze Dorf. Der Müller schleppt seine Säcke hinüber, die Bäckerin knetet, und wer gerade die Hände frei hat, trägt Holz zur nächsten Baustelle. Wenn du jemanden anklickst, läuft die Kamera mit, und du kannst ihm den ganzen Tag bei der Arbeit zusehen.
 
 ![Mit Brot, Mehl und einem Stamm vor der Backstube](docs/bilder/arbeit.jpg)
 
-## Wie du es machst, machst du es falsch
+## Im Januar wird das Holz knapp
 
-Die Meinung bekommst du auch zu hören. Kunigunde hat hinterm Hügel ein altes Gemäuer entdeckt, und drinnen klingt der Boden hohl. Da liegt doch was! Lambert bekommt eine Gänsehaut. Dort haben einmal Menschen gewohnt, sagt er, da gräbt man nicht. Lässt du sie graben, grollt Lambert. Verbietest du es, grollt Kunigunde. Und wenn du nur schnell die Steine für deine Burg holen lässt, grollen alle beide.
+Vor lauter Bauen hat keiner so recht an den Winter gedacht. Nun liegt der Schnee hoch, und vom Brennholz ist kaum noch etwas da. Die Familien holen sich Stämme aus dem Lager und hacken sie vor der eigenen Tür klein. Wenn die auch noch weg sind, bleiben die Öfen kalt. Dann werden Leute krank, und nicht alle erleben den Frühling. Im nächsten Jahr lässt du schon im Sommer Holz machen.
 
-Du lässt sie graben.
+![Kinder und Holzträger im Schnee](docs/bilder/winter.jpg)
+
+## Kunigunde will graben
+
+Im zweiten Herbst steht deine Burg, und seitdem kommen die Leute mit allem zu dir. Heute ist es Kunigunde. Sie hat hinterm Hügel ein altes Gemäuer gefunden, und drinnen klingt der Boden hohl! Sie möchte dort graben und braucht dafür nur Fisch für zwei Tage.
+
+Lambert ist hinter ihr hergelaufen, weil ihm die Sache unheimlich ist. Dort haben einmal Menschen gewohnt, sagt er, da gräbt man nicht. Du könntest auch einfach die alten Steine für deine Burg holen lassen, aber dann sind sie beide sauer auf dich.
 
 ![Kunigunde und Lambert vor der Burg](docs/bilder/urteil.jpg)
 
-## Lambert hat leider gerade kein Geld da
+Du gibst Kunigunde den Fisch. Sie sucht sofort ihre Schaufel, und Lambert stapft nach Hause, ohne sich zu verabschieden.
 
-Ein Dorf vergisst nichts. Als dein Eintreiber bei Lambert klopft, liegen nur noch zwei Taler im Haus, und Lambert schaut dabei sehr unschuldig. Also die Steuer hoch? Dann klingelt die Truhe, bis die ersten Familien ihre Sachen packen. Also runter? Dann kommt der Händler mit vollem Wagen, und du kannst dir nichts davon leisten.
+## Der Eintreiber klopft
+
+So eine Burg ist teuer, und die Wachen wollen auch bezahlt werden. Darum geht dein Eintreiber von Tür zu Tür. Wie viel er verlangt, bestimmst du. Wird es den Leuten zu viel, packen die ersten Familien ihre Sachen und ziehen fort.
+
+Bei Lambert bekommt er diesmal nur zwei Taler. Mehr hat Lambert angeblich nicht im Haus, aber er schaut beim Reden ständig zum Mehlsack hinüber.
 
 ![Die Steuer und die Rücklage für den Markt festlegen](docs/bilder/markt.jpg)
 
-## Und dann kommt der Januar
+## Drüben wohnt Jakob
 
-Gestern lag da noch ein ordentlicher Stapel Brennholz. Heute zerren die Leute die letzten Stämme aus dem Lager und hacken sie vor der Haustür klein, während es weiter schneit. Reicht das nicht, trifft es die Alten und die Kinder zuerst. Wer hier stirbt, kommt nicht wieder, und am nächsten Tag steht seine Familie am Grab.
-
-![Kinder und Holzträger auf dem verschneiten Weg am Tor](docs/bilder/winter.jpg)
-
-## Drüben sitzt Jakob und zählt deine Fässer
-
-Kommt ihr durch, wird es ein goldener Herbst. Die Reben am Südhang hängen voll, und in der Kelter steht einer bis zu den Waden in den Trauben.
-
-![Im Weinberg und an der Kelter](docs/bilder/wein.jpg)
-
-So etwas sieht man allerdings auch von der anderen Seite des Flusses. Dort hat Jakob seine Burg. Schick ihm ein Fass, verheirate eure Kinder, treib Handel mit ihm. Oder hol dir sein Dorf, bevor er sich deines holt. Die anderen Herren schauen dabei ganz genau zu.
+Irgendwann ist dein Dorf so groß, dass man es auch auf der anderen Seite des Flusses bemerkt. Dort liegt Tiefenthal, und da hat Jakob das Sagen. Du kannst mit ihm handeln oder eine Hochzeit zwischen euren Häusern ausmachen. Wenn du ihm lange genug aushilfst, schließt er sich dir vielleicht sogar an. Mit Gewalt bekommst du Tiefenthal auch, aber dann hast du die übrigen Nachbarn gegen dich.
 
 ![Dorf und Burg von Tiefenthal in einer Flussschleife](docs/bilder/land.jpg)
 
+Bei dir am Südhang werden inzwischen die Trauben reif. Zur Lese steht der ganze Hang voller Leute, und in der Kelter stampft einer, bis ihm der Saft über die Knöchel läuft. Ein Fass davon willst du Jakob schicken, damit er dir gewogen bleibt.
+
+![Im Weinberg und an der Kelter](docs/bilder/wein.jpg)
+
 ## Fackeln am Waldrand
 
-Dann, an einem Abend im November, bellen die Hunde. Zwischen den Bäumen leuchtet eine Fackel auf, dann noch eine, und dann sind es zu viele zum Zählen. Die Leute rennen nach Hause, das Tor fällt zu, und kurz darauf kracht die Ramme dagegen, dass der Staub aus den Fugen rieselt.
+Der Wein ist noch gar nicht fertig, da bellen in einer Novembernacht die Hunde. Am Waldrand leuchten Fackeln! Alle rennen nach Hause, das Tor fällt zu, und kurz darauf kracht der Rammbock dagegen.
 
 ![Nächtlicher Angriff mit der Ramme aufs Stadttor](docs/bilder/mauer.jpg)
 
-Oben auf der Mauer spannt Kunigunde ihren Bogen. Der Platz neben ihr ist leer. Da sollte Lambert stehen, aber Lambert ist zu Hause geblieben, denn die Sache mit dem Gemäuer hat er dir nie verziehen.
+Oben auf der Mauer spannt Kunigunde ihren Bogen. Der Platz neben ihr ist frei geblieben, denn Lambert ist wegen des alten Gemäuers immer noch beleidigt. Jetzt könntest du ihn dort oben gut gebrauchen.
 
-Die Ramme holt wieder aus. Hält das Tor, erzählt morgen in der Schenke jeder, er hätte sie ganz allein aufgehalten.
+Hält das Tor, dann sitzen am nächsten Abend alle in der Schenke und erzählen, wie sie den Rammbock aufgehalten haben. Am lautesten erzählt es natürlich Lambert.
 
 ![Vor der Schenke im Regen](docs/bilder/stadt.jpg)
 
-Und wenn nicht, hättest du vielleicht doch auf Lambert hören sollen.
-
-*In jedem neuen Spiel wartet ein anderes Tal mit anderen Nachbarn und anderen Dickköpfen.*
+Wenn du danach noch einmal von vorn anfängst, fließt der Fluss woanders entlang, und du bekommst andere Nachbarn. Am Feuer warten aber wieder zwei Familien auf ein Haus.
 
 ## Selbst spielen
 
