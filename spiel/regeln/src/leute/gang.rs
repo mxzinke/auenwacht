@@ -482,6 +482,11 @@ impl Welt {
                 m.pfad_nehmen(vec![z]);
             }
         }
+        if m.fuhre == Fuhre::Hand {
+            for t in weg.tore {
+                m.ort = t.durch_den_spalt(vorher, m.ort);
+            }
+        }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 || m.pfad().last() == Some(&z) {

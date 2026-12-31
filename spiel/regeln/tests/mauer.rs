@@ -1054,3 +1054,38 @@ fn schuetzen_raeumen_den_leiterkopf() {
     }
     assert_eq!(schossen.len(), ids.len());
 }
+
+#[test]
+fn bei_nacht_durch_den_offenen_torfluegel() {
+    for stufe in [0, 1] {
+        let mut w = umringt(1, stufe);
+        w.zeit = TAG as f64 * 21.5 / 24.;
+        let t = w.bauten.iter_mut().find(|b| b.art == Art::Tor).unwrap();
+        t.wehr.as_mut().unwrap().offen = 0.5;
+        let ziel = t.welt([-0.9, 2.]);
+        let start = t.welt([0.85, -1.2]);
+        let (s, c) = t.dreh.sin_cos();
+        let ort = t.ort;
+        let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+        let id = m.id;
+        m.ort = start;
+        m.drin = None;
+        m.blick = (ziel[0] - start[0]).atan2(ziel[1] - start[1]);
+        m.plan = [Tun::Geh(ziel)].into();
+        m.pfad_nehmen(vec![ziel]);
+        for _ in 0..60 {
+            w.schritt();
+            let p = w.wer(id).unwrap().ort;
+            let [u, v] = [0, 1].map(|i| p[i] - ort[i]);
+            let (x, z) = (u * c - v * s, u * s + v * c);
+            let blatt = if stufe == 1 { 0.22 } else { 0.04 };
+            if (z - blatt).abs() < 0.65 {
+                assert!((-1.15..=-0.58).contains(&x), "Stufe {stufe}, x={x}, z={z}");
+            }
+            if abstand(p, ziel) < 0.2 {
+                break;
+            }
+        }
+        assert!(abstand(w.wer(id).unwrap().ort, ziel) < 0.2, "Im Tor stehen geblieben");
+    }
+}
