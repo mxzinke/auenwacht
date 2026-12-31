@@ -68,6 +68,19 @@ def gesicht(n, korn):
         mischen(bild,fleck(256+s*24,246,12,42)*.34,[121,55,37])
     mischen(bild,fleck(256,264,31,24)*.73,[186,70,47])
     mischen(bild,fleck(254,248,14,24)*.8,[255,216,155])
+    if alt:
+        # A cool shadow below the lids, warm light on the cheek underneath it.
+        for s in (-1, 1):
+            mischen(bild, fleck(256+s*62,226,39,14)*.45, [102,59,53])
+            mischen(bild, fleck(256+s*68,240,29,9)*.35, [248,193,142])
+        # Caps and coifs replace the hair mesh. Leave the silver roots on the skin beneath them.
+        x = X-256
+        rand = 86 + 8*sin(x*.047+i) + 10*cos(x*.021) + .002*x*x
+        locke = abs(x) - (120 + 8*sin(Y*.037+i) + 3*sin(Y*.16))
+        kante = np.maximum(rand-Y, np.minimum(locke, 211+11*sin(x*.1)-Y))
+        strich = sin(x*.42+Y*.24+i)*11 + cos(x*.23+Y*.11)*14 + korn*4
+        silber = np.array([202,197,182]) + (strich-32*np.clip((14-kante)/15,0,1))[:,:,None]
+        mischen(bild, (kante+2*sin(x*.57+Y*.13)+3)/6, silber)
     if jung:
         # Freckles, thick over the nose and thinner out to the cheeks. Whoever has red hair has more of them.
         zufall=np.random.default_rng(n)
@@ -76,6 +89,11 @@ def gesicht(n, korn):
             mischen(bild,fleck(x,y,2.6,3.2)*zufall.uniform(.35,.75),[166,84,44])
     bild=Image.fromarray(bild.clip(0,255).astype('B'))
     stift=ImageDraw.Draw(bild)
+    if alt:
+        for j in (0, 1):
+            falte = [(256+x, 111+16*j+4*sin(x*.04+i)+.001*x*x) for x in range(-58+j*9,59-j*6)]
+            linien(bild, [(x,y+4) for x,y in falte], "#ffd59e", 4)
+            linien(bild, falte, "#b77353", 4)
     for s in (-1,1):
         x=256+s*60
         def bogen(p,f,d):
@@ -86,8 +104,8 @@ def gesicht(n, korn):
             h-=6
             bogen(glatt([(-27,h+neig+2),(-12,h-4+neig*.5),(8,h-7-neig*.4),(29,h+1-neig*.7)]),"#8a5230" if n in (16,20) else "#5d3520",9)
         else:
-            bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#4a2719",8 if kind else 11 if frau else 17)
-            bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#bc8055",3)
+            bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#82766a" if alt else "#4a2719",8 if kind else 11 if frau else 17)
+            bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#ded5bd" if alt else "#bc8055",5 if alt else 3)
         # Large, clear eyes: they must still be seen from ten metres away.
         r=23 if jung else 21 if kind else 18
         ober=184+lid*.55
@@ -100,9 +118,12 @@ def gesicht(n, korn):
         stift.ellipse((x+blick-11,ober+5,x+blick-2,ober+14),"#ffffff")
         bogen([(-19,219),(6,218),(29,211)],"#b36c4c",4)
         if alt:
-            bogen([(28,206),(56,195)],"#96543b",4)
-            bogen([(32,211),(51,218)],"#995738",3)
-            bogen([(-27,274),(-6,292),(1,310),(0,330)],"#bd7850",4)
+            bogen([(29,204),(56,193)],"#854934",5)
+            bogen([(32,209),(54,215)],"#97553c",5)
+            bogen([(-25,224),(-10,231),(13,231),(38,218)],"#9d5940",5)
+            bogen([(-22,231),(-5,237),(14,236)],"#ffd89c",4)
+            bogen([(-27,274),(-6,292),(2,310),(0,332)],"#a55940",6)
+            bogen([(-19,274),(1,292),(8,311)],"#f6bb85",4)
         bogen([(-51,275),(-42,270),(-35,274)],"#8d402c",6)
     if n==22:
         stift.polygon([(117,172),(236,174),(256,190),(281,172),(394,172),(354,234),(290,236),(256,215),(218,237),(154,229)],"#332322")
