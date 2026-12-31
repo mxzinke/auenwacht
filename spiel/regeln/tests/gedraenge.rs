@@ -461,3 +461,23 @@ fn am_rand_des_tanzes_ist_auch_platz_zum_trinken() {
     }
     panic!("Immer noch auf Platzsuche");
 }
+
+#[test]
+fn anstossen_reisst_niemanden_aus_dem_tanz() {
+    let (mut w, ids) = wiese(3);
+    for (i, m) in w.leute.iter_mut().take(2).enumerate() {
+        m.ort = [25. + i as f32 * 0.85, 13.];
+        m.haltung = Haltung::Tanzen;
+        m.blick = std::f32::consts::FRAC_PI_2;
+        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+    }
+    let m = &mut w.leute[2];
+    m.ort = [23.9, 13.];
+    m.blick = std::f32::consts::FRAC_PI_2;
+    m.haltung = Haltung::Stehen;
+    m.plan = [Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Prost(ids[0]))].into();
+    for _ in 0..15 {
+        w.schritt();
+        assert!(w.leute[..2].iter().all(|m| matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
+    }
+}
