@@ -1021,3 +1021,36 @@ fn wehrposten_werden_nur_einmal_vergeben() {
     w.befehl(Befehl::Rotte(Rottenbefehl::Besetzen(vec![r, s], a))).unwrap();
     assert_eq!(w.wehrplaetze(&[s], a).unwrap(), p[1..]);
 }
+
+#[test]
+fn schuetzen_raeumen_den_leiterkopf() {
+    let mut w = umringt(2, 1);
+    let turm = bewacht(&mut w, 6);
+    let a = w.ring.aufgaenge[0].clone();
+    w.zeit = 22. * TAG as f64 / 24.;
+    w.bauten[1].lager[Ware::Wein] += 12;
+    w.buch.rein[Ware::Wein as usize] += 12;
+    let draussen = w.bau(a.tor).unwrap().welt([0., 8.]);
+    w.ueberfall(draussen, 7);
+    let ids: Vec<_> = w.dorf().filter(|m| w.schuetze(m)).map(|m| m.id).collect();
+    assert!(ids.len() >= 2);
+    w.bau_mut(turm).unwrap().lager[Ware::Waffen] -= ids.len() as u16;
+    for id in &ids {
+        let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
+        m.waffe = true;
+        m.ort = a.oben;
+        m.hoch = 1.;
+        m.drin = None;
+        m.plan.clear();
+    }
+    let mut schossen = std::collections::HashSet::new();
+    for _ in 0..150 {
+        w.schritt();
+        for m in w.dorf().filter(|m| ids.contains(&m.id) && m.hoch == 1. && m.haltung == Haltung::Schuss) {
+            assert!(abstand(m.ort, a.oben) >= 1., "Schütze {} am Aufgang {:?}", m.id, m.ort);
+            assert!(w.dorf().filter(|x| x.id != m.id && x.hoch == 1. && x.haltung == Haltung::Schuss).all(|x| abstand(x.ort, m.ort) >= 0.9));
+            schossen.insert(m.id);
+        }
+    }
+    assert_eq!(schossen.len(), ids.len());
+}
