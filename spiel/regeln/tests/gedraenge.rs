@@ -195,3 +195,23 @@ fn vor_dem_strecken_bleibt_platz_fuer_das_kind() {
     }
     assert!(w.leute.windows(2).all(|p| abstand(p[0].ort, p[1].ort) > 0.92));
 }
+
+#[test]
+fn erst_zum_weg_drehen_dann_losgehen() {
+    let (mut w, _) = wiese(1);
+    let m = &mut w.leute[0];
+    m.ort = [25., 13.];
+    m.blick = std::f32::consts::PI;
+    m.plan = [Tun::Geh([25., 16.]), Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts)].into();
+    for _ in 0..25 {
+        let o = w.leute[0].ort;
+        w.schritt();
+        let m = &w.leute[0];
+        if abstand(m.ort, o) > 0.05 {
+            assert_eq!(m.haltung, Haltung::Gehen);
+            return;
+        }
+        assert_eq!(m.haltung, Haltung::Stehen);
+    }
+    panic!("Nie losgegangen")
+}

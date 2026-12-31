@@ -442,6 +442,11 @@ impl Welt {
             weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
         }
         m.tempo = schritt / dt;
+        // A turn or a wait in the crowd has no walking cycle. The route and the wait for a gap carry on.
+        if m.tempo < 0.18 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
+            m.haltung = Haltung::Stehen;
+            m.tempo = 0.;
+        }
         // One walker leaves next to nothing, a hundred leave a path.
         weg.land.tritt(m.ort, dt * 0.0042 * if m.fuhre == Fuhre::Hand { 1. } else { 2.5 });
         m.pfad().is_empty()
