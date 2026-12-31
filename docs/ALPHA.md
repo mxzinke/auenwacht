@@ -30,6 +30,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 29.12.2026, abends
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
 - [ ] **Ruhiges Bild auf dem Mac bestätigt.** Eingebaut ist es, ob die Schärfe so passt, zeigt der nächste Build.
 - [ ] **Bewegungen ohne Rutschen und Sprünge.** Arbeitsbewegungen und alle Tiere sind durchgesehen und gemessen. Offen sind der Hund beim Loslaufen und der Stab, der bei Frauen den Rock streift.
+- [ ] **Gesicht und Bild passen zusammen.** Wer auf dem Bild alt und grau ist, soll auch als Figur so aussehen. Unter Haube und Hut sieht man davon bisher nichts.
 
 ## Technik
 
