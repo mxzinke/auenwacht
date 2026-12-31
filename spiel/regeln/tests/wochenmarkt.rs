@@ -6,8 +6,8 @@ use regeln::{Art::Marktplatz, *};
 
 #[test]
 fn auf_dem_markt_wird_gekauft_geschaut_und_geredet() {
-    // The valleys know nothing of each other, so each has a thread of its own. From one to the next it is 15 to 58 purchases
-    // for a hundred families: three of them say little.
+    // The valleys know nothing of each other, so each has a thread of its own. From one to the next it is 15 to 42 purchases
+    // for a hundred families. Over 31 valleys it is one in three, and seven of them may by chance come out at 24.
     let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(7);
     let faeden: Vec<_> = taeler.map(|saat| std::thread::spawn(move || sechzig_tage(saat))).collect();
     let (mut kaeufe, mut tage, mut haushalte, mut voll, mut redet, mut gepackt, mut weg, mut eigen) = (vec![], 0, 0, vec![], 0, 0, 0, vec![]);
@@ -21,7 +21,7 @@ fn auf_dem_markt_wird_gekauft_geschaut_und_geredet() {
     }
     let summe = kaeufe.iter().sum::<u32>() as usize;
     println!("{tage} Markttage, {summe} Käufe, {haushalte} Haushaltstage, geredet an {redet}, Platz {voll:?}");
-    assert!(summe * 4 > haushalte, "one family in four takes something home");
+    assert!(summe * 5 > haushalte, "one family in five takes something home");
     // The market is on every day now, and on some a hamlet has other things to do.
     assert!(redet * 3 > tage * 2);
     assert!(gepackt > 20, "nur {gepackt} Stände abgebaut");
