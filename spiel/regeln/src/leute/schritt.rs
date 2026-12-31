@@ -14,7 +14,7 @@ impl Welt {
             }
             let mut m = std::mem::take(&mut self.leute[i]);
             m.tagwerk = Tagwerk { tag: self.tag() + 1, auf: h >= 8., mittag: h >= 13., abend: h >= 20., arbeit: h >= 12., ..Default::default() };
-            let arbeit = m.plan.iter().any(|t| {
+            let arbeit = m.plan().iter().any(|t| {
                 matches!(
                     t,
                     Tun::Tu(
@@ -38,14 +38,14 @@ impl Welt {
                 && m.hand.is_none()
                 && self.leute[..i].iter().any(|x| x.tot().is_none() && x.drin.is_none() && abstand(x.ort, m.ort) < 0.7);
             if doppelt || arbeit && m.traegt().is_none() {
-                m.plan.clear();
+                m.plan_abbrechen();
                 m.pfad_verwerfen();
                 Self::haltung(&mut m, Haltung::Stehen);
                 if doppelt && let Some(o) = self.daneben(m.id, m.ort) {
                     m.ort = o;
                 }
             } else {
-                let mut p = m.plan.clone();
+                let mut p = m.plan().clone();
                 self.zufahrt(&m, &mut p);
                 self.reserviere(&m, &mut p);
                 // Old carts could start on the steps themselves. Resume at their foot, facing the approach.
@@ -59,10 +59,10 @@ impl Welt {
                         m.pfad_verwerfen();
                     }
                 }
-                if p.front() != m.plan.front() {
+                if p.front() != m.plan().front() {
                     m.pfad_verwerfen();
                 }
-                m.plan = p;
+                m.neuer_plan(p);
             }
             self.leute[i] = m;
         }
@@ -72,20 +72,20 @@ impl Welt {
             self.bestatten(m);
             return;
         }
-        if let Some(&Tun::Tu(_, _, Wirkung::Bahre(id))) = m.plan.front() {
+        if let Some(&Tun::Tu(_, _, Wirkung::Bahre(id))) = m.plan().front() {
             if self.tragen.iter().any(|t| t.id == id && t.helfer.is_some_and(|ids| ids.contains(&m.id))) {
                 m.seit += dt;
                 return;
             }
-            m.plan.pop_front();
+            m.schritt_erledigt();
         }
-        if let Some(&Tun::Tu(_, _, Wirkung::Ducken(h, seit))) = m.plan.front() {
+        if let Some(&Tun::Tu(_, _, Wirkung::Ducken(h, seit))) = m.plan().front() {
             // Whoever was running lets him get well ahead first, else he is on his heels again after two steps.
             if self.bedroht(m.ort, if h == Haltung::Rennen { 8. } else { 5. }).is_some() {
                 m.seit += dt;
                 return;
             }
-            m.plan.pop_front();
+            m.schritt_erledigt();
             (m.haltung, m.seit) = (h, seit);
         }
         m.seit += dt;
@@ -93,12 +93,12 @@ impl Welt {
             return;
         }
         // The trunk takes him along.
-        if let Some(Tun::Tu(Haltung::Gehen, _, Wirkung::Ramme(_))) = m.plan.front() {
+        if let Some(Tun::Tu(Haltung::Gehen, _, Wirkung::Ramme(_))) = m.plan().front() {
             let dort = || self.rammhand(m.id).is_some_and(|r| r.0.hub > 0.);
             if self.rammbande().is_some_and(|(k, _)| self.banden[k].rammhub > 0. && self.banden[k].rammer.contains(&m.id)) || dort() {
                 return;
             }
-            m.plan.pop_front();
+            m.schritt_erledigt();
         }
         if let (Wer::Kind, Some(e)) = (m.wer, m.hand) {
             if self.an_der_hand(m, e, dt) {
@@ -109,7 +109,7 @@ impl Welt {
         if self.raeuber_haengt(m) {
             self.verwerfen(m);
         }
-        if m.plan.is_empty() {
+        if m.plan().is_empty() {
             m.hand = None;
             self.herauf(m);
             // The buckets go home first, wherever the errand ended.
@@ -152,51 +152,53 @@ impl Welt {
                 neu.push_front(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
             }
             self.merke(&neu, 1);
-            m.plan = neu;
+            m.neuer_plan(neu);
             m.pfad_verwerfen();
             // Going where one is already is no pastime: it would be planned again and again, in mid stride.
-            if m.plan.is_empty() || m.drin.is_none() && m.plan.iter().all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) | Tun::Renn(z) if abstand(*z, m.ort) < 0.01)) {
-                m.plan.push_back(Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts));
+            if m.plan().is_empty()
+                || m.drin.is_none() && m.plan().iter().all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) | Tun::Renn(z) if abstand(*z, m.ort) < 0.01))
+            {
+                m.einplanen([Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)]);
             }
         }
         // Interrupted between the rungs one climbs on, down to the grass.
-        if m.hoch > 0. && m.hoch < 1. && !matches!(m.plan[0], Tun::Steig(..) | Tun::Gang(_)) && self.laube(m.ort).is_none() {
-            m.plan.push_front(Tun::Steig(self.innenfuss(m.ort), false));
+        if m.hoch > 0. && m.hoch < 1. && !matches!(m.plan()[0], Tun::Steig(..) | Tun::Gang(_)) && self.laube(m.ort).is_none() {
+            m.vorziehen(Tun::Steig(self.innenfuss(m.ort), false));
         }
         // Whoever is up there comes down the ladder first.
-        if m.hoch > 0. && matches!(m.plan[0], Tun::Geh(_) | Tun::Renn(_)) {
+        if m.hoch > 0. && matches!(m.plan()[0], Tun::Geh(_) | Tun::Renn(_)) {
             match self.laubenweg(m.ort).or_else(|| self.hinab(m.ort).filter(|_| m.hoch >= 1.)) {
-                Some(p) => p.into_iter().rev().for_each(|t| m.plan.push_front(t)),
+                Some(p) => p.into_iter().rev().for_each(|t| m.vorziehen(t)),
                 // A new errand can reach a guard on an isolated piece of wall.
                 // Just as at the end of a watch, climb down before walking off.
                 None => {
                     m.pfad_verwerfen();
-                    m.plan.push_front(Tun::Steig(self.innenfuss(m.ort), false));
+                    m.vorziehen(Tun::Steig(self.innenfuss(m.ort), false));
                 }
             }
         }
         self.an_die_rampe(m);
-        let tun = m.plan[0].clone();
+        let tun = m.plan()[0].clone();
         let mut fertig = false;
         match tun {
             Tun::Geh(mut z) | Tun::Renn(mut z) => {
                 // A tower may have gone up between the pickup and the handover.
                 if m.pfad().is_empty()
-                    && let (Some(Tun::Schau(alt)), Some(Tun::Tu(_, _, Wirkung::Uebergabe(id, _)))) = (m.plan.get(1), m.plan.get(2))
+                    && let (Some(Tun::Schau(alt)), Some(Tun::Tu(_, _, Wirkung::Uebergabe(id, _)))) = (m.plan().get(1), m.plan().get(2))
                     && let Some(a) = self.herren.auftrag.as_ref().filter(|a| a.id == *id)
                     && (*alt != a.ort || !self.karte.frei(z))
                 {
                     z = self.am_auftrag(a.ort, (z[0] - alt[0]).atan2(z[1] - alt[1]), 1.7);
-                    m.plan[0] = Tun::Geh(z);
-                    m.plan[1] = Tun::Schau(a.ort);
+                    m.schritt_ersetzen(0, Tun::Geh(z));
+                    m.schritt_ersetzen(1, Tun::Schau(a.ort));
                 }
-                let abzug = matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Fort))) && (matches!(m.rolle, super::Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id));
+                let abzug = matches!(m.plan().get(1), Some(Tun::Tu(_, _, Wirkung::Fort))) && (matches!(m.rolle, super::Rolle::Raeuber(_)) || self.vergehen.geht.contains(&m.id));
                 if m.pfad().is_empty() {
                     // Out of a mountain nobody finds another way than the one he came in by.
                     let allein = !self.leute.iter().any(|n| n.id != 0 && n.drin.is_some() && n.drin == m.drin);
                     if let Some([von, hinaus @ ..]) = self.bauten.iter().find_map(|b| b.aus_dem_berg(m, allein)) {
                         (m.ort, m.drin) = (von, None);
-                        hinaus.into_iter().rev().for_each(|o| m.plan.push_front(Tun::Gang(o)));
+                        hinaus.into_iter().rev().for_each(|o| m.vorziehen(Tun::Gang(o)));
                         return;
                     }
                     if m.drin.is_none() && abstand(m.ort, z) < 0.01 {
@@ -247,7 +249,7 @@ impl Welt {
                                 // The last step may lead under a roof or into a bed of cabbage, for whoever has something to do there.
                                 // Into the water it leads only from a stage.
                                 let ende = p[0];
-                                let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
+                                let hin = crate::platz::muessig(m.plan().iter().skip(1)) && self.bretter(z) <= 0.;
                                 // A field may be built in all round: over its fence to the last sheaf, rather than lift it from out here.
                                 let nah = if self.bauten.iter().any(|b| b.art == Acker && b.drin(z, 0.)) { 14. } else { 9. };
                                 if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < nah && (!self.land.nass(z) || steg[1].is_some()) {
@@ -266,9 +268,9 @@ impl Welt {
                                 }
                                 m.pfad_gefunden(p, letzter);
                                 // The way ends where one stands already: stay a moment, or the same plan comes again with every step.
-                                if hin && m.plan.len() == 1 && abstand(m.ort, ende) < 0.01 {
+                                if hin && m.plan().len() == 1 && abstand(m.ort, ende) < 0.01 {
                                     m.pfad_verwerfen();
-                                    m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
+                                    m.schritt_ersetzen(0, Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts));
                                     Self::haltung(m, Haltung::Stehen);
                                 }
                                 m.nach_der_suche(z);
@@ -276,7 +278,7 @@ impl Welt {
                             None => {
                                 m.abgang |= abzug;
                                 self.verwerfen(m);
-                                m.plan.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
+                                m.einplanen([Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts)]);
                                 return;
                             }
                         }
@@ -293,7 +295,7 @@ impl Welt {
                         && (self.erzaehlt(m)
                             || m.fuhre != Fuhre::Hand
                                 && self.karte.sieht(m.ort, z)
-                                && m.plan.iter().skip(1).find(|t| !matches!(t, Tun::Schau(_))).is_some_and(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(..) | Wirkung::Nimm(..)))))
+                                && m.plan().iter().skip(1).find(|t| !matches!(t, Tun::Schau(_))).is_some_and(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(..) | Wirkung::Nimm(..)))))
                     {
                         m.pfad_verwerfen();
                         fertig = true;
@@ -304,13 +306,13 @@ impl Welt {
                         m.abgang |= abzug;
                         self.verwerfen(m);
                         if weicht && let Some(o) = self.aus_der_ecke(m) {
-                            m.plan.push_back(Tun::Geh(o));
+                            m.einplanen([Tun::Geh(o)]);
                             if self.karte.sieht(m.ort, o) {
                                 m.zwischenziel(o);
                                 m.freie_bahn();
                             }
                         }
-                        m.plan.push_back(Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts));
+                        m.einplanen([Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts)]);
                         return;
                     }
                 }
@@ -318,10 +320,10 @@ impl Welt {
             Tun::Schau(z) => {
                 let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
                 // What one wanted to look at for a while lies behind this wall.
-                if matches!(m.plan.get(1), Some(Tun::Tu(Haltung::Stehen | Haltung::Staunen | Haltung::Spielen, d, Wirkung::Nichts)) if *d > 2.)
+                if matches!(m.plan().get(1), Some(Tun::Tu(Haltung::Stehen | Haltung::Staunen | Haltung::Spielen, d, Wirkung::Nichts)) if *d > 2.)
                     && let Some(z) = self.freie_sicht(m, ziel)
                 {
-                    m.plan[0] = Tun::Schau(z);
+                    m.schritt_ersetzen(0, Tun::Schau(z));
                     return;
                 }
                 let vorher = m.blick;
@@ -337,7 +339,7 @@ impl Welt {
                         || !self.staende.iter().any(|s| s.offen(self.zeit) && s.ware == w && abstand(s.platz, m.ort) < 3.))
                 {
                     self.verwerfen(m);
-                    m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
+                    m.einplanen([Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts)]);
                     return;
                 }
                 // Somebody else was quicker: nobody lifts what is not there any more.
@@ -358,8 +360,8 @@ impl Welt {
                     && let (hier, dort) = self.griff(b, w)
                     && abstand(m.ort, dort) > 1.6
                 {
-                    m.plan.push_front(Tun::Schau(dort));
-                    m.plan.push_front(Tun::Geh(hier));
+                    m.vorziehen(Tun::Schau(dort));
+                    m.vorziehen(Tun::Geh(hier));
                     m.seit = 0.;
                     return;
                 }
@@ -373,7 +375,7 @@ impl Welt {
                     && matches!(wirkung, Wirkung::Nichts | Wirkung::Mittag)
                     && let Some(z) = self.freie_sicht(m, m.blick)
                 {
-                    m.plan.push_front(Tun::Schau(z));
+                    m.vorziehen(Tun::Schau(z));
                     m.seit = 0.;
                     return;
                 }
@@ -419,10 +421,9 @@ impl Welt {
                 }
                 // Let the one ahead clear the sill before entering.
                 if let Wirkung::Rein(id) = wirkung
-                    && self
-                        .leute
-                        .iter()
-                        .any(|n| n.drin == Some(id) && n.seit < 0.4 && abstand(m.ort, n.ort) < 0.8 && matches!(n.plan.front(), Some(Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))))
+                    && self.leute.iter().any(|n| {
+                        n.drin == Some(id) && n.seit < 0.4 && abstand(m.ort, n.ort) < 0.8 && matches!(n.plan().front(), Some(Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts)))
+                    })
                 {
                     return;
                 }
@@ -432,8 +433,8 @@ impl Welt {
                     return;
                 }
                 // What comes next is thought of while one still sits.
-                if fertig && h == Haltung::Sitzen && m.plan.len() == 2 && matches!(m.plan[1], Tun::Tu(Haltung::Aufstehen, ..)) {
-                    m.plan.pop_back();
+                if fertig && h == Haltung::Sitzen && m.plan().len() == 2 && matches!(m.plan()[1], Tun::Tu(Haltung::Aufstehen, ..)) {
+                    m.schritte_streichen(1..);
                 }
                 if fertig && matches!(wirkung, Wirkung::Baum(_) | Wirkung::Brocken(_) | Wirkung::Fang(_)) {
                     self.vorfall_zaehlt(m.id);
@@ -441,7 +442,8 @@ impl Welt {
             }
             Tun::Steig(z, auf) => {
                 // Nobody climbs with his head between the legs of the one before him.
-                let eng = |x: &&Mensch| x.id != m.id && matches!(x.plan.front(), Some(Tun::Steig(_, a)) if *a == auf) && x.hoch > 0. && x.hoch < 1. && abstand(x.ort, m.ort) < 1.3;
+                let eng =
+                    |x: &&Mensch| x.id != m.id && matches!(x.plan().front(), Some(Tun::Steig(_, a)) if *a == auf) && x.hoch > 0. && x.hoch < 1. && abstand(x.ort, m.ort) < 1.3;
                 if m.hoch == if auf { 0. } else { 1. }
                     && !self.alarm()
                     && !matches!(m.rolle, crate::leute::Rolle::Raeuber(_))
@@ -491,9 +493,9 @@ impl Welt {
                 }
             }
             Tun::Eis(z, h) => {
-                let vorher = m.plan.len();
+                let vorher = m.plan().len();
                 fertig = self.eisschritt(m, z, h, dt);
-                if m.plan.len() != vorher {
+                if m.plan().len() != vorher {
                     return;
                 }
             }
@@ -504,7 +506,7 @@ impl Welt {
         }
         if fertig {
             m.strecke_beenden();
-            if let Some(t) = m.plan.pop_front() {
+            if let Some(t) = m.schritt_erledigt() {
                 self.merke_eins(&t, -1);
             }
             m.seit = 0.;

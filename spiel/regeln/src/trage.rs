@@ -99,21 +99,21 @@ impl Trage {
     }
 }
 fn traegt(m: &Mensch, id: u32) -> bool {
-    m.tauglich() && m.gegner.is_none() && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(i)) if *i == id))
+    m.tauglich() && m.gegner.is_none() && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(i)) if *i == id))
 }
 fn bereit(m: &Mensch) -> bool {
-    matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))
+    matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))
 }
 impl Welt {
     fn traeger(&mut self, wer: u32, plan: Vec<Tun>, id: u32) {
         if let Some(i) = self.leute.iter().position(|m| m.id == wer) {
             // What they were about to fetch or bring is free for others again.
-            let alt = std::mem::take(&mut self.leute[i].plan);
+            let alt = self.leute[i].plan_abbrechen();
             self.merke(&alt, -1);
             let m = &mut self.leute[i];
             m.pfad_verwerfen();
-            m.plan = plan.into();
-            m.plan.push_back(Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(id)));
+            m.neuer_plan(plan.into());
+            m.einplanen([Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(id))]);
         }
     }
     /// Hands at both ends, looking where the poles point.
@@ -240,10 +240,10 @@ impl Welt {
             .leute
             .iter()
             .filter(|x| x.id != 0 && (x.rolle == Rolle::Dorf || self.beistand.contains(&x.id)) && x.tauglich() && Self::rufbar(x) && !x.schlaf)
-            .filter(|x| !x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..)))))
+            .filter(|x| !x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..)))))
             .filter_map(|x| {
                 let koffer = self.haushalt(x.haushalt).is_some_and(|h| h.koffer());
-                let ruht = x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts) | Tun::Bis(..)));
+                let ruht = x.plan().iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts) | Tun::Bis(..)));
                 let gruppe = match () {
                     _ if self.ist_wache(x) => (wartet > NOTFALLS && !self.alarm()).then_some(4),
                     _ if x.arbeit.is_none() && ruht && !koffer => Some((x.haushalt != familie) as u8),
@@ -401,8 +401,8 @@ impl Welt {
     }
     fn loslassen(&mut self, t: &mut Trage) {
         for id in t.helfer.take().into_iter().flatten() {
-            if let Some(m) = self.leute.iter_mut().find(|m| m.id == id && m.plan.iter().any(|x| matches!(x, Tun::Tu(_, _, Wirkung::Bahre(i)) if *i == t.id))) {
-                m.plan.retain(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ducken(..))));
+            if let Some(m) = self.leute.iter_mut().find(|m| m.id == id && m.plan().iter().any(|x| matches!(x, Tun::Tu(_, _, Wirkung::Bahre(i)) if *i == t.id))) {
+                m.trage_absetzen();
                 m.pfad_verwerfen();
             }
         }
@@ -424,7 +424,7 @@ impl Welt {
             self.loslassen(t);
             return t.da;
         };
-        if [a, z].iter().any(|&i| matches!(self.leute[i].plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))))) {
+        if [a, z].iter().any(|&i| matches!(self.leute[i].plan().front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))))) {
             self.loslassen(t);
             return t.da;
         }
@@ -510,7 +510,7 @@ impl Welt {
                             if m.drin.is_some() {
                                 m.ort = tuer.unwrap_or(m.ort);
                             }
-                            m.plan = [Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
+                            m.neuer_plan([Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into());
                         }
                         return false;
                     }
@@ -684,7 +684,7 @@ fn dauerlauf_traeger_gehen_den_letzten_meter() {
     for (id, s) in ids.into_iter().zip([HOLM, -HOLM]) {
         let x = w.leute.iter_mut().find(|m| m.id == id).unwrap();
         x.ort = [1., s];
-        x.plan = [Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(t.id))].into();
+        x.neuer_plan([Tun::Tu(Haltung::Stehen, 0., Wirkung::Bahre(t.id))].into());
     }
     for _ in 0..20 {
         let vorher = ids.map(|id| w.wer(id).unwrap().ort);

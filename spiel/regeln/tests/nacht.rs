@@ -43,7 +43,7 @@ fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
     let ort = w.feuer.as_ref().unwrap().ort;
     let am = |w: &Welt| w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 4.5).count();
     assert!(bis(&mut w, 60., |w| am(w) >= 5), "nur {} am Feuer", am(&w));
-    let da = |w: &Welt| w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 4.5).map(|m| (m.haltung, abstand(m.ort, ort), m.plan.front().cloned())).collect::<Vec<_>>();
+    let da = |w: &Welt| w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 4.5).map(|m| (m.haltung, abstand(m.ort, ort), m.plan().front().cloned())).collect::<Vec<_>>();
     assert!(
         // In sixteen valleys the first one sat after ten seconds to two minutes.
         bis(&mut w, 100., |w| w.dorf().any(|m| m.haltung == Haltung::Sitzen && abstand(m.ort, ort) < 2.6)),
@@ -170,7 +170,7 @@ fn der_saenger_geht_heim_und_der_fruehe_arbeitet() {
     assert!(
         bis(&mut w, 100., |w| arbeit(w.wer(wer).unwrap().haltung)),
         "{:?} {:?} {:?}",
-        w.wer(wer).unwrap().plan,
+        w.wer(wer).unwrap().plan(),
         w.vorfall,
         w.wer(wer).unwrap().arbeit.and_then(|a| w.bau(a)).map(|b| (b.art, w.lage(b.id)))
     );

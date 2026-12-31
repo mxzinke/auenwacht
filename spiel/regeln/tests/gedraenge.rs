@@ -28,10 +28,10 @@ fn bretter_schwenken_nicht_und_treffen_niemanden() {
             m.ort = [28., 16.];
             m.blick = std::f32::consts::FRAC_PI_2;
             m.aufnehmen(Ware::Bretter, 2);
-            m.plan = [Tun::Geh([18., 16.]), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Geh([18., 16.]), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
         } else {
             m.ort = [21. + k as f32 * 1.1, 15.4 + 1.2 * (k % 2) as f32];
-            m.plan = [Tun::Tu(Haltung::Reden, 90., Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Tu(Haltung::Reden, 90., Wirkung::Nichts)].into());
         }
     }
     let mut vorher = std::f32::consts::FRAC_PI_2;
@@ -79,7 +79,7 @@ fn durch_den_busch_geht_niemand() {
         (m.ort, m.drin) = (*a, None);
         m.stau_vorbei();
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(*b), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Geh(*b), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
         // One of these ways leads round a slope and takes 32 seconds.
         for k in 0..360 {
             w.schritt();
@@ -112,7 +112,7 @@ fn mittags_ist_die_bank_besser_als_das_gras() {
     m.arbeit = None;
     m.tagwerk = serde_json::from_value(serde_json::json!({ "tag": tag, "auf": true, "arbeit": true, "mittag": false, "pause": false, "abend": false })).unwrap();
     m.ort = [bank[0] + 1., bank[1] + 5.];
-    m.plan.clear();
+    m.plan_abbrechen();
     let mut gesessen = false;
     for _ in 0..400 {
         w.schritt();
@@ -139,7 +139,7 @@ fn um_den_frischen_stumpf_herum() {
     m.ort = [21., 16.];
     m.blick = std::f32::consts::FRAC_PI_2;
     let ziel = [25., 16.];
-    m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 15., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 15., Wirkung::Nichts)].into());
     for _ in 0..100 {
         w.schritt();
         let p = w.leute[0].ort;
@@ -157,7 +157,7 @@ fn das_paar_dreht_sich_mit_abstand_um_die_gemeinsame_mitte() {
     for (i, m) in w.leute.iter_mut().enumerate() {
         m.ort = [mitte[0] + (i as f32 - 0.5) * 0.85, mitte[1]];
         m.haltung = Haltung::Tanzen;
-        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into());
     }
     let start = w.leute[0].ort;
     for _ in 0..18 {
@@ -174,7 +174,7 @@ fn beim_jubeln_bleibt_platz_fuer_die_arme() {
     for (i, m) in w.leute.iter_mut().enumerate() {
         m.ort = [23. + i as f32 * 0.78, 16.];
         m.haltung = Haltung::Jubeln;
-        m.plan = [Tun::Tu(Haltung::Jubeln, 4., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Jubeln, 4., Wirkung::Nichts)].into());
     }
     for _ in 0..10 {
         w.schritt();
@@ -187,7 +187,7 @@ fn vor_dem_strecken_bleibt_platz_fuer_das_kind() {
     let (mut w, _) = wiese(3);
     for (i, m) in w.leute.iter_mut().enumerate() {
         m.ort = [25. + (i as f32 - 1.) * 0.62, 13.];
-        m.plan = [Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3., Wirkung::Nichts)].into());
     }
     w.leute[1].wer = Wer::Kind;
     for _ in 0..10 {
@@ -202,7 +202,7 @@ fn erst_zum_weg_drehen_dann_losgehen() {
     let m = &mut w.leute[0];
     m.ort = [25., 13.];
     m.blick = std::f32::consts::PI;
-    m.plan = [Tun::Geh([25., 16.]), Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Geh([25., 16.]), Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts)].into());
     for _ in 0..25 {
         let o = w.leute[0].ort;
         w.schritt();
@@ -222,13 +222,13 @@ fn auch_der_letzte_laufschritt_braucht_platz() {
     let z = [25., 13.];
     for m in &mut w.leute {
         m.ort = z;
-        m.plan = [Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts)].into());
     }
     let m = &mut w.leute[0];
     m.ort[1] -= 0.52;
     m.blick = 0.;
     let ziel = [25., 12.74];
-    m.plan.push_front(Tun::Renn(ziel));
+    m.vorziehen(Tun::Renn(ziel));
     m.pfad_nehmen(vec![ziel]);
     w.schritt();
     assert!(abstand(w.leute[0].ort, z) >= 0.45);
@@ -246,7 +246,7 @@ fn mit_schwung_die_zaunecke_umrunden() {
     m.ort = [z.0[0], z.0[1] + 0.43];
     let ziel = [z.0[0] + 0.19, z.0[1] + 0.24];
     m.blick = 2.36;
-    m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into());
     m.pfad_nehmen(vec![ziel]);
     w.schritt();
     assert!(w.leute[0].ort[1] >= z.0[1] + z.2[1] * 0.5 + 0.23, "{:?} {z:?}", w.leute[0].ort);
@@ -263,7 +263,7 @@ fn bei_der_flucht_einzeln_bis_an_die_tuer() {
         let ziel = [t[0] + (i as f32 - 1.) * 1.1, t[1] + 1.];
         m.ort = [ziel[0], ziel[1] + 2.];
         m.blick = std::f32::consts::PI;
-        m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)].into());
     }
     w.nach_dem_laden();
     let mut drin = 0;
@@ -293,7 +293,7 @@ fn mit_der_sturmleiter_am_grenzpfahl_vorbei() {
     m.ort = [25.55, 9.];
     m.blick = 0.;
     let ziel = [25.55, 17.];
-    m.plan = [Tun::Geh(ziel), Tun::Schau(ziel), Tun::Tu(Haltung::Heben, 3., Wirkung::Leiter(1))].into();
+    m.neuer_plan([Tun::Geh(ziel), Tun::Schau(ziel), Tun::Tu(Haltung::Heben, 3., Wirkung::Leiter(1))].into());
     m.pfad_nehmen(vec![ziel]);
     for _ in 0..110 {
         w.schritt();
@@ -322,7 +322,7 @@ fn mit_dem_schild_am_lattenzaun_entlang() {
     m.ort = [z.0[0] - 1., z.0[1] - 0.94];
     let ziel = [z.0[0] + 1.4, z.0[1] - 0.52];
     m.blick = 1.36;
-    m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into());
     m.pfad_nehmen(vec![ziel]);
     for _ in 0..30 {
         w.schritt();
@@ -348,7 +348,7 @@ fn auch_mit_schild_bis_dicht_an_den_zaun() {
         let m = &mut w.leute[0];
         m.rolle = regeln::leute::Rolle::Raeuber(1);
         m.ort = von;
-        m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
         m.pfad_nehmen(vec![ziel]);
         for _ in 0..80 {
             let alt = w.leute[0].ort;
@@ -367,12 +367,12 @@ fn wer_vor_der_buehne_vorbeilaeuft_meidet_die_arme() {
     m.ort = [24., 13.47];
     m.blick = std::f32::consts::FRAC_PI_2;
     let ziel = [26., 13.47];
-    m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts)].into());
     m.pfad_nehmen(vec![ziel]);
     let m = &mut w.leute[1];
     m.ort = z;
     m.haltung = Haltung::Jubeln;
-    m.plan = [Tun::Tu(Haltung::Jubeln, 6., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Tu(Haltung::Jubeln, 6., Wirkung::Nichts)].into());
     for _ in 0..50 {
         w.schritt();
         let d = abstand(w.leute[0].ort, w.leute[1].ort);
@@ -392,11 +392,11 @@ fn zum_jubeln_nicht_auf_den_nachbarn_zulaufen() {
     m.ort = [25., 11.6];
     m.blick = 0.;
     let ziel = [25., 12.8];
-    m.plan = [Tun::Geh(ziel), Tun::Schau([25., 16.]), Tun::Tu(Haltung::Jubeln, 6., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Geh(ziel), Tun::Schau([25., 16.]), Tun::Tu(Haltung::Jubeln, 6., Wirkung::Nichts)].into());
     m.pfad_nehmen(vec![ziel]);
     let m = &mut w.leute[1];
     m.ort = z;
-    m.plan = [Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
     for _ in 0..50 {
         w.schritt();
         let d = abstand(w.leute[0].ort, w.leute[1].ort);
@@ -423,18 +423,18 @@ fn das_paar_tanzt_bis_zum_blick_zum_feuer() {
     for (i, m) in w.leute.iter_mut().take(2).enumerate() {
         m.ort = [25. + (i as f32 - 0.5) * 0.85, 13.];
         m.haltung = Haltung::Tanzen;
-        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into());
     }
     let m = &mut w.leute[2];
     m.ort = [25., 15.5];
     m.haltung = Haltung::Zeigen;
-    m.plan = [Tun::Tu(Haltung::Zeigen, 0.1, Wirkung::Zuenden(id))].into();
+    m.neuer_plan([Tun::Tu(Haltung::Zeigen, 0.1, Wirkung::Zuenden(id))].into());
     w.schritt();
 
     assert!(w.feier.as_ref().unwrap().feuer.is_some());
     w.schritt();
     for m in &w.leute[..2] {
-        assert_eq!(m.haltung, Haltung::Tanzen, "{:?}", m.plan);
+        assert_eq!(m.haltung, Haltung::Tanzen, "{:?}", m.plan());
     }
     for _ in 0..34 {
         w.schritt();
@@ -449,11 +449,11 @@ fn ein_paar_beendet_den_letzten_takt_gemeinsam() {
         m.ort = [25. + (i as f32 - 0.5) * 0.85, 13.];
         m.haltung = Haltung::Tanzen;
         m.seit = 12. + i as f32;
-        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into());
     }
     for _ in 0..70 {
         w.schritt();
-        assert!(w.leute.iter().all(|m| m.haltung == Haltung::Tanzen && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
+        assert!(w.leute.iter().all(|m| m.haltung == Haltung::Tanzen && matches!(m.plan().front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
     }
     for _ in 0..8 {
         w.schritt();
@@ -467,13 +467,13 @@ fn am_rand_des_tanzes_ist_auch_platz_zum_trinken() {
     for (i, m) in w.leute.iter_mut().take(2).enumerate() {
         m.ort = [25. + (i as f32 - 0.5) * 0.85, 13.];
         m.haltung = Haltung::Tanzen;
-        m.plan = [Tun::Tu(Haltung::Tanzen, 20., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Tanzen, 20., Wirkung::Nichts)].into());
     }
     let m = &mut w.leute[2];
     let ziel = [25., 13.3];
     m.ort = [25., 11.6];
     m.blick = 0.;
-    m.plan = [Tun::Geh(ziel), Tun::Schau([25., 15.]), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Geh(ziel), Tun::Schau([25., 15.]), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)].into());
     m.pfad_nehmen(vec![ziel]);
     for _ in 0..40 {
         w.schritt();
@@ -496,7 +496,7 @@ fn beim_anmarsch_hat_die_fackel_vor_der_brust_platz() {
         m.tempo = 1.34;
         m.haltung = Haltung::Gehen;
         let ziel = [m.ort[0], 17.];
-        m.plan = [Tun::Geh(ziel)].into();
+        m.neuer_plan([Tun::Geh(ziel)].into());
         m.pfad_nehmen(vec![ziel]);
     }
     for i in 0..20 {
@@ -516,16 +516,16 @@ fn anstossen_reisst_niemanden_aus_dem_tanz() {
         m.ort = [25. + i as f32 * 0.85, 13.];
         m.haltung = Haltung::Tanzen;
         m.blick = std::f32::consts::FRAC_PI_2;
-        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into());
     }
     let m = &mut w.leute[2];
     m.ort = [23.9, 13.];
     m.blick = std::f32::consts::FRAC_PI_2;
     m.haltung = Haltung::Stehen;
-    m.plan = [Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Prost(ids[0]))].into();
+    m.neuer_plan([Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Prost(ids[0]))].into());
     for _ in 0..15 {
         w.schritt();
-        assert!(w.leute[..2].iter().all(|m| matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
+        assert!(w.leute[..2].iter().all(|m| matches!(m.plan().front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
     }
 }
 
@@ -536,12 +536,12 @@ fn wer_eine_umarmung_erwartet_weicht_nicht_beim_winken_zurueck() {
     let m = &mut w.leute[0];
     m.ort = z;
     m.haltung = Haltung::Winken;
-    m.plan = [Tun::Tu(Haltung::Winken, 5., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Tu(Haltung::Winken, 5., Wirkung::Nichts)].into());
     let m = &mut w.leute[1];
     let ziel = [25., 13.53];
     m.ort = [25., 14.15];
     m.blick = std::f32::consts::PI;
-    m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(ids[0]))].into();
+    m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(ids[0]))].into());
     m.pfad_nehmen(vec![ziel]);
     for _ in 0..30 {
         w.schritt();

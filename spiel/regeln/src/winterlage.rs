@@ -402,7 +402,7 @@ impl Welt {
             };
             let weg = &a.wege[k as usize % a.wege.len()];
             // Called away in between or fallen ill: the others do it, and if nobody is left it was in vain.
-            let dran = |id: &u32| self.wer(*id).is_some_and(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Winter(x)) if *x == o.id)));
+            let dran = |id: &u32| self.wer(*id).is_some_and(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Winter(x)) if *x == o.id)));
             let noch = o.wer.iter().any(dran) && self.zeit < o.bis;
             if !noch {
                 self.winter.lagen.remove(i);

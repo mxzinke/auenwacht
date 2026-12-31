@@ -277,7 +277,7 @@ impl Welt {
             let mut namen = vec![];
             for i in 0..self.leute.len() {
                 if self.leute[i].haushalt == h && self.leute[i].tot().is_none() {
-                    let plan = std::mem::take(&mut self.leute[i].plan);
+                    let plan = self.leute[i].plan_abbrechen();
                     self.merke(&plan, -1);
                     let m = &mut self.leute[i];
                     (m.haushalt, m.drin) = (neu, None);
@@ -881,7 +881,7 @@ impl Welt {
                 && g.fertig()
                 && g.heil()
                 && (if pflege { g.wuchs > 0. && !g.ranken_gepflegt } else { g.reif > 0 && g.frei() >= g.reif.min(Hopfen.last()) })
-                && !self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == g.id)))
+                && !self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == g.id)))
         }) else {
             return false;
         };
@@ -915,7 +915,7 @@ impl Welt {
                 self.bringe(&mut p, lager, Hopfen, n);
                 self.reserviere(m, &mut p);
                 self.merke(&p, 1);
-                m.plan.extend(p);
+                m.einplanen(p);
             } else {
                 self.ertrag(m, id, Hopfen, n);
             }
@@ -988,7 +988,7 @@ impl Welt {
         }
         self.reserviere(m, &mut p);
         self.merke(&p, 1);
-        m.plan.extend(p);
+        m.einplanen(p);
     }
     /// Whether there is anything to dig, sow, weed or cut.
     pub(crate) fn acker_ruft(&self, b: &Bau) -> bool {
@@ -1139,7 +1139,7 @@ impl Welt {
         }
         let (stunde, tag) = (self.stunde(), self.tag());
         let pflege = self.im_jahr() < KOHL && b.wuchs < 1. && (stunde as u32 + tag + m.id) % 5 == 0;
-        if !(b.reif > 0 && b.frei() > 1 || pflege) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == b.id))) {
+        if !(b.reif > 0 && b.frei() > 1 || pflege) || self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == b.id))) {
             return false;
         }
         // On one of the four paths between the rows, bent over the row towards the middle.
@@ -1375,7 +1375,7 @@ impl Welt {
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
         let gast = |x: &&Mensch| {
             let bleibt =
-                matches!(x.plan.front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Anstossen | Haltung::Sitzen, d, _)) if x.plan.len() > 1 || d - x.seit > 5.);
+                matches!(x.plan().front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Anstossen | Haltung::Sitzen, d, _)) if x.plan().len() > 1 || d - x.seit > 5.);
             x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && bleibt && abstand(x.ort, tuer) < 9.
         };
         let mut gaeste: Vec<Ort> = self.dorf().filter(gast).map(|x| x.ort).collect();
@@ -1464,11 +1464,11 @@ impl Welt {
                 }
             }
             // Beside somebody who has a mug already, and the one who comes first begins the ring where he likes.
-            let trinkt = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trinken, ..)));
+            let trinkt = |x: &Mensch| x.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Trinken, ..)));
             let zecher: Vec<Ort> = self
                 .dorf()
                 .filter(|x| x.id != m.id && (x.drin.is_none() && redet(x) || trinkt(x)))
-                .map(|x| x.plan.iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort))
+                .map(|x| x.plan().iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort))
                 .filter(|x| abstand(*x, c) < 1.6)
                 .collect();
             let nah = |o: Ort| zecher.iter().map(|z| abstand(*z, o)).fold(f32::MAX, f32::min);

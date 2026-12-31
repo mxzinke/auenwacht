@@ -375,9 +375,9 @@ impl Spiel {
                         std::fs::write(format!("{o}/{k}-b.json"), &y).unwrap();
                     }
                     if self.laut {
-                        for (m, n) in a.leute.iter().zip(&b.leute).filter(|(m, n)| m.ort != n.ort || m.plan.len() != n.plan.len()).take(4) {
+                        for (m, n) in a.leute.iter().zip(&b.leute).filter(|(m, n)| m.ort != n.ort || m.plan().len() != n.plan().len()).take(4) {
                             for m in [m, n] {
-                                println!("{k:>6} {} {:.2?} arbeit {:?} plan {:.1?}", m.name, m.ort, m.arbeit, m.plan.iter().take(6).collect::<Vec<_>>());
+                                println!("{k:>6} {} {:.2?} arbeit {:?} plan {:.1?}", m.name, m.ort, m.arbeit, m.plan().iter().take(6).collect::<Vec<_>>());
                             }
                         }
                     }

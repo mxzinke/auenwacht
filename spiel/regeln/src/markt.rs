@@ -331,7 +331,7 @@ impl Welt {
     fn zum_wagen(&self, id: u32, w: Ware) -> (u16, u16) {
         let mut n = (0, 0);
         for m in &self.leute {
-            for t in &m.plan {
+            for t in m.plan() {
                 if let Tun::Tu(_, _, Wirkung::Verkauf(h, x, k)) = *t {
                     if h == id && x == w {
                         n.0 += k;
@@ -456,9 +456,9 @@ impl Welt {
         for ((w, (hier, dort)), (_, (neu, blick))) in vorher.into_iter().zip(self.griffe()).filter(|(a, b)| a.1 != b.1) {
             for m in &mut self.leute {
                 let meint = |t: &Tun| matches!(t, Tun::Tu(Haltung::Ablegen | Haltung::Heben, _, Wirkung::Gib(Stelle::Bau(b), x, _) | Wirkung::Nimm(Stelle::Bau(b), x, _)) if *b == markt && *x == w);
-                let Some(i) = m.plan.iter().position(meint) else { continue };
+                let Some(i) = m.plan().iter().position(meint) else { continue };
                 let mut geht = false;
-                for t in m.plan.iter_mut().take(i) {
+                for t in m.schritte_aendern().take(i) {
                     match t {
                         Tun::Geh(o) if *o == hier => (*o, geht) = (neu, true),
                         Tun::Schau(o) if *o == dort => *o = blick,
@@ -466,8 +466,8 @@ impl Welt {
                     }
                 }
                 if !geht {
-                    m.plan.insert(i, Tun::Schau(blick));
-                    m.plan.insert(i, Tun::Geh(neu));
+                    m.einschieben(i, Tun::Schau(blick));
+                    m.einschieben(i, Tun::Geh(neu));
                 }
                 m.pfad_verwerfen();
             }
@@ -928,12 +928,12 @@ impl Welt {
             None => self.lege_dazu(ort, w, n),
         }
         if let Some(m) = self.leute.iter_mut().find(|m| m.rolle == Rolle::Haendler(id) && !matches!(m.haltung, Haltung::Ablegen)) {
-            m.plan.clear();
+            m.plan_abbrechen();
             m.seit = 0.;
             m.haltung = Haltung::Stehen;
-            m.plan.push_back(Tun::Schau(ort));
-            m.plan.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Nichts));
-            m.plan.push_back(Tun::Schau(c));
+            m.einplanen([Tun::Schau(ort)]);
+            m.einplanen([Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Nichts)]);
+            m.einplanen([Tun::Schau(c)]);
         }
     }
     /// Is the corn dealer here to fetch what he lent?
@@ -1085,7 +1085,7 @@ impl Welt {
     /// Carters at work who are not yet on the way to a dealer.
     fn freie_karren(&self) -> usize {
         let wagen = |b: &&crate::Bau| b.art == Karrenschuppen && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht;
-        let faehrt = |b: u32| self.leute.iter().filter(move |m| m.arbeit == Some(b) && !m.krank() && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verkauf(..)))));
+        let faehrt = |b: u32| self.leute.iter().filter(move |m| m.arbeit == Some(b) && !m.krank() && !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verkauf(..)))));
         self.bauten.iter().filter(wagen).map(|b| faehrt(b.id).count()).sum()
     }
     /// Carries to the wagons what may be sold: an armful, or a cart full.

@@ -31,7 +31,7 @@ fn ein_jahr_unterwegs() {
             if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && abstand(m.ort, eintrag.0) < 0.02 {
                 eintrag.1 += 1;
                 if eintrag.1 > still && eintrag.1 >= 9 {
-                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan, m.pfad(), m.stau(), m.krank(), m.tempo)
+                    eprintln!("Still {} {} {:?} {:?} {:?} stau {} krank {} tempo {}", eintrag.1, m.name, m.ort, m.plan(), m.pfad(), m.stau(), m.krank(), m.tempo)
                 }
                 still = still.max(eintrag.1);
                 if eintrag.1 == 16 {
@@ -56,7 +56,7 @@ fn ein_jahr_unterwegs() {
                         sehr += 1;
                     }
                     if nah < 10 || nah % 200 == 0 {
-                        eprintln!("Nah {} {:?} {:?} {:?} {:?}", i, m.ort, m.plan.front(), n.ort, n.plan.front())
+                        eprintln!("Nah {} {:?} {:?} {:?} {:?}", i, m.ort, m.plan().front(), n.ort, n.plan().front())
                     }
                 }
             }
@@ -76,7 +76,7 @@ fn zwei_am_selben_ziel() {
     let (a, b) = (w.leute[0].id, w.leute[1].id);
     let mut plaene = vec![];
     for (m, dx) in w.leute[..2].iter_mut().zip([-6., 6.]) {
-        m.plan.clear();
+        m.plan_abbrechen();
         m.pfad_verwerfen();
         m.drin = None;
         m.ort = [z[0] + dx, z[1]];
@@ -91,7 +91,7 @@ fn zwei_am_selben_ziel() {
         w.schritt();
     }
     for m in &w.leute[..2] {
-        if let Some(Tun::Geh(o)) = m.plan.front() {
+        if let Some(Tun::Geh(o)) = m.plan().front() {
             plaene.push(*o)
         }
     }
@@ -107,7 +107,7 @@ fn entgegenkommende_weichen_rechts_aus() {
     for (m, r) in w.leute.iter_mut().zip([1., -1.]) {
         m.ort = [22., 20. - 4. * r];
         m.pfad_nehmen(vec![[22., 20. + 4. * r]]);
-        m.plan = [Tun::Geh([22., 20. + 4. * r]), Tun::Tu(Haltung::Stehen, 10., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Geh([22., 20. + 4. * r]), Tun::Tu(Haltung::Stehen, 10., Wirkung::Nichts)].into());
     }
     let mut nah = 10f32;
     for _ in 0..100 {
@@ -184,11 +184,11 @@ fn ein_tag(saat: u64) -> u32 {
         w.schritt();
         for m in w.dorf().filter(|m| protokoll.contains_key(&m.id)).collect::<Vec<_>>() {
             let v = protokoll.get_mut(&m.id).unwrap();
-            let station = match (m.haltung, m.plan.front()) {
+            let station = match (m.haltung, m.plan().front()) {
                 (Strecken, _) => "Aufstehen",
                 (Gehen, _)
                     if v.contains(&"Mittag")
-                        && m.plan.iter().any(|t| match t {
+                        && m.plan().iter().any(|t| match t {
                             Tun::Tu(_, _, Wirkung::Abend | Wirkung::Eimer(false)) => true,
                             Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(id), _, _) | Wirkung::Rein(id)) => *id == w.haushalt(m.haushalt).unwrap().haus.unwrap_or(w.bauten[0].id),
                             _ => false,
@@ -233,7 +233,7 @@ fn am_zaun_erst_durchs_tor() {
         w.leute[0].ort = a;
         w.ueberfall(z, 1);
         w.leute[1].ort = z;
-        w.leute[1].plan.push_back(Tun::Tu(Haltung::Stehen, 80., Wirkung::Nichts));
+        w.leute[1].einplanen([Tun::Tu(Haltung::Stehen, 80., Wirkung::Nichts)]);
         w.schritt();
         assert_eq!(w.leute[0].gegner, None, "{art:?}");
         if art == Art::Wohnhaus {
@@ -247,7 +247,7 @@ fn am_zaun_erst_durchs_tor() {
                 break;
             }
         }
-        assert!(weit > 2. && w.leute[0].gegner.is_some(), "{art:?} {weit} {:?} {:?}", w.leute[0].ort, w.leute[0].plan);
+        assert!(weit > 2. && w.leute[0].gegner.is_some(), "{art:?} {weit} {:?} {:?}", w.leute[0].ort, w.leute[0].plan());
     }
 }
 
@@ -265,7 +265,7 @@ fn ein_block_fuer_zwei_und_frei_beim_abriss() {
         m.fest = true;
     }
     let (ort, _) = w.bau(id).unwrap().werk().unwrap();
-    let hackt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Hacken, ..)));
+    let hackt = |m: &Mensch| m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Hacken, ..)));
     for _ in 0..100 {
         w.schritt();
         if w.leute.iter().any(hackt) {
@@ -274,7 +274,7 @@ fn ein_block_fuer_zwei_und_frei_beim_abriss() {
     }
     let wer = w.leute.iter().find(|m| hackt(m)).unwrap().id;
     assert_eq!(w.leute.iter().filter(|m| hackt(m)).count(), 1);
-    assert_eq!(w.wer(wer).unwrap().plan.front(), Some(&Tun::Geh(ort)));
+    assert_eq!(w.wer(wer).unwrap().plan().front(), Some(&Tun::Geh(ort)));
     w.befehl(Befehl::Umsetzen { mensch: wer, bau: None }).unwrap();
     assert!(!w.leute.iter().any(hackt));
     w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(id) }).unwrap();
@@ -299,13 +299,13 @@ fn mittag_nach_langer_arbeit() {
     }
     w.zeit = 11.9 * 45.;
     let m = &mut w.leute[0];
-    m.plan = [Tun::Tu(Haltung::Fegen, 165., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Tu(Haltung::Fegen, 165., Wirkung::Nichts)].into());
     m.seit = 0.;
     let mut gegessen = false;
     for _ in 0..2000 {
         w.schritt();
         let m = &w.leute[0];
-        if matches!(m.plan.front(), Some(Tun::Tu(Haltung::Essen, _, Wirkung::Mittag))) {
+        if matches!(m.plan().front(), Some(Tun::Tu(Haltung::Essen, _, Wirkung::Mittag))) {
             assert!(w.stunde() > 14.);
             gegessen = true;
             break;
@@ -327,11 +327,11 @@ fn drei_wachen_um_einen_raeuber() {
     }
     w.ueberfall(z, 1);
     w.leute[3].ort = z;
-    w.leute[3].plan.push_back(Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts));
+    w.leute[3].einplanen([Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)]);
     w.schritt();
     let mut ring = vec![];
     for m in &w.leute[..3] {
-        let Some(Tun::Renn(o)) = m.plan.front() else { panic!("{:?}", m.plan) };
+        let Some(Tun::Renn(o)) = m.plan().front() else { panic!("{:?}", m.plan()) };
         assert!((abstand(z, *o) - 1.35).abs() < 0.01);
         assert!(ring.iter().all(|&q| abstand(q, *o) >= 0.7));
         ring.push(*o);
@@ -393,10 +393,10 @@ fn vor_dem_lager_steht_keiner_im_stamm_des_andern() {
         m.ort = [tuer[0] - 3. + k as f32 * 2., tuer[1] + 14.];
         m.drin = None;
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 12., Wirkung::Gib(welt::Stelle::Bau(id), Ware::Stamm, 0))].into();
+        m.neuer_plan([Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 12., Wirkung::Gib(welt::Stelle::Bau(id), Ware::Stamm, 0))].into());
     }
     // With firewood at some other door they may stand closer.
-    let am_lager = |m: &Mensch| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(b), ..))) if *b == id);
+    let am_lager = |m: &Mensch| matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(b), ..))) if *b == id);
     let mut dicht = 9f32;
     let mut da = 0;
     for _ in 0..600 {
@@ -424,16 +424,16 @@ fn vor_dem_lager_wartet_keiner_auf_den_andern() {
         m.pfad_verwerfen();
         if k < 4 {
             m.ort = b.welt([[-3.25, -1.95, 1.95, 3.25][k], b.mass()[1] / 2. + 1.2]);
-            m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts)].into());
         } else {
             m.ort = b.welt([k as f32 * 2. - 11., b.mass()[1] / 2. + 9.]);
-            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+            m.neuer_plan([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into());
         }
     }
     let wartet = |w: &Welt| {
         w.leute
             .iter()
-            .filter(|m| leute[4..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
+            .filter(|m| leute[4..].contains(&m.id) && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
             .count()
     };
     for _ in 0..600 {
@@ -457,11 +457,13 @@ fn vor_dem_lager_haelt_kein_ferner_den_platz_frei() {
         m.pfad_verwerfen();
         let rampe = b.welt([[-3.25, -1.95, 1.95, 3.25, -0.65, 0.65][k.min(5)], vorn]);
         let steht = Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts);
-        (m.ort, m.plan) = match k {
+        let (ort, plan) = match k {
             0..4 => (rampe, [steht].into()),
             4..6 => (b.welt([k as f32 * 2., 40.]), [steht, Tun::Geh(rampe)].into()),
             _ => (b.welt([k as f32 * 2. - 13., hinten]), [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into()),
         };
+        m.ort = ort;
+        m.neuer_plan(plan);
     }
     for _ in 0..600 {
         w.schritt();
@@ -469,7 +471,7 @@ fn vor_dem_lager_haelt_kein_ferner_den_platz_frei() {
     let wartet = w
         .leute
         .iter()
-        .filter(|m| leute[6..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
+        .filter(|m| leute[6..].contains(&m.id) && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
         .count();
     assert_eq!(wartet, 0, "they still wait for places nobody stands on");
 }
@@ -494,12 +496,12 @@ fn vor_dem_lager_an_der_mauer_wartet_keiner() {
             m.pfad_verwerfen();
             // The first comes from the far side.
             m.ort = b.welt([k as f32 * 1.2 - 4., if k == 0 { v + 12. } else { -v - 4. }]);
-            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+            m.neuer_plan([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into());
         }
         for _ in 0..700 {
             w.schritt();
         }
-        let gibt = |m: &&Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id));
+        let gibt = |m: &&Mensch| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id));
         assert_eq!(w.leute.iter().filter(|m| leute.contains(&m.id)).filter(gibt).count(), 0, "Mauer {e} {f}: nach gut einer Minute stehen sie noch da");
     }
 }
@@ -711,16 +713,16 @@ fn vor_dem_lager_reicht_der_weg_an_der_wand_entlang() {
         if k == 0 {
             // Has the one straight place in mind and is far from it.
             m.ort = b.welt([9., vorn + 14.]);
-            m.plan = [Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts), Tun::Geh(b.welt([3.25, vorn + 1.2]))].into();
+            m.neuer_plan([Tun::Tu(Haltung::Stehen, 900., Wirkung::Nichts), Tun::Geh(b.welt([3.25, vorn + 1.2]))].into());
         } else {
             m.ort = b.welt([-6. - 0.8 * k as f32, vorn + 1.2]);
-            m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into();
+            m.neuer_plan([Tun::Geh(b.tuer()), Tun::Tu(Haltung::Ablegen, 2., Wirkung::Gib(welt::Stelle::Bau(b.id), Ware::Stamm, 0))].into());
         }
     }
     let wartet = |w: &Welt| {
         w.leute
             .iter()
-            .filter(|m| leute[1..].contains(&m.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
+            .filter(|m| leute[1..].contains(&m.id) && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(welt::Stelle::Bau(i), Ware::Stamm, 0)) if *i == b.id)))
             .count()
     };
     for _ in 0..900 {
@@ -748,7 +750,7 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
             continue;
         }
         let fegt: Vec<_> =
-            w.leute.iter().filter(|m| m.haltung == Haltung::Fegen && m.drin.is_none() && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Fegen, _, Wirkung::Nichts)))).collect();
+            w.leute.iter().filter(|m| m.haltung == Haltung::Fegen && m.drin.is_none() && matches!(m.plan().front(), Some(Tun::Tu(Haltung::Fegen, _, Wirkung::Nichts)))).collect();
         for (k, a) in fegt.iter().enumerate() {
             for b in fegt[k + 1..].iter().filter(|b| b.haushalt == a.haushalt) {
                 zu_zweit += 1;
@@ -793,7 +795,7 @@ fn zwei_angler_stehen_nebeneinander() {
                 kam = w.leute[0].haltung == Haltung::Eishacken;
                 let m = &mut w.leute[1];
                 (m.arbeit, m.ort, m.drin) = (kam.then_some(id), tuer, None);
-                m.plan.clear();
+                m.plan_abbrechen();
                 m.pfad_verwerfen();
             }
             w.schritt();
@@ -807,7 +809,7 @@ fn zwei_angler_stehen_nebeneinander() {
                     "Saat {saat}: {} walks through the bench at {:?}, {:?} on his way {:?}",
                     m.name,
                     [d[0] * c - d[1] * s, d[0] * s + d[1] * c],
-                    m.plan,
+                    m.plan(),
                     m.pfad()
                 );
             }

@@ -51,7 +51,7 @@ fn zeit(welt: &Welt) -> Festzeit {
 /// The feast somebody is working at with a movement that comes from the garden or the well: what he has between his hands instead.
 pub fn zur_hand(welt: &Welt, m: &regeln::leute::Mensch) -> Option<&'static str> {
     use regeln::leute::{Haltung, Tun, Wirkung};
-    let Some(Tun::Tu(h @ (Haltung::Jaeten | Haltung::Schoepfen), _, Wirkung::Festbau(id, k))) = m.plan.front() else { return None };
+    let Some(Tun::Tu(h @ (Haltung::Jaeten | Haltung::Schoepfen), _, Wirkung::Festbau(id, k))) = m.plan().front() else { return None };
     let a = welt.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)?;
     Some(match a.was {
         Festding::Krone if *h == Haltung::Jaeten => "garbe",
@@ -72,7 +72,7 @@ pub fn gehoben(welt: &Welt, m: &regeln::leute::Mensch) -> Option<Festlast> {
     use regeln::leute::{Haltung, Tun, Wirkung};
     use regeln::stube::Kunst;
     use regeln::tenne::Griff;
-    let (Haltung::Heben, Some(Tun::Tu(Haltung::Heben, _, w))) = (m.haltung, m.plan.front()) else { return None };
+    let (Haltung::Heben, Some(Tun::Tu(Haltung::Heben, _, w))) = (m.haltung, m.plan().front()) else { return None };
     Some(match w {
         Wirkung::Festlast(l) => *l,
         Wirkung::Hofwerk(_, Griff::Lies | Griff::Nimm) => Festlast::Garbe,

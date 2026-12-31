@@ -21,7 +21,7 @@ fn vor(m: &Mensch, o: Ort) -> f32 {
 }
 /// Stands about, and for how much longer.
 fn muessig(m: &Mensch) -> Option<f32> {
-    match m.plan.front() {
+    match m.plan().front() {
         Some(Tun::Tu(h @ (Haltung::Stehen | Haltung::Staunen), d, Wirkung::Nichts)) if *h == m.haltung && m.rolle != Rolle::Fremder && m.hand.is_none() && !m.gefasst => {
             Some(d - m.seit)
         }
@@ -30,10 +30,9 @@ fn muessig(m: &Mensch) -> Option<f32> {
 }
 /// Puts something before the rest of the plan. What has been done of the posture is done.
 fn davor(m: &mut Mensch, tun: impl DoubleEndedIterator<Item = Tun>) {
-    if let Some(Tun::Tu(_, d, _)) = m.plan.front_mut() {
-        *d = (*d - m.seit).max(0.1);
-    }
-    tun.rev().for_each(|t| m.plan.push_front(t));
+    let seit = m.seit;
+    m.dauer_anpassen(0, |d| (d - seit).max(0.1));
+    tun.rev().for_each(|t| m.vorziehen(t));
     m.seit = 0.;
 }
 impl Welt {
@@ -76,11 +75,11 @@ impl Welt {
             // Nobody there, or gone: he stands and thinks his part, and begins once somebody comes.
             m.tagwerk.pause = true;
             let rest = dauer - if anfang { 0. } else { m.seit } - WARTET;
-            m.plan[0] = Tun::Tu(h, rest, Wirkung::Nichts);
+            m.schritt_ersetzen(0, Tun::Tu(h, rest, Wirkung::Nichts));
             if rest < 1. {
-                m.plan.pop_front();
+                m.schritt_erledigt();
             }
-            m.plan.push_front(Tun::Tu(Haltung::Stehen, WARTET, Wirkung::Nichts));
+            m.vorziehen(Tun::Tu(Haltung::Stehen, WARTET, Wirkung::Nichts));
             m.seit = 0.;
             return true;
         };
@@ -89,7 +88,7 @@ impl Welt {
         }
         let o = self.leute[i].ort;
         if vor(m, o) < 0.8 && abstand(m.ort, o) < HOERWEITE {
-            m.plan.push_front(Tun::Schau(o));
+            m.vorziehen(Tun::Schau(o));
             m.seit = 0.;
             return true;
         }
@@ -101,9 +100,7 @@ impl Welt {
             // He hears it out and has something to say to that, in the time he would have stood about anyway.
             let hoert = dauer.min(r - ANTWORT) * 0.9;
             davor(&mut self.leute[i], [Tun::Schau(m.ort), Tun::Tu(Haltung::Stehen, hoert, Wirkung::Nichts), Tun::Tu(Haltung::Reden, ANTWORT, Wirkung::Nichts)].into_iter());
-            if let Some(Tun::Tu(_, d, _)) = self.leute[i].plan.get_mut(3) {
-                *d = (r - hoert - ANTWORT).max(0.5);
-            }
+            self.leute[i].dauer_anpassen(3, |_| (r - hoert - ANTWORT).max(0.5));
         } else if frei(self, x, 1.) && vor(x, m.ort) < 0.7 {
             davor(&mut self.leute[i], [Tun::Schau(m.ort)].into_iter());
         } else if h == Haltung::Lachen {
@@ -122,8 +119,8 @@ impl Welt {
     fn stoesst_an(&mut self, m: &mut Mensch) -> bool {
         // Whether he has a toast before him, and how long it takes until then.
         let bis = |x: &Mensch| {
-            let k = x.plan.iter().take(4).position(|t| matches!(t, Tun::Tu(Haltung::Anstossen, _, Wirkung::Nichts)))?;
-            let zeit = x.plan.iter().take(k).map(|t| if let Tun::Tu(_, d, _) = t { *d } else { 1. }).sum::<f32>();
+            let k = x.plan().iter().take(4).position(|t| matches!(t, Tun::Tu(Haltung::Anstossen, _, Wirkung::Nichts)))?;
+            let zeit = x.plan().iter().take(k).map(|t| if let Tun::Tu(_, d, _) = t { *d } else { 1. }).sum::<f32>();
             Some((k, (zeit - x.seit).max(0.)))
         };
         let da = |x: &&Mensch| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && x.gegner.is_none() && (0.5..2.2).contains(&abstand(x.ort, m.ort));
@@ -135,37 +132,37 @@ impl Welt {
         let Some((zeit, k, id)) = naechster else {
             // Who has a mug in hand just now is drawn in.
             let dabei = |x: &&mut Mensch| {
-                da(&&**x) && x.rolle != Rolle::Fremder && !x.auf_bank() && x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trinken, ..))) && {
-                    matches!(x.plan.front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Stehen, d, Wirkung::Nichts)) if d - x.seit > 0.5)
+                da(&&**x) && x.rolle != Rolle::Fremder && !x.auf_bank() && x.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Trinken, ..))) && {
+                    matches!(x.plan().front(), Some(Tun::Tu(Haltung::Trinken | Haltung::Reden | Haltung::Stehen, d, Wirkung::Nichts)) if d - x.seit > 0.5)
                 }
             };
             if let Some(x) = self.leute.iter_mut().filter(dabei).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) {
                 davor(x, [Tun::Schau(m.ort), Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts)].into_iter());
-                m.plan.push_front(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
+                m.vorziehen(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
                 m.seit = 0.;
                 return true;
             }
-            m.plan[0] = Tun::Tu(Haltung::Trinken, 3.21, Wirkung::Nichts);
+            m.schritt_ersetzen(0, Tun::Tu(Haltung::Trinken, 3.21, Wirkung::Nichts));
             m.seit = 0.;
             return true;
         };
         let Some(x) = self.leute.iter_mut().find(|x| x.id == id) else { return false };
         if vor(m, x.ort) < 0.9 {
-            m.plan.push_front(Tun::Schau(x.ort));
+            m.vorziehen(Tun::Schau(x.ort));
             m.seit = 0.;
             return true;
         }
         if zeit > GLEICH || vor(x, m.ort) < 0.9 {
             if zeit <= GLEICH {
-                x.plan.drain(..k);
-                x.plan.push_front(Tun::Schau(m.ort));
+                x.schritte_streichen(..k);
+                x.vorziehen(Tun::Schau(m.ort));
                 x.seit = 0.;
             }
-            m.plan.push_front(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
+            m.vorziehen(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
             m.seit = 0.;
             return true;
         }
-        x.plan.drain(..k);
+        x.schritte_streichen(..k);
         (x.haltung, x.seit) = (Haltung::Anstossen, 0.);
         false
     }

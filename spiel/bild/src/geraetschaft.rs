@@ -128,7 +128,7 @@ impl Geraetschaft {
             }
             // Whoever takes the full ones away has brought as many empty ones.
             let holt = welt.leute.iter().any(|m| {
-                let mut p = m.plan.iter().filter_map(|t| if let Tun::Tu(h, _, Wirkung::Korb(i, k)) = t { Some((*h, *i, *k)) } else { None });
+                let mut p = m.plan().iter().filter_map(|t| if let Tun::Tu(h, _, Wirkung::Korb(i, k)) = t { Some((*h, *i, *k)) } else { None });
                 p.next().is_some_and(|(h, i, k)| i == *id && (k == Korb::Leer || k == Korb::Holen && m.haltung == h))
             });
             let voll = b.lager[Ware::Fisch] as usize + welt.dinge.iter().filter(|d| d.ware == Ware::Fisch && regeln::abstand(d.ort, b.ort) < 5.).count();

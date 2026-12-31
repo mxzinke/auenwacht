@@ -53,10 +53,10 @@ impl Welt {
     }
     /// Who is at the rope, or on the way there.
     pub fn glockenlaeuter(&self) -> Option<&Mensch> {
-        self.leute.iter().find(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gelaeut(_)))))
+        self.leute.iter().find(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gelaeut(_)))))
     }
     /// How long somebody has been pulling the rope of this tower.
     pub fn zieht_am_seil(&self, b: &Bau) -> Option<f32> {
-        self.leute.iter().find(|m| m.haltung == Haltung::Laeuten && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gelaeut(id))) if *id == b.id)).map(|m| m.seit)
+        self.leute.iter().find(|m| m.haltung == Haltung::Laeuten && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Gelaeut(id))) if *id == b.id)).map(|m| m.seit)
     }
 }

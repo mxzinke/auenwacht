@@ -44,10 +44,10 @@ fn der_karre_macht_man_platz() {
         if m.id == karre {
             m.ort = [22., 16.];
             m.fuhre = Fuhre::Karre;
-            m.plan = [Tun::Geh([36., 16.]), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Geh([36., 16.]), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
         } else {
             m.ort = [28., 15.9 + 0.8 * (m.id % 2) as f32];
-            m.plan = [Tun::Tu(Haltung::Reden, 90., Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Tu(Haltung::Reden, 90., Wirkung::Nichts)].into());
         }
     }
     let mut nah = f32::MAX;
@@ -168,7 +168,7 @@ fn tritt(saat: u64) -> Vec<String> {
                     "{saat}: {} tritt bei {:.1?} auf der Stelle, Ziel {:?}, Weg {:?}, Stau {}, Halt {:?}",
                     m.name,
                     m.ort,
-                    m.plan.front(),
+                    m.plan().front(),
                     m.pfad().last(),
                     m.stau(),
                     m.haltung
@@ -204,11 +204,11 @@ fn seitwaerts(saat: u64) -> [f32; 2] {
                 m.fuhre,
                 m.stau(),
                 m.pfad(),
-                m.plan
+                m.plan()
             );
             if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
                 // The last step of a run counts for the run.
-                assert!(d < 0.16 || v.3, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
+                assert!(d < 0.16 || v.3, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan());
             } else if m.stau() >= GEDRAENGE {
                 eng += d;
             } else {
@@ -230,7 +230,7 @@ fn wer_zu_spaet_ins_bett_kommt_verschlaeft_nicht_den_tag() {
     }
     let wer: Vec<u32> = w.dorf().map(|m| m.id).collect();
     for m in &mut w.leute {
-        m.plan = [Tun::Bis(Haltung::Liegen, 6.5)].into();
+        m.neuer_plan([Tun::Bis(Haltung::Liegen, 6.5)].into());
     }
     for _ in 0..50 {
         w.schritt();
@@ -281,7 +281,7 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
                 m.ort,
                 w.buehne(),
                 m.haltung,
-                m.plan,
+                m.plan(),
                 m.pfad(),
                 m.stau()
             );
@@ -299,7 +299,7 @@ fn niemand_vertreibt_sich_die_zeit_vor_einer_wand() {
     for _ in 0..(2. * TAG / SCHRITT) as usize {
         w.schritt();
         for m in w.leute.iter().filter(|m| m.drin.is_none() && m.id != 0 && (m.seit - 2.).abs() < 0.05) {
-            if !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Stehen | Haltung::Spielen | Haltung::Essen, d, Wirkung::Nichts | Wirkung::Mittag)) if *d > 4.) {
+            if !matches!(m.plan().front(), Some(Tun::Tu(Haltung::Stehen | Haltung::Spielen | Haltung::Essen, d, Wirkung::Nichts | Wirkung::Mittag)) if *d > 4.) {
                 continue;
             }
             alle += 1;
@@ -330,14 +330,14 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
                 continue;
             }
             for m in &w.leute {
-                let Some(Tun::Tu(Haltung::Ablegen, _, Wirkung::Gib(regeln::welt::Stelle::Bau(x), ware, _))) = m.plan.front() else { continue };
+                let Some(Tun::Tu(Haltung::Ablegen, _, Wirkung::Gib(regeln::welt::Stelle::Bau(x), ware, _))) = m.plan().front() else { continue };
                 if *x == markt && m.seit > 0.05 && m.seit < 0.2 {
                     let (dort, _) = w.stapel(b, *ware).unwrap();
                     assert!(
                         abstand(m.ort, dort) < 1.9,
                         "Tag {tag}: {ware:?} liegt {:.1} m weit weg: {:?} nach {dort:?}, Markt {:?}, {:?}",
                         abstand(m.ort, dort),
-                        (&m.name, m.ort, &m.plan, m.pfad(), m.stau()),
+                        (&m.name, m.ort, m.plan(), m.pfad(), m.stau()),
                         b.ort,
                         w.staende.iter().map(|s| (s.ware, s.platz, s.da)).collect::<Vec<_>>()
                     );
@@ -366,13 +366,13 @@ fn der_ochsenkarren_faehrt_nicht_durch_den_zaun() {
     let m = &mut w.leute[0];
     (m.ort, m.drin, m.fuhre, m.blick, m.zug) = (weg[0], None, Fuhre::Ochse, b.dreh, None);
     m.pfad_verwerfen();
-    m.plan = weg.into_iter().map(Tun::Geh).collect();
-    m.plan.push_back(Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts));
+    m.neuer_plan(weg.into_iter().map(Tun::Geh).collect());
+    m.einplanen([Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)]);
     let (mut tief, mut fuhr) = (0f32, 0);
     for _ in 0..3000 {
         w.schritt();
         let m = &w.leute[0];
-        if m.plan.len() < 2 {
+        if m.plan().len() < 2 {
             break;
         }
         fuhr += (m.tempo > 0.) as u32;
@@ -381,7 +381,7 @@ fn der_ochsenkarren_faehrt_nicht_durch_den_zaun() {
             tief = tief.max(t);
         }
     }
-    assert!(w.leute[0].plan.len() < 2 && fuhr > 200, "das Gespann kommt nicht an: {:?}", w.leute[0].plan);
+    assert!(w.leute[0].plan().len() < 2 && fuhr > 200, "das Gespann kommt nicht an: {:?}", w.leute[0].plan());
     assert!(tief < 0.35, "{tief:.2} m im Zaun");
 }
 

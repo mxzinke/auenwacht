@@ -484,7 +484,7 @@ mod tests {
         w.ueberfall([0., 40.], 1);
         w.banden[0].dieb = true;
         w.schritt();
-        assert!(w.leute.last().unwrap().plan.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Nimm(crate::welt::Stelle::Bau(i),Wein,_)) if *i==anderes)));
+        assert!(w.leute.last().unwrap().plan().iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Nimm(crate::welt::Stelle::Bau(i),Wein,_)) if *i==anderes)));
         w.bilanz().unwrap();
     }
     #[test]

@@ -380,7 +380,7 @@ mod proben {
         w.zeit = (12. + 9. / 24.) * regeln::TAG as f64;
         w.taler = 12;
         w.leute.iter_mut().for_each(|m| {
-            m.plan = Default::default();
+            m.plan_abbrechen();
             m.hergeben();
         });
         for x in Ware::ESSEN.into_iter().chain([Ware::Brennholz, Ware::Kohle]) {
@@ -562,7 +562,9 @@ mod proben {
         let (ort, dreh) = crate::platzsuche::leuchtet(&w, Art::Wohnhaus).unwrap().0[0];
         w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh }).unwrap();
         // Hands set off with the order. Here it is about what lies in the store.
-        w.leute.iter_mut().for_each(|m| m.plan.clear());
+        w.leute.iter_mut().for_each(|m| {
+            m.plan_abbrechen();
+        });
         // What is on its way is only counted anew on loading.
         let mut w = Welt::laden(&w.speichern()).unwrap();
         let b = w.bauten.last().unwrap();

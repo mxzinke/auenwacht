@@ -223,7 +223,7 @@ impl Welt {
     }
     pub(crate) fn erlass_sekunde(&mut self) {
         if let Some(id) = self.erlasse.ausrufer
-            && self.wer(id).is_none_or(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(H::Rufen, _, Wirkung::Nichts))))
+            && self.wer(id).is_none_or(|m| !m.plan().iter().any(|t| matches!(t, Tun::Tu(H::Rufen, _, Wirkung::Nichts))))
         {
             self.erlasse.ausrufer = None;
             self.erlasse.glocke = None;

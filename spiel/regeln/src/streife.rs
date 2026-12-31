@@ -189,7 +189,7 @@ impl Welt {
                 .leute
                 .iter()
                 .filter(|x| x.id != 0 && x.id != m.id && x.hoch > 0.)
-                .flat_map(|x| x.plan.iter().filter_map(|t| if let Tun::Gang(z) = t { Some(*z) } else { None }).last().into_iter().chain([x.ort]))
+                .flat_map(|x| x.plan().iter().filter_map(|t| if let Tun::Gang(z) = t { Some(*z) } else { None }).last().into_iter().chain([x.ort]))
                 .chain(self.ring.aufgaenge.iter().map(|a| a.oben))
                 .collect();
             let frei = besetzt.iter().all(|&o| abstand(o, m.ort) >= 1.);
@@ -420,7 +420,7 @@ impl Welt {
             return false;
         }
         for b in self.bauten.iter().filter(|b| b.fortschritt() >= 1. && !b.abriss() && b.wehr.as_ref().is_some_and(|w| w.schaden > 0.02)) {
-            let dran = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Flicken(i)) if *i == b.id))).count();
+            let dran = self.leute.iter().filter(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Flicken(i)) if *i == b.id))).count();
             if let Some(w) = Self::flickt_mit(b).filter(|&w| b.lager[w] == 0) {
                 if self.kommt(b.id, w) == 0
                     && let Some((s, ort, _)) = self.quelle(b.ort, w, 1, Some(b.id))

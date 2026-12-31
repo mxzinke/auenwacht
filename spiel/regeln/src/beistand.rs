@@ -152,7 +152,7 @@ impl Welt {
                     && (m.haushalt == h || self.haushalt(m.haushalt).is_none_or(|x| !x.koffer()))
             })
             .filter(|m| m.tauglich() || m.haushalt == h)
-            .filter(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nimm(..) | Wirkung::Gib(..) | Wirkung::Tat(_)))))
+            .filter(|m| !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_) | Wirkung::Ducken(..) | Wirkung::Nimm(..) | Wirkung::Gib(..) | Wirkung::Tat(_)))))
             .filter(|m| self.vorfall.as_ref().is_none_or(|v| v.mensch != m.id && v.zweiter != Some(m.id)))
             .map(|m| {
                 (

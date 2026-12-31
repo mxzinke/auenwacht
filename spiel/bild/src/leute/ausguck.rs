@@ -125,7 +125,7 @@ impl Figur {
         let a = self.ausguck.get_or_insert_with(|| {
             // After loading, or a leap in time, he has been up there for a while.
             let lange = m.seit > 12. || self.lage.is_none_or(|l| l.0.distance_to(jetzt) > 6.);
-            let k = (los(m.id, m.plan.len() as u32) * SEITEN as f32) as i32;
+            let k = (los(m.id, m.plan().len() as u32) * SEITEN as f32) as i32;
             let (ort, blick) = match self.lage {
                 Some((p, b, _)) if !lange => (h.lage.affine_inverse() * p, bogen(b - h.lage.basis.get_euler().y)),
                 _ => (seite(k) + mitte, k as f32 * FRAC_PI_4),
@@ -230,7 +230,8 @@ impl Figur {
         let plan = if a.klettert() { [Tun::Steig(m.ort, a.wo == Wo::Auf)].into() } else { Default::default() };
         let tempo = if a.geht { GANG * a.eile } else { 0. };
         Hoch::Da(m.anders(|x| {
-            (x.drin, x.haltung, x.tempo, x.plan, x.hoch) = (None, haltung, tempo, plan, 0.);
+            (x.drin, x.haltung, x.tempo, x.hoch) = (None, haltung, tempo, 0.);
+            x.neuer_plan(plan);
             x.pfad_nehmen(vec![]);
         }))
     }

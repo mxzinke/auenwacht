@@ -27,7 +27,7 @@ pub(super) fn handelspaare(welt: &Welt) -> HashMap<u32, (f32, Option<Ware>)> {
             .find(|v| v.haltung == Haltung::Verkaufen && v.drin.is_none() && !handel.contains_key(&v.id) && regeln::abstand(k.ort, v.ort) < 1.62 && schaut(k, v) && schaut(v, k))
         {
             let zeit = k.seit.min(v.seit);
-            let ware = match k.plan.front() {
+            let ware = match k.plan().front() {
                 Some(Tun::Tu(Haltung::Kaufen, _, Wirkung::Nimm(_, w, _))) => Some(*w),
                 _ => None,
             };

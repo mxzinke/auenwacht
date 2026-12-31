@@ -55,7 +55,7 @@ fn main() {
             z[2] += vor.iter().any(|x| m.haltung == Sitzen || sieht(x, m, weit)) as u32;
             if vor.is_empty() && zeige.is_some_and(|h| format!("{:?}", m.haltung) == *h) {
                 *faelle
-                    .entry(format!("{:4} {:12} {:4.0} {:4.0} {:02} Uhr  {:?}", m.id, m.name, m.ort[0], m.ort[1], w.stunde() as u32, m.plan.iter().take(3).collect::<Vec<_>>()))
+                    .entry(format!("{:4} {:12} {:4.0} {:4.0} {:02} Uhr  {:?}", m.id, m.name, m.ort[0], m.ort[1], w.stunde() as u32, m.plan().iter().take(3).collect::<Vec<_>>()))
                     .or_default() += 1;
             }
         }

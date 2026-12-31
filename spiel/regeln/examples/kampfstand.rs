@@ -28,7 +28,7 @@ fn da(w: &Welt, was: &str) -> bool {
         }
         ("zug", _) => w.banden.iter().any(|b| b.rammhub >= 1. && !b.rammweg.is_empty()),
         ("ramme", _) => w.ramme().is_some() && sie().any(|m| m.haltung == Haltung::Ramme),
-        ("stellt", _) => sie().any(|m| m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_))))),
+        ("stellt", _) => sie().any(|m| m.haltung == Haltung::Heben && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_))))),
         ("leiter", n) => sie().filter(|m| m.hoch > 0.3).count() >= n.parse().unwrap(),
         ("pfeile", n) => w.pfeile.iter().filter(|p| p.seit < p.flug).count() >= n.parse().unwrap(),
         // Several at once, and somebody they run from.
@@ -47,7 +47,7 @@ fn da(w: &Welt, was: &str) -> bool {
         ("grabgang", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Tragen(Wohin::Grab)),
         ("zuschuettet", _) => w.graeber.iter().any(|g| g.offen && g.zu > 0.),
         ("wrack", _) => !w.wracks.is_empty() && !w.alarm(),
-        ("flickt", _) => w.leute.iter().any(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Flicken(_))))),
+        ("flickt", _) => w.leute.iter().any(|m| matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Flicken(_))))),
         _ => panic!("was?"),
     }
 }

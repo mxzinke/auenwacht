@@ -28,13 +28,13 @@ fn beschaeftigt(m: &Mensch) -> bool {
         || m.drin.is_some()
         || m.hoch > 0.
         || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen)
-        || matches!(m.plan.front(), Some(Tun::Steig(..)))
+        || matches!(m.plan().front(), Some(Tun::Steig(..)))
         || regeln::rammzug::an_der_ramme(m)
 }
 
 /// About to climb or to push: no use giving him the light.
 fn gleich_beschaeftigt(m: &Mensch) -> bool {
-    m.plan.iter().take(6).any(|t| matches!(t, Tun::Steig(..) | Tun::Tu(Haltung::Ramme | Haltung::Steigen | Haltung::Heben, ..)))
+    m.plan().iter().take(6).any(|t| matches!(t, Tun::Steig(..) | Tun::Tu(Haltung::Ramme | Haltung::Steigen | Haltung::Heben, ..)))
 }
 
 /// Who carries the light of each band. It changes hands only when it must.

@@ -187,7 +187,8 @@ impl Welt {
         self.herrschaften.zuege.retain(|z| z.von != er || z.gegen == Seite::Wir && z.im_gang());
         // Spears and bows are taken from them. Not all of them are found.
         self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && (m.waffe || m.rotte.is_some())).for_each(|m| {
-            (m.waffe, m.rotte, m.plan) = (false, None, Default::default());
+            (m.waffe, m.rotte) = (false, None);
+            m.plan_abbrechen();
         });
         self.herrschaften.rotten.retain(|r| r.seite != er);
         let h = &mut self.herrschaften.liste[nr as usize];

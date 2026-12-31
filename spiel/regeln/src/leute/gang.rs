@@ -46,7 +46,7 @@ impl Welt {
     pub(crate) fn erzaehlt(&self, m: &Mensch) -> bool {
         self.szene.as_ref().is_some_and(|s| s.mensch == m.id || s.zweiter == Some(m.id))
             || self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id))
-            || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_))))
+            || m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_))))
     }
     /// Both places are in the same open workshop or right before it: one walks straight across its floor.
     pub(crate) fn offen_dazwischen(&self, a: Ort, b: Ort) -> bool {
@@ -54,7 +54,7 @@ impl Welt {
     }
     /// Gives up the plan and everything promised with it.
     pub(crate) fn verwerfen(&mut self, m: &mut Mensch) {
-        let plan = std::mem::take(&mut m.plan);
+        let plan = m.plan_abbrechen();
         self.merke(&plan, -1);
         m.weg_abbrechen();
         m.seit = 0.;
@@ -196,7 +196,7 @@ impl Welt {
             return false;
         }
         // The bundles go to the place of work at an ordinary walking pace.
-        let zum_bau = m.traegt().is_some() && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_))));
+        let zum_bau = m.traegt().is_some() && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_))));
         // Long timber is turned round slowly, and then carried briskly.
         let last: f32 = m.traegt().map_or(1., |(w, _)| match w {
             Stamm | Stein | Bretter if zum_bau => 1.,
@@ -273,10 +273,10 @@ impl Welt {
         // Leave exact appointments (deliveries, partners, seats) alone.
         if d < 2.8
             && m.pfad().len() == 1
-            && let Some(Tun::Tu(h, _, Wirkung::Nichts)) = m.plan.iter().skip(1).find(|t| !matches!(t, Tun::Schau(_)))
+            && let Some(Tun::Tu(h, _, Wirkung::Nichts)) = m.plan().iter().skip(1).find(|t| !matches!(t, Tun::Schau(_)))
         {
             let jubel = *h == Haltung::Jubeln && d < 1.25;
-            let zuschauer = matches!(h, Haltung::Trinken | Haltung::Reden) && matches!(m.plan.get(1), Some(Tun::Schau(_)));
+            let zuschauer = matches!(h, Haltung::Trinken | Haltung::Reden) && matches!(m.plan().get(1), Some(Tun::Schau(_)));
             if jubel || zuschauer {
                 let mut besetzt = false;
                 weg.nachbarn(m.ort, 1.45, |n| {
@@ -480,7 +480,7 @@ impl Welt {
         }
         if lauf {
             m.ort = weg.lauftritt(m, vorher, m.ort);
-            if m.pfad().is_empty() && matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Rein(_)))) && abstand(m.ort, z) > 0.35 {
+            if m.pfad().is_empty() && matches!(m.plan().get(1), Some(Tun::Tu(_, _, Wirkung::Rein(_)))) && abstand(m.ort, z) > 0.35 {
                 m.pfad_nehmen(vec![z]);
             }
         }
@@ -496,7 +496,7 @@ impl Welt {
             // Room for the shield, but where the way itself leads close to a fence one still has to arrive.
             let rand = if d > 0.6 { 0.8 } else { weg.karte.zaun_bis(z, 0.8) };
             m.ort = weg.karte.am_zaun_entlang(vorher, m.ort, rand, 0.4 * dt);
-            if d > 1.5 && m.plan.iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
+            if d > 1.5 && m.plan().iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
                 m.ort = weg.land.leiter_vorbei(weg.karte, m, dt);
             }
         }

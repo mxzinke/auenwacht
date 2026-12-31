@@ -36,7 +36,7 @@ fn main() {
                             m.haltung,
                             m.tot(),
                             m.gegner,
-                            m.plan.front()
+                            m.plan().front()
                         );
                     }
                     laengster = laengster.max(x.1);

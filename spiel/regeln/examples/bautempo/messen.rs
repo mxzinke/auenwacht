@@ -63,7 +63,7 @@ fn bau(w: &mut Welt, art: Art, um: Ort, stein: bool, zeit: &mut Zeit) {
         baeume.retain(|&i| w.land.baeume.get(i).is_some_and(|t| t.gefaellt.is_none() || t.liegt()));
         unterwegs = unterwegs
             || w.leute.iter().any(|m| {
-                m.plan.iter().any(|t| match t {
+                m.plan().iter().any(|t| match t {
                     Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i) | Wirkung::Gib(Stelle::Bau(i), ..)) => *i == id,
                     Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _)) => baeume.contains(&(*i as usize)),
                     _ => false,

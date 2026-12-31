@@ -672,7 +672,7 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
         if std::env::var("BILD").is_ok_and(|b| b == k.to_string()) && w.takt % 40 == 0 {
             for id in [Some(s.mensch), s.zweiter].into_iter().flatten() {
                 let m = w.wer(id).unwrap();
-                println!("{:.0} {id} {:?} {:?} drin {:?} stau {} {:?}", w.zeit - ab, m.ort, m.haltung, m.drin, m.stau(), m.plan.iter().take(3).collect::<Vec<_>>());
+                println!("{:.0} {id} {:?} {:?} drin {:?} stau {} {:?}", w.zeit - ab, m.ort, m.haltung, m.drin, m.stau(), m.plan().iter().take(3).collect::<Vec<_>>());
             }
         }
         for (t, id) in tut.iter_mut().zip([Some(s.mensch), s.zweiter]) {
@@ -721,7 +721,7 @@ fn ein_fest_nimmt_keinem_seine_geschichte() {
     while w.fest <= 0. {
         w.schritt();
     }
-    let plan = &w.wer(wer).unwrap().plan;
+    let plan = w.wer(wer).unwrap().plan();
     assert!(plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..)))), "{plan:?}");
 }
 /// Once through three years, hour by hour: what can be told just then speaks of nothing that is not about,

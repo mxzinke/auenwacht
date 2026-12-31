@@ -103,7 +103,7 @@ impl Welt {
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
         m.tempo = 0.;
-        m.plan.extend([tu(Haltung::Aufschrecken, 0.9), Tun::Renn(o), Tun::Schau(vor), tu(Haltung::Jaeten, zeit)]);
+        m.einplanen([tu(Haltung::Aufschrecken, 0.9), Tun::Renn(o), Tun::Schau(vor), tu(Haltung::Jaeten, zeit)]);
         self.leute[i] = m;
         true
     }
@@ -122,7 +122,7 @@ impl Welt {
                 continue;
             }
             let (id, ort) = (m.id, m.ort);
-            let duckt = self.versteckt(m) || m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Jaeten, ..)));
+            let duckt = self.versteckt(m) || m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Jaeten, ..)));
             let sitzt = self.versteckt(m);
             // The dogs hear him while he still has empty hands.
             if !b.gehoert && self.bauten.iter().any(|h| !h.art.reihe() && abstand(h.ort, ort) < 24.) {
@@ -137,8 +137,8 @@ impl Welt {
                     // Nothing to hide behind out here: he makes himself small and is a bush.
                     let m = &mut self.leute[i];
                     m.tempo = 0.;
-                    m.plan.push_front(tu(Haltung::Jaeten, 3.4));
-                    m.plan.push_front(tu(Haltung::Aufschrecken, 0.9));
+                    m.vorziehen(tu(Haltung::Jaeten, 3.4));
+                    m.vorziehen(tu(Haltung::Aufschrecken, 0.9));
                     m.seit = 0.;
                 }
                 continue;
@@ -169,7 +169,8 @@ impl Welt {
             // With one hand in the store already, or nearly so, he does not think of time.
             let nah = |t: &Tun| matches!(t, Tun::Geh(o) if abstand(*o, ort) < 14.);
             let m = &self.leute[i];
-            let greift = m.traegt().is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan.iter().any(nah));
+            let greift =
+                m.traegt().is_some() || m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan().iter().any(nah));
             // Nobody about with a lantern: he has all night.
             let eile = self.dorf().any(|x| self.ist_wache(x) && x.drin.is_none() && abstand(x.ort, ort) < 60.);
             if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.her(b.seit) > if eile { GEDULD } else { 4. * GEDULD } {
@@ -197,14 +198,14 @@ impl Welt {
                 && self.sicht(x.ort, dieb)
         };
         let Some(i) = self.leute.iter().position(zeuge) else { return };
-        let plan = std::mem::take(&mut self.leute[i].plan);
+        let plan = self.leute[i].plan_abbrechen();
         self.merke(&plan, -1);
         let m = &mut self.leute[i];
         m.pfad_verwerfen();
         m.seit = 0.;
-        m.plan.push_back(Tun::Schau(dieb));
-        m.plan.push_back(Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts));
-        m.plan.push_back(Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts));
+        m.einplanen([Tun::Schau(dieb)]);
+        m.einplanen([Tun::Tu(Haltung::Rufen, 1.6, Wirkung::Nichts)]);
+        m.einplanen([Tun::Tu(Haltung::Zeigen, 3.26, Wirkung::Nichts)]);
     }
     /// The dogs have heard this one, and nobody has him by the collar yet.
     pub fn gehoerter_dieb(&self, m: &Mensch) -> bool {
@@ -303,7 +304,7 @@ impl Welt {
         for i in wer {
             self.leute[i].ziel = Some(id);
             self.neu_planen(i);
-            self.leute[i].plan.push_front(tu(Haltung::Rufen, 0.7));
+            self.leute[i].vorziehen(tu(Haltung::Rufen, 0.7));
         }
     }
     fn auf_und_davon(&mut self, id: u32, ertappt: bool) {
@@ -316,7 +317,7 @@ impl Welt {
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
         if ertappt {
-            m.plan.push_back(tu(Haltung::Erwischt, 1.2));
+            m.einplanen([tu(Haltung::Erwischt, 1.2)]);
         }
         // A bucket, a hen, his own feet.
         if stolpert && let Some(weg) = self.karte.suche(m.ort, start) {
@@ -330,9 +331,9 @@ impl Welt {
                 }
                 (o, rest) = (p, rest - d);
             }
-            m.plan.extend([Tun::Renn(o), tu(Haltung::Hinfallen, 1.6), tu(Haltung::Aufrappeln, 1.9)]);
+            m.einplanen([Tun::Renn(o), tu(Haltung::Hinfallen, 1.6), tu(Haltung::Aufrappeln, 1.9)]);
         }
-        m.plan.extend([Tun::Renn(start), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+        m.einplanen([Tun::Renn(start), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
         self.leute[i] = m;
     }
     /// A hand on his collar: he drops the loot and his purse, and before he may go he sweeps the street.
@@ -348,7 +349,7 @@ impl Welt {
         (m.tempo, m.fort) = (0., false);
         let (ort, name) = (m.ort, m.name.clone());
         let platz = self.daneben(id, ort).unwrap_or(ort);
-        m.plan.extend([
+        m.einplanen([
             Tun::Tu(Haltung::Erwischt, 1.2, Wirkung::Fallen),
             Tun::Geh(platz),
             tu(Haltung::Fegen, 17.),
@@ -369,7 +370,7 @@ impl Welt {
             } else {
                 p.extend([tu(Haltung::Lachen, 1.84), tu(Haltung::Stehen, 4.)]);
             }
-            self.leute[j].plan.extend(p);
+            self.leute[j].einplanen(p);
         }
         let geld = 3 + self.zufall.unter(4) as i32;
         self.bucht(crate::kasse::Posten::Dank, geld);
@@ -395,7 +396,7 @@ impl Welt {
         self.auf_und_davon(id, false);
         self.banden.iter_mut().filter(|b| b.dieb).for_each(|b| b.gemeldet = true);
         if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
-            m.plan.push_front(Tun::Tu(Haltung::Aufschrecken, 0.9, Wirkung::Fallen));
+            m.vorziehen(Tun::Tu(Haltung::Aufschrecken, 0.9, Wirkung::Fallen));
         }
         // Scared off with empty hands he will try again soon.
         if !voll {

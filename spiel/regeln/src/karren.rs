@@ -79,10 +79,10 @@ impl Welt {
     }
     /// On the way into the shed or out of it, or standing in there: its walls are where they belong, and the cart is not turned aside by them.
     pub(crate) fn faehrt_ein(&self, m: &Mensch) -> bool {
-        if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+        if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
             return true;
         }
-        let hin = |b: &Bau| m.plan.iter().take(2).any(|t| matches!(t, Tun::Geh(z) if b.drin(*z, 0.)));
+        let hin = |b: &Bau| m.plan().iter().take(2).any(|t| matches!(t, Tun::Geh(z) if b.drin(*z, 0.)));
         self.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig() && b.drin(m.ort, 3.2) && (b.drin(m.ort, 0.) || hin(b)))
     }
     /// Step by step backwards, the cart before one. True once one is there.
@@ -132,11 +132,11 @@ fn hinein_vorwaerts_und_rueckwaerts_heraus() {
         let i = w.leute.iter().position(|m| m.id == wer).unwrap();
         let mut m = w.leute[i].clone();
         (m.ort, m.drin, m.fuhre) = (b.welt([0., 9.]), None, Fuhre::Karre);
-        m.plan.clear();
+        m.plan_abbrechen();
         m.pfad_verwerfen();
         let mut p = VecDeque::new();
         w.karre_einstellen(&m, &b, &mut p);
-        m.plan = p;
+        m.neuer_plan(p);
         w.leute[i] = m;
         // Where he stands in the frame of the shed, and whether that is in the way between the two rows of posts.
         let lokal = |w: &Welt| {
@@ -162,14 +162,15 @@ fn hinein_vorwaerts_und_rueckwaerts_heraus() {
         let mut p: VecDeque<Tun> = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
         w.karre_heraus(&m, &mut p);
         assert!(matches!(p[0], Tun::Tu(_, _, Wirkung::Zurueck(_))));
-        (m.plan, m.seit) = (p, 0.);
+        m.neuer_plan(p);
+        m.seit = 0.;
         m.pfad_verwerfen();
         w.leute[i] = m;
         let (blick, mut da) = (w.leute[i].blick, false);
         for _ in 0..600 {
             w.schritt();
             let p = lokal(&w);
-            assert!(gut(p), "{k}: hinaus neben der Bucht {p:?}, {:?}", w.wer(wer).unwrap().plan);
+            assert!(gut(p), "{k}: hinaus neben der Bucht {p:?}, {:?}", w.wer(wer).unwrap().plan());
             assert!(p[1] > 3.2 || (w.wer(wer).unwrap().blick - blick).cos() > 0.9, "{k}: dreht im Schuppen um");
             // Once he is there he is free to bring it back before noon.
             da |= abstand(w.wer(wer).unwrap().ort, ziel) < 1.5;

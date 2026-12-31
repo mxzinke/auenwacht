@@ -23,7 +23,7 @@ pub(super) enum Oben {
 }
 /// How fast the boards of the wheel run under his feet, for one who treads it.
 pub(super) fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
-    let Some(Tun::Tu(h, _, Wirkung::Treten(_))) = m.plan.front() else { return None };
+    let Some(Tun::Tu(h, _, Wirkung::Treten(_))) = m.plan().front() else { return None };
     let k = welt.kirche()?.kirche.as_ref().filter(|_| *h == m.haltung)?;
     Some(k.haken.is_some() as u8 as f32 * 0.7)
 }
@@ -190,7 +190,7 @@ pub(super) fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser
     let ziel = stelle(naechster);
     let weg = ziel - g.ort;
     // The rules know the way down a thatched roof only roughly: a little faster, and he is down when they say so.
-    let eile = match m.plan.front() {
+    let eile = match m.plan().front() {
         Some(Tun::Tu(Haltung::Absteigen, t, _)) if m.seit < *t => {
             let rest = weg.length() + (-1..=naechster).map(|k| stelle(k).distance_to(stelle(k - 1))).sum::<f32>();
             (rest / (t - m.seit) / KLETTERT).clamp(1., 1.15)

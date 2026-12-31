@@ -104,7 +104,7 @@ impl Welt {
     }
     /// Somebody raising a ladder: against which wall, how far it is tilted (0 flat on the meadow, 1 leaning), and how much of it is still on the shoulder.
     pub fn leiter_steigt(&self, m: &Mensch, ort: Ort, seit: f32) -> Option<(Sturmleiter, f32, f32)> {
-        let Some(Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(w))) = m.plan.front() else { return None };
+        let Some(Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(w))) = m.plan().front() else { return None };
         let l = self.sturmleiter(self.bau(*w)?);
         let u = seit / STELLT;
         let auf = weich(u / 0.12);
@@ -116,7 +116,7 @@ impl Welt {
     }
     /// Somebody between his ladder and the walk: how far he is, and how high above the boards.
     pub fn ueber_die_krone(&self, m: &Mensch) -> Option<(f32, f32)> {
-        let (Rolle::Raeuber(b), Some(Tun::Gang(_))) = (m.rolle, m.plan.front()) else { return None };
+        let (Rolle::Raeuber(b), Some(Tun::Gang(_))) = (m.rolle, m.plan().front()) else { return None };
         let w = self.banden.iter().find(|x| x.id == b && m.hoch >= 1.)?.leiter?;
         let l = self.sturmleiter(self.bau(w)?);
         let weg = abstand(l.absatz, l.innen).max(0.1);

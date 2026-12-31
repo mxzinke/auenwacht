@@ -28,7 +28,7 @@ pub enum Kampfart {
     Drauf,
 }
 pub(crate) fn schnauft(m: &Mensch) -> bool {
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verschnaufen)))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Verschnaufen)))
 }
 impl Welt {
     /// There is fighting, or there will be in a moment: a raid, a hunt for the loot, or our own storm on a camp.
@@ -48,7 +48,7 @@ impl Welt {
                 && !self.leute[i].rotte.and_then(|id| self.rotte(id)).is_some_and(|r| r.im_dienst())
                 && self.leute[i].gegner.is_none()
                 && !schnauft(&self.leute[i])
-                && !matches!(self.leute[i].plan.front(), Some(Tun::Tu(Haltung::Schuss, ..)))
+                && !matches!(self.leute[i].plan().front(), Some(Tun::Tu(Haltung::Schuss, ..)))
             {
                 self.neu_planen(i);
             }
@@ -93,21 +93,15 @@ impl Welt {
             .find(|&q| self.karte.frei(q) && self.frei_fuer(id, q) && self.schlagbahn(ort, q));
         if let Some(z) = gegner.and_then(|g| self.leute.iter_mut().find(|x| x.id == g)) {
             (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
-            z.plan.clear();
+            z.plan_abbrechen();
             z.pfad_verwerfen();
         }
         let mut m = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut m);
         (m.gegner, m.haltung, m.schlag, m.loest) = (None, Haltung::Stehen, 0., 40.);
         let still = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
-        m.plan.extend(platz.map(Tun::Renn));
-        m.plan.extend([
-            Tun::Schau(von),
-            still(Haltung::Stehen, 5.),
-            still(Haltung::Trinken, 4.),
-            still(Haltung::Stehen, 4.),
-            Tun::Tu(Haltung::Strecken, 2.4, Wirkung::Verschnaufen),
-        ]);
+        m.einplanen(platz.map(Tun::Renn));
+        m.einplanen([Tun::Schau(von), still(Haltung::Stehen, 5.), still(Haltung::Trinken, 4.), still(Haltung::Stehen, 4.), Tun::Tu(Haltung::Strecken, 2.4, Wirkung::Verschnaufen)]);
         self.leute[i] = m;
         true
     }

@@ -136,7 +136,7 @@ impl Eisloecher {
         let wird: Vec<_> = welt
             .leute
             .iter()
-            .filter_map(|m| match m.plan.front() {
+            .filter_map(|m| match m.plan().front() {
                 Some(Tun::Tu(h, dauer, Wirkung::Eisloch(b, i))) if m.haltung == *h && m.seit > 1.1 => {
                     let hiebe = |s: f32| ((s - 1.1) / 2.6).floor() + 1.;
                     Some((feld(welt.bau(*b)?.eisloch(*i as usize)), 0.25 + 0.75 * (hiebe(m.seit) / hiebe(*dauer)).min(1.)))

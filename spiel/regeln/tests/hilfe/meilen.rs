@@ -111,7 +111,7 @@ impl Meilen {
             } else if matches!(w.lage(b.id), Lage::WartetBau(_)) {
                 "Träger"
             } else {
-                let n = w.dorf().filter(|m| matches!(m.plan.front(), Some(leute::Tun::Tu(_, _, leute::Wirkung::Bauen(id))) if *id == b.id)).count();
+                let n = w.dorf().filter(|m| matches!(m.plan().front(), Some(leute::Tun::Tu(_, _, leute::Wirkung::Bauen(id))) if *id == b.id)).count();
                 if n > 0 { "gebaut" } else { "keiner" }
             };
             *e.fehlt.entry(was).or_default() += 1;

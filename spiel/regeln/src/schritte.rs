@@ -398,7 +398,7 @@ impl Welt {
                     && abstand(x.ort, m.ort) < 13.
                     && !matches!(x.haltung, Haltung::Liegen | Haltung::Nickerchen)
             })
-            .filter(|x| x.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts | Wirkung::Pause))))
+            .filter(|x| x.plan().iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts | Wirkung::Pause))))
             .map(|x| x.id)
             .take(6)
             .collect();
@@ -415,7 +415,7 @@ impl Welt {
         // The last step into two arms is a slow one.
         if self.rufe(id, vec![Tun::Schau(m.ort), tu(Haltung::Winken, 2.45), tu(Haltung::Stehen, 9.)]) {
             for t in [Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(id)), Tun::Geh(z), Tun::Schau(b)] {
-                m.plan.insert(1.min(m.plan.len()), t);
+                m.einschieben(1.min(m.plan().len()), t);
             }
         }
     }
@@ -425,7 +425,7 @@ impl Welt {
         // The story is where its teller has come to a stop, even if the spot itself was taken.
         let steht = self
             .wer(v.mensch)
-            .filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan.is_empty() && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_))));
+            .filter(|m| m.drin.is_none() && !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && !m.plan().is_empty() && !m.plan().iter().any(|t| matches!(t, Tun::Geh(_))));
         if v.stand == Stand::Kommt
             && let Some(o) = steht.map(|m| m.ort).filter(|o| (0.7..6.).contains(&abstand(*o, v.ort)))
             && let Some(x) = &mut self.vorfall
@@ -434,10 +434,11 @@ impl Welt {
         }
         let vorbei = self.zeit > v.bis;
         let da = |id: u32, weit: f32| self.wer(id).is_some_and(|m| m.drin.is_none() && abstand(m.ort, v.ort) < weit);
-        let kommt = |id: u32| self.wer(id).is_some_and(|m| matches!(m.plan.front(), Some(Tun::Geh(o)) if abstand(*o, v.ort) < 3.2));
+        let kommt = |id: u32| self.wer(id).is_some_and(|m| matches!(m.plan().front(), Some(Tun::Geh(o)) if abstand(*o, v.ort) < 3.2));
         // No room any closer: whoever has stopped and does not come nearer listens from there.
-        let wartet =
-            |id: u32| self.wer(id).is_some_and(|m| m.seit > 1. && matches!(m.plan.front(), Some(Tun::Tu(..))) && !m.plan.iter().any(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))));
+        let wartet = |id: u32| {
+            self.wer(id).is_some_and(|m| m.seit > 1. && matches!(m.plan().front(), Some(Tun::Tu(..))) && !m.plan().iter().any(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_))))
+        };
         match v.stand {
             Stand::Kommt if da(v.mensch, 1.7) && v.zweiter.is_none_or(|z| da(z, 3.2) || da(z, 6.) && wartet(z)) && self.requisiten_da(v) => self.oeffentlich(),
             // Who is already walking there still arrives, the village may have grown.

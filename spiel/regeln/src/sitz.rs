@@ -171,7 +171,7 @@ pub fn draussen(baenke: &[Bank], mut p: Ort, h: Haltung, f: Option<&Feier>) -> O
 }
 pub fn phase(m: &Mensch, anteil: f32) -> f32 {
     let t = (m.seit - (1. - anteil) * crate::SCHRITT).max(0.);
-    let dauer = match m.plan.front() {
+    let dauer = match m.plan().front() {
         Some(Tun::Tu(h, d, _)) if *h == m.haltung => *d,
         // The last tick removes the action and resets its clock. The posture stays until the next tick.
         _ => return 1.,
@@ -339,11 +339,11 @@ impl Welt {
                 // A log may have gone while the guest was on the way.
                 if m.auf_bank() {
                     m.haltung = Haltung::Stehen;
-                    while matches!(m.plan.front(), Some(Tun::Tu(Haltung::Hinsetzen | Haltung::Aufstehen | Haltung::Sitzen, _, crate::leute::Wirkung::Nichts))) {
-                        m.plan.pop_front();
+                    while matches!(m.plan().front(), Some(Tun::Tu(Haltung::Hinsetzen | Haltung::Aufstehen | Haltung::Sitzen, _, crate::leute::Wirkung::Nichts))) {
+                        m.schritt_erledigt();
                     }
                     // Preserve supper and its effect when only the seat goes.
-                    for t in &mut m.plan {
+                    for t in m.schritte_aendern() {
                         match t {
                             Tun::Tu(h @ Haltung::Sitzen, ..) => *h = Haltung::Essen,
                             Tun::Tu(h @ (Haltung::Naehen | Haltung::Schustern), ..) => *h = Haltung::Stehen,
@@ -485,11 +485,11 @@ fn der_letzte_takt_an_der_bank_spult_nicht_zurueck() {
     for h in [Haltung::Hinsetzen, Haltung::Aufstehen] {
         let mut m = Mensch::default();
         m.haltung = h;
-        m.plan.push_back(Tun::Tu(h, 1.6, crate::leute::Wirkung::Nichts));
+        m.einplanen([Tun::Tu(h, 1.6, crate::leute::Wirkung::Nichts)]);
         assert_eq!(phase(&m, 1.), 0.);
         m.seit = 0.8;
         assert_eq!(phase(&m, 1.), 0.5);
-        m.plan.pop_front();
+        m.schritt_erledigt();
         m.seit = 0.;
         assert_eq!(phase(&m, 0.), 1.);
         assert_eq!(phase(&m, 1.), 1.);
@@ -510,12 +510,13 @@ fn am_besetzten_stamm_kommt_man_auf_den_freien_platz() {
             let sitzen = Tun::Tu(Haltung::Sitzen, 60., Wirkung::Nichts);
             let mut leute = w.leute.iter_mut().rev();
             let (kommt, sitzt) = (leute.next().unwrap(), leute.next().unwrap());
-            (sitzt.ort, sitzt.blick, sitzt.haltung, sitzt.plan) = (bank.stand(x), bank.dreh, Haltung::Sitzen, [sitzen.clone()].into());
+            (sitzt.ort, sitzt.blick, sitzt.haltung) = (bank.stand(x), bank.dreh, Haltung::Sitzen);
+            sitzt.neuer_plan([sitzen.clone()].into());
             // Seen from behind the occupied place, the shorter way round leads straight into the neighbour.
             let ziel = bank.stand(-x);
             (kommt.ort, kommt.blick) = (von, bank.dreh);
             kommt.pfad_nehmen(vec![ziel]);
-            kommt.plan = [Tun::Geh(ziel), Tun::Schau(feuer), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts), sitzen].into();
+            kommt.neuer_plan([Tun::Geh(ziel), Tun::Schau(feuer), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts), sitzen].into());
             let id = kommt.id;
             for _ in 0..200 {
                 w.schritt();
@@ -535,7 +536,8 @@ fn wer_vom_platz_gerufen_wird_steht_erst_auf() {
         let bank = w.sitzbaenke().into_iter().next().unwrap();
         let id = w.dorf().find(|m| m.tauglich()).unwrap().id;
         let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
-        (m.ort, m.blick, m.haltung, m.plan) = (bank.stand(0.47), bank.dreh, Haltung::Sitzen, [Tun::Tu(Haltung::Sitzen, 60., Wirkung::Nichts)].into());
+        (m.ort, m.blick, m.haltung) = (bank.stand(0.47), bank.dreh, Haltung::Sitzen);
+        m.neuer_plan([Tun::Tu(Haltung::Sitzen, 60., Wirkung::Nichts)].into());
         w.schritt();
         assert!(w.rufe(id, vec![weg]));
         w.schritt();

@@ -384,10 +384,10 @@ fn burgplatz_heimweg_im_grossen_tal() {
     w.ins_zelt(hier, &mut heim);
     for m in &mut w.leute {
         if m.id == leute[0] {
-            m.plan = last.clone();
+            m.neuer_plan(last.clone());
         }
         if m.id == leute[1] {
-            m.plan = heim.clone();
+            m.neuer_plan(heim.clone());
         }
         if m.id == leute[2] {
             m.drin = Some(id);
@@ -403,7 +403,7 @@ fn burgplatz_heimweg_im_grossen_tal() {
     let wacht = w.herrschaften.rotten.last().unwrap();
     assert_eq!((wacht.platz, wacht.sammelplatz), (tor, tor));
     for (i, n) in [(0, 2), (1, 1)] {
-        assert_eq!(w.wer(leute[i]).unwrap().plan.iter().filter(|t| matches!(t, Tun::Geh(z) if *z == tor)).count(), n);
+        assert_eq!(w.wer(leute[i]).unwrap().plan().iter().filter(|t| matches!(t, Tun::Geh(z) if *z == tor)).count(), n);
     }
     assert_eq!(w.wer(leute[2]).unwrap().ort, tor);
     assert!(Ware::ALLE.into_iter().all(|x| w.bauten[0].lager[x] == vorher[x]));

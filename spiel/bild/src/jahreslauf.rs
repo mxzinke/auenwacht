@@ -82,7 +82,8 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
                 let k = format!("{:?}@{:.0},{:.0} drin {:?}", m.haltung, m.ort[0], m.ort[1], m.drin);
                 let seit = ruht.get(&m.id).filter(|x| x.0 == k).map_or(w.zeit, |x| x.1);
                 if m.drin.is_none() && w.zeit - seit > 400. && (w.zeit - seit) % 1080. < 10. {
-                    let _ = writeln!(aus, "  S {}.{:05.2} {} {} {k} seit {:.0} s, tot {:?}, plan {:?}", w.tag(), w.stunde(), m.id, m.name, w.zeit - seit, m.tot(), m.plan.front());
+                    let _ =
+                        writeln!(aus, "  S {}.{:05.2} {} {} {k} seit {:.0} s, tot {:?}, plan {:?}", w.tag(), w.stunde(), m.id, m.name, w.zeit - seit, m.tot(), m.plan().front());
                 }
                 da.insert(m.id, (k, seit));
             }

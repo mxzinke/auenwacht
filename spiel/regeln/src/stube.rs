@@ -51,10 +51,10 @@ impl Welt {
     pub fn teppich_unterwegs(&self, b: &Bau) -> bool {
         self.leute
             .iter()
-            .any(|m| m.festlast() == Some(Festlast::Teppich) && (m.drin == Some(b.id) || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(i)) if *i == b.id))))
+            .any(|m| m.festlast() == Some(Festlast::Teppich) && (m.drin == Some(b.id) || m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(i)) if *i == b.id))))
     }
     pub(crate) fn an_der_stube(&self, id: u32, was: &[Kunst]) -> Option<&Mensch> {
-        self.leute.iter().find(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stube(i, k)) if *i == id && was.contains(k))))
+        self.leute.iter().find(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stube(i, k)) if *i == id && was.contains(k))))
     }
     /// Idle hands from around: one at the loom, two on the bench.
     pub(crate) fn stubentag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
@@ -105,9 +105,9 @@ impl Welt {
         }
         let regen = k != Kunst::Fertig && self.himmel().faellt(self.uhr());
         if regen {
-            let mut weg = m.plan.split_off(1);
+            let mut weg: VecDeque<_> = m.schritte_streichen(1..).collect();
             // Up from the bench first.
-            m.plan.extend(weg.iter().position(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..))).and_then(|i| weg.remove(i)));
+            m.einplanen(weg.iter().position(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..))).and_then(|i| weg.remove(i)));
             self.merke(&weg, -1);
         }
         regen

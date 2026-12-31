@@ -43,7 +43,7 @@ impl Aufbau {
 }
 /// The ribbon this one has in hand, or is going to take.
 fn haelt(m: &Mensch, id: u32, k: u8) -> Option<u8> {
-    m.plan.iter().find_map(|t| match t {
+    m.plan().iter().find_map(|t| match t {
         Tun::Tu(_, _, Wirkung::Reigen(i, j, nr)) if (*i, *j) == (id, k) => Some(*nr),
         _ => None,
     })
@@ -51,7 +51,7 @@ fn haelt(m: &Mensch, id: u32, k: u8) -> Option<u8> {
 impl Mensch {
     /// Has taken hold of ribbon so and so of the maypole.
     pub fn am_band(&self) -> Option<u8> {
-        match self.plan.front() {
+        match self.plan().front() {
             Some(Tun::Tu(_, _, Wirkung::Reigen(.., nr))) => Some(*nr),
             _ => None,
         }

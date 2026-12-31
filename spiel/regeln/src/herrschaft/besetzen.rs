@@ -170,7 +170,7 @@ impl Welt {
             if m.rolle != Rolle::Dorf || m.hoch <= 0. || self.laube(m.ort).is_some() || self.festleiter(m.ort).is_some() || self.fremdes_stueck(m.ort).is_some() {
                 continue;
             }
-            let bruch = match m.plan.front() {
+            let bruch = match m.plan().front() {
                 // A climber may still be a step to one side of the ladder. Its top counts too.
                 Some(Tun::Steig(z, true)) => self.unter_fuss(*z).is_none() && self.festleiter(*z).is_none(),
                 Some(Tun::Steig(_, false)) => false,
@@ -181,10 +181,10 @@ impl Welt {
                 // The boards are gone. Land directly below and walk clear of the rubble.
                 m.hoch = 0.;
                 self.verwerfen(&mut m);
-                m.plan.push_back(Tun::Gang(self.innenfuss(m.ort)));
+                m.einplanen([Tun::Gang(self.innenfuss(m.ort))]);
                 self.leute[i] = m;
-            } else if m.plan.iter().any(|t| matches!(t,Tun::Gang(o) if self.unter_fuss(*o).is_none())) {
-                self.leute[i].plan.clear();
+            } else if m.plan().iter().any(|t| matches!(t,Tun::Gang(o) if self.unter_fuss(*o).is_none())) {
+                self.leute[i].plan_abbrechen();
             }
         }
     }

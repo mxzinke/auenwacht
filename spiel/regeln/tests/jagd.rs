@@ -61,7 +61,7 @@ fn jage(saat: u64, wachen: usize, befehl: u8) -> Jagd {
             break;
         };
         if std::env::var("LAUT").is_ok() && w.zeit as f32 % 2. < 0.1 {
-            println!("{saat} {:.0} {:?} {:?} {:?} {:?}", bellt.map_or(-1., |b| w.zeit - b), m.ort, m.haltung, m.traegt(), m.plan.iter().take(3).collect::<Vec<_>>());
+            println!("{saat} {:.0} {:?} {:?} {:?} {:?}", bellt.map_or(-1., |b| w.zeit - b), m.ort, m.haltung, m.traegt(), m.plan().iter().take(3).collect::<Vec<_>>());
         }
         j.versteckt |= w.versteckt(m);
         j.fegt |= m.haltung == Haltung::Fegen;
@@ -134,7 +134,7 @@ fn erst_der_dieb_dann_die_suppe() {
     for _ in 0..30 {
         w.schritt();
     }
-    let los: Vec<_> = w.dorf().filter(|m| m.ziel == Some(dieb)).map(|m| (m.haltung, m.plan.clone())).collect();
+    let los: Vec<_> = w.dorf().filter(|m| m.ziel == Some(dieb)).map(|m| (m.haltung, m.plan().clone())).collect();
     assert!(!los.is_empty() && los.iter().all(|x| matches!(x.0, Haltung::Rennen | Haltung::Gehen | Haltung::Suchen | Haltung::Rufen)), "{los:?}");
-    assert!(w.dorf().filter(|m| m.ziel == Some(dieb)).all(|m| !m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Essen, ..)))), "sie gehen erst essen");
+    assert!(w.dorf().filter(|m| m.ziel == Some(dieb)).all(|m| !m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Essen, ..)))), "sie gehen erst essen");
 }

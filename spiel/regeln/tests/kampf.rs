@@ -259,7 +259,7 @@ fn am_strohmann_wird_geuebt() {
     let mut sticht = 0;
     for _ in 0..(5. * TAG / SCHRITT) as usize {
         w.schritt();
-        let ueben: Vec<_> = w.dorf().filter(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))).collect();
+        let ueben: Vec<_> = w.dorf().filter(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))).collect();
         assert!(ueben.len() < 2, "zwei vor einem Strohmann");
         sticht += ueben.iter().filter(|m| m.haltung == Haltung::Schlag && abstand(m.ort, puppe) < 1.8).count();
     }
@@ -388,7 +388,7 @@ fn ein_wort_im_kampf() {
         w.leute.iter_mut().filter(|m| m.id == id).for_each(|m| m.stelle_leben(0.5));
         w.befehl(Befehl::Schonen).unwrap();
         let m = w.wer(id).unwrap();
-        assert!(m.wund() == 0 && m.gegner.is_none() && !m.plan.is_empty(), "er soll verschnaufen, nicht ins Bett: {:?}", m.plan);
+        assert!(m.wund() == 0 && m.gegner.is_none() && !m.plan().is_empty(), "er soll verschnaufen, nicht ins Bett: {:?}", m.plan());
         laufe(&mut w, 30.);
         assert!(w.wer(id).is_none_or(|m| m.tot().is_some() || m.wund() > 0 || m.leben() > 0.6 || m.gekaempft), "er ist nach der Pause nicht frischer");
     }
@@ -560,7 +560,7 @@ fn niemand_haengt_an_der_mauer() {
                 oben += 1;
                 let x = fest.entry(m.id).or_insert((0f32, 0));
                 *x = if x.0 == m.hoch { (x.0, x.1 + 1) } else { (m.hoch, 0) };
-                assert!(x.1 < 25, "Saat {saat}: {} hängt bei {:.2}, {:?}, {:?}", m.name, m.hoch, m.haltung, m.plan.front());
+                assert!(x.1 < 25, "Saat {saat}: {} hängt bei {:.2}, {:?}, {:?}", m.name, m.hoch, m.haltung, m.plan().front());
             }
         }
     }

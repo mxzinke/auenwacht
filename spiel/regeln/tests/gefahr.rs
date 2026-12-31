@@ -16,7 +16,7 @@ fn drei_betriebe_und_dann_nur_ducken() {
             m.arbeit = Some(id);
             m.fest = true;
             m.ort = [z[0] + i as f32 - 3., z[1] + 1.];
-            m.plan = [Tun::Tu(Haltung::Kneten, 120., Wirkung::Rezept(id))].into();
+            m.neuer_plan([Tun::Tu(Haltung::Kneten, 120., Wirkung::Rezept(id))].into());
             m.seit = 18.;
             m.haltung = Haltung::Kneten;
         }
@@ -24,12 +24,12 @@ fn drei_betriebe_und_dann_nur_ducken() {
         // Without the horn: this is about the one who bursts in on them.
         w.banden[0].verkuendet = true;
         w.leute[7].ort = z;
-        w.leute[7].plan.push_back(Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts));
+        w.leute[7].einplanen([Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)]);
         for _ in 0..10 {
             w.schritt();
         }
         assert_eq!(w.banden[0].gestoert.len(), 3);
-        assert!(w.leute[3..7].iter().all(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))))));
+        assert!(w.leute[3..7].iter().all(|m| matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))))));
         w = Welt::laden(&w.speichern()).unwrap();
         w.leute[7].ort = [z[0], z[1] + 6.];
         w.schritt();
@@ -42,7 +42,7 @@ fn drei_betriebe_und_dann_nur_ducken() {
             w.schritt();
         }
         assert!(w.banden.is_empty());
-        assert!(w.leute.iter().all(|m| m.haltung != Haltung::Rennen && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))))));
+        assert!(w.leute.iter().all(|m| m.haltung != Haltung::Rennen && !matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))))));
         w.bilanz().unwrap();
     }
 }
@@ -58,9 +58,9 @@ fn wer_mit_dem_eimer_rennt_zappelt_nicht_hinter_dem_raeuber() {
     let (l, r) = w.leute.split_at_mut(1);
     l[0].zum_giessen(true);
     l[0].haltung = Haltung::Rennen;
-    l[0].plan = [Tun::Renn([z[0] + 30., z[1]])].into();
-    r[0].plan = [Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into();
-    let duckt = |w: &Welt| matches!(w.leute[0].plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))));
+    l[0].neuer_plan([Tun::Renn([z[0] + 30., z[1]])].into());
+    r[0].neuer_plan([Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into());
+    let duckt = |w: &Welt| matches!(w.leute[0].plan().front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))));
     for (weit, unten) in [(3., true), (5., true), (7., true), (9., false)] {
         let o = w.leute[0].ort;
         w.leute[1].ort = [o[0] + weit, o[1]];
@@ -96,9 +96,9 @@ fn wechselschlag_im_richtigen_bild() {
         w.leute.truncate(1);
         w.leute[0].arbeit = Some(id);
         w.leute[0].ort = [22., 18.];
-        w.leute[0].plan.push_back(Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts));
+        w.leute[0].einplanen([Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)]);
         w.ueberfall([22., 18.5], 1);
-        w.leute[1].plan.push_back(Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts));
+        w.leute[1].einplanen([Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)]);
         let mut leben = [1.; 2];
         for _ in 0..800 {
             w.schritt();
@@ -148,10 +148,10 @@ fn pfeil_und_schaden_im_selben_schritt() {
         w.banden[0].verkuendet = true;
         let ziel = w.leute[1].id;
         w.leute[1].ort = [23., 20.];
-        w.leute[1].plan = [Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into();
+        w.leute[1].neuer_plan([Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into());
         w.leute[0].ort = [16., 20.];
         w.leute[0].arbeit = Some(w.stelle_hin(Art::Wachturm, [25., 12.], 0.));
-        w.leute[0].plan = [Tun::Tu(Haltung::Schuss, LOSLASSEN, Wirkung::Pfeil(ziel)), Tun::Tu(Haltung::Schuss, 0.85, Wirkung::Nichts)].into();
+        w.leute[0].neuer_plan([Tun::Tu(Haltung::Schuss, LOSLASSEN, Wirkung::Pfeil(ziel)), Tun::Tu(Haltung::Schuss, 0.85, Wirkung::Nichts)].into());
         for _ in 0..22 {
             w.schritt();
             let Some(p) = w.pfeile.first() else { continue };

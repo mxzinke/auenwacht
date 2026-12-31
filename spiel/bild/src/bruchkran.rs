@@ -31,13 +31,13 @@ enum Griff {
 fn griff(welt: &Welt, b: &Bau) -> Option<Griff> {
     welt.leute.iter().filter(|m| m.arbeit == Some(b.id)).find_map(|m| {
         let hier = |w: &Wirkung| matches!(w, Wirkung::Werkt(id) if *id == b.id);
-        if m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Haspeln, _, w) if hier(w))) {
-            if m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), Ware::Stein, _)) if *id == b.id)) {
+        if m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Haspeln, _, w) if hier(w))) {
+            if m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), Ware::Stein, _)) if *id == b.id)) {
                 return (m.haltung == Haltung::Ablegen).then_some(Griff::Legt);
             }
             return Some(if m.haltung == Haltung::Haspeln { Griff::Hebt(m.seit) } else { Griff::Liegt });
         }
-        let senkt = matches!(m.plan.front(), Some(Tun::Tu(Haltung::Stehen, _, w)) if hier(w)) && regeln::abstand(m.ort, b.welt(HASPEL.0)) < 0.4;
+        let senkt = matches!(m.plan().front(), Some(Tun::Tu(Haltung::Stehen, _, w)) if hier(w)) && regeln::abstand(m.ort, b.welt(HASPEL.0)) < 0.4;
         senkt.then(|| Griff::Senkt(if m.haltung == Haltung::Stehen { m.seit } else { 0. }))
     })
 }

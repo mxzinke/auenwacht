@@ -76,7 +76,7 @@ fn nach_dem_widerruf_faellt_kein_brett_mehr() {
         let haus = w.stelle_hin(Art::Wohnhaus, [21., 21.], 0.3);
         w.befehl(Befehl::Abriss(haus)).unwrap();
         let dran = |w: &Welt| {
-            w.leute.iter().any(|m| m.seit > 0. && matches!(m.plan.front(), Some(Tun::Tu(h, _, x)) if *h == m.haltung && match x { Wirkung::Abtragen(_) => !hof, Wirkung::Hof(_, auf) => hof && !auf, _ => false }))
+            w.leute.iter().any(|m| m.seit > 0. && matches!(m.plan().front(), Some(Tun::Tu(h, _, x)) if *h == m.haltung && match x { Wirkung::Abtragen(_) => !hof, Wirkung::Hof(_, auf) => hof && !auf, _ => false }))
         };
         while !dran(&w) {
             w.schritt();

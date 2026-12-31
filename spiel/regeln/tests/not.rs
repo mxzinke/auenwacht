@@ -14,7 +14,7 @@ fn winter(saat: u64) -> (Welt, Vec<u32>) {
     leeren(&mut w);
     let ids: Vec<u32> = w.haushalte.iter().map(|h| h.id).collect();
     for m in &mut w.leute {
-        m.plan = Default::default();
+        m.plan_abbrechen();
         m.pfad_nehmen(vec![]);
         m.fuhre = Fuhre::Hand;
         m.hergeben();
@@ -83,7 +83,7 @@ fn kranke_bekommen_holz_und_suppe_gebracht() {
     stunden(&mut w, 96., |w| {
         w.bilanz().unwrap();
         for m in w.leute.iter().filter(|m| m.haushalt != h && m.traegt().is_some_and(|t| matches!(t.0, Ware::Brennholz | Ware::Kohl))) {
-            if m.plan.iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Gib(welt::Stelle::Bau(b), ..)) if *b == id)) {
+            if m.plan().iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Gib(welt::Stelle::Bau(b), ..)) if *b == id)) {
                 traeger.insert(m.traegt().unwrap().0);
             }
         }
@@ -193,7 +193,7 @@ fn kinder_allein_werden_abgeholt() {
             zuletzt.insert(m.name.clone(), m.ort);
         }
     });
-    assert_eq!(w.einwohner(), 0, "sie sind noch da: {:?}", w.leute.iter().map(|m| (&m.name, m.ort, m.haltung, &m.plan)).collect::<Vec<_>>());
+    assert_eq!(w.einwohner(), 0, "sie sind noch da: {:?}", w.leute.iter().map(|m| (&m.name, m.ort, m.haltung, m.plan())).collect::<Vec<_>>());
     assert_eq!((w.geschichte.abgeholt.len(), w.geschichte.tote), (kinder.len(), 0));
     for (n, o) in zuletzt {
         assert!(abstand(o, w.eingang()) < 8., "{n} verschwand bei {o:?}");

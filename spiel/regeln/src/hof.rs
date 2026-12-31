@@ -224,7 +224,7 @@ impl Welt {
             return (n as f32, n);
         }
         let da = (b.hof_steht as usize).min(n) as f32;
-        let teil = |m: &crate::leute::Mensch| match m.plan.front() {
+        let teil = |m: &crate::leute::Mensch| match m.plan().front() {
             Some(Tun::Tu(h, dauer, Wirkung::Hof(id, auf))) if *id == b.id && m.haltung == *h => {
                 let t = (m.seit / dauer.max(0.1)).clamp(0., 1.);
                 Some(if *auf { t } else { -t })
@@ -247,7 +247,7 @@ impl Welt {
     }
     /// Who has built a house sets up the fence as well, and digs the garden. Before a house goes, its yard is cleared.
     pub(crate) fn hof_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>, eigen: Option<u32>) -> bool {
-        let dran = |x: &Mensch, id: u32| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(i, _)) if *i == id));
+        let dran = |x: &Mensch, id: u32| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(i, _)) if *i == id));
         let offen = |b: &&Bau| {
             let zu_tun = if b.abriss() { b.hof_steht > 0 } else { b.fertig() && b.hof_steht != ALLES };
             zu_tun && b.wehr.is_none() && b.art != Weg && eigen.is_none_or(|e| e == b.id) && !self.leute.iter().any(|x| dran(x, b.id))

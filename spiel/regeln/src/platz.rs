@@ -37,10 +37,10 @@ impl Welt {
                 && x.tot().is_none()
                 && zaehlt(x)
                 && (x.drin.is_none()
-                    && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
+                    && !matches!(x.plan().front(), Some(Tun::Geh(_) | Tun::Renn(_)))
                     && trifft(x.ort, if x.rolle == Rolle::Fremder && self.reitet(x.id) { 1.8 } else { 0.72 })
                     || x.fuhre != Fuhre::Hand && x.tempo <= 0. && umriss(x).any(|(o, r)| trifft(o, 0.72f32.max(r + 0.25)))
-                    || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z, 0.72))))
+                    || x.plan().iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z, 0.72))))
         })
     }
     pub(crate) fn frei_fuer(&self, wer: u32, o: Ort) -> bool {
@@ -93,9 +93,9 @@ impl Welt {
         let platz = |k: f32| b.welt([k * b.reihe(), b.art.plan().mass[1] / 2. + 1.4]);
         // A broom needs more room than elbows.
         let fegt = |x: &Mensch| {
-            let k = x.plan.iter().position(|t| matches!(t, Tun::Tu(Fegen, ..))).filter(|_| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.))?;
+            let k = x.plan().iter().position(|t| matches!(t, Tun::Tu(Fegen, ..))).filter(|_| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.))?;
             // Where he goes before he sweeps, not where he goes afterwards.
-            Some(x.plan.iter().take(k).filter_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).last().unwrap_or(x.ort))
+            Some(x.plan().iter().take(k).filter_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).last().unwrap_or(x.ort))
         };
         let besen: Vec<Ort> = self.leute.iter().filter_map(fegt).collect();
         let weit = |q: Ort| !besen.iter().any(|&z| nah(z, q, 1.25));
@@ -274,7 +274,7 @@ impl Welt {
         if m.fuhre != Fuhre::Hand || m.drin.is_some() || matches!(m.rolle, Rolle::Raeuber(_)) {
             return;
         }
-        let Some(b) = self.ladung_am_lager(m.plan.iter()) else { return };
+        let Some(b) = self.ladung_am_lager(m.plan().iter()) else { return };
         // Behind a wall or the store itself one is near and yet far: arrived is who sees the door.
         if !nah(b.tuer(), m.ort, ANKUNFT) || !self.karte.sieht(m.ort, b.tuer()) {
             return;
@@ -299,29 +299,30 @@ impl Welt {
         let frei = if frei.len() > self.warten_naeher(m, b) { frei.into_iter().min_by(|a, b| weit(a).total_cmp(&weit(b))) } else { None };
         m.pfad_verwerfen();
         let Some(x) = frei else {
-            m.plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
+            m.vorziehen(Tun::Tu(Stehen, 1., Wirkung::Nichts));
             if !self.frei_fuer(m.id, m.ort)
                 && let Some(o) = self.daneben(m.id, m.ort)
             {
-                m.plan.push_front(Tun::Geh(o));
+                m.vorziehen(Tun::Geh(o));
             }
             return;
         };
         let [vor, hier] = platz(x);
-        m.plan[0] = Tun::Geh(hier);
-        if let Some(Tun::Schau(z)) = m.plan.get_mut(1) {
-            *z = b.welt([x, 0.]);
+        m.schritt_ersetzen(0, Tun::Geh(hier));
+        if matches!(m.plan().get(1), Some(Tun::Schau(_))) {
+            m.schritt_ersetzen(1, Tun::Schau(b.welt([x, 0.])));
         }
         // Who is as near already does not step back first. Where a neighbour stands right opposite, one comes in from the side.
         if abstand(m.ort, hier) > 1.9 && gut(vor) {
-            m.plan.push_front(Tun::Geh(vor));
+            m.vorziehen(Tun::Geh(vor));
         }
     }
     /// How many stand nearer to this door than he does and wait for a place there.
     fn warten_naeher(&self, m: &Mensch, b: &crate::bauen::Bau) -> usize {
         let tuer = b.tuer();
         let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
-        let wartet = |x: &Mensch| matches!(x.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts))) && self.ladung_am_lager(x.plan.iter().skip(1)).is_some_and(|a| a.id == b.id);
+        let wartet =
+            |x: &Mensch| matches!(x.plan().front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts))) && self.ladung_am_lager(x.plan().iter().skip(1)).is_some_and(|a| a.id == b.id);
         self.leute.iter().filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && rang(x) < rang(m) && wartet(x) && self.karte.sieht(x.ort, tuer)).count()
     }
     /// Somebody else is nearer to this door, with something to do there or standing before it.
@@ -330,8 +331,8 @@ impl Welt {
         let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
         self.leute.iter().any(|x| {
             x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot().is_none() && !x.fort && rang(x) < rang(m) && {
-                let will = (0..3).any(|k| self.ladung_am_lager(x.plan.iter().skip(k)).is_some_and(|a| a.id == b.id));
-                will && self.karte.sieht(x.ort, tuer) || !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, tuer, 0.72)
+                let will = (0..3).any(|k| self.ladung_am_lager(x.plan().iter().skip(k)).is_some_and(|a| a.id == b.id));
+                will && self.karte.sieht(x.ort, tuer) || !matches!(x.plan().front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, tuer, 0.72)
             }
         })
     }
@@ -343,7 +344,7 @@ impl Welt {
             return;
         }
         let frei = |t: &Tun| matches!(t, Tun::Tu(Jubeln | Lachen | Winken | Zeigen | Strecken | Staunen, _, Wirkung::Nichts));
-        if !m.plan.front().is_some_and(frei) && !(matches!(m.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts) | Tun::Schau(_))) && m.plan.get(1).is_some_and(frei)) {
+        if !m.plan().front().is_some_and(frei) && !(matches!(m.plan().front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts) | Tun::Schau(_))) && m.plan().get(1).is_some_and(frei)) {
             return;
         }
         let mut schritt = [0.; 2];
@@ -353,7 +354,7 @@ impl Welt {
                 return;
             }
             // The partner waving you over for a hug must stay within reach.
-            let umarmt = |a: &Mensch, b: &Mensch| a.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(id)) if *id == b.id));
+            let umarmt = |a: &Mensch, b: &Mensch| a.plan().iter().take(4).any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(id)) if *id == b.id));
             if umarmt(m, n) || umarmt(n, m) {
                 return;
             }
@@ -378,12 +379,12 @@ impl Welt {
     pub(crate) fn platz_machen(&mut self) {
         // Somebody comes to them with open arms: they do not step aside just then.
         let erwartet: Vec<u32> =
-            self.leute.iter().flat_map(|m| m.plan.iter().take(4)).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Umarme(id)) = t { Some(*id) } else { None }).collect();
+            self.leute.iter().flat_map(|m| m.plan().iter().take(4)).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Umarme(id)) = t { Some(*id) } else { None }).collect();
         // Position, direction and half the width of what comes along.
         let mut kommt: Vec<(u32, Ort, f32, f32)> = self
             .leute
             .iter()
-            .filter(|m| m.drin.is_none() && if m.fuhre == Fuhre::Hand { m.stau() >= 12 && m.pfad().len() + m.plan.len() > 1 } else { m.tempo > 0.05 })
+            .filter(|m| m.drin.is_none() && if m.fuhre == Fuhre::Hand { m.stau() >= 12 && m.pfad().len() + m.plan().len() > 1 } else { m.tempo > 0.05 })
             .map(|m| {
                 // Who is stuck looks this way and that, but wants to go on along the path.
                 let hin = m.pfad().last().filter(|_| m.fuhre == Fuhre::Hand).map_or(m.blick, |z| (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]));
@@ -436,7 +437,7 @@ impl Welt {
                     && !Welt::oben(m)
                     && !m.schlaf
                     && !m.krank();
-                let frei = matches!(m.plan.front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Singen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
+                let frei = matches!(m.plan().front(), Some(Tun::Tu(Stehen | Reden | Lachen | Zeigen | Winken | Spielen | Suchen | Staunen | Rufen | Singen | Musizieren | Jonglieren | Trinken, d, Wirkung::Nichts)) if d - m.seit > 0.6);
                 if !steht || !frei {
                     continue;
                 }
@@ -448,11 +449,10 @@ impl Welt {
                 let Some(z) = ziel else { continue };
                 let hin = [m.ort[0] + 5. * m.blick.sin(), m.ort[1] + 5. * m.blick.cos()];
                 let m = &mut self.leute[i];
-                if let Some(Tun::Tu(_, d, _)) = m.plan.front_mut() {
-                    *d -= m.seit;
-                }
-                m.plan.push_front(Tun::Schau(hin));
-                m.plan.push_front(Tun::Geh(z));
+                let seit = m.seit;
+                m.dauer_anpassen(0, |d| d - seit);
+                m.vorziehen(Tun::Schau(hin));
+                m.vorziehen(Tun::Geh(z));
                 m.pfad_verwerfen();
                 m.seit = 0.;
             }
@@ -814,7 +814,7 @@ impl Welt {
             let m = &self.leute[i];
             // An old save can still have a carter on the gallery. Let him follow the stairs:
             // turning away from the wall here would undo each turn towards the next step.
-            if m.fuhre == Fuhre::Karre && m.tempo > 0. && m.hoch <= 0. && !matches!(m.plan.front(), Some(Tun::Gang(_))) && !self.faehrt_ein(m) {
+            if m.fuhre == Fuhre::Karre && m.tempo > 0. && m.hoch <= 0. && !matches!(m.plan().front(), Some(Tun::Gang(_))) && !self.faehrt_ein(m) {
                 // The wall turns the cart aside before it goes in; straight on, towards where the way goes next.
                 let (s, c) = m.blick.sin_cos();
                 let vorn = [m.ort[0] + 1.2 * s, m.ort[1] + 1.2 * c];
@@ -954,7 +954,7 @@ impl Weg<'_> {
         let vorn = if m.fuhre == Fuhre::Karre { 2.2 } else { 0.6 };
         self.vor.iter().chain(self.nach).any(|n| {
             // Of two that would wait for each other, the one with the higher number does: so there is never a ring of them.
-            if n.fuhre == Fuhre::Hand || n.id == m.id || n.id > m.id && n.haltung == Stehen || n.drin.is_some() || !matches!(n.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) {
+            if n.fuhre == Fuhre::Hand || n.id == m.id || n.id > m.id && n.haltung == Stehen || n.drin.is_some() || !matches!(n.plan().front(), Some(Tun::Geh(_) | Tun::Renn(_))) {
                 return false;
             }
             let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
@@ -1316,7 +1316,8 @@ fn vom_boden_hebt_man_auf_was_vor_den_fuessen_liegt() {
     let o =
         (0..1600).map(|i| hof.welt([(i % 40) as f32 * 0.6 - 12., (i / 40) as f32 * 0.6 - 12.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_some_and(|q| !nah(q, o, 3.))).unwrap();
     w.dinge.push(crate::Ding { id: 900_000, ort: o, dreh: 0., ware: Ware::Kohl, menge: 1, seit: 0., holz: 0, hoch: 0., verplant: 0 });
-    (w.leute[v[0]].ort, w.leute[v[0]].drin, w.leute[v[0]].plan) = (o, None, [Tun::Tu(Stehen, 9., Wirkung::Nichts)].into());
+    (w.leute[v[0]].ort, w.leute[v[0]].drin) = (o, None);
+    w.leute[v[0]].neuer_plan([Tun::Tu(Stehen, 9., Wirkung::Nichts)].into());
     let mut p: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Heben, 1.2, Wirkung::Nimm(Stelle::Ding(900_000), Ware::Kohl, 1))].into();
     w.reserviere(&w.leute[v[1]], &mut p);
     let hebt = p.iter().any(|t| matches!(t, Tun::Tu(Heben, ..)));
@@ -1329,9 +1330,10 @@ fn nach_hause_geht_man_auch_zu_zweit() {
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
     let o = (0..64).flat_map(|x| (0..64).map(move |y| [x as f32 * 4. - 126., y as f32 * 4. - 126.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_none()).unwrap();
     let heim: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Stehen, 0.4, Wirkung::Rein(1))].into();
-    w.leute[v[0]].plan = heim.clone();
+    w.leute[v[0]].neuer_plan(heim.clone());
     let mut p = heim;
-    (w.leute[v[1]].drin, w.leute[v[1]].plan) = (None, VecDeque::new());
+    w.leute[v[1]].drin = None;
+    w.leute[v[1]].plan_abbrechen();
     w.reserviere(&w.leute[v[1]], &mut p);
     assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(1)))), "{p:?}");
 }
@@ -1349,22 +1351,23 @@ fn vor_dem_lager_gibt_es_eine_schlange() {
     }
     // All but one are taken.
     for (k, x) in RAMPE.into_iter().skip(1).enumerate() {
-        (w.leute[v[k]].ort, w.leute[v[k]].drin, w.leute[v[k]].plan) = (b.welt([x, vorn + 1.2]), None, [Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
+        (w.leute[v[k]].ort, w.leute[v[k]].drin) = (b.welt([x, vorn + 1.2]), None);
+        w.leute[v[k]].neuer_plan([Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
     }
     let [alt, neu] = [v[6], v[7]];
     for (i, weit) in [(alt, 4.5), (neu, 7.)] {
         (w.leute[i].ort, w.leute[i].drin) = (b.welt([0., vorn + weit]), None);
-        w.leute[i].plan = last.clone().into();
+        w.leute[i].neuer_plan(last.clone().into());
     }
-    w.leute[alt].plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
-    let wartet = |m: &Mensch| matches!(m.plan.front(), Some(Tun::Tu(Stehen, ..)));
+    w.leute[alt].vorziehen(Tun::Tu(Stehen, 1., Wirkung::Nichts));
+    let wartet = |m: &Mensch| matches!(m.plan().front(), Some(Tun::Tu(Stehen, ..)));
     let mut m = w.leute[neu].clone();
     w.an_die_rampe(&mut m);
-    assert!(wartet(&m), "{:?}", m.plan);
+    assert!(wartet(&m), "{:?}", m.plan());
     let mut m = w.leute[alt].clone();
-    m.plan.pop_front();
+    m.schritt_erledigt();
     w.an_die_rampe(&mut m);
-    assert!(!wartet(&m), "{:?}", m.plan);
+    assert!(!wartet(&m), "{:?}", m.plan());
 }
 
 /// A neighbour stands right opposite one half of the store: there one comes in from the side.
@@ -1382,13 +1385,14 @@ fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
         w.leute[i].drin = Some(1);
     }
     for (k, x) in RAMPE.into_iter().filter(|x| *x > 0.).enumerate() {
-        (w.leute[v[k]].ort, w.leute[v[k]].drin, w.leute[v[k]].plan) = (b.welt([x, vorn + 1.2]), None, [Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
+        (w.leute[v[k]].ort, w.leute[v[k]].drin) = (b.welt([x, vorn + 1.2]), None);
+        w.leute[v[k]].neuer_plan([Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
     }
     let mut m = w.leute[v[7]].clone();
     (m.ort, m.drin) = (b.welt([1., vorn + 5.]), None);
-    m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))].into();
+    m.neuer_plan([Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))].into());
     w.an_die_rampe(&mut m);
-    assert!(matches!(m.plan[0], Tun::Geh(z) if w.karte.frei(z)) && m.plan.len() == 2, "{:?}", m.plan);
+    assert!(matches!(m.plan()[0], Tun::Geh(z) if w.karte.frei(z)) && m.plan().len() == 2, "{:?}", m.plan());
 }
 
 /// A trader sleeps at the inn, his ox and wagon stand across the way. The map knew them too short and with a gap at the shaft: one way ended

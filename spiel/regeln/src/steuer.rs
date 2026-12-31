@@ -358,7 +358,7 @@ impl Welt {
     }
     // From door to door
     fn auf_der_runde(m: &Mensch) -> bool {
-        m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Steuer(_) | Wirkung::Marktkasse | Wirkung::Steuerbeutel)))
+        m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Steuer(_) | Wirkung::Marktkasse | Wirkung::Steuerbeutel)))
     }
     /// Who has the lord's money at his belt or is out for it.
     pub fn ist_sammler(&self, id: u32) -> bool {
@@ -389,7 +389,7 @@ impl Welt {
             }
             // Fallen ill or gone: somebody else takes the purse up where it is.
             // A story comes first, down to the hat that has to go back; the doors can wait that long.
-            let spielt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..))));
+            let spielt = |m: &Mensch| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..))));
             let id = if m.is_some_and(|m| Self::rufbar(m) && self.nichts_vor(m) && !spielt(m)) {
                 s.mensch
             } else if m.is_none() || self.takt.is_multiple_of(400) {
@@ -603,10 +603,10 @@ fn dauerlauf_erst_den_steuerbeutel_abgeben() {
     let w = Welt::neu(1);
     let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
     let s = Sammler { mensch: m.id, geld: 189, haeuser: vec![], markt: false };
-    m.plan = w.sammlerplan(&s, 12.).into();
-    while !m.plan.is_empty() {
+    m.neuer_plan(w.sammlerplan(&s, 12.).into());
+    while !m.plan().is_empty() {
         assert!(!w.nichts_vor(&m));
-        m.plan.pop_front();
+        m.schritt_erledigt();
     }
     assert!(w.nichts_vor(&m));
 }

@@ -42,7 +42,7 @@ fn nur_solange_jemand_das_richtige_grab_zuschuettet() {
     let mut w = Welt::neu(1);
     w.graeber.push(Grab { ort: [0.; 2], tag: 0, wer: 9911, name: String::new(), offen: true, tiefe: 1., zu: 0. });
     let mut g = Waechter::neu(&w);
-    w.leute[0].plan = [Tun::Tu(Haltung::Graben, 9., Wirkung::Zuschuetten(9911))].into();
+    w.leute[0].neuer_plan([Tun::Tu(Haltung::Graben, 9., Wirkung::Zuschuetten(9911))].into());
     assert!(!meldet(&mut g, &w, "Verweis offenes Grab", 35));
     w.graeber[0].wer += 1;
     assert!(meldet(&mut g, &w, "Verweis offenes Grab", 35));
@@ -76,7 +76,7 @@ fn wer_im_sterben_liegt_kann_den_betrieb_nicht_fuehren() {
     b.betrieb = bauen::Betrieb::Immer;
     let m = w.leute.iter_mut().find(|m| m.tauglich() && m.rolle == Rolle::Dorf).unwrap();
     m.arbeit = Some(bau);
-    m.plan.clear();
+    m.plan_abbrechen();
     w.leben.geht = Some((m.id, 1));
     assert_eq!(w.lage(bau), Lage::Arbeitet);
     let mut g = Waechter::neu(&w);

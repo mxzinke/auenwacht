@@ -327,7 +327,7 @@ impl Welt {
         if self.herberge.gefegt != self.tag() + 1 || self.stunde() > 15.5 || self.jahreszeit() == 3 || self.himmel().faellt(self.zeit) {
             return 0;
         }
-        let fegt = |m: &Mensch| m.plan.iter().filter(|t| matches!(t, Tun::Tu(Haltung::Fegen, ..))).count();
+        let fegt = |m: &Mensch| m.plan().iter().filter(|t| matches!(t, Tun::Tu(Haltung::Fegen, ..))).count();
         let offen: usize = self.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(fegt).sum();
         FEGT.len().saturating_sub(offen)
     }
@@ -343,7 +343,7 @@ impl Welt {
             let platz = self.daneben(m.id, b.tuer()).unwrap_or(b.tuer());
             let m = &mut self.leute[i];
             (m.drin, m.hoch, m.ort) = (None, 0., platz);
-            let plan = std::mem::take(&mut m.plan);
+            let plan = m.plan_abbrechen();
             m.pfad_verwerfen();
             self.merke(&plan, -1);
         }
@@ -369,7 +369,7 @@ fn dauerlauf_fuhrmann_bleibt_mit_brettern_auf_der_strasse() {
     assert!(w.zimmer(m.id).is_none());
     // On the stairs already in an old save, with the cart facing the wall.
     m.blick = std::f32::consts::PI;
-    m.plan = w.laubenweg(m.ort).unwrap().into();
+    m.neuer_plan(w.laubenweg(m.ort).unwrap().into());
     w.leute.push(m);
     for _ in 0..50 {
         w.schritt();

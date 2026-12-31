@@ -48,11 +48,11 @@ fn der_zweck_steht_im_plan() {
     let m = &mut w.leute[i];
     (m.ort, m.drin) = ([tuer[0] + 9., tuer[1]], None);
     m.hergeben();
-    m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Haemmern, 9., Wirkung::Bauen(haus))].into();
+    m.neuer_plan([Tun::Geh(tuer), Tun::Tu(Haltung::Haemmern, 9., Wirkung::Bauen(haus))].into());
     let z = w.zweck(&w.leute[i]);
     assert_eq!((z.tat, z.haus, z.ziel), (Tat::Baut, Some(haus), Some(tuer)));
     w.leute[i].aufnehmen(Ware::Bretter, 1);
-    w.leute[i].plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Heben, 1., Wirkung::Gib(regeln::welt::Stelle::Bau(haus), Ware::Bretter, 1))].into();
+    w.leute[i].neuer_plan([Tun::Geh(tuer), Tun::Tu(Haltung::Heben, 1., Wirkung::Gib(regeln::welt::Stelle::Bau(haus), Ware::Bretter, 1))].into());
     let z = w.zweck(&w.leute[i]);
     assert_eq!((z.tat, z.haus), (Tat::Bringt(Ware::Bretter), Some(haus)));
     // There is no whither for somebody who is there.

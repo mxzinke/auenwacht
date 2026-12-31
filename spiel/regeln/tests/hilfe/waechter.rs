@@ -70,7 +70,7 @@ fn wer(m: &Mensch) -> String {
         m.fuhre,
         m.pfad().last(),
         m.stau(),
-        m.plan.iter().take(4).collect::<Vec<_>>()
+        m.plan().iter().take(4).collect::<Vec<_>>()
     )
 }
 fn was(b: &Bau) -> String {
@@ -158,8 +158,8 @@ impl Waechter {
                 continue;
             }
             // The poles of a stretcher swing round corners as they are.
-            let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_))));
-            let traegt = baut || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))));
+            let baut = m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_))));
+            let traegt = baut || m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))));
             let hier = (frei && m.hoch <= 0. && !traegt).then_some(m.ort);
             if let (Some(p), Some(q)) = (g.halb, hier)
                 && abstand(p, q) < 2.
@@ -216,7 +216,7 @@ impl Waechter {
             }
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
             // Through a wall or over a door step is short; through a house takes its time.
-            let baut = m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_) | Wirkung::Bahre(_))));
+            let baut = m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Abtragen(_) | Wirkung::Decken(_) | Wirkung::Flicken(_) | Wirkung::Bahre(_))));
             // These are open on one side: who fetches, rests or eats with the brewer is no ghost.
             let offen = |b: &Bau| b.art.offen() || matches!(b.art, Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle);
             let haus = w.bauten.iter().find(|b| {
@@ -241,7 +241,7 @@ impl Waechter {
                 aus.push(("läuft durchs Wasser".into(), format!("{:.1} m tief: {}", -w.land.y(m.ort), wer(m))));
             }
             // Standing and circling.
-            let ziel = match m.plan.front() {
+            let ziel = match m.plan().front() {
                 Some(Tun::Geh(z) | Tun::Renn(z)) => *z,
                 _ => [f32::NAN; 2],
             };
@@ -274,7 +274,7 @@ impl Waechter {
         }
         let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
         let wartet = w.bauten.iter().find(|b| !b.fertig() && !b.abriss() && !b.art.wehr() && w.lage(b.id) == Lage::WartetBau(Ware::Stamm) && w.baustoff_fehlt(b));
-        let axt = w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..)))));
+        let axt = w.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..)))));
         self.keine_axt = if wartet.is_some() && !axt && frei >= 3 { self.keine_axt + 5. } else { 0. };
         if self.keine_axt > 400. {
             let huetten = w.bauten.iter().filter(|b| b.art == Holzfaeller).map(|b| format!("{} {:?}", was(b), w.lage(b.id))).collect::<Vec<_>>();
@@ -290,7 +290,7 @@ impl Waechter {
                 let werkt = matches!(b.art.weise(), Weise::Werk(..) | Weise::Wald | Weise::Angeln | Weise::Bruch | Weise::Stollen);
                 let lage = if werkt && b.ruhe > 300. { w.lage(b.id) } else { Lage::Ruht };
                 // Trunks lie scattered all over the valley: whoever brings one from far away is at work too.
-                let holt = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..) | Wirkung::Gib(..)))));
+                let holt = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..) | Wirkung::Gib(..)))));
                 r.still = if hand && !holt && lage == Lage::Arbeitet { r.still + 5. } else { 0. };
                 if r.still > 900. {
                     let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
@@ -369,7 +369,7 @@ impl Waechter {
                 Rolle::Raeuber(b) if m.tot().is_none() => sag(w.banden.iter().any(|x| x.id == b), "Räuber ohne Bande", &hier),
                 _ => {}
             }
-            for t in &m.plan {
+            for t in m.plan() {
                 let Tun::Tu(_, _, x) = t else { continue };
                 use Wirkung::*;
                 let gut = match *x {
@@ -447,7 +447,7 @@ impl Waechter {
         }
         for g in w.graeber.iter().filter(|g| g.offen) {
             // The body is already in the ground while the gravediggers are still filling the grave.
-            let graebt = w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuschuetten(id)) if *id == g.wer)));
+            let graebt = w.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuschuetten(id)) if *id == g.wer)));
             sag(mensch(g.wer) || graebt, "offenes Grab", &|| g.name.clone());
         }
         if let Some(f) = w.fehde() {

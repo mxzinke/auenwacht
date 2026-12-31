@@ -294,8 +294,8 @@ impl Welt {
             s.stand = (s.stand + dt / SCHMUCKZEIT).min(1.);
         }
         b.schmuck = Some(s);
-        if let (Some(d), Some(Tun::Tu(Haltung::Absteigen, t, _))) = (&b.dach, m.plan.get_mut(1)) {
-            *t = (d.hoch + d.wege.get(stelle).copied().unwrap_or(0.)) / KLETTERT;
+        if let (Some(d), Some(Tun::Tu(Haltung::Absteigen, ..))) = (&b.dach, m.plan().get(1)) {
+            m.dauer_anpassen(1, |_| (d.hoch + d.wege.get(stelle).copied().unwrap_or(0.)) / KLETTERT);
         }
         s.stand >= 1.
     }

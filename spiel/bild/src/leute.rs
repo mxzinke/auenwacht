@@ -675,7 +675,7 @@ impl Leute {
                 && f.versatz.ort == Vector3::ZERO
                 && !regeln::rammzug::an_der_ramme(m)
                 && !Welt::oben(m)
-                && !matches!(m.plan.front(), Some(Tun::Steig(..)));
+                && !matches!(m.plan().front(), Some(Tun::Steig(..)));
             f.folge_nach(
                 &mut p,
                 &mut blick,
@@ -693,14 +693,14 @@ impl Leute {
             if m.tot().is_some() {
                 liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
             }
-            let wand = matches!(m.plan.front(), Some(Tun::Steig(..)));
+            let wand = matches!(m.plan().front(), Some(Tun::Steig(..)));
             let neigt = f.neigt;
             let oben = if Welt::oben(m) && m.hoch <= 0. && !wand { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
                 (p, blick) = (g.ort, g.blick);
             } else {
                 f.dach = None;
-                f.neigt = match m.plan.front() {
+                f.neigt = match m.plan().front() {
                     // The ladder on a wall leans less than the one on a roof.
                     Some(Tun::Steig(z, auf)) => {
                         let d = regeln::abstand(*z, m.ort);
@@ -913,7 +913,7 @@ mod tests {
 impl Figur {
     /// Bundled goods follow the first layer through lifting, walking and putting down.
     fn baulast(&mut self, m: &Mensch, haelt: &str) {
-        let last = m.traegt().or_else(|| match m.plan.front() {
+        let last = m.traegt().or_else(|| match m.plan().front() {
             Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(_, w, n))) if m.haltung == Haltung::Heben => Some((*w, *n)),
             _ => None,
         });

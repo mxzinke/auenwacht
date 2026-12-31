@@ -74,7 +74,7 @@ impl Leute {
                 id: m.id as u64,
                 name: format!("{} {}", m.id, m.name),
                 clip: f.clip.clone(),
-                tut: format!("{:?} {:.2} m/s {:?} dann {:?}{}", m.haltung, m.tempo, m.traegt(), m.plan.front(), if f.gang.is_some() { " in der Tür" } else { "" }),
+                tut: format!("{:?} {:.2} m/s {:?} dann {:?}{}", m.haltung, m.tempo, m.traegt(), m.plan().front(), if f.gang.is_some() { " in der Tür" } else { "" }),
                 gestell: f.gestell.clone(),
                 dinge: [&f.ding, &f.ding2].into_iter().chain(f.dritte.as_ref().map(|d| &d.1)).cloned().collect(),
                 wurzel: f.knoten.get_global_transform(),

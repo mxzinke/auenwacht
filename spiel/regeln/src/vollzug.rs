@@ -206,7 +206,7 @@ impl Welt {
                         && self.nichts_vor(m)
                         && m.tauglich()
                         && !Self::beim_vollzug(m, &v)
-                        && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, w, _)) if w.essbar() || matches!(w, crate::Ware::Brennholz | crate::Ware::Kohle)))
+                        && !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, w, _)) if w.essbar() || matches!(w, crate::Ware::Brennholz | crate::Ware::Kohle)))
                 };
                 if self.wer(id).is_some_and(frei) {
                     let p = self.vollzug_wege(&v, k);
@@ -237,7 +237,7 @@ impl Welt {
         (6. ..21.5).contains(&self.stunde()) || self.spielzeit() < v.seit + 150.
     }
     fn beim_vollzug(m: &Mensch, v: &Vollzug) -> bool {
-        m.plan.iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Nichts) if *h == v.art.haltung()))
+        m.plan().iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Nichts) if *h == v.art.haltung()))
     }
     /// The way there, over the store if something is needed from it, and the work.
     fn vollzug_wege(&self, v: &Vollzug, k: usize) -> Vec<Tun> {
@@ -301,7 +301,7 @@ fn dauerlauf_erst_holz_holen_dann_schmieden_auch_nach_der_frist() {
     w.takt += 12010;
     w.vollzug_sekunde();
     assert_eq!(w.buch.rein[Waffen as usize], n);
-    assert_eq!(w.wer(id).unwrap().plan, weg);
+    assert_eq!(w.wer(id).unwrap().plan(), &weg);
     // Once the errand is over, work resumes in person, even after the time limit.
     assert!(w.rufe(id, vec![]));
     for _ in 0..3000 {

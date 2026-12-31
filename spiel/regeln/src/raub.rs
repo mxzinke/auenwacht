@@ -171,7 +171,7 @@ impl Welt {
             .leute
             .iter()
             .filter(|m| matches!(m.rolle, Rolle::Raeuber(_)))
-            .flat_map(|m| &m.plan)
+            .flat_map(|m| m.plan())
             .map(|t| if let Tun::Tu(_, _, Wirkung::Nimm(_, x, n)) = t { if *x == w { *n as u32 } else { 0 } } else { 0 })
             .sum();
         self.bestand(w) > hand + if w.essbar() { rest / 2 } else { rest / 3 }
@@ -221,14 +221,14 @@ impl Welt {
     fn haufen_vergeben(&self, m: &Mensch) -> Vec<Ort> {
         let zum = |x: &Mensch| {
             // Bent over one already.
-            if matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Beiseite))) {
+            if matches!(x.plan().front(), Some(Tun::Tu(_, _, Wirkung::Beiseite))) {
                 return Some(hand(x));
             }
-            if let (Some(Tun::Tu(_, _, Wirkung::Schultern)), Rolle::Raeuber(b)) = (x.plan.front(), x.rolle) {
+            if let (Some(Tun::Tu(_, _, Wirkung::Schultern)), Rolle::Raeuber(b)) = (x.plan().front(), x.rolle) {
                 let lage = self.banden.iter().find(|y| y.id == b).map(|b| self.hortlage(b)).unwrap_or_default();
                 return lage.iter().map(|h| h.1).min_by(|p, q| abstand(*p, hand(x)).total_cmp(&abstand(*q, hand(x))));
             }
-            x.plan.iter().zip(x.plan.iter().skip(1)).find_map(|t| match t {
+            x.plan().iter().zip(x.plan().iter().skip(1)).find_map(|t| match t {
                 (Tun::Schau(o), Tun::Tu(_, _, Wirkung::Beiseite | Wirkung::Schultern)) => Some(*o),
                 _ => None,
             })
@@ -244,7 +244,7 @@ impl Welt {
     }
     /// The heap somebody of the band bends down for, and what of it he takes on his back.
     pub fn schultert(&self, m: &Mensch) -> Option<(crate::Ware, Ort, u16)> {
-        let (Rolle::Raeuber(b), Some(Tun::Tu(_, _, Wirkung::Schultern)), None) = (m.rolle, m.plan.front(), m.traegt()) else { return None };
+        let (Rolle::Raeuber(b), Some(Tun::Tu(_, _, Wirkung::Schultern)), None) = (m.rolle, m.plan().front(), m.traegt()) else { return None };
         self.greift(m, b).filter(|x| abstand(x.1, m.ort) < 1.5)
     }
     fn greift(&self, m: &Mensch, bande: u32) -> Option<(crate::Ware, Ort, u16)> {
@@ -401,9 +401,9 @@ impl Welt {
             let mut m = std::mem::take(&mut self.leute[i]);
             self.verwerfen(&mut m);
             m.miliz = 0;
-            m.plan.push_back(tu(Haltung::Jubeln, 2.4 + (m.id % 5) as f32 * 0.4));
+            m.einplanen([tu(Haltung::Jubeln, 2.4 + (m.id % 5) as f32 * 0.4)]);
             if let Some((id, o)) = beutel.next() {
-                m.plan.extend([Tun::Geh(o), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Beutel(id))]);
+                m.einplanen([Tun::Geh(o), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Beutel(id))]);
             }
             let ding = self
                 .dinge
@@ -418,7 +418,7 @@ impl Welt {
                 self.hole(&mut q, Stelle::Ding(id), o, w, n);
                 self.bringe(&mut q, ziel, w, n);
                 self.merke(&q, 1);
-                m.plan.extend(q);
+                m.einplanen(q);
             }
             self.leute[i] = m;
         }
@@ -534,10 +534,10 @@ impl Welt {
             && m.traegt().is_none()
             && m.fuhre == Fuhre::Hand
             && (7. ..45.).contains(&abstand(m.ort, ort))
-            && !matches!(m.plan.front(), Some(Tun::Renn(_)));
+            && !matches!(m.plan().front(), Some(Tun::Renn(_)));
         if frei && matches!(warum, Umkehr::Mauer | Umkehr::Hell) {
             self.neu_planen(i);
-            self.leute[i].plan.extend([Tun::Schau(ort), tu(Haltung::Zeigen, 1.8), tu(Haltung::Lachen, 1.84)]);
+            self.leute[i].einplanen([Tun::Schau(ort), tu(Haltung::Zeigen, 1.8), tu(Haltung::Lachen, 1.84)]);
         }
         Some(self.leute[i].name.clone())
     }
@@ -570,7 +570,7 @@ impl Welt {
             self.losreissen(i);
             let m = &mut self.leute[i];
             m.loest = 8.;
-            m.plan.extend([Tun::Schau(wohin), tu(Haltung::Erwischt, 0.9), tu([Haltung::Zeigen, Haltung::Staunen, Haltung::Stehen][n % 3], 1.6 + (n % 4) as f32 * 0.3)]);
+            m.einplanen([Tun::Schau(wohin), tu(Haltung::Erwischt, 0.9), tu([Haltung::Zeigen, Haltung::Staunen, Haltung::Stehen][n % 3], 1.6 + (n % 4) as f32 * 0.3)]);
         }
     }
 
@@ -675,7 +675,7 @@ impl Welt {
                             && y.rolle == m.rolle
                             && y.tot().is_none()
                             && y.gegner.is_none()
-                            && (abstand(y.ort, *x) < 3.4 || matches!(y.plan.front(), Some(Tun::Renn(o)) if abstand(*o, *x) < 3.4))
+                            && (abstand(y.ort, *x) < 3.4 || matches!(y.plan().front(), Some(Tun::Renn(o)) if abstand(*o, *x) < 3.4))
                     })
                     .count()
                     < 2
@@ -727,7 +727,7 @@ impl Welt {
             self.neu_planen(i);
             let m = &mut self.leute[i];
             m.loest = SCHRECK;
-            m.plan.extend([Tun::Schau(gefallen.ort), tu(Haltung::Erwischt, 0.9)]);
+            m.einplanen([Tun::Schau(gefallen.ort), tu(Haltung::Erwischt, 0.9)]);
         }
     }
     /// Nobody walks past while a comrade fights.
@@ -736,7 +736,7 @@ impl Welt {
             let m = &self.leute[i];
             let Rolle::Raeuber(b) = m.rolle else { continue };
             if m.tot().is_none()
-                && matches!(m.plan.front(), Some(Tun::Geh(_)))
+                && matches!(m.plan().front(), Some(Tun::Geh(_)))
                 && self.banden.iter().any(|x| x.id == b && x.stuermt() && x.atem <= 0.)
                 && self.bedraengt(m).is_some()
             {
@@ -785,7 +785,7 @@ impl Welt {
             self.neu_planen(i);
             let m = &mut self.leute[i];
             m.loest = 8.;
-            m.plan.extend([Tun::Schau(o), tu(if n % 2 == 0 { Haltung::Rufen } else { Haltung::Zeigen }, 1.8), tu(Haltung::Jubeln, 2.4 + (m.id % 4) as f32 * 0.4)]);
+            m.einplanen([Tun::Schau(o), tu(if n % 2 == 0 { Haltung::Rufen } else { Haltung::Zeigen }, 1.8), tu(Haltung::Jubeln, 2.4 + (m.id % 4) as f32 * 0.4)]);
         }
         true
     }
@@ -802,7 +802,7 @@ impl Welt {
                 self.banden[k].held = None;
                 return;
             };
-            if self.leute[i].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Beule(_)))) {
+            if self.leute[i].plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Beule(_)))) {
                 return;
             }
             let (a, z) = (self.leute[i].ort, self.leute[j].ort);
@@ -812,21 +812,21 @@ impl Welt {
                 return;
             }
             if d > 1.9 || self.leute[j].drin.is_some() || self.leute[j].hoch > 0. {
-                if !matches!(self.leute[i].plan.front(), Some(Tun::Renn(o)) if abstand(*o, z) < 2.5) {
+                if !matches!(self.leute[i].plan().front(), Some(Tun::Renn(o)) if abstand(*o, z) < 2.5) {
                     self.neu_planen(i);
                     let t = 1.3 / d.max(1.3);
-                    self.leute[i].plan.push_back(Tun::Renn([z[0] + (a[0] - z[0]) * t, z[1] + (a[1] - z[1]) * t]));
+                    self.leute[i].einplanen([Tun::Renn([z[0] + (a[0] - z[0]) * t, z[1] + (a[1] - z[1]) * t])]);
                 }
                 return;
             }
             self.neu_planen(i);
-            self.leute[i].plan.extend([Tun::Schau(z), tu(Haltung::Rufen, 1.6), tu(Haltung::Zeigen, 1.4), Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Beule(dieb))]);
+            self.leute[i].einplanen([Tun::Schau(z), tu(Haltung::Rufen, 1.6), tu(Haltung::Zeigen, 1.4), Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Beule(dieb))]);
             // He puts nothing down for that, and is amused first.
             let r = &mut self.leute[j];
             r.pfad_verwerfen();
             (r.seit, r.haltung, r.tempo) = (0., Haltung::Stehen, 0.);
             for t in [tu(Haltung::Stehen, 0.5), tu(Haltung::Schlag, HIEB), tu(Haltung::Lachen, 1.84), Tun::Schau(a)] {
-                r.plan.push_front(t);
+                r.vorziehen(t);
             }
             return;
         }
@@ -872,7 +872,7 @@ impl Welt {
         m.beule();
         let heim = self.heim(m.haushalt);
         if let Some(b) = self.bau(heim) {
-            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim))]);
+            m.einplanen([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim))]);
         }
         self.melde(Was::Verwundet(m.name.clone()), m.ort);
     }
@@ -952,7 +952,7 @@ impl Welt {
         if self.feinde().any(|f| !self.raeuber_rastet(f) && f.traegt().is_none() && abstand(f.ort, ort) < 9.) {
             return;
         }
-        let loescht = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(i)) if *i == id));
+        let loescht = |m: &Mensch| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(i)) if *i == id));
         let n = self.leute.iter().filter(|m| loescht(m)).count();
         if n >= LOESCHER {
             return;
@@ -974,7 +974,7 @@ impl Welt {
                     && m.hand.is_none()
                     && !self.ist_held(m.id)
                     && !(self.alarm() && self.ist_wache(m))
-                    && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(_) | Wirkung::Bahre(_))))
+                    && !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Loeschen(_) | Wirkung::Bahre(_))))
             })
             .min_by(|&a, &b| {
                 let weit = |i: usize| abstand(self.leute[i].ort, ort) - if self.leute[i].guss() { 60. } else { 0. };
@@ -995,11 +995,11 @@ impl Welt {
         self.verwerfen(&mut m);
         (m.drin, m.schlaf) = (None, false);
         if !m.guss() {
-            m.plan.push_back(tu(Haltung::Aufschrecken, 1.2));
+            m.einplanen([tu(Haltung::Aufschrecken, 1.2)]);
         }
         m.zum_giessen(true);
         m.eimer_nehmen();
-        m.plan.extend([
+        m.einplanen([
             Tun::Renn(w),
             Tun::Schau(brunnen),
             tu(Haltung::Schoepfen, 3.8),
@@ -1044,7 +1044,7 @@ impl Welt {
             self.verwerfen(&mut m);
             let heim = self.heim(m.haushalt);
             let t = self.bau(heim).map_or(m.ort, |b| b.tuer());
-            m.plan.extend([
+            m.einplanen([
                 tu(if m.id % 2 == 0 { Haltung::Strecken } else { Haltung::Jubeln }, 2.4),
                 Tun::Geh(t),
                 Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim)),
@@ -1059,7 +1059,7 @@ impl Welt {
             return false;
         }
         for b in self.bauten.iter().filter(|b| b.brand() <= 0. && b.schaden() > 0. && !b.abriss()) {
-            let dran = |x: &&Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausbessern(i, _)) if *i == b.id));
+            let dran = |x: &&Mensch| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausbessern(i, _)) if *i == b.id));
             if self.leute.iter().filter(dran).count() >= 2 {
                 continue;
             }
@@ -1120,15 +1120,15 @@ fn brand_vorbei_erst_nach_dem_letzten_feuer_gehen_die_loescher_heim() {
     for eimer in [true, false] {
         w.bau_mut(eins).unwrap().stelle_brand(0.1, 0.);
         w.bau_mut(zwei).unwrap().stelle_brand(0.1, VERBRANNT - 0.0001);
-        w.leute[i].plan = Plan::from([Tun::Tu(Haltung::Giessen, 1., Wirkung::Loeschen(zwei))]);
+        w.leute[i].neuer_plan(Plan::from([Tun::Tu(Haltung::Giessen, 1., Wirkung::Loeschen(zwei))]));
         w.geloescht(eins);
-        assert!(matches!(w.leute[i].plan.back(), Some(Tun::Tu(_, _, Wirkung::Loeschen(_)))));
+        assert!(matches!(w.leute[i].plan().back(), Some(Tun::Tu(_, _, Wirkung::Loeschen(_)))));
         if eimer {
             w.geloescht(zwei);
         } else {
             w.braende();
         }
-        let p = &w.leute[i].plan;
+        let p = w.leute[i].plan();
         assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(id)) if *id == heim)));
         assert!(matches!(p.back(), Some(Tun::Tu(_, _, Wirkung::Eimer(false)))));
     }

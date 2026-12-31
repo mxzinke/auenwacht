@@ -393,14 +393,14 @@ impl Welt {
                 n += 1;
             }
         }
-        for t in self.leute.iter_mut().flat_map(|m| m.plan.iter_mut()) {
+        for t in self.leute.iter_mut().flat_map(|m| m.schritte_aendern()) {
             if let crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(i) | crate::leute::Wirkung::Entasten(i, _) | crate::leute::Wirkung::Festtanne(i)) = t {
                 *i = neu.get(*i as usize).copied().unwrap_or(u32::MAX);
             }
         }
         // Whose tree is gone has nothing to fell there.
         for i in 0..self.leute.len() {
-            if self.leute[i].plan.iter().any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(u32::MAX)))) {
+            if self.leute[i].plan().iter().any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(u32::MAX)))) {
                 let mut m = std::mem::take(&mut self.leute[i]);
                 self.verwerfen(&mut m);
                 self.leute[i] = m;
@@ -435,7 +435,7 @@ impl Welt {
     pub(super) fn lager_lichten(&mut self) {
         let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
         lager.iter().for_each(|&l| self.lagerboden(l));
-        if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_) | crate::leute::Wirkung::Festtanne(_)))) {
+        if self.leute.iter().flat_map(|m| m.plan().iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_) | crate::leute::Wirkung::Festtanne(_)))) {
             // Somebody has a tree in mind, by its number. Next time.
             return;
         }

@@ -75,7 +75,7 @@ impl Welt {
             .leute
             .iter()
             .filter(|x| x.id != m.id && x.rolle == rolle && x.tot().is_none())
-            .filter_map(|x| x.plan.iter().find_map(|t| if let Tun::Steig(z, true) = t { Some(*z) } else { None }).or((x.hoch > 0.).then_some(x.ort)))
+            .filter_map(|x| x.plan().iter().find_map(|t| if let Tun::Steig(z, true) = t { Some(*z) } else { None }).or((x.hoch > 0.).then_some(x.ort)))
             .collect();
         let Some((oben, fuss)) = self.scharten(nr).into_iter().find(|s| besetzt.iter().all(|&o| abstand(o, s.0) > 1.)) else { return false };
         if abstand(m.ort, fuss) > 0.05 {

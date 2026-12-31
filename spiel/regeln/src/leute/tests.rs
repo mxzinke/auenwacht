@@ -52,7 +52,7 @@ fn gefangen_wird_nur_wo_man_stehen_kann() {
         for (i, ort) in [(a, o), (b, [o[0] + 3., o[1] - 3.])] {
             let x = &mut w.leute[i];
             (x.ort, x.drin) = (ort, None);
-            x.plan = [Tun::Tu(Haltung::Spielen, 99., Wirkung::Nichts)].into();
+            x.neuer_plan([Tun::Tu(Haltung::Spielen, 99., Wirkung::Nichts)].into());
         }
         let mut ich = w.leute[b].clone();
         let mut p = Plan::default();
@@ -139,7 +139,7 @@ fn zu_zweit_ins_grab() {
     let id = w.leute[0].id;
     for (i, m) in w.leute.iter_mut().enumerate() {
         m.ort = [22. + i as f32 * 2., 16.];
-        m.plan = [Tun::Tu(Haltung::Stehen, 1000., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Stehen, 1000., Wirkung::Nichts)].into());
         if i > 0 {
             m.erkranken();
         }
@@ -222,7 +222,7 @@ fn um_die_hausecke_und_nicht_durch() {
         let m = w.leute.last_mut().unwrap();
         (m.ort, m.drin, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, None);
         m.stelle_stau(m.stau(), 50.);
-        m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
         m.pfad_nehmen(vec![ziel]);
         let mut tief = 0;
         for _ in 0..120 {
@@ -255,7 +255,7 @@ fn an_der_hausecke_haengt_keiner_fest() {
         (m.ort, m.drin, m.arbeit) = (von, None, None);
         m.stelle_stau(m.stau(), 0.);
         m.pfad_nehmen(vec![ziel]);
-        m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
         let da = (0..100).any(|_| {
             w.schritt();
             abstand(w.wer(id).unwrap().ort, ziel) < 0.3
@@ -287,7 +287,7 @@ fn aus_dem_neuen_haus_findet_jeder_hinaus() {
             (m.ort, m.drin, m.arbeit) = (von, None, None);
             m.stelle_stau(m.stau(), 0.);
             m.pfad_nehmen(vec![ziel]);
-            m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
             let mut still = 0;
             let frei = (0..200).any(|_| {
                 let vorher = w.wer(id).unwrap().ort;
@@ -318,7 +318,7 @@ fn am_saegebock_kommt_jeder_vorbei() {
     w.nach_dem_laden();
     let (a, id) = (w.leute[0].id, w.leute[1].id);
     (w.leute[0].ort, w.leute[0].drin, w.leute[0].arbeit) = (bei(0.24435, -0.274006), None, None);
-    w.leute[0].plan = [Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into();
+    w.leute[0].neuer_plan([Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into());
     let (mut fest, mut zahl) = (Vec::new(), 0);
     // From all round the trestle; the fields under it are closed.
     for (k, q) in (0..11).flat_map(|k| (0..9).map(move |q| (k, q))) {
@@ -332,7 +332,7 @@ fn am_saegebock_kommt_jeder_vorbei() {
         (m.ort, m.drin, m.arbeit, m.blick) = (von, None, None, 0.);
         m.stelle_stau(m.stau(), 0.);
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into());
         let (mut still, mut lang) = (0, 0);
         for _ in 0..250 {
             let vorher = w.wer(id).unwrap().ort;
@@ -361,7 +361,8 @@ fn der_saeger_geht_mit_dem_schnitt() {
     w.nach_dem_laden();
     let b = w.bau(id).unwrap().clone();
     let m = &mut w.leute[1];
-    (m.ort, m.drin, m.arbeit, m.plan) = (b.welt([-1.3, 0.3]), None, Some(id), b.griffe(46., 1., Wirkung::Rezept(id)).into());
+    (m.ort, m.drin, m.arbeit) = (b.welt([-1.3, 0.3]), None, Some(id));
+    m.neuer_plan(b.griffe(46., 1., Wirkung::Rezept(id)).into());
     let wer = m.id;
     let (von, bis) = (b.welt([crate::werk::SCHNITT[0], 0.2]), b.welt([crate::werk::SCHNITT[1], 0.2]));
     let (mut weit, mut sprung, mut zuletzt) = (0f32, 0f32, None);
@@ -396,7 +397,8 @@ fn im_saegewerk_schwenkt_kein_brett() {
         w.nach_dem_laden();
         let b = w.bau(id).unwrap().clone();
         let m = &mut w.leute[1];
-        (m.ort, m.drin, m.arbeit, m.plan) = (b.welt([-1.3, 0.3]), None, Some(id), b.griffe(46., 1., Wirkung::Rezept(id)).into());
+        (m.ort, m.drin, m.arbeit) = (b.welt([-1.3, 0.3]), None, Some(id));
+        m.neuer_plan(b.griffe(46., 1., Wirkung::Rezept(id)).into());
         let (wer, ab) = (m.id, w.zeit);
         let (mut blick, mut weit) = (vec![], 0f32);
         while w.bau(id).unwrap().lager[Bretter] < 2 && w.zeit < ab + 120. {
@@ -482,7 +484,7 @@ fn nach_dem_baecker() {
             assert_eq!(w.geschichte.gemacht[Brot as usize], 0);
         }
         let m = w.wer(nachfolger).unwrap();
-        if m.haltung == Haltung::Suchen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(_)))) {
+        if m.haltung == Haltung::Suchen && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(_)))) {
             pausen[tag] += crate::SCHRITT;
         }
         if m.haltung == Haltung::Kneten {
@@ -540,7 +542,7 @@ fn am_stand_nur_kaufen_was_da_ist() {
     assert!(w.marktgang(&m, &mut p));
     w.merke(&p, 1);
     assert_eq!(w.uebrig(w.bau(id).unwrap(), Brot), 0);
-    m.plan = p;
+    m.neuer_plan(p);
     w.leute.push(m);
     let mut hand = false;
     for _ in 0..1200 {
@@ -585,7 +587,7 @@ fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
     w.dinge.last_mut().unwrap().seit = w.zeit - 5. * crate::TAG as f64;
     // The boards lie there and nobody builds yet: whoever is free would go to one of the sites.
     let mut m = w.dorf().find(|m| m.wer == Wer::Mann && m.id != 0 && m.arbeit.is_none()).unwrap().clone();
-    m.plan = Default::default();
+    m.plan_abbrechen();
     m.pfad_nehmen(vec![]);
     m.hergeben();
     let mut plan = Plan::new();
@@ -606,11 +608,15 @@ fn zwei_auf_der_wiese(plan: [Plan; 2]) -> (Welt, [usize; 2]) {
     w.zeit = 14. * 45.;
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(2).collect();
     let schlaeft = Tun::Tu(Haltung::Liegen, 999., Wirkung::Nichts);
-    w.leute.iter_mut().filter(|x| x.id != 0).for_each(|x| (x.drin, x.plan) = (Some(0), [schlaeft.clone()].into()));
+    w.leute.iter_mut().filter(|x| x.id != 0).for_each(|x| {
+        x.drin = Some(0);
+        x.neuer_plan([schlaeft.clone()].into());
+    });
     let o = w.karte.nah_ort([-70., -4.]).unwrap();
     for (k, p) in plan.into_iter().enumerate() {
         let x = &mut w.leute[v[k]];
-        (x.ort, x.blick, x.drin, x.plan, x.haltung, x.seit) = ([o[0] + k as f32 * 1.1, o[1]], 0., None, p, Haltung::Stehen, 0.);
+        (x.ort, x.blick, x.drin, x.haltung, x.seit) = ([o[0] + k as f32 * 1.1, o[1]], 0., None, Haltung::Stehen, 0.);
+        x.neuer_plan(p);
     }
     (w, [v[0], v[1]])
 }
@@ -688,7 +694,7 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     w.lege_hin(fern, crate::Ware::Stamm, 1);
     assert!(w.arbeitszeit() && w.bestand(crate::Ware::Stamm) < w.ziel(crate::Ware::Stamm));
     for m in &mut w.leute {
-        m.plan = Default::default();
+        m.plan_abbrechen();
         m.pfad_nehmen(vec![]);
         m.hergeben();
     }
@@ -698,7 +704,7 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     let plaene = frei.iter().map(|&i| {
         let (mut m, mut plan) = (w.leute[i].clone(), Plan::new());
         assert!(w.helfen(&mut m, &mut plan));
-        w.leute[i].plan = plan.clone();
+        w.leute[i].neuer_plan(plan.clone());
         plan
     });
     let plaene: Vec<Plan> = plaene.collect();
@@ -715,7 +721,7 @@ fn auch_bei_wechselnden_ecken_merkt_der_karren_dass_er_festsitzt() {
     let mut w = Welt::neu(1);
     let m = &mut w.leute[0];
     m.fuhre = Fuhre::Karre;
-    m.plan = [Tun::Geh([100., 0.])].into();
+    m.neuer_plan([Tun::Geh([100., 0.])].into());
     m.pfad_nehmen(vec![[100., 0.], [65., 0.]]);
     for i in 0..700 {
         m.ort = [i as f32 * 0.09, 0.];
@@ -729,7 +735,7 @@ fn auch_bei_wechselnden_ecken_merkt_der_karren_dass_er_festsitzt() {
         m.fortschritt();
     }
     assert!(m.steckt());
-    m.plan[0] = Tun::Geh([80., 0.]);
+    m.schritt_ersetzen(0, Tun::Geh([80., 0.]));
     m.fortschritt();
     assert!(!m.steckt());
 }
@@ -759,7 +765,7 @@ fn dauerlauf_karre_sucht_auch_auf_dem_letzten_stueck() {
     m.drin = None;
     m.fuhre = Fuhre::Karre;
     m.aufnehmen(crate::Ware::Brennholz, 2);
-    m.plan = [Tun::Geh(ziel)].into();
+    m.neuer_plan([Tun::Geh(ziel)].into());
     m.pfad_nehmen(vec![ziel]);
     m.stelle_stau(1000, 1.);
     w.verkehr.erfasse(&w.leute);
@@ -798,12 +804,12 @@ fn dauerlauf_ein_altes_ziel_im_wachturm_endet_vor_der_wand() {
     w.verkehr.erfasse(&w.leute);
     let stapel = w.herren.auftrag.as_ref().unwrap().ort;
     assert!(w.karte.frei(stapel));
-    m.plan = [Tun::Geh(ort), Tun::Schau(ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Uebergabe(3879, 1))].into();
+    m.neuer_plan([Tun::Geh(ort), Tun::Schau(ort), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Uebergabe(3879, 1))].into());
     m.pfad_verwerfen();
     for _ in 0..150 {
         w.mensch_schritt(&mut m, crate::SCHRITT);
         assert!(!w.bau(id).unwrap().drin(m.ort, -0.5));
-        if !matches!(m.plan.front(), Some(Tun::Geh(_))) {
+        if !matches!(m.plan().front(), Some(Tun::Geh(_))) {
             assert!(abstand(m.ort, stapel) < 2.);
             return;
         }
@@ -820,14 +826,14 @@ fn dauerlauf_auch_ohne_wehrgang_erst_hinabsteigen() {
     let fuss = w.innenfuss(m.ort);
     assert!(abstand(m.ort, fuss) > 1.);
     assert!(w.hinab(m.ort).is_none());
-    m.plan = [Tun::Geh([22., 16.])].into();
+    m.neuer_plan([Tun::Geh([22., 16.])].into());
     for _ in 0..100 {
         let vorher = m.ort;
         w.mensch_schritt(&mut m, crate::SCHRITT);
         assert!(abstand(m.ort, vorher) < 0.4);
         if m.hoch == 0. {
             assert_eq!(m.ort, fuss);
-            assert!(matches!(m.plan.front(), Some(Tun::Geh(_))));
+            assert!(matches!(m.plan().front(), Some(Tun::Geh(_))));
             return;
         }
     }
@@ -843,7 +849,7 @@ fn dauerlauf_nach_dem_bruch_zu_fuss_aus_dem_schutt() {
     let i = w.leute.iter().position(|m| m.rolle == Rolle::Dorf && m.tauglich()).unwrap();
     let m = &mut w.leute[i];
     (m.ort, m.hoch, m.drin) = (ort, 1., None);
-    m.plan = [Tun::Geh([22., 16.])].into();
+    m.neuer_plan([Tun::Geh([22., 16.])].into());
     w.wehrposten_pruefen();
     let mut m = w.leute[i].clone();
     assert_eq!((m.ort, m.hoch), (ort, 0.));
@@ -851,7 +857,7 @@ fn dauerlauf_nach_dem_bruch_zu_fuss_aus_dem_schutt() {
         let vorher = m.ort;
         w.mensch_schritt(&mut m, crate::SCHRITT);
         assert!(abstand(m.ort, vorher) < 0.3);
-        if m.plan.is_empty() {
+        if m.plan().is_empty() {
             break;
         }
     }
@@ -871,12 +877,12 @@ fn um_den_stamm_und_nicht_hindurch() {
             (0..9).for_each(|k| m.nach_der_suche([baum[0] - 3., baum[1] + k as f32]));
         }
         m.weg_abbrechen();
-        m.plan = Plan::from([Tun::Geh([baum[0] + hin, baum[1]]), Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)]);
+        m.neuer_plan(Plan::from([Tun::Geh([baum[0] + hin, baum[1]]), Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)]));
         for _ in 0..80 {
             w.mensch_schritt(&mut m, 0.1);
             assert!(abstand(m.ort, baum) > 0.27, "{hin} {viele_wege}: {:?} an {baum:?}", m.ort);
         }
-        assert!(matches!(m.plan.front(), Some(Tun::Tu(..))), "{hin} {viele_wege}: {:?}", m.plan);
+        assert!(matches!(m.plan().front(), Some(Tun::Tu(..))), "{hin} {viele_wege}: {:?}", m.plan());
     }
 }
 
@@ -892,9 +898,9 @@ fn alter_karrenauftrag_haelt_vor_der_werktreppe() {
     m.drin = None;
     m.ort = b.welt([0., 2.5]);
     m.fuhre = Fuhre::Karre;
-    m.plan = [Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nimm(Stelle::Bau(id), Brennholz, 4))].into();
+    m.neuer_plan([Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nimm(Stelle::Bau(id), Brennholz, 4))].into());
     let w = Welt::laden(&w.speichern()).unwrap();
-    let Tun::Geh(o) = w.leute[0].plan[0] else { panic!() };
+    let Tun::Geh(o) = w.leute[0].plan()[0] else { panic!() };
     let rad = [0, 1].map(|i| o[i] + (b.ort[i] - o[i]) * 1.91 / abstand(o, b.ort));
     for k in [(b.ort, b.dreh, b.mass()), (b.welt([0., 2.72]), b.dreh, [1.52, 1.44])] {
         let d = crate::platz::abstand_kasten(rad, &k).1;
@@ -943,19 +949,19 @@ fn beide_fuhrwerke_vom_holzplatz_in_jedes_lager() {
             w.hole(&mut p, Stelle::Bau(holz), b.tuer(), Brennholz, 4);
             w.bringe(&mut p, ziel, Brennholz, 4);
             w.zufahrt(&m, &mut p);
-            m.plan = p;
+            m.neuer_plan(p);
             w.leute = vec![m];
             w.nach_dem_laden();
             for _ in 0..1800 {
                 w.schritt();
                 if let Some((was, o, d)) = w.gespann_steckt(&w.leute[0]) {
-                    assert_ne!(was, b.art.name(), "{fuhre:?} bei {o:?} um {d} im Sockel, {:?}", w.leute[0].plan);
+                    assert_ne!(was, b.art.name(), "{fuhre:?} bei {o:?} um {d} im Sockel, {:?}", w.leute[0].plan());
                 }
                 if w.bau(ziel).unwrap().lager[Brennholz] == vorher + 4 {
                     break;
                 }
             }
-            assert_eq!(w.bau(ziel).unwrap().lager[Brennholz], vorher + 4, "{fuhre:?} nach {ziel}: {:?}", w.leute[0].plan);
+            assert_eq!(w.bau(ziel).unwrap().lager[Brennholz], vorher + 4, "{fuhre:?} nach {ziel}: {:?}", w.leute[0].plan());
         }
     }
 }

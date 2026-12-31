@@ -21,7 +21,7 @@ impl Welt {
     }
     pub(crate) fn plan_hoert(&mut self, e: &Ereignis) {
         let (Ereignis::Gestorben { mensch, .. } | Ereignis::Fortgegangen { mensch }) = e else { return };
-        self.merke(&mensch.plan, -1);
+        self.merke(mensch.plan(), -1);
     }
     pub(crate) fn last_hoert(&mut self, e: &Ereignis) {
         match e {

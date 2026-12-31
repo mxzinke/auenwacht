@@ -653,7 +653,7 @@ fn sechs_erfolge() {
                     "Verspätet {saat}: {erfolge:?}, {:?}, {:?}, {:?}",
                     w.lehre(),
                     w.vorfall.as_ref().map(|v| v.was),
-                    w.leute.iter().filter(|m| m.haushalt == 0).map(|m| (&m.name, m.ort, m.plan.front())).collect::<Vec<_>>()
+                    w.leute.iter().filter(|m| m.haushalt == 0).map(|m| (&m.name, m.ort, m.plan().front())).collect::<Vec<_>>()
                 );
                 verpasst.push(saat);
             }

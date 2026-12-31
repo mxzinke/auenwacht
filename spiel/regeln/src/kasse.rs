@@ -264,7 +264,7 @@ impl Welt {
         if self.kasse.warten.contains(&m.id) {
             return false;
         }
-        let vor = self.leute.iter().filter(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Sold)))).count();
+        let vor = self.leute.iter().filter(|x| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Sold)))).count();
         let (tor, dreh) = self.zahltisch();
         let (s, c) = dreh.sin_cos();
         // One at the table, the others behind each other.
@@ -369,7 +369,7 @@ impl Welt {
         if self.kasse.maurer == tag || !self.heute_zahltag() || !(AUF..17.).contains(&self.stunde()) || self.alarm() || self.taler < self.unterhalt_am(self.tag()) {
             return;
         }
-        if self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Unterhalt)))) {
+        if self.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Unterhalt)))) {
             return;
         }
         let b = &self.bauten[0];
@@ -400,7 +400,7 @@ impl Welt {
         if self.kasse.tisch && !raus && (!self.kasse.truhe || zahlt) || !(8.5..22.).contains(&h) {
             return;
         }
-        if self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zahltisch | Wirkung::Zahltruhe(_))))) {
+        if self.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zahltisch | Wirkung::Zahltruhe(_))))) {
             return;
         }
         let Some(id) = self.helfer(ort, &[]).into_iter().next() else { return };

@@ -102,7 +102,7 @@ impl Figur {
         } else if frei || matches!(m.haltung, Haltung::Ramme | Haltung::Umarmen | Haltung::Verbeugen | Haltung::Aufschrecken | Haltung::Staunen | Haltung::Giessen) {
             1.
         } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
-            match m.plan.front() {
+            match m.plan().front() {
                 Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => {
                     let ganz = nur_bis(m).filter(|_| m.haltung == Haltung::Ablegen).unwrap_or(c.dauer);
                     (ganz - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer
@@ -113,7 +113,7 @@ impl Figur {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
-        } else if c.tempo > 0. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+        } else if c.tempo > 0. && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
             // Foot behind foot.
             -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {

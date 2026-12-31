@@ -77,7 +77,7 @@ impl Welt {
         let z = &mut self.leute[j];
         if z.gegner == Some(ich) {
             z.gegner = None;
-            z.plan.push_front(tu(Haltung::Schlag, HIEB));
+            z.vorziehen(tu(Haltung::Schlag, HIEB));
             z.seit = 0.;
         }
         if sitzt {
@@ -110,7 +110,7 @@ impl Welt {
             && let Some(z) = self.leute.iter_mut().find(|x| x.id == g)
         {
             (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
-            z.plan.clear();
+            z.plan_abbrechen();
             z.pfad_verwerfen();
         }
         let mut m = std::mem::take(&mut self.leute[i]);
@@ -120,7 +120,7 @@ impl Welt {
         (m.haltung, m.schlag) = (Haltung::Stehen, 0.);
         let burg = nachbar.and_then(|h| self.herrschaft(h)).and_then(|h| h.dorf.bauten.first());
         if let Some(b) = burg.or_else(|| self.bau(self.heim(m.haushalt))) {
-            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
+            m.einplanen([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
         }
         self.leute[i] = m;
         if nachbar.is_some() {
@@ -162,7 +162,7 @@ impl Welt {
         if self.leute[i].hoch > 0. {
             return;
         }
-        let plan = std::mem::take(&mut self.leute[i].plan);
+        let plan = self.leute[i].plan_abbrechen();
         self.merke(&plan, -1);
         self.leute[i].pfad_verwerfen();
         self.leute[i].drin = None;
@@ -221,7 +221,7 @@ impl Welt {
     pub(crate) fn hinterher(&mut self) {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            let (Some(z), None, Some(Tun::Renn(o))) = (m.ziel, m.gegner, m.plan.front()) else { continue };
+            let (Some(z), None, Some(Tun::Renn(o))) = (m.ziel, m.gegner, m.plan().front()) else { continue };
             if self.wer(z).is_none_or(|f| f.tot().is_some() || !self.ist_dieb(f) && abstand(f.ort, *o) > 2.2) {
                 self.neu_planen(i);
             }
@@ -298,7 +298,7 @@ impl Welt {
     pub(crate) fn beutel_plan(&self, p: &mut VecDeque<Tun>) -> bool {
         for b in &self.beutel {
             let was = Wirkung::Beutel(b.id);
-            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
+            if self.leute.iter().any(|n| n.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
                 continue;
             }
             // Fallen into a bed or against a trunk, it is still within reach from beside it.
@@ -367,7 +367,7 @@ impl Welt {
     /// In the afternoon, when nothing else is on, they poke at straw.
     pub(crate) fn ueben(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some([vor, puppe]) = self.will_ueben(m) else { return false };
-        if !self.frei_fuer(m.id, vor) || self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))) {
+        if !self.frei_fuer(m.id, vor) || self.leute.iter().any(|x| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))) {
             return false;
         }
         p.extend([Tun::Geh(vor), Tun::Schau(puppe)]);
@@ -475,7 +475,7 @@ impl Welt {
                 p.extend(hin);
             }
             wer |= !p.is_empty();
-            m.plan = p;
+            m.neuer_plan(p);
             self.leute[i] = m;
         }
         wer

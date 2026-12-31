@@ -30,16 +30,17 @@ impl Welt {
             Wirkung::Bauen(id) => {
                 // One of the carpenters goes straight to the ladder while the others
                 // finish the frame. Only start early if there is enough timber for the roof.
-                if m.plan.len() == 1
+                if m.plan().len() == 1
                     && m.traegt().is_none()
                     && m.haltung != Haltung::Decken
                     && let Some(b) = self.bau(id).filter(|b| !b.abriss())
                     && let Some(d) = b.dach.as_ref().filter(|d| d.von < 1. && (0.25..d.bis).contains(&b.fortschritt()))
                     && self.dachholz_unterwegs(b, d.bis)
                     && (d.offen(b.fortschritt())
-                        || b.fortschritt() < d.von && self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))))
-                    && self.dach_decken(b, &mut m.plan)
+                        || b.fortschritt() < d.von && self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))))
+                    && let Some(dach) = self.dach_decken(b)
                 {
+                    m.einplanen(dach);
                     return true;
                 }
                 // The way up and down the ladder is not lost: from the boards the work goes quicker.
@@ -58,7 +59,7 @@ impl Welt {
                     // Prepare the fittings on the ground, leave the roof itself to the roofer.
                     return b.deckel() < 1.
                         || m.haltung != Haltung::Haemmern
-                        || !self.leute.iter().any(|x| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == id));
+                        || !self.leute.iter().any(|x| matches!(x.plan().front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == id));
                 }
                 let (alt, deckel) = b.weiterbauen(dt);
                 let legt = alt < UNTER_BAEUMEN && b.fortschritt() >= UNTER_BAEUMEN;
@@ -116,8 +117,8 @@ impl Welt {
                 for (w, n) in weg.paare() {
                     self.verbrauche(w, n);
                 }
-                if let Some(Tun::Tu(Haltung::Absteigen, t, _)) = m.plan.get_mut(1) {
-                    *t = heim;
+                if matches!(m.plan().get(1), Some(Tun::Tu(Haltung::Absteigen, ..))) {
+                    m.dauer_anpassen(1, |_| heim);
                 }
                 fertig
             }
@@ -317,17 +318,17 @@ impl Welt {
                         && k.drin.is_none()
                         && k.hand.is_none()
                         && abstand(k.ort, ich) < 1.
-                        && matches!(k.plan.front(), Some(Tun::Tu(Haltung::Spielen | Haltung::Stehen | Haltung::Staunen, _, Wirkung::Nichts)))
+                        && matches!(k.plan().front(), Some(Tun::Tu(Haltung::Spielen | Haltung::Stehen | Haltung::Staunen, _, Wirkung::Nichts)))
                 }) {
                     let w = w + (k.ort[0] - ich[0]).atan2(k.ort[1] - ich[1]);
                     let ziel = [k.ort[0] + 4.5 * w.sin(), k.ort[1] + 4.5 * w.cos()];
-                    k.plan.clear();
-                    k.plan.push_back(Tun::Schau(ich));
-                    k.plan.push_back(Tun::Tu(Haltung::Lachen, 0.9, Wirkung::Nichts));
+                    k.plan_abbrechen();
+                    k.einplanen([Tun::Schau(ich)]);
+                    k.einplanen([Tun::Tu(Haltung::Lachen, 0.9, Wirkung::Nichts)]);
                     if self.karte.frei(ziel) {
-                        k.plan.push_back(Tun::Renn(ziel));
+                        k.einplanen([Tun::Renn(ziel)]);
                     }
-                    k.plan.push_back(Tun::Tu(Haltung::Spielen, 4., Wirkung::Nichts));
+                    k.einplanen([Tun::Tu(Haltung::Spielen, 4., Wirkung::Nichts)]);
                 }
             }
             Wirkung::AnHand(id) => {
@@ -343,8 +344,8 @@ impl Welt {
                     return true;
                 }
                 // The axe rests, so there is nothing to stay for.
-                while matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Nichts))) {
-                    m.plan.remove(1);
+                while matches!(m.plan().get(1), Some(Tun::Tu(_, _, Wirkung::Nichts))) {
+                    m.schritte_streichen(1..2);
                 }
                 return false;
             }
@@ -358,29 +359,31 @@ impl Welt {
                 let Some(z) = self.leute.iter_mut().find(|x| x.id == id) else { return false };
                 let frei = z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.hand.is_none() && z.pfad().is_empty() && z.traegt().is_none() && z.fuhre == Fuhre::Hand;
                 let steht = matches!(z.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Staunen | Haltung::Strecken | Haltung::Zeigen)
-                    && z.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
+                    && z.plan().iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
                 // Gone already: nobody talks to the air.
                 if z.drin.is_some() || z.tot().is_some() || abstand(z.ort, ort) > 2.8 {
-                    while matches!(m.plan.get(1), Some(Tun::Tu(Haltung::Reden | Haltung::Lachen | Haltung::Zeigen, _, Wirkung::Nichts))) {
-                        m.plan.remove(1);
+                    while matches!(m.plan().get(1), Some(Tun::Tu(Haltung::Reden | Haltung::Lachen | Haltung::Zeigen, _, Wirkung::Nichts))) {
+                        m.schritte_streichen(1..2);
                     }
                     return false;
                 }
                 // In the middle of a gesture nobody spins round.
-                if frei && steht && abstand(z.ort, ort) < 2.8 && !matches!(z.plan.front(), Some(Tun::Tu(Haltung::Strecken | Haltung::Zeigen, ..))) {
+                if frei && steht && abstand(z.ort, ort) < 2.8 && !matches!(z.plan().front(), Some(Tun::Tu(Haltung::Strecken | Haltung::Zeigen, ..))) {
                     // At work one answers without staying longer than one would have.
-                    let eigen: f32 = z.plan.iter().map(|t| if let Tun::Tu(_, d, _) = t { *d } else { 0. }).sum::<f32>() - z.seit - 2.4;
+                    let eigen: f32 = z.plan().iter().map(|t| if let Tun::Tu(_, d, _) = t { *d } else { 0. }).sum::<f32>() - z.seit - 2.4;
                     let rest = if werktag { eigen.min(zeit) } else { zeit - 1.5 };
                     if rest < 1.5 {
                         return false;
                     }
-                    z.plan = [
-                        Tun::Schau(ort),
-                        Tun::Tu(Haltung::Stehen, 1.4, Wirkung::Nichts),
-                        Tun::Tu(Haltung::Reden, rest, Wirkung::Nichts),
-                        Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts),
-                    ]
-                    .into();
+                    z.neuer_plan(
+                        [
+                            Tun::Schau(ort),
+                            Tun::Tu(Haltung::Stehen, 1.4, Wirkung::Nichts),
+                            Tun::Tu(Haltung::Reden, rest, Wirkung::Nichts),
+                            Tun::Tu(Haltung::Stehen, 1., Wirkung::Nichts),
+                        ]
+                        .into(),
+                    );
                     z.seit = 0.;
                 }
             }
@@ -388,8 +391,9 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.haltung != Haltung::Tanzen && z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad().is_empty() && z.plan.len() < 3 && !z.auf_bank();
-                if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
+                let frei =
+                    z.haltung != Haltung::Tanzen && z.tot().is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad().is_empty() && z.plan().len() < 3 && !z.auf_bank();
+                if !frei || !(0.7..1.8).contains(&d) || z.plan().iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }
                 // Face to face, at the length of two arms, in the same moment.
@@ -400,7 +404,7 @@ impl Welt {
                 }
                 let (hin, her) = (rx.atan2(rz), (-rx).atan2(-rz));
                 // The second try is good enough or not at all.
-                let nochmal = matches!(m.plan.front(), Some(Tun::Tu(_, d, _)) if *d > 0.5);
+                let nochmal = matches!(m.plan().front(), Some(Tun::Tu(_, d, _)) if *d > 0.5);
                 let schief = |a: f32, b: f32| (a - b).cos() < if nochmal { 0.8 } else { 0.95 };
                 let (steht, z) = (schief(m.blick, hin), &mut self.leute[i]);
                 if steht || schief(z.blick, her) || abstand(m.ort, ort) > if nochmal { 0.25 } else { 0.1 } {
@@ -408,14 +412,14 @@ impl Welt {
                         return false;
                     }
                     // First the last step and a look at each other.
-                    z.plan = [Tun::Schau(ort), Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts)].into();
+                    z.neuer_plan([Tun::Schau(ort), Tun::Tu(Haltung::Stehen, 4., Wirkung::Nichts)].into());
                     let blick = z.ort;
                     for t in [Tun::Tu(Haltung::Stehen, 0.6, Wirkung::Prost(id)), Tun::Schau(blick), Tun::Geh(ort)] {
-                        m.plan.insert(1, t);
+                        m.einschieben(1, t);
                     }
                     return true;
                 }
-                z.plan = VecDeque::from([Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)]);
+                z.neuer_plan(VecDeque::from([Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)]));
                 (z.haltung, z.seit) = (Haltung::Anstossen, 0.);
             }
             Wirkung::Nimm(Stelle::Bau(id), w, n) => {

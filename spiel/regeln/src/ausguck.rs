@@ -63,7 +63,7 @@ impl Welt {
         let nr = wachen.iter().position(|x| x.id == m.id).unwrap_or(0);
         // Whoever has his turn may be at table, far off or at the straw man, then the next one steps in, and stays till the watch changes.
         let weg = |x: &&Mensch| x.drin.is_some() || abstand(x.ort, turm.ort) > 45. || self.will_ueben(x).is_some();
-        let besetzt = wachen.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausguck(i)) if *i == turm.id)));
+        let besetzt = wachen.iter().any(|x| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausguck(i)) if *i == turm.id)));
         let oben = nr + 1 < n && self.am_fuss(m, turm);
         let hoch = if (oben || wachen[..nr].iter().all(weg)) && !besetzt {
             Some(turm)
@@ -89,11 +89,11 @@ impl Welt {
         true
     }
     fn zum_vorposten(&self, m: &Mensch) -> bool {
-        m.plan.iter().any(|t| matches!(*t, Tun::Tu(_, _, Wirkung::Ausguck(i)) if self.bau(i).is_some_and(|b| b.art == Vorposten)))
+        m.plan().iter().any(|t| matches!(*t, Tun::Tu(_, _, Wirkung::Ausguck(i)) if self.bau(i).is_some_and(|b| b.art == Vorposten)))
     }
     /// The tower or outpost somebody is on just now, as far as the picture goes.
     pub fn auf_ausguck(&self, m: &Mensch) -> Option<u32> {
-        match m.plan.front() {
+        match m.plan().front() {
             Some(&Tun::Tu(_, _, Wirkung::Ausguck(id))) if m.gegner.is_none() && m.tot().is_none() && self.bau(id).is_some_and(|b| b.fertig()) => Some(id),
             _ => None,
         }

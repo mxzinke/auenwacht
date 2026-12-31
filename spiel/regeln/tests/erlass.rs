@@ -92,7 +92,7 @@ fn uebung_kostet_arbeit_und_gibt_mut() {
     bis(&mut w, 10.01);
     let zeit: f32 = w
         .dorf()
-        .flat_map(|m| m.plan.iter())
+        .flat_map(|m| m.plan().iter())
         .filter_map(|t| match t {
             leute::Tun::Tu(leute::Haltung::Schlag | leute::Haltung::Abwehr, d, _) => Some(*d),
             _ => None,
@@ -210,7 +210,7 @@ fn dorfleben() {
         tanzten |= draussen().filter(|m| m.haltung == Tanzen && abstand(m.ort, [5.8, 1.]) < 3.).count() == 2;
     }
     assert!(rief && uebten && sassen && tanzten);
-    let draussen: Vec<_> = w.dorf().filter(|m| m.drin.is_none()).map(|m| (&m.name, m.haltung, m.ort, &m.plan)).collect();
+    let draussen: Vec<_> = w.dorf().filter(|m| m.drin.is_none()).map(|m| (&m.name, m.haltung, m.ort, m.plan())).collect();
     assert!(draussen.is_empty(), "{:.1} Uhr: {draussen:?}", w.stunde());
 }
 

@@ -33,7 +33,7 @@ impl Feier {
 }
 /// The torch has been fetched and is on its way to the wood.
 pub fn traegt_feuer(m: &Mensch) -> bool {
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuenden(_)))) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Heben, ..)))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuenden(_)))) && !m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Heben, ..)))
 }
 impl Welt {
     fn holzstoss(&self) -> Option<(&Feier, &Aufbau)> {
@@ -85,7 +85,7 @@ impl Welt {
             return;
         }
         let (id, o, mitte) = (f.id, a.ort, f.ort);
-        let wer = self.leute.iter().find(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuenden(_)))));
+        let wer = self.leute.iter().find(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuenden(_)))));
         // Whoever has the torch is waited for a little longer.
         if spaet > SPAETESTENS + wer.is_some() as u8 as f32 {
             return self.entzuendet(id);
@@ -184,7 +184,7 @@ impl Welt {
             let von = m.ort;
             // Keep the beat until it is time to turn to the flames. Restarting
             // the clip here would also exchange partners in the middle of a turn.
-            let tanzt = (abstand(von, o) >= HITZE && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))).then_some(m.seit);
+            let tanzt = (abstand(von, o) >= HITZE && matches!(m.plan().front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))).then_some(m.seit);
             // First out of the heat, straight away from it.
             let w = (von[0] - o[0]).atan2(von[1] - o[1]);
             let weg = [0f32, 0.5, -0.5, 1., -1.].map(|q| [o[0] + (HITZE + 0.7) * (w + q).sin(), o[1] + (HITZE + 0.7) * (w + q).cos()]).into_iter().find(|&p| self.karte.frei(p));

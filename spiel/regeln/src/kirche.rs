@@ -463,7 +463,7 @@ impl Welt {
         if self.zu_roden(b).next().is_some() {
             return false;
         }
-        let zahl = |f: &dyn Fn(&Wirkung) -> bool| self.leute.iter().filter(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if f(w)))).count();
+        let zahl = |f: &dyn Fn(&Wirkung) -> bool| self.leute.iter().filter(|x| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, w) if f(w)))).count();
         let platz = |(o, z): (Ort, Ort)| (b.welt(o), b.welt(z));
         let hin = |p: &mut VecDeque<Tun>, (o, z): (Ort, Ort)| p.extend([Tun::Geh(o), Tun::Schau(z)]);
         let frei = |o: Ort| self.frei_fuer(m.id, o);

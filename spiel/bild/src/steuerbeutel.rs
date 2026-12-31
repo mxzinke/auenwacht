@@ -54,7 +54,7 @@ impl Steuerbeutel {
         });
         for s in &welt.steuer.sammler {
             let Some(m) = welt.leute.iter().find(|m| m.id == s.mensch) else { continue };
-            let nimmt = matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Steuer(_) | Wirkung::Marktkasse | Wirkung::Steuerbeutel)));
+            let nimmt = matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Steuer(_) | Wirkung::Marktkasse | Wirkung::Steuerbeutel)));
             // A save may open in the middle of collecting at a door.
             let schon = if nimmt { (m.seit * 2.5).clamp(0., 1.) } else { 0. };
             let b = self.0.entry(m.id).or_insert_with(|| neu(wurzel, s.geld, schon));

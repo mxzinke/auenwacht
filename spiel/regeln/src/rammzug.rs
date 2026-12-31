@@ -33,7 +33,7 @@ pub fn rammmitte(tor: &Bau) -> f32 {
 }
 /// Has his hands at the trunk of that gate, or stands ready at his place.
 pub fn an_der_ramme(m: &Mensch) -> bool {
-    let hier = match m.plan.front() {
+    let hier = match m.plan().front() {
         Some(t) => matches!(t, Tun::Tu(_, _, Wirkung::Ramme(_))),
         // Between two rows of blows.
         None => m.haltung == Haltung::Ramme,
@@ -124,7 +124,7 @@ impl Welt {
                 // Let go: only who has it in his hands thinks again.
                 if hub > 0. {
                     let m = &mut self.leute[i];
-                    m.plan.clear();
+                    m.plan_abbrechen();
                     Self::haltung(m, Haltung::Stehen);
                 }
             }
@@ -194,12 +194,12 @@ impl Welt {
             drehen(&mut m.blick, ort.1, dt * 3.);
             let geht = v > 0.02;
             if da_ist && !geht {
-                if !matches!(m.plan.front(), None | Some(Tun::Tu(Haltung::Ramme, ..))) {
-                    m.plan = [Tun::Tu(Haltung::Ramme, 6., Wirkung::Ramme(id))].into();
+                if !matches!(m.plan().front(), None | Some(Tun::Tu(Haltung::Ramme, ..))) {
+                    m.neuer_plan([Tun::Tu(Haltung::Ramme, 6., Wirkung::Ramme(id))].into());
                     Self::haltung(m, Haltung::Ramme);
                 }
             } else {
-                m.plan = [Tun::Tu(Haltung::Gehen, 999., Wirkung::Ramme(id))].into();
+                m.neuer_plan([Tun::Tu(Haltung::Gehen, 999., Wirkung::Ramme(id))].into());
                 Self::haltung(m, if geht { Haltung::Gehen } else { Haltung::Stehen });
                 m.tempo = v / dt;
             }

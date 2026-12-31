@@ -234,11 +234,11 @@ impl Welt {
         self.verwerfen(&mut m);
         m.eimer_abstellen();
         m.schlaf = false;
-        m.plan = plan.into();
-        if sass && !matches!(m.plan.front(), Some(Tun::Renn(_) | Tun::Tu(Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen, ..)) | None) {
-            m.plan.push_front(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+        m.neuer_plan(plan.into());
+        if sass && !matches!(m.plan().front(), Some(Tun::Renn(_) | Tun::Tu(Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen, ..)) | None) {
+            m.vorziehen(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
         }
-        self.merke(&m.plan, 1);
+        self.merke(m.plan(), 1);
         self.leute[i] = m;
         true
     }
@@ -262,7 +262,7 @@ impl Welt {
     /// Who is on the way to a bucket counts too: the sleeper was never wetted because somebody's hat lay about.
     /// On pay day the mason and the table must not call the same helper back every second.
     pub(crate) fn beauftragt(m: &Mensch) -> bool {
-        m.plan.iter().any(|t| {
+        m.plan().iter().any(|t| {
             matches!(
                 t,
                 Tun::Tu(
@@ -527,8 +527,8 @@ impl Welt {
         }
         for m in self.leute.iter_mut().filter(|m| m.id == v.mensch || Some(m.id) == v.zweiter) {
             m.schlaf = false;
-            if m.pfad().is_empty() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
-                m.plan.clear();
+            if m.pfad().is_empty() && m.plan().iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
+                m.plan_abbrechen();
             }
         }
         self.launen();

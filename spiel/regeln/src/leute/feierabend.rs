@@ -270,7 +270,7 @@ impl Welt {
                 && x.drin.is_none()
                 && !x.auf_bank()
                 && abstand(x.ort, m.ort) < 16.
-                && matches!(x.plan.front(), Some(Tun::Tu(Haltung::Essen, d, Wirkung::Mittag)) if d - x.seit > 8.)
+                && matches!(x.plan().front(), Some(Tun::Tu(Haltung::Essen, d, Wirkung::Mittag)) if d - x.seit > 8.)
         };
         let x = self.dorf().filter(isst).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))?;
         // Three make a circle, more stand in the way.
@@ -352,7 +352,7 @@ impl Welt {
         let faengt = self
             .dorf()
             .filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && (1.8..12.).contains(&abstand(x.ort, m.ort)))
-            .filter(|x| matches!(x.plan.front(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if d - x.seit > abstand(x.ort, m.ort) / 2.5 + 0.8))
+            .filter(|x| matches!(x.plan().front(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if d - x.seit > abstand(x.ort, m.ort) / 2.5 + 0.8))
             // Close to a wall the nearest free ground may lie behind it.
             .map(|x| {
                 let t = 0.7 / abstand(x.ort, m.ort);

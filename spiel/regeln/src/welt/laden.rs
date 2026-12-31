@@ -55,19 +55,19 @@ impl Welt {
         for i in 0..self.leute.len() {
             // The old escape plans ended beside the house. The last few
             // metres to the door need a path too, especially past gardens.
-            for k in 1..self.leute[i].plan.len() {
-                if let Tun::Tu(_, _, Wirkung::Rein(id)) = self.leute[i].plan[k]
-                    && let Tun::Renn(z) = self.leute[i].plan[k - 1]
+            for k in 1..self.leute[i].plan().len() {
+                if let Tun::Tu(_, _, Wirkung::Rein(id)) = self.leute[i].plan()[k]
+                    && let Tun::Renn(z) = self.leute[i].plan()[k - 1]
                     && let Some(t) = self.bau(id).map(|b| b.tuer())
                     && abstand(t, z) > 0.01
                 {
-                    self.leute[i].plan[k - 1] = Tun::Renn(t);
+                    self.leute[i].schritt_ersetzen(k - 1, Tun::Renn(t));
                     if k == 1 {
                         self.leute[i].pfad_verwerfen();
                     }
                 }
             }
-            let plan = self.leute[i].plan.clone();
+            let plan = self.leute[i].plan().clone();
             self.merke(&plan, 1);
         }
         self.land.baeche();
@@ -217,16 +217,16 @@ impl Welt {
     fn alte_schmiede(&mut self) {
         for m in &mut self.leute {
             let bau = |t: &Tun| if let Tun::Tu(Haltung::Schmieden, _, Wirkung::Werkt(id) | Wirkung::Rezept(id)) = t { Some(*id) } else { None };
-            let Some((i, id)) = m.plan.iter().enumerate().find_map(|(i, t)| bau(t).map(|id| (i, id))) else { continue };
-            if i > 0 && matches!(m.plan[i - 1], Tun::Schau(_)) {
+            let Some((i, id)) = m.plan().iter().enumerate().find_map(|(i, t)| bau(t).map(|id| (i, id))) else { continue };
+            if i > 0 && matches!(m.plan()[i - 1], Tun::Schau(_)) {
                 continue;
             }
             let Some(b) = self.bauten.iter().find(|b| b.id == id && b.art == Schmiede) else { continue };
             let (platz, amboss) = (b.welt(Schmiede.werkplatz().unwrap().0), b.welt(crate::werk::AMBOSS));
             let hin = (amboss[0] - m.ort[0]).atan2(amboss[1] - m.ort[1]);
             if i > 0 || abstand(platz, m.ort) > 0.2 || (hin - m.blick).cos() < 0.99 {
-                m.plan.insert(i, Tun::Schau(amboss));
-                m.plan.insert(i, Tun::Geh(platz));
+                m.einschieben(i, Tun::Schau(amboss));
+                m.einschieben(i, Tun::Geh(platz));
             }
         }
     }
@@ -247,7 +247,7 @@ impl Welt {
             for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Raeuber(id) && m.tot().is_none() && abstand(m.ort, alt) < 14.) {
                 m.ort = [m.ort[0] + neu[0] - alt[0], m.ort[1] + neu[1] - alt[1]];
                 m.pfad_verwerfen();
-                m.plan.clear();
+                m.plan_abbrechen();
             }
         }
     }
@@ -268,7 +268,7 @@ impl Welt {
             for m in &mut self.leute {
                 mit(&mut m.ort);
                 m.pfad_verwerfen();
-                for t in &mut m.plan {
+                for t in m.schritte_aendern() {
                     if let Tun::Geh(p) | Tun::Renn(p) | Tun::Schau(p) = t {
                         mit(p);
                     }

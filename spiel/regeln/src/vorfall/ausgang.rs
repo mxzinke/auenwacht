@@ -289,22 +289,22 @@ impl Welt {
         let d = abstand(z, m.ort).max(0.01);
         let (rx, rz) = ((z[0] - m.ort[0]) / d, (z[1] - m.ort[1]) / d);
         // Next in the plan, before the way home.
-        let gleich = 1.min(m.plan.len());
+        let gleich = 1.min(m.plan().len());
         if d > NAH + 0.15 {
             // Somebody in passing has pushed the two apart: one more step, as long as the other stands and waits.
             if !matches!(self.leute[i].haltung, Haltung::Gehen | Haltung::Rennen) {
-                m.plan.insert(gleich, Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(id)));
-                m.plan.insert(gleich, Tun::Geh([z[0] - rx * NAH, z[1] - rz * NAH]));
+                m.einschieben(gleich, Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(id)));
+                m.einschieben(gleich, Tun::Geh([z[0] - rx * NAH, z[1] - rz * NAH]));
             }
             return;
         }
         m.ort = [z[0] - rx * NAH, z[1] - rz * NAH];
         m.blick = rx.atan2(rz);
-        m.plan.insert(gleich, Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
+        m.einschieben(gleich, Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
         let mut x = std::mem::take(&mut self.leute[i]);
         self.verwerfen(&mut x);
         x.blick = (-rx).atan2(-rz);
-        x.plan.push_back(Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts));
+        x.einplanen([Tun::Tu(Haltung::Umarmen, 3., Wirkung::Nichts)]);
         self.leute[i] = x;
         self.vorfall = self.vorfall.take().filter(|v| v.was != Sache::Verlaufen);
     }
@@ -395,7 +395,7 @@ impl Welt {
         let Some(v) = self.vorfall.as_ref().filter(|v| v.stand == Stand::Laeuft) else { return false };
         let Some((w, n)) = v.ware else { return false };
         let (id, ort) = (v.id, v.ort);
-        let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
+        let gehen: u16 = self.leute.iter().flat_map(|m| m.plan()).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
         let fehlt = n.saturating_sub(v.gebracht + gehen);
         if fehlt == 0 {
             return false;

@@ -137,7 +137,7 @@ impl Welt {
             return;
         }
         let Some(h) = self.handgriffe().first().copied() else { return };
-        let ruht = |m: &Mensch| Self::rufbar(m) && m.drin.is_none() && !m.krank() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
+        let ruht = |m: &Mensch| Self::rufbar(m) && m.drin.is_none() && !m.krank() && m.plan().iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
         if self.wer(h.wer).is_some_and(ruht) {
             self.rufe(h.wer, vec![Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]);
         }

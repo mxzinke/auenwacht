@@ -42,7 +42,7 @@ fn im_winter_dreschen_zwei_im_takt_und_kein_korn_entsteht() {
     for _ in 0..(0.36 * TAG / SCHRITT) as u32 {
         w.schritt();
         let s = w.tenne(w.bau(id).unwrap()).unwrap();
-        let da: Vec<_> = w.leute.iter().filter(|m| m.haltung == Haltung::Dreschen && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Dreschen, ..)))).collect();
+        let da: Vec<_> = w.leute.iter().filter(|m| m.haltung == Haltung::Dreschen && matches!(m.plan().front(), Some(Tun::Tu(Haltung::Dreschen, ..)))).collect();
         for m in &da {
             assert!((abstand(m.ort, s.welt(regeln::tenne::MITTE)) - 1.72).abs() < 0.3, "drischt neben der Tenne");
         }
@@ -74,7 +74,7 @@ fn im_fruehling_und_im_regen_ruht_der_flegel() {
         let (mut w, id, _) = hof(tag, stunde, 6);
         for _ in 0..(sek / SCHRITT) as u32 {
             w.schritt();
-            assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, Griff::Nimm | Griff::Drisch))))), "Tag {tag}, {stunde} Uhr");
+            assert!(!w.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, Griff::Nimm | Griff::Drisch))))), "Tag {tag}, {stunde} Uhr");
         }
         assert_eq!(w.bau(id).unwrap().tenne.as_ref().unwrap().garben, 6);
     }
@@ -224,7 +224,7 @@ fn der_ochse_kommt_aus_dem_stall_ins_joch_und_wieder_zurueck() {
                 m.lose,
                 m.haltung,
                 m.drin,
-                m.plan.front(),
+                m.plan().front(),
                 m.ort
             ),
         }

@@ -29,8 +29,8 @@ struct Schritt<'a> {
 fn schritte<'a>(welt: &'a Welt, leute: &Leute, b: &Bau) -> Vec<Schritt<'a>> {
     let alle = welt.leute.iter().filter(|m| m.arbeit == Some(b.id));
     let s = alle.filter_map(|m| {
-        let i = m.plan.iter().position(|t| matches!(t, Tun::Tu(_, _, Wirkung::Werkt(x) | Wirkung::Rezept(x) | Wirkung::Brocken(x)) if *x == b.id))?;
-        let Tun::Tu(was, ..) = m.plan[i] else { return None };
+        let i = m.plan().iter().position(|t| matches!(t, Tun::Tu(_, _, Wirkung::Werkt(x) | Wirkung::Rezept(x) | Wirkung::Brocken(x)) if *x == b.id))?;
+        let Tun::Tu(was, ..) = m.plan()[i] else { return None };
         let jetzt = i == 0 && m.haltung == was;
         Some(Schritt { wer: m, was, jetzt, t: if jetzt { leute.zeit(m.id).unwrap_or(m.seit) } else { 0. } })
     });
@@ -38,7 +38,7 @@ fn schritte<'a>(welt: &'a Welt, leute: &Leute, b: &Bau) -> Vec<Schritt<'a>> {
 }
 /// How far a grip has come, 0 to 1.
 fn anteil(s: &Schritt) -> f32 {
-    match s.wer.plan.front() {
+    match s.wer.plan().front() {
         Some(Tun::Tu(_, d, _)) if s.jetzt => (s.wer.seit / d.max(0.1)).min(1.),
         _ => 0.,
     }
@@ -48,7 +48,7 @@ pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
     if b.art == Art::Steinbruch {
         return (w == Ware::Stein && crate::bruchkran::am_haken(welt, b)) as u16;
     }
-    let arbeitet = |m: &&Mensch| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(x)) if *x == b.id));
+    let arbeitet = |m: &&Mensch| m.arbeit == Some(b.id) && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(x)) if *x == b.id));
     let Some(m) = welt.leute.iter().find(arbeitet) else { return 0 };
     let da = griff_als_naechstes(m) == Some(m.haltung);
     let genommen = match (b.art, w) {
@@ -391,7 +391,7 @@ impl Bruch {
             }
             let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
             let fuss = Vector3::new(steht[0], 0.02, steht[1]);
-            let Some(Tun::Tu(_, d, _)) = s.wer.plan.front() else { continue };
+            let Some(Tun::Tu(_, d, _)) = s.wer.plan().front() else { continue };
             let rest = d - s.wer.seit;
             let los = weich(s.wer.seit / (d - 0.7));
             let faellt = 1. - (rest / 0.42).clamp(0., 1.);
@@ -458,7 +458,7 @@ impl Salztisch {
         let fuellt = s.filter(|s| s.was == Haltung::Abfuellen);
         zeig(&mut self.korb, salzt.or(fuellt).is_some());
         if let Some(d) =
-            salzt.and_then(|s| s.wer.plan.iter().find_map(|t| if let Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*d) } else { None }))
+            salzt.and_then(|s| s.wer.plan().iter().find_map(|t| if let Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*d) } else { None }))
         {
             self.zahl = (((d - 0.4) / FISCHZEIT) as usize).clamp(1, self.fische.len());
         }
@@ -564,7 +564,7 @@ impl Drusch {
         };
         let greift = |g: Griff| {
             welt.leute.iter().any(|m| {
-                m.haltung == Haltung::Heben && crate::festplatz::in_der_hand(m) && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, x))) if *i == b.id && *x == g)
+                m.haltung == Haltung::Heben && crate::festplatz::in_der_hand(m) && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, x))) if *i == b.id && *x == g)
             })
         };
         let da = t.map_or(0, |t| t.garben).saturating_sub(greift(Griff::Nimm) as u8);
@@ -578,8 +578,9 @@ impl Drusch {
             }
         }
         // While the flails go the ears are beaten flat, bit by bit.
-        let drischt = welt.leute.iter().find(|m| m.haltung == Haltung::Dreschen && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Drisch))) if *i == b.id));
-        let u = match drischt.and_then(|m| m.plan.front().map(|t| (m, t))) {
+        let drischt =
+            welt.leute.iter().find(|m| m.haltung == Haltung::Dreschen && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Drisch))) if *i == b.id));
+        let u = match drischt.and_then(|m| m.plan().front().map(|t| (m, t))) {
             Some((m, Tun::Tu(_, d, _))) => (m.seit / d.max(0.1)).clamp(0., 1.),
             _ => 0.,
         };
@@ -596,9 +597,9 @@ impl Drusch {
         t.basis = t.basis * Basis::from_scale(Vector3::new(breit, if stand == Lage::Stroh { 1.25 } else { 0.4 + 0.6 * u }, breit));
         self.stroh.set_transform(t);
         // Swept together it gets narrower and higher.
-        let fegt = welt.leute.iter().find(|m| m.haltung == Haltung::Fegen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn)) if *i == b.id)));
+        let fegt = welt.leute.iter().find(|m| m.haltung == Haltung::Fegen && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn)) if *i == b.id)));
         let v = fegt.map_or(if stand == Lage::Korn { 0. } else { 0.1 }, |m| weich(m.seit / 7.));
-        let nimmt = welt.leute.iter().any(|m| m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn))) if *i == b.id));
+        let nimmt = welt.leute.iter().any(|m| m.haltung == Haltung::Heben && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Hofwerk(i, Griff::Korn))) if *i == b.id));
         zeig(&mut self.korn, (stand == Lage::Korn || stand == Lage::Stroh && greift(Griff::Stroh)) && !greift(Griff::Korn));
         let v = if nimmt { 1. } else { v };
         let mut t = hin(MITTE, 0.032, 0.);
@@ -788,7 +789,7 @@ impl Gewerke {
                 Stueck::Saege(stamm, fuge) => {
                     // In his first steps away from it the trunk is still on its way down from the shoulder.
                     let liegt =
-                        |s: &&Schritt| s.was == Haltung::Saegen && s.wer.haltung != Haltung::Ablegen && (!matches!(s.wer.plan.front(), Some(Tun::Gang(_))) || s.wer.seit > 0.28);
+                        |s: &&Schritt| s.was == Haltung::Saegen && s.wer.haltung != Haltung::Ablegen && (!matches!(s.wer.plan().front(), Some(Tun::Gang(_))) || s.wer.seit > 0.28);
                     zeig(stamm, s.filter(liegt).is_some());
                     let schnitt = s.filter(|s| s.jetzt).and_then(|s| saegt(s.wer));
                     zeig(fuge, schnitt.is_some());

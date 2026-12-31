@@ -3,7 +3,7 @@ use super::*;
 
 /// What somebody lifts from the trestle.
 pub(super) fn vom_bock<'a>(m: &Mensch, welt: &'a Welt) -> Option<&'a regeln::welt::Ding> {
-    match m.plan.front() {
+    match m.plan().front() {
         Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.haltung == Haltung::Heben => welt.dinge.iter().find(|d| d.id == *id && d.hoch > 0.),
         _ => None,
     }
@@ -37,7 +37,7 @@ pub(super) fn am_gestell(m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(
 
 /// At the straw man the spear goes in point first, and the guard stands as in earnest.
 pub(super) fn uebt(m: &Mensch) -> bool {
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung))) && !matches!(m.plan.front(), Some(Tun::Geh(_)))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung))) && !matches!(m.plan().front(), Some(Tun::Geh(_)))
 }
 /// What meets a shield: iron rings and strikes sparks, a shaft or a club only tears splinters out of the wood.
 pub(super) fn anprall(welt: &Welt, wer: &Mensch) -> &'static str {
@@ -68,7 +68,7 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Abwehr => "schild",
         Haltung::Getroffen => "wunde",
         // At the crown of the harvest there is a rope as well, but no bucket.
-        Haltung::Schoepfen if !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..)))) => "eimer",
+        Haltung::Schoepfen if !matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..)))) => "eimer",
         Haltung::Giessen => "guss",
         Haltung::Saeen => "saat",
         Haltung::Sicheln => "sichel",
@@ -79,7 +79,7 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Abschrecken => "zisch",
         Haltung::Einmaischen => "dreschen",
         Haltung::Abfuellen => "kelle",
-        Haltung::Brechen if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Abtragen(_)))) => "abbruch",
+        Haltung::Brechen if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Abtragen(_)))) => "abbruch",
         Haltung::Brechen => "fels",
         Haltung::Haspeln | Haltung::Kurbeln => "haspel",
         Haltung::Dreschen => "flegel",
@@ -98,18 +98,18 @@ pub const FORMEN: f32 = 4.6;
 pub const LAIBE: usize = 3;
 /// How long the baker has been shaping loaves, once the dough is worked.
 pub fn formt(m: &Mensch) -> Option<f32> {
-    match (m.plan.front(), m.plan.get(1)) {
+    match (m.plan().front(), m.plan().get(1)) {
         (Some(Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_))), Some(Tun::Geh(_))) if m.haltung == Haltung::Kneten => Some(m.seit - d + FORMEN * LAIBE as f32).filter(|t| *t >= 0.),
         _ => None,
     }
 }
 /// The step of the work that comes next, and whether it is the one just now.
 pub fn griff_als_naechstes(m: &Mensch) -> Option<Haltung> {
-    m.plan.iter().find_map(|t| if let Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_) | Wirkung::Brocken(_)) = t { Some(*h) } else { None })
+    m.plan().iter().find_map(|t| if let Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_) | Wirkung::Brocken(_)) = t { Some(*h) } else { None })
 }
 /// How often this grip is still to come.
 pub fn noch(m: &Mensch, was: Haltung) -> usize {
-    m.plan.iter().filter(|t| matches!(t, Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_)) if *h == was)).count()
+    m.plan().iter().filter(|t| matches!(t, Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_)) if *h == was)).count()
 }
 /// What belongs to the work and not to the store is in the hands without the books: a sheaf for the tun, an empty cask, the basket out of the gallery.
 pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
@@ -129,18 +129,18 @@ pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
         Haltung::Heben if auf_den_tisch(m) => (m.haltung == Haltung::Heben).then_some(roh),
         Haltung::Ablegen if auf_den_tisch(m) => Some(roh),
         // The basket out of the mine car or off the rope.
-        Haltung::Heben if m.haltung == Haltung::Heben && m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Brechen, ..))) => Some(Ware::Kohle),
+        Haltung::Heben if m.haltung == Haltung::Heben && m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Brechen, ..))) => Some(Ware::Kohle),
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
         Haltung::Einmaischen if geht => Some(Ware::Korn),
-        Haltung::Kneten if geht && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))) => Some(Ware::Korn),
+        Haltung::Kneten if geht && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))) => Some(Ware::Korn),
         _ => None,
     }
 }
 /// Out with full mugs, from one guest to the next and back in with the board.
 pub(super) fn bewirtet(m: &Mensch) -> bool {
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Stehen, _, Wirkung::Werkt(id)) if m.arbeit == Some(*id)))
-        && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_))))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Stehen, _, Wirkung::Werkt(id)) if m.arbeit == Some(*id)))
+        && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_))))
 }
 /// The smith has iron in the tongs, from the first heat until it is quenched.
 pub(super) fn am_eisen(m: &Mensch) -> bool {
@@ -161,7 +161,7 @@ pub(super) fn eisen(m: &Mensch) -> Option<(&'static str, f32)> {
     let h = griff_als_naechstes(m)?;
     let (glueht, schmiedet) = (noch(m, Haltung::Gluehen), noch(m, Haltung::Schmieden));
     // Seconds into this grip and how many it has. Before it begins the iron is as the last one left it.
-    let (t, dauer) = match m.plan.front() {
+    let (t, dauer) = match m.plan().front() {
         Some(Tun::Tu(x, d, _)) if *x == h && m.haltung == h => (m.seit, *d),
         _ => (0., 1.),
     };
@@ -175,7 +175,7 @@ pub(super) fn eisen(m: &Mensch) -> Option<(&'static str, f32)> {
         _ => return None,
     };
     // The smith makes swords in a longer time than axes.
-    let klinge = m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Abschrecken, d, _) if *d > 5.25));
+    let klinge = m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Abschrecken, d, _) if *d > 5.25));
     let (warm, kalt) = match schmiedet {
         HITZEN => ("glut", "roheisen"),
         2 => ("glut_2", "roheisen"),
@@ -186,10 +186,10 @@ pub(super) fn eisen(m: &Mensch) -> Option<(&'static str, f32)> {
 }
 /// What the peel is meant for next, from the table until the last loaf is in the basket. Then it goes back to its post.
 pub(super) fn am_schieber(m: &Mensch) -> Option<Haltung> {
-    if let (Some(Tun::Geh(_)), Some(Tun::Tu(Haltung::Stehen, _, Wirkung::Werkt(_))), None) = (m.plan.front(), m.plan.get(1), m.plan.get(2)) {
+    if let (Some(Tun::Geh(_)), Some(Tun::Tu(Haltung::Stehen, _, Wirkung::Werkt(_))), None) = (m.plan().front(), m.plan().get(1), m.plan().get(2)) {
         return Some(Haltung::Stehen);
     }
-    let h = m.plan.iter().find_map(|t| if let Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*h).filter(|h| *h != Haltung::Stehen) } else { None })?;
+    let h = m.plan().iter().find_map(|t| if let Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*h).filter(|h| *h != Haltung::Stehen) } else { None })?;
     matches!(h, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Abschieben).then_some(h)
 }
 /// At this moment the loaves change between peel and table, oven or basket.

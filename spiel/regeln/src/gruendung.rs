@@ -270,22 +270,22 @@ impl Welt {
             }
             // Loads already promised stay promised. Change just the last steps to the cart or tent,
             // even if someone has already reached it and is about to put the load down.
-            for i in (0..m.plan.len()).rev() {
+            for i in (0..m.plan().len()).rev() {
                 use crate::welt::Stelle;
-                let Tun::Tu(_, _, Wirkung::Rein(z) | Wirkung::Gib(Stelle::Bau(z), ..) | Wirkung::Nimm(Stelle::Bau(z), ..)) = m.plan[i] else { continue };
+                let Tun::Tu(_, _, Wirkung::Rein(z) | Wirkung::Gib(Stelle::Bau(z), ..) | Wirkung::Nimm(Stelle::Bau(z), ..)) = m.plan()[i] else { continue };
                 if z != id {
                     continue;
                 }
                 let mut j = i;
-                if j > 0 && matches!(m.plan[j - 1], Tun::Schau(_)) {
+                if j > 0 && matches!(m.plan()[j - 1], Tun::Schau(_)) {
                     j -= 1;
-                    m.plan[j] = Tun::Schau(ort);
+                    m.schritt_ersetzen(j, Tun::Schau(ort));
                 }
-                if j > 0 && matches!(m.plan[j - 1], Tun::Geh(_) | Tun::Renn(_)) {
+                if j > 0 && matches!(m.plan()[j - 1], Tun::Geh(_) | Tun::Renn(_)) {
                     j -= 1;
-                    m.plan[j] = Tun::Geh(tor);
+                    m.schritt_ersetzen(j, Tun::Geh(tor));
                 } else {
-                    m.plan.insert(j, Tun::Geh(tor));
+                    m.einschieben(j, Tun::Geh(tor));
                 }
                 if j == 0 {
                     m.weg_abbrechen();

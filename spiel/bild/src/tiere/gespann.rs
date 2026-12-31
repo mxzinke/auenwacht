@@ -93,7 +93,7 @@ impl Tiere {
             }
             let strecke = abstand(vorher, t.ort);
             // At the shaft it turns its back to the wagon.
-            let schirrt = m.lose && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gespann(_, Schirr::Zurueck | Schirr::An))));
+            let schirrt = m.lose && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Gespann(_, Schirr::Zurueck | Schirr::An))));
             if let (true, Some([o, w])) = (schirrt, m.zug) {
                 let soll = (o[0] - w[0]).atan2(o[1] - w[1]);
                 let dreh = (soll - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;

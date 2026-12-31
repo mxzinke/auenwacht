@@ -240,7 +240,7 @@ impl Spiel {
             t.leute.schneedecke = t.natur.wetter().schnee > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
-                if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
+                if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan().front()
                     && m.haltung == regeln::Haltung::Faellen
                     && let Some(b) = self.welt.land.baeume.get(*i as usize)
                 {

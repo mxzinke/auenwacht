@@ -335,7 +335,7 @@ impl Welt {
                 && m.bote.is_none()
                 && !self.ist_wache(m)
                 && self.ansprechbar(m)
-                && m.plan.iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts)))
+                && m.plan().iter().all(|t| matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(_, _, Wirkung::Nichts)))
         };
         let leute: Vec<_> = self.dorf().filter(|m| frei(m)).collect();
         let paar = leute
@@ -570,7 +570,7 @@ impl Welt {
         if self.takt / 10 % WINKT != 0 {
             return;
         }
-        let ruht = |m: &Mensch| Self::rufbar(m) && m.drin.is_none() && m.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
+        let ruht = |m: &Mensch| Self::rufbar(m) && m.drin.is_none() && m.plan().iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_)));
         for id in self.regie.offen.iter().map(|g| g.mensch).collect::<Vec<_>>() {
             if self.wer(id).is_some_and(|m| ruht(m) && self.nichts_vor(m)) {
                 self.rufe(id, vec![Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)]);
@@ -619,14 +619,14 @@ mod tests {
         for (haus, platz) in [(a, ort), (b, daneben)] {
             let m = w.leute.iter_mut().find(|m| m.haushalt == haus && m.tauglich() && m.id != 0).unwrap();
             (m.drin, m.ort, m.haltung) = (None, platz, Haltung::Stehen);
-            m.plan.clear();
+            m.plan_abbrechen();
         }
         w.alter_streit();
         assert!(w.gehoertes().is_none());
         w.verbinde(a, b, -0.3);
         w.alter_streit();
         let g = w.gehoertes().unwrap();
-        assert!(w.wer(g.mensch).unwrap().plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Rufen, ..))));
+        assert!(w.wer(g.mensch).unwrap().plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Rufen, ..))));
         assert!(w.getuschel().is_none() && w.offene_fragen() == 0);
         assert!(w.haushalt(a).unwrap().zank() > 0. && w.haushalt(b).unwrap().zank() > 0.);
         w.befehl(crate::Befehl::Schlichten(crate::nacht::Urteil::Recht(a))).unwrap();

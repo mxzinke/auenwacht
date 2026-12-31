@@ -95,7 +95,7 @@ impl Welt {
             let id = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, ort, gesicht);
             let m = self.leute.iter_mut().find(|m| m.id == id).unwrap();
             (m.hilft, m.waffe, m.geuebt) = (Some(z.id), true, 2);
-            m.plan.push_back(Tun::Tu(Haltung::Stehen, 0.2 + 0.7 * k as f32, Wirkung::Nichts));
+            m.einplanen([Tun::Tu(Haltung::Stehen, 0.2 + 0.7 * k as f32, Wirkung::Nichts)]);
         }
         (z.stand, z.seit) = (Zugstand::Lagert, self.zeit);
         let name = self.herrschaften.liste[nr as usize].name.clone();
@@ -195,7 +195,7 @@ impl Welt {
                 let m = &mut self.leute[i];
                 m.rotte = None;
                 if m.tot().is_none() {
-                    m.plan = [Tun::Renn(z.ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into();
+                    m.neuer_plan([Tun::Renn(z.ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into());
                 }
             }
         }

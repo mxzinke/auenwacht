@@ -9,7 +9,7 @@ pub(super) fn zeit(m: &Mensch, c: &Clip, anteil: f32, blut: bool, clip: &str) ->
         Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen if m.gegner.is_some() => regeln::kampf::schlagzeit(m.seit, anteil, c.treffer.first().copied().unwrap_or(0.55)),
         Haltung::Schuss => {
             let los = c.treffer.first().copied().unwrap_or(regeln::kampf::LOSLASSEN);
-            match m.plan.front() {
+            match m.plan().front() {
                 Some(Tun::Tu(_, _, Wirkung::Pfeil(_))) => t * los / regeln::kampf::LOSLASSEN,
                 Some(Tun::Tu(Haltung::Schuss, ..)) => los + t,
                 // For one step he is done already and the next has not begun: the bow stays down.
@@ -29,7 +29,7 @@ pub(super) fn zeit(m: &Mensch, c: &Clip, anteil: f32, blut: bool, clip: &str) ->
 }
 
 pub(super) fn clip(m: &Mensch, blut: bool, buch: &Buch, welt: &Welt) -> Option<String> {
-    let traegt = blut && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))));
+    let traegt = blut && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))));
     let griff = || welt.tragen.iter().find_map(|t| t.griff(m.id));
     let name = match m.haltung {
         Haltung::Tot if !blut && m.seit >= 2.8 => "krank",
@@ -41,7 +41,7 @@ pub(super) fn clip(m: &Mensch, blut: bool, buch: &Buch, welt: &Welt) -> Option<S
             (_, Some((_, false))) => "umbetten_r",
             _ => "bahre_heben",
         },
-        Haltung::Frieren if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) => "kauern",
+        Haltung::Frieren if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) => "kauern",
         Haltung::Abwehr if m.stich => "abwehr_stoss",
         _ => return None,
     };
@@ -57,7 +57,7 @@ pub(super) fn griff(m: &Mensch, c: &Clip, anteil: f32, clip: &str, welt: &Welt) 
         return Some(q * (c.dauer - 0.001));
     }
     // One step of the feet for every metre under the ladder.
-    if let Some(Tun::Tu(_, _, Wirkung::Leiter(w))) = m.plan.front().filter(|_| clip.contains("_leiter_stellen")) {
+    if let Some(Tun::Tu(_, _, Wirkung::Leiter(w))) = m.plan().front().filter(|_| clip.contains("_leiter_stellen")) {
         let weit = regeln::abstand(m.ort, welt.sturmleiter(welt.bau(*w)?).fuss) + m.tempo * regeln::SCHRITT * (1. - anteil);
         return Some((-weit / c.tempo).rem_euclid(c.dauer));
     }

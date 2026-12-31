@@ -56,7 +56,7 @@ impl Welt {
         let lager: u16 = self.bauten.iter().filter(|b| b.lager[Waffen] > 0 && b.art != Wachturm && self.abgabe(b, Waffen)).map(|b| self.uebrig(b, Waffen)).sum();
         let liegt: u16 = self.dinge.iter().filter(|d| d.ware == Waffen).map(|d| d.menge.saturating_sub(d.verplant)).sum();
         let holt =
-            self.leute.iter().filter(|m| self.holt_waffe(m) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Waffen, _)))) && m.traegt().is_none()).count();
+            self.leute.iter().filter(|m| self.holt_waffe(m) && !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Waffen, _)))) && m.traegt().is_none()).count();
         (lager + liegt).saturating_sub(holt as u16)
     }
     fn holt_waffe(&self, m: &Mensch) -> bool {
@@ -424,7 +424,7 @@ impl Welt {
             if m.gegner.is_none() {
                 if oben {
                     // Finish the rung underfoot. From there the new order chooses the way.
-                    m.plan.truncate(usize::from(matches!(m.plan.front(), Some(Tun::Steig(..)))));
+                    m.schritte_streichen(usize::from(matches!(m.plan().front(), Some(Tun::Steig(..))))..);
                 } else {
                     self.neu_planen(i);
                 }

@@ -223,7 +223,7 @@ impl Welt {
                 && x.traegt().is_none()
                 && x.fuhre == Fuhre::Hand
                 && matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Lachen | Haltung::Zeigen | Haltung::Staunen)
-                && x.plan.iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts | Wirkung::Anrede(..)) | Tun::Schau(_)))
+                && x.plan().iter().all(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nichts | Wirkung::Anrede(..)) | Tun::Schau(_)))
         };
         let steht: Vec<(Ort, u32)> = self.dorf().filter(redet).map(|x| (x.ort, x.id)).collect();
         let nah = steht
@@ -276,7 +276,7 @@ impl Welt {
     /// Beside a craft in the open, a few steps off and out of its way.
     fn zuschauen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let heim = self.zuhause(m);
-        let dauert = |x: &Mensch| matches!(x.plan.front(), Some(Tun::Tu(_, d, _)) if d - x.seit > 9.);
+        let dauert = |x: &Mensch| matches!(x.plan().front(), Some(Tun::Tu(_, d, _)) if d - x.seit > 9.);
         let wer = self.dorf().filter(|x| {
             x.id != m.id && x.id != 0 && x.drin.is_none() && x.hoch <= 0. && sehenswert(x.haltung) && dauert(x) && abstand(x.ort, heim) < NAH && abstand(x.ort, m.ort) < 34.
         });
@@ -394,7 +394,7 @@ impl Welt {
         let Some((id, s)) = self.vom_haus(m, Zeug::Waescheleine) else { return false };
         let (h, nass) = (self.stunde(), self.himmel().faellt(self.uhr()));
         let haengt = self.bau(id).is_some_and(|b| b.waesche);
-        let dran = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Waesche(i, _)) if *i == id)));
+        let dran = self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Waesche(i, _)) if *i == id)));
         let zeit = if haengt { nass || h > 15.5 } else { !nass && (7. ..12.).contains(&h) };
         if !zeit || dran {
             return false;

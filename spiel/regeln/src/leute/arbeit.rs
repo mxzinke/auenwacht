@@ -251,7 +251,7 @@ impl Welt {
             }
             Weise::Angeln => {
                 // Whoever is down on the ice comes back to his seat.
-                let kommt = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Eis(z, _) if abstand(*z, o) < 0.1)));
+                let kommt = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Eis(z, _) if abstand(*z, o) < 0.1)));
                 let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151])) && !kommt(platz([ANGLER[i], 3.151]))) else { return false };
                 let x = ANGLER[i];
                 self.leerer_korb(b, p);
@@ -342,7 +342,7 @@ impl Welt {
             return true;
         }
         self.leute.iter().any(|m| {
-            m.haltung != Haltung::Tot && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _) | Wirkung::Festtanne(i)) if *i == baum))
+            m.haltung != Haltung::Tot && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _) | Wirkung::Festtanne(i)) if *i == baum))
         })
     }
     /// Idle hands carry, build and clear away.
@@ -361,7 +361,7 @@ impl Welt {
             return true;
         }
         // In a busy village there is always something to carry. So that fences, beds and threshing floors come to be all the same, one at a time sees to them.
-        let am_hof = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(..))));
+        let am_hof = |x: &Mensch| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(..))));
         // Not in winter: the ground is frozen, and the stoves want their wood.
         if self.einwohner() >= VIELE && self.jahreszeit() != 3 && !self.leute.iter().any(am_hof) && self.zufall.zahl() < 0.3 && self.hof_plan(m, p, None) {
             return true;
@@ -391,7 +391,7 @@ impl Welt {
                     && !m.schlaf
                     && m.rotte.is_none()
                     && m.bote.is_none()
-                    && m.plan.iter().all(|t| {
+                    && m.plan().iter().all(|t| {
                         matches!(
                             t,
                             Tun::Geh(_)
@@ -416,7 +416,7 @@ impl Welt {
                     && self.ansprechbar(m)
                     && !self.ist_wache(m)
                     && !self.hat_frei(m.id)
-                    && (m.arbeit.is_none() || !m.plan.is_empty() && self.arbeitszeit())
+                    && (m.arbeit.is_none() || !m.plan().is_empty() && self.arbeitszeit())
             })
             .map(|(i, m)| {
                 let aufstehen = if matches!(m.haltung, Haltung::Sitzen | Haltung::Naehen) { 5. } else { 0. };
@@ -437,7 +437,7 @@ impl Welt {
                 self.hinunter(&m, &mut plan);
                 self.reserviere(&m, &mut plan);
                 self.merke(&plan, 1);
-                m.plan = plan;
+                m.neuer_plan(plan);
             }
             self.leute[i] = m;
         }
@@ -472,7 +472,7 @@ impl Welt {
         // Where three are busy already, the next one goes to the younger site. Nobody waits for his first beam until the neighbour has a roof.
         if haus.len() > 1 {
             let dran = |t: &Tun, id: u32| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == id);
-            haus.sort_by_cached_key(|b| self.leute.iter().filter(|x| x.plan.iter().any(|t| dran(t, b.id))).count() >= GENUG_AM_BAU);
+            haus.sort_by_cached_key(|b| self.leute.iter().filter(|x| x.plan().iter().any(|t| dran(t, b.id))).count() >= GENUG_AM_BAU);
         }
         // A few trunks for the first quarry, or the castle waits for its walls all evening.
         let (bruch, selbst): (Vec<_>, Vec<_>) = selbst.into_iter().partition(|b| b.art == Steinbruch && self.erster_stein_fehlt());
@@ -504,7 +504,7 @@ impl Welt {
             if baeume.iter().any(|&i| !self.belegt(i as u32) && self.rode(m, i, p)) {
                 return true;
             }
-            let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
+            let bauer = self.leute.iter().filter(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
             // Even a fraction of a stroke needs one builder to finish it. Whoever is on the roof comes down a hair before the end
             // of what lies here, see `Decken`: that is no work left over, then the last board is wanted.
             let am_dach = b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt()));
@@ -545,13 +545,17 @@ impl Welt {
             }
             // The last carpenter can make for the ladder while the frame goes up.
             let dach_bereit = bauer > 0 && b.dach.as_ref().is_some_and(|d| d.von < 1. && (0.25..d.von).contains(&b.fortschritt()) && self.dachholz_unterwegs(b, d.bis));
-            if bereit && (am_dach || dach_bereit) && self.dach_decken(b, p) {
+            if bereit
+                && (am_dach || dach_bereit)
+                && let Some(dach) = self.dach_decken(b)
+            {
+                p.extend(dach);
                 return true;
             }
             if am_dach {
                 // While the last rows are being laid, a carpenter can already
                 // come back for the shutters instead of crossing the village afterwards.
-                if bauer > 0 || b.deckel() < 1. || !self.leute.iter().any(|x| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == b.id)) {
+                if bauer > 0 || b.deckel() < 1. || !self.leute.iter().any(|x| matches!(x.plan().front(), Some(Tun::Tu(_, _, Wirkung::Decken(i))) if *i == b.id)) {
                     continue;
                 }
             }
@@ -567,21 +571,18 @@ impl Welt {
         let da = b.deckel();
         da >= bis || da >= 0.5 && b.posten().iter().all(|&(w, _)| b.fehlt(w) <= self.kommt(b.id, w))
     }
-    pub(super) fn dach_decken(&self, b: &Bau, p: &mut Plan) -> bool {
-        let Some(d) = &b.dach else {
-            return false;
-        };
-        if self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Decken(i)) if *i==b.id))) {
-            return false;
+    pub(super) fn dach_decken(&self, b: &Bau) -> Option<[Tun; 5]> {
+        let d = b.dach.as_ref()?;
+        if self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Decken(i)) if *i==b.id))) {
+            return None;
         }
-        p.extend([
+        Some([
             Tun::Renn(d.fuss),
             Tun::Schau(d.blick),
             Tun::Tu(Haltung::Steigen, d.hoch / crate::bauen::STEIGT, Wirkung::Nichts),
             Tun::Tu(Haltung::Decken, 75., Wirkung::Decken(b.id)),
             Tun::Tu(Haltung::Absteigen, d.hoch / crate::bauen::KLETTERT, Wirkung::Nichts),
-        ]);
-        true
+        ])
     }
     /// A tree that was felled and then left lying: whoever has nothing to do cuts it up.
     fn verwaister_stamm(&self, m: &Mensch, p: &mut Plan) -> bool {
@@ -596,7 +597,7 @@ impl Welt {
             return false;
         }
         let axt = |b: &Bau| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht && self.haende(b.id) > 0;
-        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..))))) {
+        if self.bauten.iter().any(axt) || self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Baum(_) | Wirkung::Entasten(..))))) {
             return false;
         }
         // Boards count as well, as long as a saw waits for the trunk.
@@ -693,7 +694,7 @@ impl Welt {
     /// Everything lies ready at a site and there is still room to work. It is filled first, only then do the others fetch trunks from the
     /// far wood. Otherwise a cleared plot leaves sixty trunks, and the whole village carries them home while one hammers at the castle.
     fn bau_ruht(&self) -> bool {
-        let dran = |id: u32| self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id))).count();
+        let dran = |id: u32| self.leute.iter().filter(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id))).count();
         self.bauten.iter().any(|b| {
             !b.fertig()
                 && !b.abriss()
@@ -800,7 +801,8 @@ impl Welt {
     }
     /// At the end of the road that grows: one on the knees sets the stones, one with the spade makes the bed for them.
     fn pflastere(&self, m: &Mensch, b: &Bau, p: &mut Plan, was: Wirkung) -> bool {
-        let da = |x: &Mensch| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Bauen(i) | Wirkung::Abtragen(i)) if *i == b.id && *h == Haltung::Pflastern));
+        let da =
+            |x: &Mensch| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Bauen(i) | Wirkung::Abtragen(i)) if *i == b.id && *h == Haltung::Pflastern));
         let kniet = b.decke == crate::Decke::Pflaster && !b.abriss() && !self.leute.iter().any(da);
         let (o, d) = b.front();
         let (s, c) = d.sin_cos();
@@ -902,7 +904,7 @@ impl Welt {
             }
             if dort
                 || m.drin == Some(id)
-                || m.plan.iter().any(|t| {
+                || m.plan().iter().any(|t| {
                     matches!(t,
                 Tun::Tu(_, _, Rezept(a) | Werkt(a) | Spalten(a) | Fang(a) | Brocken(a) | Feld(a) | Bauen(a)
                     | Treten(a) | Decken(a) | Kapellenbesuch(a) | Rein(a) | Zapfen(a) | Flicken(a) | Gib(Stelle::Bau(a), _, _)) if *a == id)

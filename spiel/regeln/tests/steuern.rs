@@ -404,7 +404,7 @@ fn eine_sperre_gilt_auch_auf_dem_letzten_meter() {
     hinein(&mut w, Ware::Bretter, 50);
     let mut unterwegs = None;
     assert!(bis(&mut w, 5., |w| {
-        unterwegs = w.dorf().find_map(|m| match m.plan.front() {
+        unterwegs = w.dorf().find_map(|m| match m.plan().front() {
             Some(Tun::Tu(_, _, Wirkung::Verkauf(id, ware, _))) if m.traegt().is_some() => Some((*id, *ware)),
             _ => None,
         });

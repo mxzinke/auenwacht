@@ -108,7 +108,7 @@ impl Welt {
         self.graeber.iter().chain(&self.fremde_graeber).filter(|g| g.offen && g.tiefe < 1. && wen.is_none_or(|w| w == g.wer) && self.wer(g.wer).is_some()).find_map(|g| {
             let was = Wirkung::Grab(g.wer);
             let o = self.am_kopf(g.ort, [0., FUSSENDE]);
-            let schon = self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)));
+            let schon = self.leute.iter().any(|n| n.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)));
             (!schon && self.karte.frei(o)).then(|| [Tun::Geh(o), Tun::Schau(g.ort), Tun::Tu(Haltung::Graben, 2. * GRABEN, was)].into_iter().chain(self.vom_grab(g.ort)).collect())
         })
     }
@@ -146,7 +146,7 @@ impl Welt {
             return;
         }
         let leute = &self.leute;
-        let noch = |g: &Grab| leute.iter().any(|m| m.id == g.wer || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuschuetten(w)) if *w == g.wer)));
+        let noch = |g: &Grab| leute.iter().any(|m| m.id == g.wer || m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuschuetten(w)) if *w == g.wer)));
         self.graeber.iter_mut().filter(|g| g.offen && !noch(g)).for_each(|g| g.offen = false);
         self.fremde_graeber.iter_mut().filter(|g| g.zu > 0. && g.offen && !noch(g)).for_each(|g| g.offen = false);
         self.fremde_graeber.retain(|g| !g.offen || noch(g));

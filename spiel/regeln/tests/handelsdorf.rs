@@ -94,7 +94,7 @@ fn der_karren_faehrt_zum_haendler() {
     let tuer = w.bauten.iter().find(|b| schuppen.contains(&b.id)).unwrap().tuer();
     for (i, m) in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| schuppen.contains(&a)) && m.traegt().is_none()).enumerate() {
         (m.ort, m.drin, m.seit) = ([tuer[0] + i as f32, tuer[1]], None, 0.);
-        m.plan.clear();
+        m.plan_abbrechen();
         m.pfad_verwerfen();
     }
     // More than bare hands get there in a morning, and dealers who never have enough.
@@ -116,7 +116,7 @@ fn der_karren_faehrt_zum_haendler() {
         w.staende.retain(|s| s.wer.is_none_or(|i| !fahrer.contains(&i)));
         w.schritt();
         for m in w.leute.iter().filter(|m| m.fuhre == Fuhre::Karre) {
-            if let Some(Tun::Tu(_, _, Wirkung::Verkauf(_, x, n))) = m.plan.front() {
+            if let Some(Tun::Tu(_, _, Wirkung::Verkauf(_, x, n))) = m.plan().front() {
                 karren |= *n > x.last();
             }
         }

@@ -155,7 +155,7 @@ fn pfeile_treffen() {
     for m in w.leute.iter_mut().filter(|m| maenner.contains(&m.id)) {
         (m.arbeit, m.fest, m.drin) = (Some(turm), true, None);
         m.ort = [10., 18.];
-        m.plan.clear();
+        m.plan_abbrechen();
         m.pfad_verwerfen();
         m.posten = Some([10., 20.]);
     }
@@ -449,7 +449,7 @@ fn der_dieb_laesst_alles_fallen() {
                     let i = w.leute.iter().position(|m| m.rolle == leute::Rolle::Dorf && m.tauglich() && m.traegt().is_none()).unwrap();
                     let m = &mut w.leute[i];
                     (m.arbeit, m.fest, m.ort, m.drin) = (Some(turm), true, [ort[0] + 3., ort[1]], None);
-                    m.plan.clear();
+                    m.plan_abbrechen();
                     m.pfad_verwerfen();
                     assert!(w.befehl(Befehl::Haltet(id)).is_ok());
                     schritte(&mut w, 3.5, false);
@@ -506,7 +506,7 @@ fn die_letzte_last_kommt_nur_einmal() {
     for m in w.leute.iter_mut().filter(|m| m.tauglich()).take(2) {
         m.arbeit = Some(id);
         m.ort = w.adern[0].ort;
-        m.plan.push_back(Tun::Tu(Haltung::Graben, 0., Wirkung::Brocken(id)));
+        m.einplanen([Tun::Tu(Haltung::Graben, 0., Wirkung::Brocken(id))]);
     }
     w.schritt();
     assert_eq!(w.adern[0].menge, 0);

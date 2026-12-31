@@ -134,7 +134,7 @@ impl Welt {
                 // Whoever was on the way to the castle drops it and runs for a door.
                 let rolle = Rolle::Nachbar(nr as u8);
                 for m in self.leute.iter_mut().filter(|m| m.rolle == rolle && m.rotte.is_none() && m.drin.is_none() && m.tot().is_none() && m.gegner.is_none() && !m.auswaerts) {
-                    m.plan.clear();
+                    m.plan_abbrechen();
                     m.pfad_verwerfen();
                 }
             }

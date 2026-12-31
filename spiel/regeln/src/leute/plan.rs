@@ -538,7 +538,7 @@ impl Welt {
         // In spring and summer every trunk goes to the houses first.
         if !self.ofen_leer(m.haushalt)
             || self.jahreszeit() < 2 && !friert
-            || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Spalten(i)) if *i == haus)))
+            || self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Spalten(i)) if *i == haus)))
         {
             return false;
         }

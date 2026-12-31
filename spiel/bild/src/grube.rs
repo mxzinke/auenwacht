@@ -115,7 +115,7 @@ struct Hauer<'a> {
 }
 impl Hauer<'_> {
     fn noch(&self, was: Haltung) -> bool {
-        self.m.plan.iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Werkt(_)) if *h == was))
+        self.m.plan().iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Werkt(_)) if *h == was))
     }
     /// He has the basket in his hands by now.
     fn nahm(&self) -> bool {
@@ -163,14 +163,14 @@ impl Grube {
             .leute
             .iter()
             .filter(|m| m.arbeit == Some(b.id) || m.drin == Some(b.id))
-            .map(|m| Hauer { m, nr: HALDE.iter().position(|h| m.plan.iter().any(|t| matches!(t, Tun::Geh(z) if regeln::abstand(*z, b.welt(h.0)) < 0.05))) })
+            .map(|m| Hauer { m, nr: HALDE.iter().position(|h| m.plan().iter().any(|t| matches!(t, Tun::Geh(z) if regeln::abstand(*z, b.welt(h.0)) < 0.05))) })
             .collect();
         let gibt_es = welt.ader_bei(b.ort).is_some();
         self.erz.zeig(gibt_es);
         self.fahre(b, &alle, leute, gibt_es, neu, dt);
         self.haspele(&alle, wind, neu, dt);
         // It is lit when they go in and put out when the last one comes out.
-        let drin = alle.iter().any(|h| h.m.drin == Some(b.id) || matches!(h.m.plan.front(), Some(Tun::Gang(_))) && b.lokal(h.m.ort)[1] < -0.8);
+        let drin = alle.iter().any(|h| h.m.drin == Some(b.id) || matches!(h.m.plan().front(), Some(Tun::Gang(_))) && b.lokal(h.m.ort)[1] < -0.8);
         let soll = drin as u8 as f32;
         let hell = if neu { soll } else { self.hell + (soll - self.hell).clamp(-1.4 * dt, 1.4 * dt) };
         if hell != self.hell {
@@ -185,7 +185,7 @@ impl Grube {
     fn fahre(&mut self, b: &Bau, alle: &[Hauer], leute: &crate::leute::Leute, gibt_es: bool, neu: bool, dt: f32) {
         let zurueck = self.lage.affine_inverse();
         let schiebt = alle.iter().find_map(|h| Some((h.m, b.schiebt(h.m)?)));
-        let im_berg = |h: &&Hauer| h.m.drin == Some(b.id) && h.m.plan.iter().any(|t| matches!(t, Tun::Gang(z) if b.lokal(*z)[0].abs() < 0.1));
+        let im_berg = |h: &&Hauer| h.m.drin == Some(b.id) && h.m.plan().iter().any(|t| matches!(t, Tun::Gang(z) if b.lokal(*z)[0].abs() < 0.1));
         let (soll, eilig) = match schiebt {
             Some((m, wohin)) => {
                 let z = leute.ort(m.id).map_or(b.lokal(m.ort)[1], |p| (zurueck * p).z);

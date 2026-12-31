@@ -141,7 +141,7 @@ impl Welt {
         self.ins_zelt(&x, p);
         self.reserviere(&x, p);
         self.merke(p, 1);
-        x.plan = std::mem::take(p);
+        x.neuer_plan(std::mem::take(p));
         self.leute[i] = x;
         true
     }
@@ -156,7 +156,10 @@ mod tests {
         let mut w = Welt::neu(1);
         w.zeit = 10. / 24. * crate::TAG as f64;
         w.nach_dem_laden();
-        w.leute.iter_mut().for_each(|m| (m.drin, m.plan) = (Some(0), Plan::new()));
+        w.leute.iter_mut().for_each(|m| {
+            m.drin = Some(0);
+            m.plan_abbrechen();
+        });
         let i = w.leute.iter().position(|m| m.id != 0 && m.wer == Wer::Mann && m.arbeit.is_none()).unwrap();
         w.leute[i].drin = None;
         (w, i)
@@ -192,7 +195,8 @@ mod tests {
         w.lege_hin(ort, Brennholz, 1);
         let ding = w.dinge.last().unwrap().id;
         w.leute[k].drin = None;
-        (w.leute[k].ort, w.leute[k].plan) = ([ort[0] + 1., ort[1]], [Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
+        w.leute[k].ort = [ort[0] + 1., ort[1]];
+        w.leute[k].neuer_plan([Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
         w.leute[i].ort = [ort[0] + 40., ort[1]];
         let m = w.leute[i].clone();
         let mut p = Plan::new();
@@ -200,17 +204,18 @@ mod tests {
         w.bringe(&mut p, lager.0, Brennholz, 1);
         assert!(w.gibt_weiter(&m, &mut p));
         assert!(p.is_empty());
-        assert!(w.leute[k].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(d), ..)) if *d == ding)), "{:?}", w.leute[k].plan);
+        assert!(w.leute[k].plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(d), ..)) if *d == ding)), "{:?}", w.leute[k].plan());
         assert_eq!(w.dinge.last().unwrap().verplant, 1);
         // A soldier's errand is nobody else's, and he takes none.
         for (a, b) in [(Some(9), None), (None, Some(9))] {
             let mut q = Plan::from([Tun::Geh(ort), Tun::Tu(Haltung::Heben, 1., Wirkung::Nimm(Stelle::Ding(ding), Waffen, 1))]);
-            let alt = std::mem::replace(&mut w.leute[k].plan, [Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
+            let alt = w.leute[k].neuer_plan([Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
             w.leute[k].rotte = b;
             let mut soldat = m.clone();
             soldat.rotte = a;
             assert!(!w.gibt_weiter(&soldat, &mut q));
-            (w.leute[k].plan, w.leute[k].rotte) = (alt, None);
+            w.leute[k].neuer_plan(alt);
+            w.leute[k].rotte = None;
         }
         // Whoever is busy is left in peace.
         let mut p = Plan::new();

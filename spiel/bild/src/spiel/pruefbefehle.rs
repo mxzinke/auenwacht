@@ -321,7 +321,7 @@ impl Spiel {
         if l[0] == "nah" {
             let id = self.wen(&l[1]);
             let m = id.and_then(|i| self.welt.wer(i));
-            godot_print!("SPUR nah {:?}", m.map(|m| (m.id, &m.name, m.ort, m.haltung, m.seit, m.drin, m.plan.front())));
+            godot_print!("SPUR nah {:?}", m.map(|m| (m.id, &m.name, m.ort, m.haltung, m.seit, m.drin, m.plan().front())));
             if let (Some(m), Some(t)) = (m, &mut self.teile) {
                 if l.len() > 2 {
                     t.kamera.soll = kamera::Blick { x: 0., z: 0., dreh: m.blick + z(3).to_radians(), weit: z(2), neig: z(4) };
@@ -437,7 +437,7 @@ impl Spiel {
             let tief = self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Stollen);
             let arbeitet = |m: &regeln::leute::Mensch| {
                 use regeln::leute::{Tun, Wirkung::*};
-                matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if *h == m.haltung && !matches!(w, Nimm(..) | Gib(..)) && (*h != regeln::Haltung::Stehen || m.drin.is_none() && matches!(w, Werkt(_))))
+                matches!(m.plan().front(), Some(Tun::Tu(h, _, w)) if *h == m.haltung && !matches!(w, Nimm(..) | Gib(..)) && (*h != regeln::Haltung::Stehen || m.drin.is_none() && matches!(w, Werkt(_))))
                     && !(tief && m.haltung == regeln::Haltung::Graben)
             };
             let ab = self.welt.zeit;
@@ -551,7 +551,7 @@ impl Spiel {
             let h = serde_json::from_value::<regeln::leute::Haltung>(serde_json::Value::String(l[2].clone()));
             let id = if l[1] == "nochmal" { self.nah } else { l[1].parse().ok() };
             if let (Ok(h), Some(m)) = (h, self.welt.probenhand().leute.iter_mut().find(|m| Some(m.id) == id)) {
-                m.plan = [regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into();
+                m.neuer_plan([regeln::leute::Tun::Tu(h, z(3), regeln::leute::Wirkung::Nichts)].into());
                 m.pfad_verwerfen();
                 m.drin = None;
                 m.hergeben();
@@ -570,7 +570,7 @@ impl Spiel {
         if l[0] == "wer" {
             let Some(t) = &self.teile else { return };
             for m in self.welt.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, [t.kamera.ist.x, t.kamera.ist.z]) < z(1).max(5.)) {
-                godot_print!("SPUR wer {} {} {:.2?} {:.2} {:?} {:.1} {:?} {:?}", m.id, m.name, m.ort, m.blick, m.haltung, m.seit, m.traegt(), m.plan.front());
+                godot_print!("SPUR wer {} {} {:.2?} {:.2} {:?} {:.1} {:?} {:?}", m.id, m.name, m.ort, m.blick, m.haltung, m.seit, m.traegt(), m.plan().front());
             }
             return;
         }
@@ -760,7 +760,7 @@ impl Spiel {
                     let f = (k - 1) as f32;
                     // Each beside his robber, close enough to begin at once.
                     m.ort = [o[0] + (1. + f * 0.35) * (f * 2.4).sin() + 0.2, o[1] + (1. + f * 0.35) * (f * 2.4).cos() + 1.5];
-                    m.plan.clear();
+                    m.plan_abbrechen();
                     m.pfad_verwerfen();
                     m.posten = Some(o);
                 }
@@ -946,7 +946,7 @@ impl Spiel {
                     // Lives on until somebody puts timber down at a building site where some lies already, and looks there.
                     "ablegen" => {
                         let legt = |w: &Welt| {
-                            w.leute.iter().filter(|m| m.haltung == regeln::Haltung::Ablegen && m.seit > 0.8).find_map(|m| match m.plan.front() {
+                            w.leute.iter().filter(|m| m.haltung == regeln::Haltung::Ablegen && m.seit > 0.8).find_map(|m| match m.plan().front() {
                                 Some(regeln::leute::Tun::Tu(
                                     _,
                                     _,

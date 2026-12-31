@@ -259,7 +259,7 @@ impl Welt {
                     self.buch.rein[w as usize] += k as i64;
                     if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
                         m.aufnehmen(w, k);
-                        m.plan.clear();
+                        m.plan_abbrechen();
                     }
                     self.auftrag_aus(a, 1);
                 }
@@ -338,7 +338,7 @@ impl Welt {
         let Some(a) = self.herren.auftrag.as_ref() else { return false };
         let Ziel::Waren(w, n) = a.ziel else { return false };
         let (id, ort) = (a.id, a.ort);
-        let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
+        let gehen: u16 = self.leute.iter().flat_map(|m| m.plan()).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
         let fehlt = n.saturating_sub(a.gebracht + gehen);
         if fehlt == 0 || self.bestand(w) as usize <= self.bleibt(w) {
             return false;

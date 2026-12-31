@@ -53,7 +53,7 @@ impl Welt {
         let mut n = [self.bestand(w), self.daheim(w)];
         for m in &self.leute {
             let Some((_, k)) = m.traegt().filter(|t| t.0 == w) else { continue };
-            let Some(id) = m.plan.iter().find_map(|t| if let Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), x, _)) = t { (*x == w).then_some(*id) } else { None }) else { continue };
+            let Some(id) = m.plan().iter().find_map(|t| if let Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), x, _)) = t { (*x == w).then_some(*id) } else { None }) else { continue };
             match self.bau(id).filter(|b| b.fertig()).map(|b| b.art) {
                 Some(Wohnhaus) => n[1] += k as u32,
                 None | Some(Marktplatz) => {}
@@ -126,7 +126,7 @@ impl Welt {
             _ => false,
         };
         // A moment between two strokes is no waiting.
-        if b.ruhe < 8. || self.leute.iter().any(|m| m.haltung != crate::leute::Haltung::Tot && m.plan.iter().any(dran)) {
+        if b.ruhe < 8. || self.leute.iter().any(|m| m.haltung != crate::leute::Haltung::Tot && m.plan().iter().any(dran)) {
             return None;
         }
         Some(if self.bauhell() { Warten::Haende } else { Warten::Nacht })

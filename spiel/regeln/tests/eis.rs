@@ -76,7 +76,7 @@ fn winter(saat: u64) -> (bool, bool) {
         for m in w.leute.iter().filter(|m| w.auf_dem_eis(m)) {
             let d = w.eisdicke(m.ort);
             // The very first step off the bank and the last one onto it.
-            assert!(d >= TRAEGT - 2., "Saat {saat} Tag {:.2}: {} auf {d:.1} cm, {:?} {:?}", w.zeit / TAG as f64, m.name, m.ort, m.plan);
+            assert!(d >= TRAEGT - 2., "Saat {saat} Tag {:.2}: {} auf {d:.1} cm, {:?} {:?}", w.zeit / TAG as f64, m.name, m.ort, m.plan());
             if m.haltung == Haltung::Schlittern && m.wer == Wer::Kind {
                 kinder.insert(m.id);
             }
@@ -91,7 +91,7 @@ fn winter(saat: u64) -> (bool, bool) {
         let warten: Vec<_> = w
             .leute
             .iter()
-            .filter(|m| matches!(m.haltung, Haltung::Stehen | Haltung::Spielen) && m.plan.iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern))))
+            .filter(|m| matches!(m.haltung, Haltung::Stehen | Haltung::Spielen) && m.plan().iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern))))
             .map(|m| m.ort)
             .collect();
         doppelt.extend((0..warten.len()).flat_map(|i| (0..i).map(move |k| (i, k))).filter(|&(i, k)| abstand(warten[i], warten[k]) < 0.2).map(|(i, _)| (w.tag(), warten[i])));
@@ -104,7 +104,10 @@ fn winter(saat: u64) -> (bool, bool) {
             assert!(anders.is_empty(), "Saat {saat}: Nach dem Laden geht es auf dem Eis anders weiter: {:#?}", &anders[..anders.len().min(12)]);
         }
         if w.eis.dick <= 0. {
-            assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) || w.auf_dem_eis(m)), "Saat {saat}: jemand ist noch draußen, obwohl das Eis weg ist");
+            assert!(
+                !w.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Eis(..))) || w.auf_dem_eis(m)),
+                "Saat {saat}: jemand ist noch draußen, obwohl das Eis weg ist"
+            );
         }
     }
     assert!(doppelt.is_empty(), "Saat {saat}: {} Sekunden zu zweit auf einem Fleck: {:?}", doppelt.len(), &doppelt[..doppelt.len().min(5)]);

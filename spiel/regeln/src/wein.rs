@@ -79,7 +79,7 @@ impl Bau {
 impl Mensch {
     /// Until the basket has actually been tipped into this press.
     pub fn traubenkorb(&self) -> Option<u32> {
-        self.plan.iter().find_map(|t| match t {
+        self.plan().iter().find_map(|t| match t {
             Tun::Tu(_, _, Wirkung::Trauben(id)) => Some(*id),
             _ => None,
         })
@@ -201,7 +201,7 @@ impl Welt {
                 return true;
             }
             for k in self.bauten.iter().filter(|k| k.art == Kelter && k.fertig() && k.heil() && k.wein.trauben > 0 && k.betrieb != Betrieb::Steht) {
-                if !self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Keltern(id)) if *id==k.id))) {
+                if !self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Keltern(id)) if *id==k.id))) {
                     p.extend([Tun::Geh(k.bottich()), Tun::Schau(k.ort), Tun::Tu(Haltung::Gehen, 12., Wirkung::Keltern(k.id))]);
                     return true;
                 }
@@ -214,7 +214,7 @@ impl Welt {
             }
             let mut belegt = 0u16;
             for x in &self.leute {
-                for t in &x.plan {
+                for t in x.plan() {
                     if let Tun::Tu(_, _, Wirkung::Reben(id, nr)) = t
                         && *id == g.id
                     {
@@ -248,7 +248,7 @@ impl Welt {
             && g.reif > 0
             && let Some(k) = self.kelter_am(g)
         {
-            m.plan.extend([Tun::Geh(k.tuer()), Tun::Schau(k.bottich()), Tun::Tu(Haltung::Ablegen, 1.8, Wirkung::Trauben(k.id))]);
+            m.einplanen([Tun::Geh(k.tuer()), Tun::Schau(k.bottich()), Tun::Tu(Haltung::Ablegen, 1.8, Wirkung::Trauben(k.id))]);
             self.bau_mut(id).unwrap().reif -= 1;
         }
     }

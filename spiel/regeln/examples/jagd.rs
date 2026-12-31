@@ -28,7 +28,7 @@ fn main() {
         let (_, lahm) = jagd::spiele_mit(&l, true, |k, w| {
             let wo: Vec<f32> = umgebung("WO").map_or(vec![], |t| t.split(',').filter_map(|x| x.parse().ok()).collect());
             let hier = |o: regeln::Ort| wo.len() == 2 && regeln::abstand(o, [wo[0], wo[1]]) < 3.;
-            let will = |m: &regeln::leute::Mensch| m.plan.iter().any(|t| matches!(t, regeln::leute::Tun::Geh(z) if hier(*z)));
+            let will = |m: &regeln::leute::Mensch| m.plan().iter().any(|t| matches!(t, regeln::leute::Tun::Geh(z) if hier(*z)));
             if let Some(p) = umgebung("SPEICHER").filter(|_| k == mitte) {
                 std::fs::write(p, w.speichern()).unwrap();
             }
@@ -48,7 +48,7 @@ fn main() {
                         m.traegt(),
                         m.pfad().iter().rev().take(3).collect::<Vec<_>>(),
                         m.stau(),
-                        m.plan.iter().take(5).collect::<Vec<_>>()
+                        m.plan().iter().take(5).collect::<Vec<_>>()
                     );
                 }
                 if k == mitte && wo.len() == 2 {

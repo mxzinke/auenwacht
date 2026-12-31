@@ -308,7 +308,7 @@ impl Welt {
             self.mensch("Räuber", Wer::Mann, 0, Rolle::Raeuber(id), [start[0] + r * w.sin(), start[1] + r * w.cos()], gesicht);
             // The band sets off one at a time, one path search per tick.
             if lager.is_none() && k > 0 {
-                self.leute.last_mut().unwrap().plan.push_back(Tun::Tu(Haltung::Stehen, k as f32 * crate::SCHRITT, Wirkung::Nichts));
+                self.leute.last_mut().unwrap().einplanen([Tun::Tu(Haltung::Stehen, k as f32 * crate::SCHRITT, Wirkung::Nichts)]);
             }
         }
     }
@@ -458,10 +458,10 @@ impl Welt {
     /// A raider on the way to the loot whom the day has caught up with, or before whom a gate was shut on the way.
     pub(crate) fn raeuber_haengt(&self, m: &Mensch) -> bool {
         let Rolle::Raeuber(id) = m.rolle else { return false };
-        if m.traegt().is_some() || m.drin.is_some() || m.hoch > 0. || !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))) {
+        if m.traegt().is_some() || m.drin.is_some() || m.hoch > 0. || !matches!(m.plan().front(), Some(Tun::Geh(_) | Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))) {
             return false;
         }
-        if !self.banden.iter().any(|b| b.id == id && !b.dieb && b.lager.is_none()) || !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) {
+        if !self.banden.iter().any(|b| b.id == id && !b.dieb && b.lager.is_none()) || !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) {
             return false;
         }
         let vor_dem_tor = matches!(m.haltung, Haltung::Klopfen | Haltung::Stehen) && !m.pfad().is_empty() && m.tempo == 0. && m.seit > 3.;
@@ -729,7 +729,7 @@ impl Welt {
         let seite = belegt
             && m.hoch <= 0.
             && !self.schuetze(m)
-            && !self.leute.iter().any(|x| x.id != m.id && x.gegner.is_none() && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stoss(z)) if *z == fid)));
+            && !self.leute.iter().any(|x| x.id != m.id && x.gegner.is_none() && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stoss(z)) if *z == fid)));
         if seite && abstand(m.ort, f) < 1.75 && self.schlagbahn(m.ort, f) {
             let pause = self.zufall.zwischen(0.9, 2.2);
             Self::von_der_seite(f, fid, pause, p);
@@ -943,7 +943,7 @@ impl Welt {
                     // He staggers, then goes on with what he was about.
                     z.pfad_verwerfen();
                     z.seit = 0.;
-                    z.plan.push_front(Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Nichts));
+                    z.vorziehen(Tun::Tu(Haltung::Getroffen, 0.95, Wirkung::Nichts));
                 }
             }
         }
@@ -1063,7 +1063,7 @@ impl Welt {
                 b.gegenwehr = true;
             }
             for (x, y) in [(i, j), (j, i)] {
-                let plan = std::mem::take(&mut self.leute[x].plan);
+                let plan = self.leute[x].plan_abbrechen();
                 self.merke(&plan, -1);
                 // Nobody fights with a trunk on the shoulder.
                 if let Some((w, n)) = self.leute[x].hergeben() {
@@ -1262,7 +1262,7 @@ impl Welt {
                                 (z.gegner, z.haltung, z.seit) = (None, Haltung::Stehen, 0.);
                             }
                         }
-                        let plan = std::mem::take(&mut self.leute[i].plan);
+                        let plan = self.leute[i].plan_abbrechen();
                         self.merke(&plan, -1);
                         self.leute[i].pfad_verwerfen();
                     }
@@ -1298,11 +1298,11 @@ impl Welt {
                         continue;
                     }
                     let (atem, freude) = (self.zufall.zwischen(0.3, 1.4), self.zufall.zwischen(2.4, 4.4));
-                    let plan = std::mem::take(&mut self.leute[i].plan);
+                    let plan = self.leute[i].plan_abbrechen();
                     self.merke(&plan, -1);
                     let m = &mut self.leute[i];
                     m.pfad_verwerfen();
-                    m.plan.extend([Tun::Tu(Haltung::Stehen, atem, Wirkung::Nichts), Tun::Tu(Haltung::Jubeln, freude, Wirkung::Nichts)]);
+                    m.einplanen([Tun::Tu(Haltung::Stehen, atem, Wirkung::Nichts), Tun::Tu(Haltung::Jubeln, freude, Wirkung::Nichts)]);
                 }
             }
             if b.lager.is_none() && !b.dieb {
@@ -1357,7 +1357,7 @@ impl Welt {
                     self.loesen(i);
                 }
                 if self.leute[i].gegner.is_none() && self.leute[i].hoch <= 0. {
-                    let plan = std::mem::take(&mut self.leute[i].plan);
+                    let plan = self.leute[i].plan_abbrechen();
                     self.merke(&plan, -1);
                     self.leute[i].pfad_verwerfen();
                     self.leute[i].drin = None;

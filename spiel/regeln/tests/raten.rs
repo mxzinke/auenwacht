@@ -27,7 +27,7 @@ fn was_zuerst_ausgeht_kommt_zuerst() {
         setze(&mut w, x, 0);
     }
     w.leute.iter_mut().for_each(|m| {
-        m.plan = Default::default();
+        m.plan_abbrechen();
         m.hergeben();
     });
     let am_tag = w.haushalte.len() as u16 * 2;

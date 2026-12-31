@@ -470,7 +470,7 @@ impl Welt {
         (self.leute[i].arbeit, self.leute[i].fest) = (bau, fest);
         // The load in the hands still goes to its place.
         if self.leute[i].traegt().is_none() && self.leute[i].haltung != Haltung::Liegen {
-            let plan = std::mem::take(&mut self.leute[i].plan);
+            let plan = self.leute[i].plan_abbrechen();
             self.merke(&plan, -1);
             self.leute[i].pfad_verwerfen();
         }

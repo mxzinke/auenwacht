@@ -643,7 +643,7 @@ impl Welt {
                 if r.stand == Stand::Marschiert {
                     continue;
                 }
-                let neu = match m.plan.front() {
+                let neu = match m.plan().front() {
                     Some(Tun::Geh(o) | Tun::Renn(o)) => match ziel {
                         Some(z) => abstand(*o, z) > 3.,
                         None => !m.marschiert && abstand(*o, self.rottenplatz(&r, m.id)) > 1.,
@@ -665,7 +665,7 @@ impl Welt {
             }
             let nah = naechster(sie, m.ort);
             let hand = self.rammhand(m.id).map(|r| r.0.lage.map_or(m.ort, |l| l.0));
-            let neu = match m.plan.front() {
+            let neu = match m.plan().front() {
                 Some(Tun::Geh(o) | Tun::Renn(o)) => {
                     let zum_feind = sie.iter().any(|f| abstand(f.ort, *o) < 3.);
                     let soll = self.rottenplatz(&r, m.id);
@@ -849,7 +849,7 @@ impl Welt {
             && z.brand == Some(false)
             && self.beladen(z, m)
             && self.himmel().nass(self.uhr()) <= 0.3
-            && !self.leute.iter().any(|x| x.id != m.id && x.rotte == m.rotte && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Brand(_)))))
+            && !self.leute.iter().any(|x| x.id != m.id && x.rotte == m.rotte && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Brand(_)))))
         {
             p.extend([Tun::Geh(z.ort), Tun::Schau(self.fremder_bau(ziel).map_or(z.ort, |b| b.1.ort)), Tun::Tu(Haltung::Suchen, 3., Wirkung::Brand(ziel))]);
             return true;

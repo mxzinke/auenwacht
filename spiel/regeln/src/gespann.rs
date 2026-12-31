@@ -110,7 +110,7 @@ impl Welt {
         if m.fuhre != Fuhre::Hand
             || m.traegt().is_some()
             || b.pflege == self.tag() + 1 && !nochmal
-            || self.leute.iter().filter(andere).any(|x| x.haltung == Haltung::Schmieren || x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Schmieren, ..))))
+            || self.leute.iter().filter(andere).any(|x| x.haltung == Haltung::Schmieren || x.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Schmieren, ..))))
         {
             return false;
         }

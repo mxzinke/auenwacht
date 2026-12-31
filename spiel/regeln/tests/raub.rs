@@ -98,7 +98,7 @@ fn jeder_haufen_bleibt_wo_er_liegt() {
             }
             meiste = meiste.max(liegt.len());
             lag = liegt;
-            let brennt = w.leute.iter().find(|m| b.rast && m.rolle == Rolle::Raeuber(id) && abstand(m.ort, b.start) < 0.45).map(|m| (m.ort, m.haltung, m.plan.clone(), m.pfad()));
+            let brennt = w.leute.iter().find(|m| b.rast && m.rolle == Rolle::Raeuber(id) && abstand(m.ort, b.start) < 0.45).map(|m| (m.ort, m.haltung, m.plan().clone(), m.pfad()));
             assert!(brennt.is_none(), "Saat {saat}: einer steht im Feuer bei {:?}, {brennt:?}", b.start);
             false
         });
@@ -122,7 +122,7 @@ fn niemand_streift_die_zeltwand() {
                 let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
                 let mitte = ZELTE.iter().any(|z| (x * z.cos() - y * z.sin()).abs() < 0.2 && x * z.sin() + y * z.cos() > 0.);
                 let davor = x.hypot(y) < ZELTKREIS - 1.;
-                assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan);
+                assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan());
             }
         }
         if schlief > 5000 {
@@ -322,7 +322,7 @@ fn keiner_kommt_unbemerkt() {
             bis(&mut w, 34., |w| bande(w, id).is_none()),
             "Tal {saat}: sie gehen nicht: {:?} {:?} um {}",
             bande(&w, id).map(|b| (b.lager, b.flieht, b.beute, b.truhe, b.koepfe, b.gemeldet)),
-            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt(), m.tot(), m.plan.clone())).collect::<Vec<_>>(),
+            w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt(), m.tot(), m.plan().clone())).collect::<Vec<_>>(),
             w.stunde()
         );
         let v = neu(&w);

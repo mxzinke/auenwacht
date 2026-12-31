@@ -91,7 +91,7 @@ fn main() {
             let m = w.leute.iter_mut().find(|x| x.id == m).unwrap();
             (m.arbeit, m.fest, m.ort, m.drin) = (Some(id), true, ziel, None);
             m.hergeben();
-            m.plan.clear();
+            m.plan_abbrechen();
             m.pfad_verwerfen();
         }
     }
@@ -101,7 +101,7 @@ fn main() {
         w.zeit += TAG as f64;
     }
     w.leute.iter_mut().for_each(|m| {
-        m.plan.clear();
+        m.plan_abbrechen();
         // Up at last: the old state may be from the middle of the night.
         (m.drin, m.haltung) = (None, leute::Haltung::Stehen);
     });

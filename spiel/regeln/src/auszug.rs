@@ -82,7 +82,7 @@ impl Welt {
             }
             let burg = self.bauten[0].tuer();
             let auftrag = |t: &Tun| if let Tun::Tu(_, _, Wirkung::Marke(a, b)) = t { Some((*a, *b)) } else { None };
-            let mut unterwegs: Vec<(u32, (u8, u8))> = self.leute.iter().filter(|m| m.tot().is_none()).filter_map(|m| Some((m.id, m.plan.iter().find_map(auftrag)?))).collect();
+            let mut unterwegs: Vec<(u32, (u8, u8))> = self.leute.iter().filter(|m| m.tot().is_none()).filter_map(|m| Some((m.id, m.plan().iter().find_map(auftrag)?))).collect();
             for (k, ort) in offen {
                 let mein = (g as u8, k as u8);
                 if unterwegs.iter().any(|u| u.1 == mein) {

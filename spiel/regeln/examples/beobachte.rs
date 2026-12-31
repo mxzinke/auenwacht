@@ -58,7 +58,7 @@ fn main() {
                     m.stau(),
                     m.weicht(),
                     m.haltung,
-                    m.plan.iter().take(2).collect::<Vec<_>>(),
+                    m.plan().iter().take(2).collect::<Vec<_>>(),
                     m.pfad()
                 );
             }

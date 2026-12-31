@@ -363,7 +363,7 @@ fn angetreten(art: Truppenart) -> (Welt, u32) {
     stunde(&mut w, 8.);
     let r = stelle_auf(&mut w, art, 6);
     w.befehl(Befehl::Rotte(Rottenbefehl::Linie(vec![r], [-18., 45.], [-30., 45.]))).unwrap();
-    assert!(bis(&mut w, 110., |w| im_glied(w, r)), "{:?}", w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.ort, m.blick, &m.plan)).collect::<Vec<_>>());
+    assert!(bis(&mut w, 110., |w| im_glied(w, r)), "{:?}", w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.ort, m.blick, m.plan())).collect::<Vec<_>>());
     (w, r)
 }
 
@@ -377,7 +377,7 @@ fn rotten_kehren_sofort_um_und_finden_ihren_platz() {
     assert!(ort(&w).iter().zip(vorher).all(|(o, a)| o[1] > a[1] + 0.1));
     let jetzt = ort(&w);
     ziel(&mut w, r, Klick::Boden([-24., 25.]));
-    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| m.plan.is_empty() && m.pfad().is_empty()));
+    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| m.plan().is_empty() && m.pfad().is_empty()));
     (0..5).for_each(|_| w.schritt());
     assert!(w.rottenleute(w.rotte(r).unwrap()).zip(jetzt).all(|(m, a)| m.blick.cos() < 0. && m.ort[1] < a[1] - 0.1), "{:?}", ort(&w));
     for f in [Formation::Reihe, Formation::Locker, Formation::Block] {
@@ -424,7 +424,7 @@ fn lockvogel(w: &mut Welt, ort: Ort) -> u32 {
     w.ueberfall(ort, 1);
     let m = w.leute.last_mut().unwrap();
     m.ort = ort;
-    m.plan = [Tun::Tu(Haltung::Stehen, 150., Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Tu(Haltung::Stehen, 150., Wirkung::Nichts)].into());
     m.id
 }
 #[test]
@@ -616,14 +616,14 @@ fn verwundete_bleiben_beim_marsch_im_bett() {
     let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
     m.ins_bett();
     (m.drin, m.ort) = (Some(heim), ort);
-    m.plan.clear();
+    m.plan_abbrechen();
     m.pfad_verwerfen();
     ziel(&mut w, r, Klick::Boden([-35., 45.]));
     let mut w = Welt::laden(&w.speichern()).unwrap();
     bis(&mut w, 15., |_| false);
     let m = w.wer(id).unwrap();
     assert!(m.wund() > 0);
-    assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan);
+    assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan());
     assert!(bis(&mut w, TAG * 1.5, |w| w.wer(id).is_some_and(|m| m.tauglich() && abstand(m.ort, [-35., 45.]) < 5.)));
 }
 
@@ -639,10 +639,10 @@ fn verwundete_nachbarn_bleiben_in_der_burg() {
     let id = m.id;
     m.ins_bett();
     (m.drin, m.ort) = (Some(heim), ort);
-    m.plan.clear();
+    m.plan_abbrechen();
     m.pfad_verwerfen();
     w.herrschaften.liste[1].offen_bis = w.zeit + 40.;
     bis(&mut w, 15., |_| false);
     let m = w.wer(id).unwrap();
-    assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan);
+    assert_eq!(m.drin, Some(heim), "trotz Wunde bei {:?}, {:?}", m.ort, m.plan());
 }

@@ -407,7 +407,7 @@ fn auf_dem_geplanten_steg_liegt_noch_nichts() {
         (m.ort, m.drin) = (kopf, None);
         m.aufnehmen(Ware::Fisch, 1);
         m.pfad_verwerfen();
-        m.plan = [leute::Tun::Tu(Haltung::Ablegen, 0.2, leute::Wirkung::Fallen)].into();
+        m.neuer_plan([leute::Tun::Tu(Haltung::Ablegen, 0.2, leute::Wirkung::Fallen)].into());
         let da = w.dinge.len();
         for _ in 0..12 {
             w.schritt();
@@ -445,7 +445,7 @@ fn ohne_bild_wird_das_dach_auch_gedeckt() {
         let f = w.bau(id).unwrap().fortschritt();
         for m in w.dorf().filter(|m| (0.75..0.9).contains(&f) && abstand(m.ort, o) < 12.) {
             oben += (m.haltung == Haltung::Decken) as u32;
-            boden += matches!(m.plan.front(), Some(Tun::Tu(Haltung::Haemmern, _, Wirkung::Bauen(i))) if *i == id) as u32;
+            boden += matches!(m.plan().front(), Some(Tun::Tu(Haltung::Haemmern, _, Wirkung::Bauen(i))) if *i == id) as u32;
         }
     }
     assert!(w.bau(id).unwrap().fertig(), "es steht bei {}", w.bau(id).unwrap().fortschritt());

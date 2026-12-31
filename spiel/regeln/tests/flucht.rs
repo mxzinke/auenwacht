@@ -37,7 +37,7 @@ fn keiner_verschwindet_auf_der_wiese() {
             if vorher.is_empty() {
                 break;
             }
-            if !geladen && saat % 4 == 0 && w.wer(dieb).is_some_and(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort)))) {
+            if !geladen && saat % 4 == 0 && w.wer(dieb).is_some_and(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort)))) {
                 w = Welt::laden(&w.speichern()).unwrap();
                 geladen = true;
             }
@@ -51,7 +51,7 @@ fn keiner_verschwindet_auf_der_wiese() {
             }
         }
         for m in ids.iter().filter_map(|&id| w.wer(id)).filter(|m| m.tot().is_none()) {
-            fehler.push(format!("Tal {saat}, {} noch bei {:?}, {:?}", m.id, m.ort, m.plan));
+            fehler.push(format!("Tal {saat}, {} noch bei {:?}, {:?}", m.id, m.ort, m.plan()));
         }
         w.bilanz().unwrap();
     }

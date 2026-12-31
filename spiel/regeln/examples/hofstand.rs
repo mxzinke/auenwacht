@@ -65,7 +65,7 @@ fn main() {
     let mut frei = neu[1..].iter().cycle();
     for m in w.leute.iter_mut().filter(|m| m.arbeit.is_some_and(|a| alt.contains(&a))) {
         (m.arbeit, m.fest) = (frei.next().copied(), true);
-        m.plan.clear();
+        m.plan_abbrechen();
         m.pfad_verwerfen();
     }
     for s in w.hof(w.bau(neu[0]).unwrap()) {

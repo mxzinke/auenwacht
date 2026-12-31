@@ -28,7 +28,7 @@ fn brauer(w: &mut Welt) -> u32 {
     let id = w.stelle_hin(Braukeller, [25., 26.], 0.);
     let m = &mut w.leute[1];
     (m.arbeit, m.fest, m.ort, m.drin) = (Some(id), true, [25., 29.7], None);
-    m.plan.clear();
+    m.plan_abbrechen();
     w.nach_dem_laden();
     id
 }

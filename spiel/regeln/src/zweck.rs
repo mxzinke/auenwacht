@@ -164,7 +164,7 @@ fn plan_ende(plan: &VecDeque<Tun>) -> Option<Ort> {
 impl Welt {
     /// What this one does and where they are bound for.
     pub fn zweck(&self, m: &Mensch) -> Zweck {
-        self.zweck_mit(m, &m.plan)
+        self.zweck_mit(m, m.plan())
     }
     /// The same for a plan somebody only thinks of.
     pub(crate) fn zweck_von(&self, m: &Mensch, plan: &VecDeque<Tun>) -> Tat {

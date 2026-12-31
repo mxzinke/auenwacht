@@ -83,7 +83,7 @@ fn markt(a: &[String]) {
         w.schritt();
     }
     for m in w.leute.iter().filter(|m| m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_))) {
-        println!("{} {} {:.1?} {:?} {:?}", m.id, m.name, m.ort, m.haltung, m.plan.front());
+        println!("{} {} {:.1?} {:?} {:?}", m.id, m.name, m.ort, m.haltung, m.plan().front());
     }
     println!("Tag {} {:.1} Uhr", w.im_jahr() + 1, w.stunde());
     std::fs::write(&a[1], w.speichern()).unwrap();

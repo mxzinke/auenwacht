@@ -217,7 +217,7 @@ impl Welt {
         let haus = self.heim(w.haushalt);
         let davor = self.vor_haus(w.haushalt, 0., 0.7);
         let hin = [w.ort[0] + 0.85 * w.dreh.sin(), w.ort[1] + 0.85 * w.dreh.cos()];
-        if self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Wiege(_))))) {
+        if self.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Wiege(_))))) {
             return;
         }
         let plan = vec![

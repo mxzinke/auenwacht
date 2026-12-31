@@ -246,7 +246,7 @@ impl Requisiten {
     /// In whose hand it is to be seen. The rules let go at the end of a gesture, the hands do so in its middle.
     fn bei(welt: &Welt, r: &Requisit) -> Option<Bei> {
         for m in welt.leute.iter().filter(|m| matches!(m.haltung, Haltung::Heben | Haltung::Ablegen)) {
-            let Some(Tun::Tu(h, dauer, Wirkung::Requisit(nr, i, akt))) = m.plan.front() else { continue };
+            let Some(Tun::Tu(h, dauer, Wirkung::Requisit(nr, i, akt))) = m.plan().front() else { continue };
             if *h == m.haltung && (*nr, *i) == (r.nr, r.i) && m.seit > 0.5 * dauer {
                 match akt {
                     Akt::Nimm => return Some(Bei::Hand(m.id)),

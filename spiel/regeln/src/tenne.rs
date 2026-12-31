@@ -111,7 +111,7 @@ impl Welt {
         self.bauten.iter().filter(hof).map(|b| (abstand(b.ort, von), b)).filter(|x| x.0 < 45.).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
     pub(crate) fn hofwerkt(&self, id: u32, was: &[Griff]) -> Option<&Mensch> {
-        self.leute.iter().find(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, g)) if *i == id && was.contains(g))))
+        self.leute.iter().find(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(i, g)) if *i == id && was.contains(g))))
     }
     /// Along the stubble for what the sickle has left, before it is dug over.
     pub(crate) fn nachlese(&mut self, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
@@ -279,14 +279,14 @@ impl Welt {
             // Until the last blow of the other one.
             let wer = self.hofwerkt(id, &[Griff::Drisch]).filter(|x| x.id != m.id);
             let Some(wer) = wer else { return };
-            let rest = match wer.plan.front() {
+            let rest = match wer.plan().front() {
                 Some(Tun::Tu(Haltung::Dreschen, d, _)) if wer.haltung == Haltung::Dreschen => Some(d - wer.seit),
                 _ => None,
             };
             match rest {
-                Some(t) if t > 3. => m.plan.push_back(Tun::Tu(Haltung::Dreschen, t, Wirkung::Nichts)),
+                Some(t) if t > 3. => m.einplanen([Tun::Tu(Haltung::Dreschen, t, Wirkung::Nichts)]),
                 Some(_) => {}
-                None => m.plan.push_back(Tun::Tu(Haltung::Stehen, 1., Wirkung::Hofwerk(id, Griff::Dazu))),
+                None => m.einplanen([Tun::Tu(Haltung::Stehen, 1., Wirkung::Hofwerk(id, Griff::Dazu))]),
             }
             return;
         }
@@ -335,7 +335,7 @@ impl Welt {
     }
     /// Half a beat apart, whoever stands at the other end.
     pub fn drischt_dagegen(&self, m: &Mensch) -> bool {
-        m.plan.front().is_some_and(|t| matches!(t, Tun::Tu(Haltung::Dreschen, _, Wirkung::Nichts)))
+        m.plan().front().is_some_and(|t| matches!(t, Tun::Tu(Haltung::Dreschen, _, Wirkung::Nichts)))
     }
     /// What was in the hands when the horn blew goes to the next barn.
     pub(crate) fn hoflast_weg(&self, m: &Mensch, p: &mut VecDeque<Tun>) {

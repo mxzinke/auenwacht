@@ -12,7 +12,7 @@ fn main() {
         w.schritt();
         let b = w.bau(id).unwrap();
         for m in w.leute.iter().filter(|m| m.arbeit == Some(id)) {
-            let t = format!("{:?}{} {:?}", m.haltung, if m.drin == Some(id) { " drin" } else { "" }, m.plan.front());
+            let t = format!("{:?}{} {:?}", m.haltung, if m.drin == Some(id) { " drin" } else { "" }, m.plan().front());
             if alt.insert(m.id, t.clone()).as_ref() != Some(&t) {
                 let [x, z] = b.lokal(m.ort);
                 println!("{:7.1} s  {:4} ({x:5.1} {z:5.1})  {t}", w.zeit - ab, m.id);

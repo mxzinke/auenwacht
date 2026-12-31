@@ -89,7 +89,7 @@ impl Welt {
     }
     pub(crate) fn schuerfer_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(i) = self.adern.iter().position(|a| a.auftrag) else { return false };
-        if self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schuerfen(_))))) {
+        if self.leute.iter().any(|x| x.id != m.id && x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schuerfen(_))))) {
             return false;
         }
         let o = self.adern[i].ort;

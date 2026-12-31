@@ -39,7 +39,7 @@ fn die_wache_legt_ihre_last_ab_bevor_sie_kaempft() {
         (m.ort, m.drin, m.fuhre) = (ort, None, Fuhre::Hand);
         m.aufnehmen(Ware::Brot, 2);
         m.eimer_verlieren();
-        m.plan = [Tun::Geh([40., 20.])].into();
+        m.neuer_plan([Tun::Geh([40., 20.])].into());
         m.pfad_verwerfen();
         w.buch.rein[Ware::Brot as usize] += 2;
         w.bilanz().unwrap();
@@ -88,9 +88,9 @@ fn wer_keine_wache_ist_laeuft_ins_haus() {
                 gesehen += 1;
                 kinder += (m.wer == Wer::Kind) as u32;
                 let ok = matches!(m.haltung, Haltung::Rennen | Haltung::Frieren | Haltung::Rufen)
-                    || m.plan.iter().any(|t| matches!(t, Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Rein(_))))
+                    || m.plan().iter().any(|t| matches!(t, Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Rein(_))))
                     || m.fuhre != Fuhre::Hand;
-                assert!(ok, "Saat {saat}, {:.1} s: {} ({:?}) {:?} {d:.1} m neben einem Räuber, {:?}", k as f32 / 10., m.name, m.wer, m.haltung, m.plan.front());
+                assert!(ok, "Saat {saat}, {:.1} s: {} ({:?}) {:?} {d:.1} m neben einem Räuber, {:?}", k as f32 / 10., m.name, m.wer, m.haltung, m.plan().front());
             }
         }
     }
@@ -127,7 +127,7 @@ fn die_wachen_rennen_sofort_ans_bedrohte_tor() {
                         m.name,
                         abstand(m.ort, ort),
                         m.haltung,
-                        m.plan.front()
+                        m.plan().front()
                     );
                 }
             }
@@ -160,7 +160,7 @@ fn am_fuss_der_leiter_steht_niemand_im_weg() {
             for m in w.leute.iter().filter(|m| w.schuetze(m) && m.tot().is_none() && m.gegner.is_none() && m.hoch <= 0.) {
                 let n = steht.entry(m.id).or_default();
                 *n = if m.haltung == Haltung::Stehen { *n + 1 } else { 0 };
-                assert!(*n < 120, "Saat {saat}: {} steht seit zwölf Sekunden unten, {:?}", m.name, m.plan);
+                assert!(*n < 120, "Saat {saat}: {} steht seit zwölf Sekunden unten, {:?}", m.name, m.plan());
             }
         }
     }
@@ -236,7 +236,7 @@ fn der_baecker_faellt(saat: u64) -> bool {
     let m = &mut w.leute[i];
     (m.ort, m.drin) = ([24., 20.], None);
     m.stelle_leben(0.05);
-    m.plan.clear();
+    m.plan_abbrechen();
     m.pfad_verwerfen();
     w.ueberfall([24., 21.], 2);
     // Whoever could still limp home would: he cannot any more.

@@ -95,7 +95,9 @@ fn ein_gebrochenes_wort_schimpft_vor_der_burg() {
         w.schritt();
     }
     // Not the test's concern: an errand to the far end of the valley he may be on just now.
-    w.leute.iter_mut().filter(|m| m.id == wer).for_each(|m| m.plan.clear());
+    w.leute.iter_mut().filter(|m| m.id == wer).for_each(|m| {
+        m.plan_abbrechen();
+    });
     let ab = w.zeit;
     let mut laut = 0.;
     while w.zeit < ab + 0.5 * TAG as f64 {

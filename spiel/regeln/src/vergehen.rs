@@ -506,7 +506,7 @@ impl Welt {
     /// Looks to the left, looks to the right, and waves a little too kindly.
     fn tut_unschuldig(&mut self, v: &Vergehen) {
         let Some(m) = self.wer(v.taeter).filter(|m| m.drin.is_none() && Self::rufbar(m) && self.nichts_vor(m)) else { return };
-        if !(6. ..21.).contains(&self.stunde()) || m.plan.len() > 3 || self.regie.offen.iter().any(|g| g.mensch == m.id) {
+        if !(6. ..21.).contains(&self.stunde()) || m.plan().len() > 3 || self.regie.offen.iter().any(|g| g.mensch == m.id) {
             return;
         }
         let (o, b) = (m.ort, m.blick);
@@ -637,7 +637,7 @@ impl Welt {
         let Some(m) = v.wache.and_then(|w| self.wer(w)).filter(|_| !(6.2..21.).contains(&h) && self.takt / 10 % 4 == 0) else { return };
         let (id, platz) = (m.id, [v.ort[0] + 1.6, v.ort[1] + 1.2]);
         let platz = if self.karte.frei(platz) { platz } else { v.ort };
-        if m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Stehen, x, _) if *x > 50.)) {
+        if m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Stehen, x, _) if *x > 50.)) {
             return;
         }
         self.rufe(id, vec![Tun::Geh(platz), Tun::Schau(v.ort), steht(60.)]);
@@ -818,7 +818,7 @@ impl Welt {
         let (platz, blick) = self.schandplatz();
         let Some(m) = self.wer(id) else { return };
         let da = abstand(m.ort, platz) < 0.6;
-        if !da && !m.plan.iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, platz) < 0.6)) {
+        if !da && !m.plan().iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, platz) < 0.6)) {
             self.rufe(id, Self::am_schandplatz((platz, blick)));
         }
         if da && self.takt / 10 % 18 == 0 {
@@ -840,7 +840,7 @@ impl Welt {
         let da: Vec<u32> = self.vergehen.geht.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tot().is_none() && !m.fort)).collect();
         for &id in &da {
             let Some(m) = self.wer(id) else { continue };
-            if !m.abgang && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort))) {
+            if !m.abgang && !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fort))) {
                 let rand = self.talrand(m.ort);
                 self.rufe(id, vec![Tun::Geh(rand), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
             }

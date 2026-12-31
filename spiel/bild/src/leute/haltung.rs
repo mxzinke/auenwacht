@@ -34,7 +34,7 @@ pub(super) fn hat_krug(hatte: bool, m: &Mensch, u: &Umstand) -> bool {
     let trinkt = |h: &Haltung| matches!(h, Trinken | Anstossen);
     let frei =
         u.art != "kind" && u.wacht == Wacht::Keine && !u.licht && m.gegner.is_none() && m.tot().is_none() && m.traegt().is_none() && m.fuhre == Fuhre::Hand && u.last.is_none();
-    let bald = || m.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(h, ..) if trinkt(h)));
+    let bald = || m.plan().iter().take(4).any(|t| matches!(t, Tun::Tu(h, ..) if trinkt(h)));
     frei && match m.haltung {
         h if trinkt(&h) => true,
         Sitzen => hatte || abends_bier(m, u.welt),
@@ -88,7 +88,7 @@ impl<'a> Umstand<'a> {
         let art = sorte(m);
         // Whoever lends a hand on the land or feeds the hens has left spear and bow at the tower.
         let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln | Haltung::Binden, ..));
-        let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
+        let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan().iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
         // Hurt and running home, a guard still clutches what he fought with.
         let heim = m.wund() > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
         let dienst = (welt.ist_wache(m) || heim || uebt(m)) && !auf_dem_feld;
@@ -102,7 +102,7 @@ impl<'a> Umstand<'a> {
         let bank = auf_der_bank(m, welt, sitzen);
         // By day the watch leaves the lantern at home. Whoever searches at night takes one.
         let sucht = welt.vorfall.as_ref().is_some_and(|v| {
-            v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
+            v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan().iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
         });
         let sucht = sucht || welt.szene.as_ref().is_some_and(|s| s.nr == regeln::szene::LATERNE && s.mensch == m.id);
         let dunkel = nacht > 0.02;
@@ -119,7 +119,7 @@ impl<'a> Umstand<'a> {
             && !welt.leute.iter().any(|x| x.wer == Wer::Kind && x.haltung == Haltung::Umarmen && regeln::abstand(x.ort, m.ort) < 0.8)
             || m.gefasst
             || m.hand.and_then(|k| welt.wer(k)).is_some_and(|k| k.gefasst);
-        let werk = match m.plan.front() {
+        let werk = match m.plan().front() {
             Some(Tun::Tu(_, _, Wirkung::Rezept(id) | Wirkung::Bauen(id) | Wirkung::Werkt(id))) => welt.bau(*id).map(|b| b.art),
             _ => None,
         };
@@ -163,7 +163,7 @@ impl<'a> Umstand<'a> {
 /// Among the sheep or on the way to them, with nothing else to do there than to look after them.
 fn huetet(m: &Mensch, welt: &Welt) -> bool {
     let weide = |id: u32| welt.bau(id).is_some_and(|b| b.art == Art::Weide && b.fertig());
-    m.rolle == Rolle::Dorf && m.arbeit.is_some_and(weide) && m.plan.iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Feld(id)) if *h != Haltung::Scheren && weide(*id)))
+    m.rolle == Rolle::Dorf && m.arbeit.is_some_and(weide) && m.plan().iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Feld(id)) if *h != Haltung::Scheren && weide(*id)))
 }
 /// The movement for this picture, and what the right hand holds in it.
 pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zuletzt: &'a str) -> (String, &'a str) {
@@ -193,7 +193,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         f.krempe,
         welt.am_strick(m.id),
     );
-    if matches!(m.plan.front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
+    if matches!(m.plan().front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
         (clip, haelt) = (format!("{art}_schieben"), "");
     }
     if haelt == "kohle" && beladen {
@@ -220,7 +220,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         }
     }
     // From one hole to the next the spade stays in the hand, its blade up.
-    if zuletzt == "spaten" && last.is_none() && matches!(m.plan.iter().find(|t| !matches!(t, Tun::Geh(_) | Tun::Schau(_))), Some(Tun::Tu(Haltung::Graben, ..))) {
+    if zuletzt == "spaten" && last.is_none() && matches!(m.plan().iter().find(|t| !matches!(t, Tun::Geh(_) | Tun::Schau(_))), Some(Tun::Tu(Haltung::Graben, ..))) {
         let mit = [("_gehen", "gehen_stab"), ("_stehen", "wache_stehen_tag"), ("_stehen_2", "wache_stehen_tag")];
         if let Some((_, mit)) = mit.iter().find(|x| clip.strip_prefix(art) == Some(x.0)) {
             (clip, haelt) = (format!("{art}_{mit}"), "spaten");
@@ -341,7 +341,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         {
             haelt = "";
         }
-    } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Requisit(..)))) {
+    } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Requisit(..)))) {
         haelt = "";
     }
     if laedt {
@@ -406,7 +406,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         clip = format!("{art}_{was}{}", if welt.rammseite(m) { "_2" } else { "" });
         haelt = "";
     }
-    if m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_)))) {
+    if m.haltung == Haltung::Heben && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_)))) {
         clip = format!("{art}_leiter_stellen");
         haelt = "";
     }
@@ -440,8 +440,8 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     // The plan is one tick ahead of the hands: until the next action they finish this one.
     if matches!(m.haltung, Haltung::Ablegen | Haltung::Heben)
         && m.traegt().is_none()
-        && !matches!(m.plan.front(), Some(Tun::Tu(h, ..)) if *h == m.haltung)
-        && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))
+        && !matches!(m.plan().front(), Some(Tun::Tu(h, ..)) if *h == m.haltung)
+        && !matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_))))
         && ["_ablegen", "_heben", "_eimer_ab", "_eimer_auf"].iter().any(|x| f.clip.contains(x))
     {
         clip.clone_from(&f.clip);
@@ -453,7 +453,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
 const LAGERZEIT: [f32; 2] = [2.4, 2.2];
 /// A robber's sleep under the open sky: how long already, and how long still.
 fn rast(m: &Mensch) -> Option<(f32, f32)> {
-    match m.plan.front() {
+    match m.plan().front() {
         Some(Tun::Tu(Haltung::Liegen, dauer, _)) if matches!(m.rolle, Rolle::Raeuber(_)) => Some((m.seit, dauer - m.seit)),
         _ => None,
     }
@@ -479,7 +479,7 @@ pub(super) fn bewegung<'a>(
 ) -> (String, &'a str) {
     use Haltung::*;
     // The goods change owner at the end of the lift.
-    let fahrt = m.traegt().or_else(|| match m.plan.front() {
+    let fahrt = m.traegt().or_else(|| match m.plan().front() {
         Some(Tun::Tu(Heben, _, Wirkung::Nimm(_, w, n))) if haltung == Heben => Some((*w, *n)),
         _ => hort.filter(|_| haltung == Heben),
     });
@@ -488,12 +488,12 @@ pub(super) fn bewegung<'a>(
     let zufuss = m.fuhre == Fuhre::Hand || m.fuhre == Fuhre::Ochse && matches!(haltung, Heben | Ablegen);
     let lang = (stamm || matches!(fahrt, Some((Ware::Bretter, _)))) && zufuss;
     // An angler with an empty basket, or with his catch on the way into it.
-    let korb = m.plan.iter().take(4).find_map(|t| match t {
+    let korb = m.plan().iter().take(4).find_map(|t| match t {
         Tun::Tu(h, _, Wirkung::Korb(_, k)) if *k != Korb::Holen || m.haltung == *h => Some(*k),
         Tun::Tu(_, _, Wirkung::Korb(..)) => None,
         _ => None,
     });
-    let holt = m.haltung != Heben && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(_, Korb::Holen))));
+    let holt = m.haltung != Heben && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(_, Korb::Holen))));
     let korb = korb.filter(|_| !holt && fahrt.is_none());
     let last = match fahrt {
         None if korb == Some(Korb::Fisch) => "fisch",
@@ -508,7 +508,7 @@ pub(super) fn bewegung<'a>(
     let mit_axt = || {
         zufuss
             && fahrt.is_none()
-            && m.plan
+            && m.plan()
                 .iter()
                 .find(|t| !matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(Stehen, _, Wirkung::Nichts)))
                 .is_some_and(|t| matches!(t, Tun::Tu(Hacken, _, Wirkung::Entasten(..))))
@@ -541,13 +541,13 @@ pub(super) fn bewegung<'a>(
         Rennen if dieb && m.traegt().is_some() => "rennen_last",
         // Even when he only stops for a moment.
         Stehen if dieb && m.traegt().is_some() => "erschrecken_last",
-        Erwischt | Aufschrecken if (dieb || haltung == Erwischt) && m.traegt().is_some() && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Fallen))) => "erschrecken_last",
+        Erwischt | Aufschrecken if (dieb || haltung == Erwischt) && m.traegt().is_some() && !matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Fallen))) => "erschrecken_last",
         Erwischt => "erwischt",
         Jaeten if dieb => "kauern",
         // Over his own feet, and so on his face.
         Hinfallen if dieb => "sturz",
         Aufrappeln if dieb => "hochstemmen",
-        Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
+        Steigen if matches!(m.plan().front(), Some(Tun::Steig(..))) => "steigen",
         Steigen if matches!(oben, Oben::Mauert) => "stehen",
         Steigen if matches!(oben, Oben::Leiter) => "steigen",
         Steigen => "steigen_last",
@@ -555,8 +555,8 @@ pub(super) fn bewegung<'a>(
         Decken if matches!(oben, Oben::Klettert | Oben::Leiter) => "steigen",
         Decken if oben == Oben::Mauert => "haemmern",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
-        Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
-        Ablegen if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_ab",
+        Heben if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
+        Ablegen if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_ab",
         Giessen => "giessen",
         Gehen | Rennen if m.guss() && m.eimer() => "gehen_eimer",
         Gehen | Rennen if m.eimer() => "gehen_eimer2",
@@ -614,7 +614,7 @@ pub(super) fn bewegung<'a>(
         Gehen if matt && fahrt.is_none() => "gehen_matt",
         Stehen if matt && !kaempft && m.traegt().is_none() => "stehen_matt",
         Gehen => "gehen",
-        Rennen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abschlagen, ..))) => "fangen",
+        Rennen if m.plan().iter().any(|t| matches!(t, Tun::Tu(Abschlagen, ..))) => "fangen",
         Rennen => "rennen",
         Stehen if kaempft => "kampf_stehen",
         Stehen if SCHWER.contains(&last) && m.fuhre == Fuhre::Hand => "halten_schwer",
@@ -641,7 +641,7 @@ pub(super) fn bewegung<'a>(
         Winken => "winken",
         Tanzen => ["tanzen", "tanzen_2"][zwei as usize],
         Faellen => "faellen",
-        Hacken if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
+        Hacken if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
         Hacken => "hacken",
         Ramme => "rammen",
         Saegen if saegt(m).is_some_and(|s| s.1 < 0.) => "saegen_zurueck",
@@ -708,7 +708,7 @@ pub(super) fn bewegung<'a>(
         Gluehen => "gluehen",
         Abschrecken => "abschrecken",
         Einmaischen => "ausschlagen",
-        Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
+        Abfuellen if m.plan().iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
         Abfuellen => "absacken",
         Brechen if werk == Some(Art::Stollen) => "brechen_halde",
         Brechen => "brechen",

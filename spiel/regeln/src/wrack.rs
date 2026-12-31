@@ -108,7 +108,7 @@ impl Welt {
         }
         for x in &self.wracks {
             let was = Wirkung::Zerlegen(x.id, x.ramme);
-            if self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
+            if self.leute.iter().any(|n| n.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was))) {
                 continue;
             }
             // Beside the trunk, or before the foot of the ladder.
@@ -125,7 +125,7 @@ impl Welt {
             let was = Wirkung::Aufraeumen(x.id);
             // Not with others of that trade about, and not before the last one has been carried home.
             if self.feinde().any(|f| abstand(f.ort, x.ort) < 60.)
-                || self.leute.iter().any(|n| n.tot().is_some() && abstand(n.ort, x.ort) < 30. || n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)))
+                || self.leute.iter().any(|n| n.tot().is_some() && abstand(n.ort, x.ort) < 30. || n.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)))
             {
                 continue;
             }

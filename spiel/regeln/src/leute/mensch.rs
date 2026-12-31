@@ -3,6 +3,7 @@
 use super::*;
 mod gesundheit;
 mod haende;
+mod plan;
 mod weg;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -63,7 +64,7 @@ pub struct Mensch {
     #[serde(default)]
     festlast: Option<crate::festbau::Festlast>,
     pub fuhre: Fuhre,
-    pub plan: VecDeque<Tun>,
+    plan: VecDeque<Tun>,
     pfad: Vec<Ort>,
     /// This and the next two and `tot` belong to `gesundheit`, nobody else writes them.
     krank: bool,
@@ -183,17 +184,17 @@ impl Mensch {
     /// Between two throws, up and down the field: slowly, the cloth at the hip.
     pub fn saet(&self) -> bool {
         let halt = |t: &&Tun| matches!(t, Tun::Geh(_) | Tun::Tu(Haltung::Stehen | Haltung::Reden | Haltung::Suchen, _, Wirkung::Nichts));
-        matches!(self.plan.front(), Some(Tun::Geh(_))) && matches!(self.plan.iter().find(|t| !halt(t)), Some(Tun::Tu(Haltung::Saeen, _, Wirkung::Feld(_))))
+        matches!(self.plan().front(), Some(Tun::Geh(_))) && matches!(self.plan().iter().find(|t| !halt(t)), Some(Tun::Tu(Haltung::Saeen, _, Wirkung::Feld(_))))
     }
     /// On a bench: whoever sits there gets up from it afterwards.
     pub fn auf_bank(&self) -> bool {
-        matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || self.plan.iter().take(2).any(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..)))
+        matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || self.plan().iter().take(2).any(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..)))
     }
     /// A trader in bed leaves ox and wagon behind his stall.
     pub fn wagen_steht(&self) -> bool {
-        matches!(self.rolle, Rolle::Haendler(_)) && (self.drin.is_some() || self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_) | Wirkung::Karre(_)))))
+        matches!(self.rolle, Rolle::Haendler(_)) && (self.drin.is_some() || self.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_) | Wirkung::Karre(_)))))
     }
     pub(crate) fn frei(&self) -> bool {
-        self.tauglich() && self.arbeit.is_none() && !self.fest && !self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
+        self.tauglich() && self.arbeit.is_none() && !self.fest && !self.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
     }
 }

@@ -68,7 +68,7 @@ impl Mensch {
     pub fn verscheiden(&mut self) {
         (self.traegt, self.arbeit, self.tot, self.haltung) = (None, None, Some(0.), Haltung::Tot);
         self.waffe = false;
-        self.plan.clear();
+        self.plan_abbrechen();
         self.pfad_verwerfen();
         self.fuhre = Fuhre::Hand;
         (self.seit, self.tempo, self.gegner) = (0., 0., None);
@@ -115,10 +115,10 @@ mod proben {
         let mut m = mann();
         (m.traegt, m.arbeit, m.gegner) = (Some((Ware::Stamm, 1)), Some(3), Some(4));
         m.waffe = true;
-        m.plan.push_back(Tun::Geh([1., 1.]));
+        m.einplanen([Tun::Geh([1., 1.])]);
         assert!(!m.ruht(1.));
         m.verscheiden();
-        assert!(!m.waffe && m.traegt.is_none() && m.arbeit.is_none() && m.gegner.is_none() && m.plan.is_empty() && m.haltung == Haltung::Tot);
+        assert!(!m.waffe && m.traegt.is_none() && m.arbeit.is_none() && m.gegner.is_none() && m.plan().is_empty() && m.haltung == Haltung::Tot);
         assert!(m.ruht(2.) && m.tot() == Some(2.) && !m.tauglich());
     }
 }

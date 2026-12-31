@@ -89,7 +89,7 @@ fn wer_umkehrt_wo_er_steht_geht_nicht_verloren() {
     (m.drin, m.ort) = (None, [-1.5, -7.5]);
     m.stelle_stau(3, -1.);
     m.pfad_verwerfen();
-    m.plan = [Tun::Geh([-1.5, -6.5])].into();
+    m.neuer_plan([Tun::Geh([-1.5, -6.5])].into());
     w.schritt();
     assert_eq!(w.leute[0].id, id);
     (0..600).for_each(|_| w.schritt());
@@ -146,7 +146,7 @@ fn zwei_tage(text: &str, name: &str) {
         }
         w.bilanz().unwrap_or_else(|e| panic!("{name}: {e}"));
         for m in &w.leute {
-            let ziel = match m.plan.front() {
+            let ziel = match m.plan().front() {
                 Some(Tun::Geh(z) | Tun::Renn(z)) if m.tot().is_none() && m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m) => *z,
                 _ => {
                     wege.remove(&m.id);

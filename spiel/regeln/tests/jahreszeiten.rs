@@ -39,7 +39,7 @@ impl Kalender {
             }
         }
         for m in w.dorf().filter(|m| m.drin.is_none()) {
-            let feld = match m.plan.front() {
+            let feld = match m.plan().front() {
                 Some(Tun::Tu(_, _, Wirkung::Feld(id))) => w.bau(*id).map(|b| b.art),
                 _ => None,
             };

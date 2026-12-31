@@ -36,10 +36,10 @@ fn pruefe(v: &[(f32, usize, usize, usize, bool)], wo: &str) {
 }
 fn alle_daheim(w: &Welt, wo: &str) {
     // Whoever is on the way to bed counts as home.
-    let heim = |m: &&Mensch| m.plan.iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Rein(_))));
+    let heim = |m: &&Mensch| m.plan().iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Rein(_))));
     let draussen = w.dorf().filter(|m| m.drin.is_none() && m.tot().is_none() && !m.krank() && !heim(m)).count();
     for m in w.dorf().filter(|_| std::env::var("LAUT").is_ok()).filter(|m| m.drin.is_none()) {
-        println!("  {wo} {} {:?} {:?} {:?} {:?}", m.name, m.haltung, m.festlast(), m.plan, m.ort);
+        println!("  {wo} {} {:?} {:?} {:?} {:?}", m.name, m.haltung, m.festlast(), m.plan(), m.ort);
     }
     assert!(w.feiert().is_none() && draussen * 5 <= w.einwohner(), "{wo}: um {:.1} sind noch {draussen} draußen", w.stunde());
 }
@@ -205,7 +205,7 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
             if o == o2
                 && (s != s2 || n != n2)
                 && !w.leute.iter().any(|m| {
-                    m.drin.is_none() && abstand(m.ort, *o) < 7.2 && (m.seit < 0.3 || matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..) | Wirkung::Festheben(..)))))
+                    m.drin.is_none() && abstand(m.ort, *o) < 7.2 && (m.seit < 0.3 || matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..) | Wirkung::Festheben(..)))))
                 })
             {
                 geist += 1;
@@ -213,7 +213,7 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
         }
         baum |= w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Maibaum && a.fertig());
         traegt = traegt.max(w.leute.iter().filter(|m| m.festlast().is_some()).count());
-        oben += w.leute.iter().any(|m| m.hoch >= 1. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..))))) as u32;
+        oben += w.leute.iter().any(|m| m.hoch >= 1. && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..))))) as u32;
         hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
         let teil = jetzt.iter().map(|x| x.1).sum::<f32>() / jetzt.len().max(1) as f32;
         ganz = ganz.max(teil);

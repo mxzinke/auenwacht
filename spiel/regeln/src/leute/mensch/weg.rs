@@ -171,10 +171,10 @@ impl Mensch {
     /// Changing corners, looking for another way and waiting for another wagon all reset
     /// the short count. None of them means the wagon has got away from this spot.
     pub(crate) fn fortschritt(&mut self) {
-        let Some(Tun::Geh(z) | Tun::Renn(z)) = self.plan.front() else { return };
-        let (von, ziel, n) = self.umweg.get_or_insert((self.ort, *z, 0));
-        if *ziel != *z || crate::abstand(*von, self.ort) > 3. {
-            (*von, *ziel, *n) = (self.ort, *z, 0);
+        let Some(&Tun::Geh(z) | &Tun::Renn(z)) = self.plan().front() else { return };
+        let (von, ziel, n) = self.umweg.get_or_insert((self.ort, z, 0));
+        if *ziel != z || crate::abstand(*von, self.ort) > 3. {
+            (*von, *ziel, *n) = (self.ort, z, 0);
         }
         *n = n.saturating_add(1);
     }
@@ -208,7 +208,7 @@ mod proben {
     fn nur_ein_abbruch_beendet_die_strecke_bei_der_neusuche() {
         let mut m = Mensch::default();
         let ziel = [4., 0.];
-        m.plan.push_back(Tun::Geh(ziel));
+        m.einplanen([Tun::Geh(ziel)]);
         m.zwischenziel(ziel);
         m.fortschritt();
         m.pfad_verwerfen();

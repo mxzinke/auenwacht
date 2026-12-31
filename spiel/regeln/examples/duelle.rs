@@ -45,7 +45,7 @@ fn main() {
             m.blick = -s * std::f32::consts::FRAC_PI_2;
             (m.drin, m.seit, m.tempo, m.haltung) = (None, 0., 0., Haltung::Stehen);
             m.hergeben();
-            m.plan.clear();
+            m.plan_abbrechen();
             m.pfad_verwerfen();
             m.stelle_leben(if s < 0. { zahl(6, 1.) } else { 1. });
             if s < 0. {

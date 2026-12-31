@@ -57,7 +57,7 @@ impl Geruest {
     }
     /// The floor this man set out for. The wall may have grown past the next one since.
     pub fn sein(self, m: &Mensch) -> Self {
-        let t = m.plan.iter().find_map(|t| if let Tun::Tu(Haltung::Steigen | Haltung::Absteigen, t, _) = t { Some(*t) } else { None });
+        let t = m.plan().iter().find_map(|t| if let Tun::Tu(Haltung::Steigen | Haltung::Absteigen, t, _) = t { Some(*t) } else { None });
         let ab = |boden: f32| (Self { boden, ..self }.zeit() - t.unwrap_or(0.)).abs();
         let boden = LAGEN.into_iter().min_by(|a, b| ab(*a).total_cmp(&ab(*b))).filter(|_| t.is_some()).unwrap_or(self.boden);
         Self { boden, ..self }
@@ -65,7 +65,7 @@ impl Geruest {
     /// Whoever wants up there, is up there or on his way down.
     fn traegt(&self, m: &Mensch, id: u32) -> bool {
         let will = |t: &Tun| matches!(t, Tun::Tu(Haltung::Decken, _, Wirkung::Bauen(i)) if *i == id);
-        m.plan.iter().any(will) || matches!(m.haltung, Haltung::Decken | Haltung::Absteigen) && abstand(m.ort, self.fuss()) < 0.4
+        m.plan().iter().any(will) || matches!(m.haltung, Haltung::Decken | Haltung::Absteigen) && abstand(m.ort, self.fuss()) < 0.4
     }
     pub fn fuss(&self) -> Ort {
         self.welt(self.leiter()[0])

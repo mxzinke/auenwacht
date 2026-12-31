@@ -346,7 +346,7 @@ impl Welt {
             let (haendler, ort) = (h.id, h.platz);
             let tu = |h| Tun::Tu(h, crate::schritte::dauer(h), Wirkung::Nichts);
             let m = &mut self.leute[i];
-            m.plan.extend([tu(Haltung::Rufen), tu(Haltung::Zeigen), tu(Haltung::Verkaufen), tu(Haltung::Rufen)]);
+            m.einplanen([tu(Haltung::Rufen), tu(Haltung::Zeigen), tu(Haltung::Verkaufen), tu(Haltung::Rufen)]);
             let rest = 17. / 24. - (self.uhr() / crate::TAG as f64).fract();
             self.anbieten(Geschaeft::Posten { haendler, ware, menge, preis }, ort, rest);
             self.handel.restposten = Some((self.naechste, tag));

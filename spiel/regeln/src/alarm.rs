@@ -18,12 +18,12 @@ fn tu(h: Haltung, t: f32, w: Wirkung) -> Tun {
 impl Mensch {
     /// Running for shelter, also if the horn has just fallen silent.
     pub fn zuflucht(&self) -> Option<Ort> {
-        let ziel = self.plan.iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
-        self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
+        let ziel = self.plan().iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
+        self.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
     }
 }
 fn traegt_leiche(m: &Mensch) -> bool {
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
 }
 impl Bande {
     /// Comes to rob, and has not had enough yet.
@@ -92,7 +92,7 @@ impl Welt {
                 && m.fuhre == Fuhre::Hand
                 && m.hoch <= 0.
                 && self.ist_wache(m)
-                && !matches!(m.plan.front(), Some(Tun::Tu(Haltung::Ablegen, ..)))
+                && !matches!(m.plan().front(), Some(Tun::Tu(Haltung::Ablegen, ..)))
                 && self.bedroht(m.ort, SCHEU).is_some()
             {
                 self.abbrechen(i);
@@ -172,7 +172,7 @@ impl Welt {
     /// Is this somebody at the bench, or out and about?
     fn am_werk(&self, m: &Mensch) -> Option<u32> {
         let id = m.arbeit?;
-        let schafft = matches!(m.plan.front(), Some(Tun::Tu(h, _, w)) if !matches!(h, Haltung::Stehen) && !matches!(w, Wirkung::Nichts | Wirkung::Mittag | Wirkung::Abend | Wirkung::Pause | Wirkung::Nimm(..) | Wirkung::Gib(..)));
+        let schafft = matches!(m.plan().front(), Some(Tun::Tu(h, _, w)) if !matches!(h, Haltung::Stehen) && !matches!(w, Wirkung::Nichts | Wirkung::Mittag | Wirkung::Abend | Wirkung::Pause | Wirkung::Nimm(..) | Wirkung::Gib(..)));
         schafft.then_some(id)
     }
     /// Who has no spear drops the work and runs for a door.
@@ -196,7 +196,7 @@ impl Welt {
             {
                 continue;
             }
-            if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) {
+            if matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) {
                 continue;
             }
             let Some((bande, f, d)) = self.naechster_feind(m.ort) else { continue };
@@ -254,7 +254,7 @@ impl Welt {
     }
     fn ducken(&mut self, i: usize) {
         let m = &mut self.leute[i];
-        m.plan.push_front(tu(Haltung::Frieren, 0., Wirkung::Ducken(m.haltung, m.seit)));
+        m.vorziehen(tu(Haltung::Frieren, 0., Wirkung::Ducken(m.haltung, m.seit)));
         (m.haltung, m.seit, m.tempo) = (Haltung::Frieren, 0., 0.);
     }
     fn renn_weg(&mut self, i: usize, f: Ort, d: f32) {
@@ -308,6 +308,6 @@ impl Welt {
             p.extend([Tun::Schau(f), tu(Haltung::Rufen, 1.2, Wirkung::Nichts)]);
         }
         p.extend([Tun::Renn(tuer), tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), tu(Haltung::Stehen, warten, Wirkung::Nichts)]);
-        self.leute[i].plan = p;
+        self.leute[i].neuer_plan(p);
     }
 }

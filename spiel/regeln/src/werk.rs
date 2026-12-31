@@ -106,7 +106,7 @@ pub const KORBVOLL: u8 = 3;
 
 /// How far along the cut the sawyer stands, 0 to 1, and how fast he goes along it, in metres a second. Below zero on his way back.
 pub fn saegt(m: &Mensch) -> Option<(f32, f32)> {
-    let Some(&Tun::Tu(Haltung::Saegen, dauer, Wirkung::Rezept(_))) = m.plan.front().filter(|_| m.haltung == Haltung::Saegen) else { return None };
+    let Some(&Tun::Tu(Haltung::Saegen, dauer, Wirkung::Rezept(_))) = m.plan().front().filter(|_| m.haltung == Haltung::Saegen) else { return None };
     let (hin, weit) = ((dauer - ZURUECK).max(1.), SCHNITT[1] - SCHNITT[0]);
     Some(if m.seit < hin { (m.seit / hin, weit / hin) } else { ((1. - (m.seit - hin) / ZURUECK).max(0.), -weit / ZURUECK) })
 }
@@ -361,7 +361,7 @@ impl Bau {
     }
     /// He has the mine car before him: 1 out of the mountain, -1 into it.
     pub fn schiebt(&self, m: &Mensch) -> Option<f32> {
-        let Some(&Tun::Gang(ziel)) = m.plan.front().filter(|_| self.art == Stollen) else { return None };
+        let Some(&Tun::Gang(ziel)) = m.plan().front().filter(|_| self.art == Stollen) else { return None };
         let ([x, z], [nach, tief]) = (self.lokal(m.ort), self.lokal(ziel));
         (x.abs().max(nach.abs()) < 0.1 && (TIEF - 0.1..LORE + LORENWEG + 0.1).contains(&z)).then(|| (tief - z).signum())
     }
@@ -444,7 +444,7 @@ impl Welt {
             self.bau_mut(id).unwrap().lager[w] += n;
             m.hergeben();
             // And the peel back to its post.
-            m.plan.extend([Tun::Geh(b.welt(BACKGANG[1])), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Werkt(id))]);
+            m.einplanen([Tun::Geh(b.welt(BACKGANG[1])), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Werkt(id))]);
             return;
         }
         let mut p = VecDeque::new();
@@ -478,7 +478,7 @@ impl Welt {
             }
             self.reserviere(m, &mut p);
             self.merke(&p, 1);
-            m.plan.extend(p);
+            m.einplanen(p);
             return;
         }
         if let Some((von, z, dreh)) = b.fertig_bei(m) {
@@ -510,7 +510,7 @@ impl Welt {
             }
             self.reserviere(m, &mut p);
             self.merke(&p, 1);
-            m.plan.extend(p);
+            m.einplanen(p);
             return;
         }
         ablegen(hand, &mut p);
@@ -526,13 +526,13 @@ impl Welt {
         }
         self.reserviere(m, &mut p);
         self.merke(&p, 1);
-        m.plan.extend(p);
+        m.einplanen(p);
     }
 
     /// Turns round and puts the fish into the basket. Nobody carries an empty basket for a single one.
     pub(crate) fn in_den_korb(&mut self, m: &mut Mensch, id: u32) {
         let z = self.bau(id).unwrap().welt(FANGKORB);
-        m.plan.extend([Tun::Schau(z), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Korb(id, Korb::Fisch))]);
+        m.einplanen([Tun::Schau(z), Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Korb(id, Korb::Fisch))]);
     }
     pub(crate) fn korb(&mut self, m: &mut Mensch, id: u32, was: Korb) {
         let Some(b) = self.bau_mut(id) else { return };
@@ -556,7 +556,7 @@ impl Welt {
                 Self::vom_steg(self.bau(id).unwrap(), ding, &mut p);
                 self.reserviere(m, &mut p);
                 self.merke(&p, 1);
-                m.plan.extend(p);
+                m.einplanen(p);
             }
         }
     }
@@ -586,7 +586,7 @@ impl Welt {
 
     /// An empty basket from the stack, if none stands ready.
     pub(crate) fn leerer_korb(&self, b: &Bau, p: &mut VecDeque<Tun>) {
-        let geholt = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(i, Korb::Leer)) if *i == b.id)));
+        let geholt = self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Korb(i, Korb::Leer)) if *i == b.id)));
         if b.korb > 0 || geholt {
             return;
         }
@@ -749,7 +749,7 @@ mod tests {
         let mut p = VecDeque::new();
         assert!(!w.fall_frei(o, 0.));
         assert!(w.faelle(&w.leute[0], i, 26., &mut p));
-        w.leute[0].plan = p;
+        w.leute[0].neuer_plan(p);
         for _ in 0..600 {
             let hieb = w.leute[0].seit + crate::SCHRITT;
             w.schritt();
@@ -778,7 +778,7 @@ mod tests {
         w.land.baeume.push(crate::Baum::neu([25., 21.], 0, 0., 0.12));
         let mut p = VecDeque::new();
         assert!(w.faelle(&w.leute[0], i, 24., &mut p));
-        w.leute[0].plan = p;
+        w.leute[0].neuer_plan(p);
         let mut grub = false;
         for _ in 0..600 {
             w.schritt();
@@ -843,13 +843,14 @@ fn dauerlauf_nach_unterbrechung_den_vollen_fangkorb_holen() {
     assert!(!w.voller_korb(w.bau(id).unwrap(), &mut VecDeque::new()));
     w.merke(&p, -1);
     let mut m = w.dorf().find(|x| x.tauglich()).unwrap().clone();
-    (m.ort, m.drin, m.arbeit, m.plan) = (ort, None, Some(id), p);
+    (m.ort, m.drin, m.arbeit) = (ort, None, Some(id));
+    m.neuer_plan(p);
     m.pfad_verwerfen();
-    w.merke(&m.plan, 1);
+    w.merke(m.plan(), 1);
     w.verkehr.erfasse(&w.leute);
     for _ in 0..180 {
         w.mensch_schritt(&mut m, crate::SCHRITT);
-        if m.plan.is_empty() {
+        if m.plan().is_empty() {
             break;
         }
     }

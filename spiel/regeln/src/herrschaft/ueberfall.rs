@@ -79,7 +79,7 @@ impl Welt {
         let id = self.mensch(name, Wer::Mann, 0, Rolle::Nachbar(nr), von, gesicht);
         if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
             (m.auswaerts, m.abgang) = (true, true);
-            m.plan.extend([Tun::Geh(hin), Tun::Schau(burg), Tun::Tu(Haltung::Stehen, 45., Wirkung::Nichts), Tun::Geh(von), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+            m.einplanen([Tun::Geh(hin), Tun::Schau(burg), Tun::Tu(Haltung::Stehen, 45., Wirkung::Nichts), Tun::Geh(von), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
         }
     }
     pub(super) fn herrenzug_sekunde(&mut self, z: &mut Zug) {
@@ -145,7 +145,7 @@ impl Welt {
         for m in self.leute.iter_mut().filter(|m| m.rolle == Rolle::Nachbar(nr) && m.waffe && m.tot().is_none()) {
             if weg > 0 {
                 weg -= 1;
-                m.plan = [Tun::Geh(ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into();
+                m.neuer_plan([Tun::Geh(ort), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)].into());
                 m.pfad_nehmen(vec![]);
                 (m.rotte, m.auswaerts) = (None, true);
             }

@@ -456,7 +456,7 @@ impl Welt {
         }
     }
     fn unterwegs(&self, a: Akt) -> bool {
-        self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fehde(x)) if *x == a)))
+        self.leute.iter().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Fehde(x)) if *x == a)))
     }
     /// Somebody of ours carries the chest out.
     fn truhe_hinaus(&mut self) {
@@ -505,7 +505,7 @@ impl Welt {
         for k in 0..HELFER {
             let id = self.mensch(&format!("Leute von {}", herr.name()), Wer::Mann, 0, Rolle::Fremder, [von[0] + 0.9 * (k % 2) as f32, von[1] + k as f32 * 0.8], 50 + k as u8);
             if let Some(m) = self.leute.last_mut().filter(|m| m.id == id) {
-                m.plan.push_back(tu(Haltung::Stehen, 0.2 + 1.1 * k as f32));
+                m.einplanen([tu(Haltung::Stehen, 0.2 + 1.1 * k as f32)]);
             }
             self.fehden.laeuft.as_mut().unwrap().freunde.push(id);
         }
@@ -555,8 +555,8 @@ impl Welt {
             m.name = format!("Knecht von {}", herr.name());
             m.gesicht = 50 + k as u8;
             // Two and two, behind the one with the hat.
-            m.plan.clear();
-            m.plan.push_back(tu(Haltung::Stehen, 1.4 + 0.9 * (k / 2) as f32 + 0.1 * (k % 2) as f32));
+            m.plan_abbrechen();
+            m.einplanen([tu(Haltung::Stehen, 1.4 + 0.9 * (k / 2) as f32 + 0.1 * (k % 2) as f32)]);
         }
         let h = self.mensch(HAUPTLEUTE[herr as usize], herr.wer(), 0, Rolle::Fremder, von, 200);
         let f = self.fehden.laeuft.as_mut().unwrap();
@@ -744,7 +744,7 @@ impl Welt {
                 let wer = f.freunde.clone();
                 let Some((w, n)) = m.hergeben() else { return };
                 self.verbrauche(w, n);
-                m.plan.push_back(tu(Haltung::Essen, 16.));
+                m.einplanen([tu(Haltung::Essen, 16.)]);
                 for (k, id) in wer.into_iter().filter(|&i| i != m.id).enumerate() {
                     self.rufe(id, vec![tu(Haltung::Stehen, 0.4 + 0.5 * k as f32), tu(Haltung::Essen, 14.)]);
                 }

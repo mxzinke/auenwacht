@@ -72,7 +72,7 @@ impl Pruefer {
         };
         let zehntel = (t * 10.).round() as u32;
         let leute: Vec<_> = w.leute.iter().filter(|m| m.tot().is_none() && m.drin.is_none() && !Welt::oben(m) && m.gegner.is_none() && m.bahre.is_none()).collect();
-        let hier = |m: &Mensch| format!("{:.2}h {} {} {:.1?} {:?}", w.stunde(), m.id, m.name, m.ort, m.plan.front());
+        let hier = |m: &Mensch| format!("{:.2}h {} {} {:.1?} {:?}", w.stunde(), m.id, m.name, m.ort, m.plan().front());
         for (id, s) in spuren.iter_mut() {
             s.drinnen |= !leute.iter().any(|m| m.id == *id);
         }
@@ -164,7 +164,7 @@ impl Pruefer {
             if let Some(s) = zeug.1.iter().find(|s| s.drin(m.ort, 0.02)) {
                 merke("in Zaun oder Hofgerät", format!("{} {:?}", was(m), s.was), hier(m));
             }
-            let arbeitet = matches!(m.plan.front(), Some(Tun::Tu(_, _, x)) if *x != Wirkung::Nichts);
+            let arbeitet = matches!(m.plan().front(), Some(Tun::Tu(_, _, x)) if *x != Wirkung::Nichts);
             if !w.karte_frei(m.ort) && !arbeitet && !matches!(m.haltung, Haltung::Gehen | Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) {
                 merke("steht im Verbauten", was(m), hier(m));
             }
@@ -185,7 +185,7 @@ impl Pruefer {
             if m.haltung == Haltung::Stehen && m.seit > 8. && m.seit < 9. {
                 merke(
                     "steht 8 s nur da",
-                    format!("{} {:?}", was(m), m.plan.front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })),
+                    format!("{} {:?}", was(m), m.plan().front().map(|t| if let Tun::Tu(_, d, x) = t { format!("{d:.0} {x:?}") } else { format!("{t:?}") })),
                     hier(m),
                 );
             }

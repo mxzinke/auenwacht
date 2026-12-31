@@ -33,7 +33,7 @@ fn main() {
                 *art.entry(n.join(" + ")).or_default() += 1;
                 let p = paar.entry((x.id, y.id)).or_default();
                 p.0 += 1;
-                p.1 = format!("{:.1} Uhr [{:.1}, {:.1}] {} {:?}, {} {:?}", w.stunde(), x.ort[0], x.ort[1], x.name, x.plan.front(), y.name, y.plan.front());
+                p.1 = format!("{:.1} Uhr [{:.1}, {:.1}] {} {:?}, {} {:?}", w.stunde(), x.ort[0], x.ort[1], x.name, x.plan().front(), y.name, y.plan().front());
             }
         }
     }

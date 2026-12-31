@@ -276,7 +276,7 @@ fn zu_zweit_vor_dem_nachttor_klopft_der_vordere() {
         let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
         (m.ort, m.drin) = (ort, None);
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(ziel)].into();
+        m.neuer_plan([Tun::Geh(ziel)].into());
     }
     schritte(&mut w, 40.);
     assert!(ids.iter().all(|&id| w.drinnen(w.wer(id).unwrap().ort)), "{:?}", ids.iter().map(|&id| w.wer(id).map(|m| (m.ort, m.haltung))).collect::<Vec<_>>());
@@ -296,7 +296,7 @@ fn nachts_klopft_man_und_wird_eingelassen() {
     let m = &mut w.leute[i];
     (m.ort, m.drin) = (draussen, None);
     m.pfad_verwerfen();
-    m.plan = [Tun::Geh(ziel)].into();
+    m.neuer_plan([Tun::Geh(ziel)].into());
     let (mut geklopft, mut offen, mut drin) = (false, false, false);
     for _ in 0..3000 {
         w.schritt();
@@ -330,7 +330,7 @@ fn nachts_warten_karren_und_ochse_mit_abstand_auf_beide_fluegel() {
         let id = m.id;
         (m.ort, m.drin, m.fuhre) = (von, None, fuhre);
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(ziel)].into();
+        m.neuer_plan([Tun::Geh(ziel)].into());
         let (mut durch, mut da) = (false, false);
         for _ in 0..4000 {
             w.schritt();
@@ -350,7 +350,7 @@ fn nachts_warten_karren_und_ochse_mit_abstand_auf_beide_fluegel() {
                     }
                 }
             }
-            da = m.plan.is_empty() || m.fuhre != fuhre;
+            da = m.plan().is_empty() || m.fuhre != fuhre;
             if da {
                 break;
             }
@@ -887,7 +887,7 @@ fn besetze(w: &mut Welt, r: u32, id: u32) {
             break;
         }
     }
-    assert!(da(w), "{platz:?} {:?}", w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.id, m.ort, m.hoch, &m.plan)).collect::<Vec<_>>());
+    assert!(da(w), "{platz:?} {:?}", w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.id, m.ort, m.hoch, m.plan())).collect::<Vec<_>>());
     assert!(aufgang);
     for &(id, o) in &platz.oben {
         assert!(!w.verborgen(w.wer(id).unwrap()));
@@ -920,7 +920,7 @@ fn wehrposten_auf_mauer_tor_und_turm_und_geordnet_wieder_hinunter() {
             angriff.ueberfall(o, 1);
             let f = angriff.leute.last_mut().unwrap();
             f.ort = o;
-            f.plan = [Tun::Tu(Haltung::Stehen, 60., regeln::leute::Wirkung::Nichts)].into();
+            f.neuer_plan([Tun::Tu(Haltung::Stehen, 60., regeln::leute::Wirkung::Nichts)].into());
             let oben = &platz.as_ref().unwrap().oben;
             assert!((0..60).any(|_| {
                 angriff.schritt();
@@ -945,7 +945,7 @@ fn wehrposten_auf_mauer_tor_und_turm_und_geordnet_wieder_hinunter() {
         assert!(
             steigt && r.wehr.is_none() && w.rottenleute(r).all(|m| m.hoch == 0.) && r.auftrag == Auftrag::Bereit,
             "{art:?} {:?}",
-            w.rottenleute(r).map(|m| (m.id, m.ort, m.hoch, &m.plan)).collect::<Vec<_>>()
+            w.rottenleute(r).map(|m| (m.id, m.ort, m.hoch, m.plan())).collect::<Vec<_>>()
         );
     }
 }
@@ -962,7 +962,7 @@ fn wehrposten_schiessen_weiter_und_stehen_nicht_auf_dem_bruch() {
     w.ueberfall(o, 1);
     let f = w.leute.last_mut().unwrap();
     f.ort = o;
-    f.plan = [Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)].into();
+    f.neuer_plan([Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)].into());
     let mut schuss = false;
     for _ in 0..50 {
         w.schritt();
@@ -1041,7 +1041,7 @@ fn schuetzen_raeumen_den_leiterkopf() {
         m.ort = a.oben;
         m.hoch = 1.;
         m.drin = None;
-        m.plan.clear();
+        m.plan_abbrechen();
     }
     let mut schossen = std::collections::HashSet::new();
     for _ in 0..150 {
@@ -1071,7 +1071,7 @@ fn bei_nacht_durch_den_offenen_torfluegel() {
         m.ort = start;
         m.drin = None;
         m.blick = (ziel[0] - start[0]).atan2(ziel[1] - start[1]);
-        m.plan = [Tun::Geh(ziel)].into();
+        m.neuer_plan([Tun::Geh(ziel)].into());
         m.pfad_nehmen(vec![ziel]);
         for _ in 0..60 {
             w.schritt();

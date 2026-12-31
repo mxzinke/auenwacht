@@ -58,7 +58,7 @@ impl Figur {
                     _ => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
                 },
                 // Who carries a stretcher keeps step with it.
-                (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
+                (Some(id), None, _) if geht && !matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
                     let g = match haeuser.zelt(m.haushalt) {
                         Some((nr, t)) if !haeuser.alle.contains_key(&id) => Gang::zelt(id, nr, t, zu, 0., true),
                         _ => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, zu, m.hoch > 0.5)),
@@ -93,7 +93,8 @@ impl Figur {
         };
         Some(m.anders(|x| {
             (x.drin, x.haltung, x.tempo, x.buendel) = (None, haltung, tempo, buendel);
-            (x.hand, x.gefasst, x.plan) = (None, false, Default::default());
+            (x.hand, x.gefasst) = (None, false);
+            x.plan_abbrechen();
         }))
     }
     /// The place between two steps of the rules, with everything only the picture knows of.
@@ -319,8 +320,8 @@ pub(super) fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
     }
     // At the end of the way it stands as it has to for loading.
     let ende = m.pfad()[0];
-    let (s, c) = match m.plan.get(1) {
-        Some(Tun::Schau(z)) if matches!(m.plan[0], Tun::Geh(_)) && regeln::abstand(*z, ende) > 0.1 => (z[0] - ende[0]).atan2(z[1] - ende[1]),
+    let (s, c) = match m.plan().get(1) {
+        Some(Tun::Schau(z)) if matches!(m.plan()[0], Tun::Geh(_)) && regeln::abstand(*z, ende) > 0.1 => (z[0] - ende[0]).atan2(z[1] - ende[1]),
         _ => blick,
     }
     .sin_cos();

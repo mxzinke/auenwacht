@@ -213,7 +213,7 @@ fn der_chor_waechst_nicht_schneller_als_der_kran_hebt() {
             assert!(b.fortschritt() <= k.oben + 1e-3, "gebaut {} aber oben liegen erst {}", b.fortschritt(), k.oben);
             assert!(k.oben <= b.deckel() + 0.06, "der Kran hebt, was nicht da ist");
             hub = hub.max(k.hub);
-            trat |= w.leute.iter().any(|m| matches!(m.plan.front(), Some(Tun::Tu(leute::Haltung::Gehen, _, Wirkung::Treten(_)))));
+            trat |= w.leute.iter().any(|m| matches!(m.plan().front(), Some(Tun::Tu(leute::Haltung::Gehen, _, Wirkung::Treten(_)))));
             oben_da |= w.leute.iter().any(|m| m.haltung == leute::Haltung::Decken);
         }
         if b.stufe == 2 {
@@ -237,7 +237,7 @@ fn ohne_taler_ruht_die_huette_und_der_meister_wartet() {
     assert!(matches!(w.lage(id), bauen::Lage::Ruht));
     assert!(matches!(w.befehl(Befehl::Kirche(Wahl::KrummerStein)), Err(bauen::Nein::Taler)));
     let meister = w.leute.iter().find(|m| m.name == BAUMEISTER).expect("er wartet auf Antwort");
-    assert!(abstand(meister.ort, w.bauten[0].ort) < 60. || !meister.plan.is_empty());
+    assert!(abstand(meister.ort, w.bauten[0].ort) < 60. || !meister.plan().is_empty());
     w.taler = 400;
     w.befehl(Befehl::Kirche(Wahl::KrummerStein)).unwrap();
     assert_eq!(w.taler, 0);
@@ -331,16 +331,16 @@ fn die_kinder_laufen_in_die_kirche() {
     let (hier, feind) = (b.welt([0., 24.]), b.welt([4., 36.]));
     let kind = w.leute[i].id;
     (w.leute[i].ort, w.leute[i].drin) = (hier, None);
-    w.leute[i].plan.clear();
+    w.leute[i].plan_abbrechen();
     w.leute[i].pfad_verwerfen();
     w.ueberfall(feind, 3);
-    let ins = |w: &Welt| w.leute.iter().find(|m| m.id == kind).unwrap().plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(x)) if *x == id));
+    let ins = |w: &Welt| w.leute.iter().find(|m| m.id == kind).unwrap().plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(x)) if *x == id));
     let mut lief = false;
     for _ in 0..80 {
         w.schritt();
         lief |= ins(&w);
     }
-    assert!(lief, "Tür {tuer:?}, Plan {:?}", w.leute.iter().find(|m| m.id == kind).unwrap().plan);
+    assert!(lief, "Tür {tuer:?}, Plan {:?}", w.leute.iter().find(|m| m.id == kind).unwrap().plan());
 }
 /// Saves from before the church know nineteen goods and no church: they load, and the new good is nothing.
 #[test]

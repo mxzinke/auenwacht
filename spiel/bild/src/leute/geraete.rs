@@ -70,7 +70,7 @@ pub(super) fn am_gurt(name: &str) -> bool {
 
 /// On the knees for the weeds, a bed or a feast. Others only duck, look for ore or paint.
 fn jaetet(m: &Mensch) -> bool {
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..) | Wirkung::Werkt(_) | Wirkung::Festbau(..))))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..) | Wirkung::Werkt(_) | Wirkung::Festbau(..))))
 }
 /// These stay in the belt. The rest is too long or too thick for it and would go through the skirt or an arm, or it belongs to a place.
 const BLEIBT: [&str; 1] = ["hammer"];
@@ -439,7 +439,7 @@ pub(super) fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
 }
 /// Is there water in the two buckets he carries or has beside him? At the crank each round fills one, and they go home full.
 fn eimerwasser(m: &Mensch) -> [bool; 2] {
-    let holt = || m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kurbeln, ..)));
+    let holt = || m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Kurbeln, ..)));
     match m.haltung {
         Haltung::Kurbeln => [1., 2.].map(|n| m.seit > n * regeln::brunnen::UMLAUF - 0.2),
         _ => [!m.guss() && !holt(); 2],
@@ -497,7 +497,7 @@ impl Figur {
                 }
                 // Out of a ripe bed comes the cabbage, not the weed.
                 let reif = |id: u32| welt.bau(id).is_some_and(|b| b.reif > 0 && b.art == Art::Wohnhaus);
-                let ernte = z.geraet == "kraut" && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Feld(id))) if reif(*id));
+                let ernte = z.geraet == "kraut" && matches!(m.plan().front(), Some(Tun::Tu(_, _, Wirkung::Feld(id))) if reif(*id));
                 let alt = match z.geraet.as_str() {
                     "schild" if matches!(m.rolle, Rolle::Raeuber(_)) => geraet("schild_alt"),
                     "schild" if bauernwehr => geraet("fassdeckel"),
@@ -507,7 +507,7 @@ impl Figur {
                     "werkbalken" => am_stein.map(|_| "werkstein").and_then(geraet),
                     _ if ernte => geraet("kohl_hand"),
                     // After the harvest it is ears that are gathered.
-                    "kraut" if m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, regeln::tenne::Griff::Lies)))) => geraet("garbe"),
+                    "kraut" if m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, regeln::tenne::Griff::Lies)))) => geraet("garbe"),
                     "kraut" => fest.filter(|x| !x.is_empty()).and_then(geraet),
                     _ => None,
                 };
@@ -555,7 +555,7 @@ impl Figur {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn greife(&mut self, m: &Mensch, welt: &Welt, haeuser: &Haeuser, haelt: &str, c: &Clip, clip_neu: bool, uebernommen: bool, blick: f32, dt: f32, ruhe: &[Ruhe]) {
         // While it is being lifted the trunk still belongs to the pile.
-        let holz = match m.plan.front() {
+        let holz = match m.plan().front() {
             Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.traegt().is_none() => welt.dinge.iter().find(|d| d.id == *id).map_or(0, |d| d.holz),
             Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Bau(id), ..))) if m.traegt().is_none() => {
                 welt.bau(*id).and_then(|b| b.hoelzer.get((b.lager[Ware::Stamm] as usize).wrapping_sub(1))).copied().unwrap_or(0)

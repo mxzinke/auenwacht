@@ -368,7 +368,7 @@ impl Welt {
             Wirkung::Stellen(i, j) | Wirkung::Festbau(i, j) | Wirkung::Festheben(i, j, _) | Wirkung::Abbauen(i, j) | Wirkung::Festleiter(i, j, ..) => i == id && j as usize == k,
             _ => false,
         };
-        self.leute.iter().filter(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if meint(w) && was(w)))).count()
+        self.leute.iter().filter(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, w) if meint(w) && was(w)))).count()
     }
     /// Nobody takes a stage apart in the dark: whatever needs a ladder on the square waits for the morning.
     fn dran(&self, f: &Feier, a: &Aufbau) -> bool {
@@ -524,7 +524,7 @@ impl Welt {
         let (id, k8) = (f.id, k as u8);
         match was {
             2 => {
-                let belegt = |s: u8| self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Festheben(i, j, q)) if *i == id && *j == k8 && *q == s)));
+                let belegt = |s: u8| self.leute.iter().any(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Festheben(i, j, q)) if *i == id && *j == k8 && *q == s)));
                 let s = (0..4).find(|&s| !belegt(s)).unwrap_or(0);
                 p.extend([Tun::Geh(hebeplatz(&a, s)), Tun::Schau(a.ort), tu(Haltung::Stehen, 60., Wirkung::Festheben(id, k8, s))]);
             }
@@ -691,7 +691,7 @@ impl Welt {
     }
     /// The trunk on several shoulders. Nobody starts alone, but nobody waits for ever either.
     pub(crate) fn festheben(&mut self, m: &mut Mensch, id: u32, k: u8, platz: u8, dt: f32) -> bool {
-        let dran = |x: &Mensch| matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festheben(i, j, _))) if *i == id && *j == k);
+        let dran = |x: &Mensch| matches!(x.plan().front(), Some(Tun::Tu(_, _, Wirkung::Festheben(i, j, _))) if *i == id && *j == k);
         let n = 1 + self.leute.iter().filter(|x| x.id != m.id && dran(x)).count();
         let Some(f) = self.feier.as_mut().filter(|f| f.id == id) else { return true };
         let ab = f.baut_ab();
@@ -724,7 +724,7 @@ impl Welt {
     }
     /// The tree this one has in hand just now.
     pub fn hebt(&self, m: &Mensch) -> Option<&Aufbau> {
-        let Some(Tun::Tu(_, _, Wirkung::Festheben(id, k, _))) = m.plan.front() else { return None };
+        let Some(Tun::Tu(_, _, Wirkung::Festheben(id, k, _))) = m.plan().front() else { return None };
         self.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)
     }
     /// A load has arrived. Barrels do not come up under somebody's feet.

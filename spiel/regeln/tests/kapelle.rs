@@ -119,7 +119,8 @@ fn niemand_trauert_auf_dem_leeren_platz() {
     w.stelle_hin(Kapelle, alt, 0.);
     let neu = platz(&w);
     w.haushalte[0].trauern(1.);
-    let besuch = |w: &Welt| w.dorf().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Schau(o) if *o == alt)) && m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trauern, ..))));
+    let besuch =
+        |w: &Welt| w.dorf().any(|m| m.plan().iter().any(|t| matches!(t, Tun::Schau(o) if *o == alt)) && m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Trauern, ..))));
     for _ in 0..12000 {
         w.schritt();
         if besuch(&w) {

@@ -20,7 +20,7 @@ fn freie_sicht(mut w: Welt, orte: &[Ort], weit: f32) -> Welt {
 const DIEB: [Blick; 12] = [
     ("schleicht", |w, m| laeuft(m) && m.haltung == H::Gehen && m.traegt().is_none() && vor_haus(w, m, 12.)),
     ("duckt", |_, m| m.haltung == H::Jaeten),
-    ("horcht", |_, m| m.haltung == H::Stehen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..))))),
+    ("horcht", |_, m| m.haltung == H::Stehen && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..))))),
     ("greift", |_, m| m.haltung == H::Heben),
     ("last", |_, m| laeuft(m) && m.traegt().is_some()),
     ("rennt-last", |_, m| m.haltung == H::Rennen && m.traegt().is_some()),
@@ -33,18 +33,18 @@ const DIEB: [Blick; 12] = [
 ];
 const BANDE: [Blick; 9] = [
     ("sucht", |_, m| m.haltung == H::Suchen),
-    ("greift", |_, m| m.haltung == H::Heben && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schultern)))),
+    ("greift", |_, m| m.haltung == H::Heben && !m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schultern)))),
     ("last", |_, m| laeuft(m) && m.traegt().is_some()),
     ("legt", |_, m| m.haltung == H::Ablegen),
     ("sitzt", |_, m| m.haltung == H::Sitzen),
     ("schlaeft", |_, m| m.haltung == H::Liegen),
-    ("schultert", |_, m| m.haltung == H::Heben && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schultern)))),
+    ("schultert", |_, m| m.haltung == H::Heben && m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Schultern)))),
     ("zieht", |w, m| laeuft(m) && m.traegt().is_some() && w.banden.iter().any(|b| b.rast && b.gemeldet)),
     ("umkehr", |w, m| matches!(m.haltung, H::Erwischt | H::Zeigen) && w.banden.iter().any(|b| b.abgezogen)),
 ];
 const LAGER: [Blick; 5] = [
     ("schlaeft", |_, m| m.haltung == H::Liegen),
-    ("steht-auf", |_, m| matches!(m.plan.front(), Some(Tun::Tu(H::Liegen, t, _)) if t - m.seit < 1.)),
+    ("steht-auf", |_, m| matches!(m.plan().front(), Some(Tun::Tu(H::Liegen, t, _)) if t - m.seit < 1.)),
     ("ruehrt", |_, m| m.haltung == H::Kneten),
     ("wacht", |w, m| m.haltung == H::Stehen && w.banden.iter().any(|b| b.lager.is_some() && abstand(b.start, m.ort) > 6. && abstand(b.start, m.ort) < 8.)),
     ("sitzt", |_, m| m.haltung == H::Sitzen),

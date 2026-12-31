@@ -960,7 +960,7 @@ impl Welt {
     pub(crate) fn requisiten_sekunde(&mut self) {
         let mut laufend: Vec<u32> = self.vorfall.iter().map(|v| v.id).chain(self.szene.iter().map(|s| s.requisiten)).chain(self.spurnummer()).collect();
         // Somebody is still at it.
-        laufend.extend(self.leute.iter().flat_map(|m| &m.plan).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Requisit(nr, ..)) = t { Some(*nr) } else { None }));
+        laufend.extend(self.leute.iter().flat_map(|m| m.plan()).filter_map(|t| if let Tun::Tu(_, _, Wirkung::Requisit(nr, ..)) = t { Some(*nr) } else { None }));
         let nachts = crate::schritte::zwischen(self.stunde(), (2.8, 3.4));
         for k in 0..self.requisiten.len() {
             let r = self.requisiten[k].clone();

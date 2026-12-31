@@ -81,7 +81,7 @@ fn sechs_haende_und_keine_sieben() {
     let mut meist = 0;
     while !w.bau(id).unwrap().fertig() {
         w.schritt();
-        meist = meist.max(w.leute.iter().filter(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))).count());
+        meist = meist.max(w.leute.iter().filter(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == id))).count());
     }
     assert!((2..=6).contains(&meist), "{meist} zugleich am Bau");
 }
@@ -97,7 +97,9 @@ fn die_ruhende_baustelle_sagt_worauf_sie_wartet() {
     b.ruhe = 30.;
     b.lager[Ware::Stamm] = 4;
     b.lager[Ware::Bretter] = 6;
-    reif.leute.iter_mut().for_each(|m| m.plan.clear());
+    reif.leute.iter_mut().for_each(|m| {
+        m.plan_abbrechen();
+    });
     assert_eq!(reif.lage(id), Lage::Bau);
     assert_eq!(was(&reif), Some(Warten::Haende));
     reif.zeit = 0.02 * TAG as f64 + TAG as f64 * reif.tag() as f64;

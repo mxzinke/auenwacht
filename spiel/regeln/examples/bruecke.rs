@@ -21,7 +21,7 @@ fn verkehr(w: &mut Welt, stunden: f64, halt: &[String]) {
                     let duenn = |(o, dreh, mass): (Ort, f32, Ort)| (o, dreh, [mass[0] - 0.3, 0.02]);
                     if abstand(vor, l.ort) > 0. && b.gelaender().any(|g| weg::kreuzt(vor, l.ort, &duenn(g))) {
                         hindurch += 1;
-                        println!("{:.2} Uhr, {:?} {} {:?} {:?} durch das Geländer bei {:.1?}, Ziel {:?}", w.stunde(), l.wer, l.id, l.fuhre, l.haltung, l.ort, l.plan.front());
+                        println!("{:.2} Uhr, {:?} {} {:?} {:?} durch das Geländer bei {:.1?}, Ziel {:?}", w.stunde(), l.wer, l.id, l.fuhre, l.haltung, l.ort, l.plan().front());
                     }
                 }
                 if let [was, aus, rest @ ..] = halt {

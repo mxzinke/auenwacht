@@ -57,7 +57,7 @@ fn main() {
             let f = k as f32;
             (m.arbeit, m.drin, m.posten) = (turm, None, Some(o));
             m.ort = [o[0] + (1. + f * 0.35) * (f * 2.4).sin() + 0.2, o[1] + (1. + f * 0.35) * (f * 2.4).cos() + 1.5];
-            m.plan.clear();
+            m.plan_abbrechen();
             m.pfad_verwerfen();
         }
         lauf(&mut w, "Überfall", 26);

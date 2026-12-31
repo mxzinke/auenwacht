@@ -111,7 +111,7 @@ fn am_fasstisch_isst_man_im_stehen() {
     m.id = 125;
     m.haltung = Haltung::Essen;
     m.fuhre = regeln::leute::Fuhre::Hand;
-    m.plan.clear();
+    m.plan_abbrechen();
     m.drin = None;
     m.ort = [o[0] - 1.048, o[1] + 0.851];
     assert!(!w.isst_am_boden(&m, false));

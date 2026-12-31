@@ -123,8 +123,8 @@ fn auf_der_flucht_bleibt_der_reifen_liegen() {
     m.id = 27;
     m.wer = Wer::Kind;
     m.haltung = Haltung::Rennen;
-    m.plan = [Tun::Renn([2., 7.])].into();
+    m.neuer_plan([Tun::Renn([2., 7.])].into());
     assert!(hat(m, false));
-    m.plan.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Rein(53)));
+    m.einplanen([Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Rein(53))]);
     assert!(!hat(m, false));
 }

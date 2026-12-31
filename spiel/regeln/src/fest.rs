@@ -477,7 +477,7 @@ impl Welt {
         let Some((w, n)) = f.ware else { return false };
         let ort = f.dinge.iter().find(|a| matches!(a.was, Festding::Tisch | Festding::Bude)).map_or(um(f.ort, 1.2, 4.4), |a| a.ort);
         let (id, mitte) = (f.id, f.ort);
-        let gehen: u16 = self.leute.iter().flat_map(|m| &m.plan).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
+        let gehen: u16 = self.leute.iter().flat_map(|m| m.plan()).map(|t| if let Tun::Tu(_, _, Wirkung::Uebergabe(i, k)) = t { if *i == id { *k } else { 0 } } else { 0 }).sum();
         let fehlt = n.saturating_sub(f.gebracht + gehen);
         // An hour before, not at noon: beer in the sun does nobody any good.
         if fehlt == 0 || self.zeit < f.ab - (TAG / 12.) as f64 {
@@ -577,8 +577,8 @@ impl Welt {
         let steht = |o: Ort| {
             self.leute.iter().any(|x| {
                 x.id != m.id
-                    && x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Verkaufen, ..)))
-                    && (abstand(x.ort, o) < 1.1 || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 1.1)))
+                    && x.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Verkaufen, ..)))
+                    && (abstand(x.ort, o) < 1.1 || x.plan().iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, o) < 1.1)))
             })
         };
         let frei = f.dinge.iter().filter(|a| a.was == Festding::Bude && a.fertig() && !steht(a.innen())).filter_map(|a| Some((self.hinter_der_theke(a)?, a.ort, a.dreh)));
@@ -742,32 +742,30 @@ impl Welt {
         }
         // Whoever dances alone gets a partner: face to face, and the first one goes on until both are done.
         if self.zufall.zahl() < 0.75 {
-            let tanzt = |x: &&Mensch| x.haltung == Haltung::Tanzen && matches!(x.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)));
-            let solo = self
-                .leute
-                .iter()
-                .filter(|x| x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && abstand(x.ort, m.ort) < 12.)
-                .filter(|x| paar.is_none_or(|(a, b)| x.id != a && x.id != b))
-                .filter(tanzt)
-                .map(|x| {
-                    let k = PAAR / abstand(x.ort, m.ort).max(0.01);
-                    (x, [x.ort[0] + (m.ort[0] - x.ort[0]) * k, x.ort[1] + (m.ort[1] - x.ort[1]) * k])
-                })
-                .filter(|(x, z)| {
-                    luftig(self, *z)
-                        && !self
-                            .leute
-                            .iter()
-                            .any(|y| y.id != x.id && y.id != m.id && (abstand(y.ort, *z) < 1.3 || y.plan.iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, x.ort) < 1.3))))
-                })
-                .min_by(|a, b| abstand(a.0.ort, m.ort).total_cmp(&abstand(b.0.ort, m.ort)))
-                .map(|(x, z)| (x.id, x.ort, z));
+            let tanzt = |x: &&Mensch| x.haltung == Haltung::Tanzen && matches!(x.plan().front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)));
+            let solo =
+                self.leute
+                    .iter()
+                    .filter(|x| x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && abstand(x.ort, m.ort) < 12.)
+                    .filter(|x| paar.is_none_or(|(a, b)| x.id != a && x.id != b))
+                    .filter(tanzt)
+                    .map(|x| {
+                        let k = PAAR / abstand(x.ort, m.ort).max(0.01);
+                        (x, [x.ort[0] + (m.ort[0] - x.ort[0]) * k, x.ort[1] + (m.ort[1] - x.ort[1]) * k])
+                    })
+                    .filter(|(x, z)| {
+                        luftig(self, *z)
+                            && !self.leute.iter().any(|y| {
+                                y.id != x.id && y.id != m.id && (abstand(y.ort, *z) < 1.3 || y.plan().iter().any(|t| matches!(t, Tun::Geh(o) if abstand(*o, x.ort) < 1.3)))
+                            })
+                    })
+                    .min_by(|a, b| abstand(a.0.ort, m.ort).total_cmp(&abstand(b.0.ort, m.ort)))
+                    .map(|(x, z)| (x.id, x.ort, z));
             if let Some((id, dort, z)) = solo {
                 let weg = abstand(m.ort, z) / 1.2 + 1.;
-                if let Some(x) = self.leute.iter_mut().find(|x| x.id == id)
-                    && let Some(Tun::Tu(_, d, _)) = x.plan.front_mut()
-                {
-                    *d = d.max(x.seit + weg + 14.);
+                if let Some(x) = self.leute.iter_mut().find(|x| x.id == id) {
+                    let seit = x.seit;
+                    x.dauer_anpassen(0, |d| d.max(seit + weg + 14.));
                 }
                 p.extend([Tun::Geh(z), Tun::Schau(dort), tu(Haltung::Tanzen, 14.)]);
                 return;
@@ -791,7 +789,7 @@ impl Welt {
                 && m.wer != Wer::Kind
                 && m.drin.is_none()
                 && m.tot().is_none()
-                && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))
+                && matches!(m.plan().front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))
         };
         let mut leute: Vec<_> = self.leute.iter().enumerate().filter(|(_, m)| tanzt(m)).map(|(i, _)| i).collect();
         // Same order as the hands in the picture: established couples first.
@@ -809,17 +807,16 @@ impl Welt {
             // The approach is an estimate. When the partners meet with
             // different clocks, allow one complete turn and finish together.
             // A scheduled next action (e.g. watching the fire) takes precedence.
-            let rest = |m: &Mensch| match m.plan.front() {
+            let rest = |m: &Mensch| match m.plan().front() {
                 Some(Tun::Tu(_, bis, _)) => *bis - m.seit,
                 _ => 0.,
             };
             let (x, y) = (rest(a), rest(&self.leute[j]));
-            if (x - y).abs() > 0.05 && a.plan.len() == 1 && self.leute[j].plan.len() == 1 {
+            if (x - y).abs() > 0.05 && a.plan().len() == 1 && self.leute[j].plan().len() == 1 {
                 for k in [i, j] {
                     let m = &mut self.leute[k];
-                    if let Some(Tun::Tu(_, bis, _)) = m.plan.front_mut() {
-                        *bis = m.seit + x.max(y).max(7.2);
-                    }
+                    let seit = m.seit;
+                    m.dauer_anpassen(0, |_| seit + x.max(y).max(7.2));
                 }
             }
             let (a, b) = (&self.leute[i], &self.leute[j]);

@@ -141,8 +141,8 @@ impl Welt {
             && self.land.y(m.ort) < 0.
             && !self.karte.frei(m.ort)
             // A child running to the bank has yet to step onto the ice.
-            && !matches!(m.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
-            && (self.eis.dick > 0. || m.plan.iter().any(|t| matches!(t, Tun::Eis(..))))
+            && !matches!(m.plan().front(), Some(Tun::Geh(_) | Tun::Renn(_)))
+            && (self.eis.dick > 0. || m.plan().iter().any(|t| matches!(t, Tun::Eis(..))))
             && !self.bauten.iter().any(|b| b.art == Fischer && b.drin(m.ort, 2.))
             && !self.bruecken.iter().any(|b| b.hoehe(m.ort).is_some())
     }
@@ -151,7 +151,7 @@ impl Welt {
     pub fn eisloecher(&self) -> impl Iterator<Item = (Ort, bool, bool)> + '_ {
         let tag = self.tag() + 1;
         // On his way down to open it.
-        let hackt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Eishacken, ..)));
+        let hackt = |m: &Mensch| m.plan().iter().any(|t| matches!(t, Tun::Tu(Haltung::Eishacken, ..)));
         self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).flat_map(move |b| {
             (0..2).filter_map(move |i| {
                 let ort = b.eisloch(i);
@@ -186,13 +186,13 @@ impl Welt {
             if m.id == 0 || m.tot().is_some() || m.hand.is_some() || !self.auf_dem_eis(m) {
                 continue;
             }
-            let geht = matches!(m.plan.front(), Some(Tun::Eis(..))) && m.plan.len() == 1;
+            let geht = matches!(m.plan().front(), Some(Tun::Eis(..))) && m.plan().len() == 1;
             if self.eis_haelt(m.ort, 25.) && !self.alarm() || geht && self.eisdicke(m.ort) > 0. {
                 continue;
             }
             let Some(ufer) = self.karte.nah_ort(m.ort) else { continue };
             let weg = self.eisdicke(m.ort) <= 0.;
-            if weg && !m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) {
+            if weg && !m.plan().iter().any(|t| matches!(t, Tun::Eis(..))) {
                 continue;
             }
             let mut m = std::mem::take(&mut self.leute[i]);
@@ -201,7 +201,7 @@ impl Welt {
             if weg {
                 m.ort = ufer;
             } else {
-                m.plan.push_back(Tun::Eis(ufer, Haltung::Gehen));
+                m.einplanen([Tun::Eis(ufer, Haltung::Gehen)]);
             }
             self.leute[i] = m;
         }
@@ -268,7 +268,8 @@ impl Welt {
         self.leute.iter().any(|x| {
             x.id != wer
                 && x.id != 0
-                && (matches!(x.plan.front(), Some(Tun::Eis(_, Haltung::Rennen | Haltung::Schlittern))) && x.haltung != Haltung::Stehen || b.drauf(x.ort) && self.land.y(x.ort) < 0.)
+                && (matches!(x.plan().front(), Some(Tun::Eis(_, Haltung::Rennen | Haltung::Schlittern))) && x.haltung != Haltung::Stehen
+                    || b.drauf(x.ort) && self.land.y(x.ort) < 0.)
         })
     }
     /// Is there still time for a few rounds before the ice, the light or the robbers say no?
@@ -279,7 +280,7 @@ impl Welt {
         h > auf + 0.6 && h < ab - 2.8 && !self.alarm() && [b.an, b.aus, b.punkt(LANG, 1.5)].iter().all(|&p| self.eis_haelt(p, 200.))
     }
     fn auf_der_bahn(&self) -> usize {
-        self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern)))).count()
+        self.leute.iter().filter(|x| x.plan().iter().any(|t| matches!(t, Tun::Eis(_, Haltung::Schlittern)))).count()
     }
     /// Over to the lake, run up, slide, fall or not, walk back beside the slide, and again.
     pub(crate) fn schlittern(&mut self, m: &Mensch, p: &mut Plan) -> bool {
@@ -296,7 +297,7 @@ impl Welt {
         let vergeben = |o: Ort| {
             self.leute
                 .iter()
-                .any(|x| x.id != m.id && (x.drin.is_none() && abstand(x.ort, o) < 0.3 || x.plan.iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1))))
+                .any(|x| x.id != m.id && (x.drin.is_none() && abstand(x.ort, o) < 0.3 || x.plan().iter().any(|t| matches!(t, Tun::Eis(z, Haltung::Gehen) if abstand(*z, o) < 0.1))))
         };
         // On a day when all go sliding there are nine.
         let k = (0..6).map(|i| (m.id + i) % 6).chain(6..10).find(|&k| !vergeben(platz(k))).unwrap_or(0);
@@ -332,7 +333,11 @@ impl Welt {
         }
         let b = self.bahn.clone().unwrap();
         let mitte = b.punkt(5., 0.);
-        if self.leute.iter().filter(|x| x.wer != Wer::Kind && (abstand(x.ort, mitte) < 11. || x.plan.iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, mitte) < 11.)))).count()
+        if self
+            .leute
+            .iter()
+            .filter(|x| x.wer != Wer::Kind && (abstand(x.ort, mitte) < 11. || x.plan().iter().any(|t| matches!(t, Tun::Geh(z) if abstand(*z, mitte) < 11.))))
+            .count()
             >= 4
         {
             return false;
@@ -359,10 +364,10 @@ impl Welt {
         if h == Haltung::Rennen && m.haltung != Haltung::Rennen && self.bahn_besetzt(m.id) {
             Self::haltung(m, Haltung::Stehen);
             if m.seit > 25. {
-                m.plan.clear();
+                m.plan_abbrechen();
                 m.pfad_verwerfen();
                 if let Some(b) = &self.bahn {
-                    m.plan.push_back(Tun::Eis(b.ufer, Haltung::Gehen));
+                    m.einplanen([Tun::Eis(b.ufer, Haltung::Gehen)]);
                 }
             }
             return false;
@@ -423,8 +428,8 @@ fn dauerlauf_erst_am_ufer_beginnt_der_eisweg() {
         .find(|&p| w.land.y(p) < -0.5 && !w.karte.frei(p) && !w.bauten.iter().any(|b| b.drin(p, 2.)))
         .unwrap();
     let mut m = Mensch::am(0, ort);
-    m.plan = [Tun::Renn([0., 0.]), Tun::Eis(ort, Haltung::Gehen)].into();
+    m.neuer_plan([Tun::Renn([0., 0.]), Tun::Eis(ort, Haltung::Gehen)].into());
     assert!(!w.auf_dem_eis(&m));
-    m.plan.pop_front();
+    m.schritt_erledigt();
     assert!(w.auf_dem_eis(&m));
 }

@@ -224,7 +224,7 @@ impl Welt {
         self.schwung_sekunde();
         if let Some(s) = &self.szene {
             // Over once both have done their part.
-            let fertig = |id: u32| self.wer(id).is_none_or(|m| m.plan.is_empty() || m.plan.iter().any(|t| matches!(t, Tun::Bis(..))));
+            let fertig = |id: u32| self.wer(id).is_none_or(|m| m.plan().is_empty() || m.plan().iter().any(|t| matches!(t, Tun::Bis(..))));
             if self.zeit > s.bis || fertig(s.mensch) && s.zweiter.is_none_or(fertig) {
                 self.szene = None;
             }
@@ -334,7 +334,7 @@ impl Welt {
             }
         }
         if s == Schwung::Bauen && h < 12. {
-            let neu: Vec<u32> = self.dorf().filter(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Decken(_))))).map(|m| m.id).collect();
+            let neu: Vec<u32> = self.dorf().filter(|m| m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_) | Wirkung::Decken(_))))).map(|m| m.id).collect();
             for id in neu {
                 if !self.schwungrad.haende.contains(&id) {
                     self.schwungrad.haende.push(id);

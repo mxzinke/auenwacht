@@ -19,7 +19,7 @@ fn platz(w: &Welt, art: Art) -> Ort {
 }
 fn nennt(m: &Mensch, id: u32) -> bool {
     use leute::Wirkung::*;
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Abtragen(b) | Bauen(b) | Rein(b) | Gib(Stelle::Bau(b), ..) | Nimm(Stelle::Bau(b), ..)) if *b == id))
+    m.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Abtragen(b) | Bauen(b) | Rein(b) | Gib(Stelle::Bau(b), ..) | Nimm(Stelle::Bau(b), ..)) if *b == id))
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn spielende_bleiben_vor_dem_haus_und_am_ufer() {
         let hier = w.leute[i].ort;
         w.leute[i].drin = None;
         w.leute[i].pfad_verwerfen();
-        w.leute[i].plan = [Tun::Geh(ziel), Tun::Renn(hier), Tun::Tu(Haltung::Spielen, 2., leute::Wirkung::Nichts)].into();
+        w.leute[i].neuer_plan([Tun::Geh(ziel), Tun::Renn(hier), Tun::Tu(Haltung::Spielen, 2., leute::Wirkung::Nichts)].into());
         let mut nah = f32::MAX;
         for _ in 0..3000 {
             w.schritt();
@@ -107,7 +107,7 @@ fn spielende_bleiben_vor_dem_haus_und_am_ufer() {
             assert!(!w.bau(haus).unwrap().drin(m.ort, -0.6), "through the house at {:?}", m.ort);
             // A field at the bank may have a wet edge.
             assert!(w.land.y(m.ort) > -0.15, "in the lake at {:?}", m.ort);
-            if !matches!(m.plan.front(), Some(Tun::Geh(_))) {
+            if !matches!(m.plan().front(), Some(Tun::Geh(_))) {
                 break;
             }
         }
@@ -136,7 +136,7 @@ fn ein_steg_wird_vom_ufer_aus_gebaut() {
     while !w.bau(steg).unwrap().fertig() {
         assert!(w.zeit < 3. * TAG as f64, "never finished");
         w.schritt();
-        for m in w.leute.iter().filter(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, leute::Wirkung::Bauen(b))) if *b == steg)) {
+        for m in w.leute.iter().filter(|m| matches!(m.plan().front(), Some(Tun::Tu(_, _, leute::Wirkung::Bauen(b))) if *b == steg)) {
             da += 1;
             assert!(!w.land.nass(m.ort), "hammers in the lake at {:?}", m.ort);
         }
@@ -160,7 +160,7 @@ fn niemand_geht_durch_die_neue_mauer() {
     let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
     (w.leute[i].drin, w.leute[i].ort) = (None, a);
     w.leute[i].pfad_verwerfen();
-    w.leute[i].plan = [Tun::Geh(b), Tun::Tu(Haltung::Stehen, 2., leute::Wirkung::Nichts)].into();
+    w.leute[i].neuer_plan([Tun::Geh(b), Tun::Tu(Haltung::Stehen, 2., leute::Wirkung::Nichts)].into());
     lauf(&mut w, 1.);
     assert!(!w.leute[i].pfad().is_empty());
     let wand = w.stelle_hin(Art::Mauer, m, 0.);
@@ -168,7 +168,7 @@ fn niemand_geht_durch_die_neue_mauer() {
         w.schritt();
         let p = w.leute[i].ort;
         assert!(!w.bau(wand).unwrap().drin(p, -0.1), "through the wall at {p:?}");
-        if !matches!(w.leute[i].plan.front(), Some(Tun::Geh(_))) {
+        if !matches!(w.leute[i].plan().front(), Some(Tun::Geh(_))) {
             break;
         }
     }
@@ -201,7 +201,7 @@ fn auf_geebnetem_grund_geht_es_nach_dem_laden_gleich_weiter() {
         w.leute[i].drin = None;
         w.leute[i].pfad_verwerfen();
         w.leute[i].ort = [ort[0] - 8. + v, ort[1] - 10.];
-        w.leute[i].plan = [Tun::Geh([ort[0] - 8. + v, ort[1] - 9.]), Tun::Geh([ort[0] - 8. + v, ort[1] + 9.])].into();
+        w.leute[i].neuer_plan([Tun::Geh([ort[0] - 8. + v, ort[1] - 9.]), Tun::Geh([ort[0] - 8. + v, ort[1] + 9.])].into());
     }
     lauf(&mut w, 1.);
     let mut v = Welt::laden(&w.speichern()).unwrap();
@@ -237,7 +237,7 @@ fn im_gedraenge_geht_niemand_durch_die_wand() {
         let p = &mut w.leute[i];
         (p.drin, p.ort) = (None, [x(k), y(s)]);
         p.pfad_verwerfen();
-        p.plan = [Tun::Geh([x(k + 2), y(-s)]), Tun::Geh([x(k), y(s)]), Tun::Geh([x(k + 4), y(-s)]), Tun::Tu(Haltung::Stehen, 500., leute::Wirkung::Nichts)].into();
+        p.neuer_plan([Tun::Geh([x(k + 2), y(-s)]), Tun::Geh([x(k), y(s)]), Tun::Geh([x(k + 4), y(-s)]), Tun::Tu(Haltung::Stehen, 500., leute::Wirkung::Nichts)].into());
     }
     for _ in 0..1500 {
         w.schritt();
@@ -246,7 +246,7 @@ fn im_gedraenge_geht_niemand_durch_die_wand() {
             assert!(p.drin.is_some() || !mauern.iter().any(|&b| w.bau(b).unwrap().drin(p.ort, -0.25)), "{} through the wall at {:?}", p.name, p.ort);
         }
     }
-    let da = ids.iter().filter(|&&i| w.leute[i].plan.len() == 1).count();
+    let da = ids.iter().filter(|&&i| w.leute[i].plan().len() == 1).count();
     assert!(da > ids.len() / 2, "only {da} of {} got past", ids.len());
 }
 
@@ -276,7 +276,7 @@ fn im_haus((saat, seite, hinein): (u64, usize, f32)) -> u32 {
         (m.drin, m.hoch) = (None, 0.);
         m.hergeben();
         m.ort = b.welt([[x - hinein, -3.], [x - 0.3, -3.2], [x - 0.3, -2.2], [x - 0.3, -1.2]][k]);
-        m.plan = [Tun::Geh(ziel)].into();
+        m.neuer_plan([Tun::Geh(ziel)].into());
         m.pfad_nehmen(vec![ziel]);
         m.stelle_stau(m.stau(), 20.);
     }
@@ -319,7 +319,7 @@ fn am_brunnen_kommt_jeder_an() {
     for (k, m) in w.leute.iter_mut().enumerate().filter(|(k, m)| *k != i && m.id != 0) {
         (m.drin, m.ort) = (None, [30. + k as f32, 30.]);
         m.pfad_verwerfen();
-        m.plan = [Tun::Tu(Haltung::Stehen, 5000., leute::Wirkung::Nichts)].into();
+        m.neuer_plan([Tun::Tu(Haltung::Stehen, 5000., leute::Wirkung::Nichts)].into());
     }
     let um = |r: f32, k: usize| [hof::PLATZ[0] + r * (k as f32 * 0.785).sin(), hof::PLATZ[1] + r * (k as f32 * 0.785).cos()];
     for k in 0..8 {
@@ -328,7 +328,7 @@ fn am_brunnen_kommt_jeder_an() {
             (m.drin, m.ort, m.blick) = (None, um(2.5 + 0.1 * n as f32, n), n as f32);
             m.hergeben();
             m.pfad_verwerfen();
-            m.plan = [Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into();
+            m.neuer_plan([Tun::Geh(um(1.53, k)), Tun::Tu(Haltung::Schoepfen, 500., leute::Wirkung::Nichts)].into());
             let da = (0..120).any(|_| {
                 w.schritt();
                 abstand(w.leute[i].ort, um(1.53, k)) < 0.05
@@ -370,18 +370,18 @@ fn wer_schon_da_ist_tritt_nicht_auf_der_stelle() {
         m.drin = None;
         m.hergeben();
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(ziel)].into();
+        m.neuer_plan([Tun::Geh(ziel)].into());
     };
     w.leute[i].ort = w.bau(haus).unwrap().welt([0., 9.]);
     geht(&mut w);
     lauf(&mut w, 0.2);
-    while matches!(w.leute[i].plan.front(), Some(Tun::Geh(z)) if *z == ziel) {
+    while matches!(w.leute[i].plan().front(), Some(Tun::Geh(z)) if *z == ziel) {
         w.schritt();
     }
     geht(&mut w);
     w.schritt();
     assert_eq!(w.leute[i].haltung, Haltung::Stehen);
-    assert!(!w.leute[i].plan.is_empty());
+    assert!(!w.leute[i].plan().is_empty());
 }
 
 /// A maypole went up behind the counter: the seller could no longer get to the stall, never packed it up and did nothing else.
@@ -397,7 +397,7 @@ fn ein_zugestellter_stand_wird_trotzdem_abgebaut() {
     let i = w.leute.iter().position(|m| m.id != 0 && m.tauglich()).unwrap();
     w.staende.push(markt::Stand { ware: Ware::Brot, platz, blick, wer: Some(w.leute[i].id), da: true, ab: 0. });
     lauf(&mut w, 3. * 45.);
-    assert!(!w.staende.iter().any(|s| s.da), "{:?} {:?}", w.leute[i].ort, w.leute[i].plan);
+    assert!(!w.staende.iter().any(|s| s.da), "{:?} {:?}", w.leute[i].ort, w.leute[i].plan());
 }
 
 fn haende(w: &Welt) -> usize {
@@ -427,9 +427,9 @@ fn wessen_baum_weg_ist_der_geht_nicht_mehr_hin() {
     baum.ort = ort;
     w.land.baeume.push(baum);
     let i = haende(&w);
-    w.leute[i].plan = [Tun::Geh(ort), Tun::Tu(Haltung::Faellen, 9., leute::Wirkung::Baum(w.land.baeume.len() as u32 - 1))].into();
+    w.leute[i].neuer_plan([Tun::Geh(ort), Tun::Tu(Haltung::Faellen, 9., leute::Wirkung::Baum(w.land.baeume.len() as u32 - 1))].into());
     let w = Welt::laden(&w.speichern()).unwrap();
-    assert!(!w.leute[i].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Baum(k)) if *k as usize >= w.land.baeume.len())), "{:?}", w.leute[i].plan);
+    assert!(!w.leute[i].plan().iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Baum(k)) if *k as usize >= w.land.baeume.len())), "{:?}", w.leute[i].plan());
 }
 
 /// Saved between the order and the next step: loaded, everybody goes round the new house just the same.
@@ -440,7 +440,7 @@ fn gespeichert_vor_dem_naechsten_schritt_geht_es_genauso_weiter() {
     let i = haende(&w);
     (w.leute[i].drin, w.leute[i].ort) = (None, [ort[0] - 9., ort[1]]);
     w.leute[i].pfad_verwerfen();
-    w.leute[i].plan = [Tun::Geh([ort[0] + 9., ort[1]])].into();
+    w.leute[i].neuer_plan([Tun::Geh([ort[0] + 9., ort[1]])].into());
     lauf(&mut w, 0.5);
     w.stelle_hin(Art::Wohnhaus, ort, 0.);
     let mut neu = Welt::laden(&w.speichern()).unwrap();
@@ -526,7 +526,7 @@ fn niemand_legt_etwas_ins_wasser() {
     (m.drin, m.ort) = (None, nass);
     m.aufnehmen(Ware::Fisch, 2);
     m.pfad_verwerfen();
-    m.plan = [Tun::Tu(Haltung::Ablegen, 0.1, leute::Wirkung::Gib(Stelle::Ding(0), Ware::Fisch, 2))].into();
+    m.neuer_plan([Tun::Tu(Haltung::Ablegen, 0.1, leute::Wirkung::Gib(Stelle::Ding(0), Ware::Fisch, 2))].into());
     lauf(&mut w, 1.);
     let d = w.dinge.iter().find(|d| d.ware == Ware::Fisch).unwrap();
     assert!(!w.land.nass(d.ort) && abstand(d.ort, nass) < 20.);
@@ -587,8 +587,10 @@ fn nicht_alle_ueberlegen_im_selben_schritt() {
     let mut w = morgens(10.);
     let ids: Vec<u32> = w.leute.iter().filter(|m| m.id != 0 && m.rolle == leute::Rolle::Dorf && m.hand.is_none()).map(|m| m.id).collect();
     assert!(ids.len() > 20);
-    w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| m.plan.clear());
-    let plant = |w: &Welt| w.leute.iter().filter(|m| ids.contains(&m.id) && !m.plan.is_empty()).count();
+    w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| {
+        m.plan_abbrechen();
+    });
+    let plant = |w: &Welt| w.leute.iter().filter(|m| ids.contains(&m.id) && !m.plan().is_empty()).count();
     w.schritt();
     assert!((1..=12).contains(&plant(&w)), "{} at once", plant(&w));
     lauf(&mut w, 1.);
@@ -604,7 +606,7 @@ fn niemand_bleibt_in_der_neuen_mauer_stehen() {
     let m = &mut w.leute[i];
     (m.drin, m.ort) = (None, [ort[0] + 1., ort[1]]);
     m.pfad_verwerfen();
-    m.plan = [Tun::Tu(Haltung::Stehen, 60., leute::Wirkung::Nichts)].into();
+    m.neuer_plan([Tun::Tu(Haltung::Stehen, 60., leute::Wirkung::Nichts)].into());
     let haus = w.stelle_hin(Art::Wohnhaus, ort, 0.);
     lauf(&mut w, 8.);
     assert!(!w.bau(haus).unwrap().drin(w.leute[i].ort, -0.3), "{:?}", w.leute[i].ort);
@@ -642,7 +644,7 @@ fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
     let mut trug = 0;
     for _ in 0..(1. * TAG / SCHRITT) as usize {
         w.schritt();
-        for p in w.dorf().filter(|p| p.drin.is_none() && p.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Gib(Stelle::Bau(b), ..)) if *b == id))) {
+        for p in w.dorf().filter(|p| p.drin.is_none() && p.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, leute::Wirkung::Gib(Stelle::Bau(b), ..)) if *b == id))) {
             trug += 1;
             let da = (p.ort[0] - m[0]) * hin[0] + (p.ort[1] - m[1]) * hin[1];
             assert!(da < 0.2 || abstand(p.ort, m) > 2.4, "{} steps through the wall at {:?}", p.name, p.ort);
@@ -705,7 +707,7 @@ fn vor_dem_lager_warten_nicht_alle_aufeinander() {
         (m.ort, m.drin) = (gasse[k], None);
         m.aufnehmen(Ware::Stamm, 1);
         m.pfad_verwerfen();
-        m.plan = [Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 1.8, leute::Wirkung::Gib(Stelle::Bau(haus), Ware::Stamm, 1))].into();
+        m.neuer_plan([Tun::Geh(tuer), Tun::Tu(Haltung::Ablegen, 1.8, leute::Wirkung::Gib(Stelle::Bau(haus), Ware::Stamm, 1))].into());
         w.buch.rein[Ware::Stamm as usize] += 1;
     }
     // One after the other through one door, seventeen times: the last is still on his way after six minutes.
@@ -731,7 +733,7 @@ fn der_schmied_schmiedet_auch_nach_jahren() {
     w.befehl(Befehl::Betrieb(haus, bauen::Betrieb::Immer)).unwrap();
     let vorher = w.buch.rein[Ware::Werkzeug as usize];
     lauf(&mut w, 0.5 * TAG as f64);
-    assert!(w.buch.rein[Ware::Werkzeug as usize] > vorher, "{:?}", w.wer(wer).unwrap().plan);
+    assert!(w.buch.rein[Ware::Werkzeug as usize] > vorher, "{:?}", w.wer(wer).unwrap().plan());
 }
 
 /// The stores are full and stones lie where a house was pulled down: nobody could clear them away, and so nobody built anything else either.

@@ -263,7 +263,8 @@ impl Spiel {
                 // Whoever stood there before makes room.
                 let vorher = std::mem::take(&mut t.leute.probe_kleid);
                 for m in self.welt.probenhand().leute.iter_mut().filter(|m| vorher.contains_key(&m.id)) {
-                    (m.ort, m.plan) = ([0., 0.], Default::default());
+                    m.ort = [0., 0.];
+                    m.plan_abbrechen();
                 }
                 for (i, was) in alle.iter().enumerate() {
                     let (wer, kleid) = was.split_once(':').unwrap_or((was, ""));
@@ -281,7 +282,7 @@ impl Spiel {
                     m.gesicht = kopf.parse().unwrap_or(i as u8 % 6);
                     let q = (i as f32 - (alle.len() - 1) as f32 / 2.) * 0.95;
                     (m.ort, m.blick) = ([z(2) + q * c, z(3) - q * s], z(4).to_radians());
-                    m.plan = [regeln::leute::Tun::Tu(haltung, 6000., regeln::leute::Wirkung::Nichts)].into();
+                    m.neuer_plan([regeln::leute::Tun::Tu(haltung, 6000., regeln::leute::Wirkung::Nichts)].into());
                     m.pfad_verwerfen();
                     m.drin = None;
                     m.hergeben();
