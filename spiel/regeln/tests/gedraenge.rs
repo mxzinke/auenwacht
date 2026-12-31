@@ -334,3 +334,77 @@ fn mit_dem_schild_am_lattenzaun_entlang() {
     }
     panic!("Am Zaun stehen geblieben")
 }
+
+#[test]
+fn wer_vor_der_buehne_vorbeilaeuft_meidet_die_arme() {
+    let (mut w, _) = wiese(2);
+    let z = [25., 13.];
+    let m = &mut w.leute[0];
+    m.ort = [24., 13.47];
+    m.blick = std::f32::consts::FRAC_PI_2;
+    let ziel = [26., 13.47];
+    m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 6., Wirkung::Nichts)].into();
+    m.pfad_nehmen(vec![ziel]);
+    let m = &mut w.leute[1];
+    m.ort = z;
+    m.haltung = Haltung::Jubeln;
+    m.plan = [Tun::Tu(Haltung::Jubeln, 6., Wirkung::Nichts)].into();
+    for _ in 0..50 {
+        w.schritt();
+        let d = abstand(w.leute[0].ort, w.leute[1].ort);
+        assert!(d >= 1.05, "{d:.3}");
+        if w.leute[0].ort[0] > 25.8 {
+            return;
+        }
+    }
+    panic!("Nicht vorbeigekommen");
+}
+
+#[test]
+fn zum_jubeln_nicht_auf_den_nachbarn_zulaufen() {
+    let (mut w, _) = wiese(2);
+    let z = [25., 13.];
+    let m = &mut w.leute[0];
+    m.ort = [25., 11.6];
+    m.blick = 0.;
+    let ziel = [25., 12.8];
+    m.plan = [Tun::Geh(ziel), Tun::Schau([25., 16.]), Tun::Tu(Haltung::Jubeln, 6., Wirkung::Nichts)].into();
+    m.pfad_nehmen(vec![ziel]);
+    let m = &mut w.leute[1];
+    m.ort = z;
+    m.plan = [Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into();
+    for _ in 0..50 {
+        w.schritt();
+        let d = abstand(w.leute[0].ort, w.leute[1].ort);
+        assert!(d >= 1.05, "{d:.3}");
+        if w.leute[0].haltung == Haltung::Jubeln {
+            return;
+        }
+    }
+    panic!("Er jubelt nicht");
+}
+
+#[test]
+fn am_rand_des_tanzes_ist_auch_platz_zum_trinken() {
+    let (mut w, _) = wiese(3);
+    for (i, m) in w.leute.iter_mut().take(2).enumerate() {
+        m.ort = [25. + (i as f32 - 0.5) * 0.85, 13.];
+        m.haltung = Haltung::Tanzen;
+        m.plan = [Tun::Tu(Haltung::Tanzen, 20., Wirkung::Nichts)].into();
+    }
+    let m = &mut w.leute[2];
+    let ziel = [25., 13.3];
+    m.ort = [25., 11.6];
+    m.blick = 0.;
+    m.plan = [Tun::Geh(ziel), Tun::Schau([25., 15.]), Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts)].into();
+    m.pfad_nehmen(vec![ziel]);
+    for _ in 0..40 {
+        w.schritt();
+        let m = &w.leute[2];
+        assert!(w.leute[..2].iter().all(|n| abstand(n.ort, m.ort) > 0.8));
+        if m.haltung == Haltung::Trinken {
+            return;
+        }
+    }
+    panic!("Immer noch auf Platzsuche");
+}

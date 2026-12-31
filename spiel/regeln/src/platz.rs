@@ -343,7 +343,7 @@ impl Welt {
             return;
         }
         let frei = |t: &Tun| matches!(t, Tun::Tu(Jubeln | Lachen | Winken | Zeigen | Strecken | Staunen, _, Wirkung::Nichts));
-        if !m.plan.front().is_some_and(frei) && !(matches!(m.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts))) && m.plan.get(1).is_some_and(frei)) {
+        if !m.plan.front().is_some_and(frei) && !(matches!(m.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts) | Tun::Schau(_))) && m.plan.get(1).is_some_and(frei)) {
             return;
         }
         let mut schritt = [0.; 2];
@@ -492,7 +492,7 @@ impl Verkehr {
         }
     }
     #[inline]
-    fn nachbarn(&self, o: Ort, weit: f32, mut f: impl FnMut(usize)) {
+    pub(crate) fn nachbarn(&self, o: Ort, weit: f32, mut f: impl FnMut(usize)) {
         self.zuege.iter().for_each(|&i| f(i));
         // Nobody gets further than that within one step.
         let weit = weit + 0.45;
@@ -519,7 +519,8 @@ fn fuehlung(m: &Mensch, n: &Mensch) -> f32 {
         Some(_) => 0.85,
         None => 0.25,
     };
-    lang(m) + lang(n) + 0.15
+    let kontakt: f32 = lang(m) + lang(n) + 0.15;
+    if matches!(n.haltung, Tanzen | Jubeln) { kontakt.max(1.65) } else { kontakt }
 }
 fn langes_holz(m: &Mensch) -> bool {
     m.fuhre == Fuhre::Hand && matches!(m.traegt(), Some((Ware::Stamm | Ware::Bretter, _)))
@@ -1101,7 +1102,13 @@ impl Weg<'_> {
     pub(crate) fn schulter(&self, m: &Mensch, mut p: Ort, ende: Option<Ort>) -> Ort {
         self.umstehende(|n| {
             let vorbei = n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot().is_some() || n.fuhre != Fuhre::Hand;
-            if vorbei || !nah(p, n.ort, 0.5) || ende.is_some_and(|z| nah(z, n.ort, 0.55)) {
+            let rand = match n.haltung {
+                Jubeln if m.wer == crate::Wer::Kind || n.wer == crate::Wer::Kind => 0.94,
+                Jubeln => 1.1,
+                Tanzen if m.wer != crate::Wer::Kind => 0.9,
+                _ => 0.5,
+            };
+            if vorbei || !nah(p, n.ort, rand) || ende.is_some_and(|z| nah(z, n.ort, 0.55)) {
                 return;
             }
             let (alt, neu) = (abstand(m.ort, n.ort), abstand(p, n.ort));

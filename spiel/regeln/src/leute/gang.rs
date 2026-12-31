@@ -155,7 +155,18 @@ impl Welt {
         }
         (1..=12).map(|k| blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
     }
-    pub(crate) fn weitergehen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
+    pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
+        let von = m.ort;
+        let fertig = Self::schritt_versuchen(weg, m, rennt, dt, kind, dieb);
+        // A turn or a wait in the crowd has no walking cycle. This also applies
+        // when the step was abandoned to look for a new route.
+        if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && crate::platz::nah(m.ort, von, 0.18 * dt) {
+            m.haltung = Haltung::Stehen;
+            m.tempo = 0.;
+        }
+        fertig
+    }
+    fn schritt_versuchen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad().last() else { return true };
         m.fortschritt();
         // Past a corner without a stop.
@@ -258,12 +269,40 @@ impl Welt {
             },
         );
         let d = abstand(m.ort, z);
+        // A guest can watch and drink from the rim of a full dance floor.
+        // Leave exact appointments (deliveries, partners, seats) alone.
+        if d < 2.8
+            && m.pfad().len() == 1
+            && let Some(Tun::Tu(h, _, Wirkung::Nichts)) = m.plan.iter().skip(1).find(|t| !matches!(t, Tun::Schau(_)))
+        {
+            let jubel = *h == Haltung::Jubeln && d < 1.25;
+            let zuschauer = matches!(h, Haltung::Trinken | Haltung::Reden) && matches!(m.plan.get(1), Some(Tun::Schau(_)));
+            if jubel || zuschauer {
+                let mut besetzt = false;
+                weg.nachbarn(m.ort, 1.45, |n| {
+                    if n.id != 0 && n.id != m.id && n.drin.is_none() && n.tot().is_none() {
+                        besetzt |= jubel && crate::platz::nah(z, n.ort, 1.1) && crate::platz::nah(m.ort, n.ort, 1.32)
+                            || zuschauer && n.haltung == Haltung::Tanzen && crate::platz::nah(m.ort, n.ort, 1.45) && (m.stau() >= 12 || crate::platz::nah(z, n.ort, 1.2));
+                    }
+                });
+                if besetzt {
+                    m.ecke_erreicht();
+                    m.stau_vorbei();
+                    Self::haltung(m, Haltung::Stehen);
+                    return true;
+                }
+            }
+        }
         // First turn, then stride: nobody sets out backwards, and nobody turns on the foot that carries him.
         if d > 0.3 && kind.is_none() {
             let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
             // Whoever runs to a fight has no time for that.
             v *= if karre || rennt && m.wer != Wer::Kind {
                 (0.35 + 1.1 * vorn).clamp(0.12, 1.)
+            } else if rennt && m.stau() >= 6 {
+                // In the crowd a child steps sideways. Looking at the exit
+                // instead of the gap must not brake that sidestep twice.
+                (0.35 + 1.1 * vorn).clamp(0.65, 1.)
             } else if vorn < 0.5 && m.stau() < 12 {
                 0.02
             } else {
@@ -460,11 +499,6 @@ impl Welt {
             m.tempo = abstand(vorher, m.ort) / dt;
         } else {
             m.tempo = schritt / dt;
-        }
-        // A turn or a wait in the crowd has no walking cycle. The route and the wait for a gap carry on.
-        if m.tempo < 0.18 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
-            m.haltung = Haltung::Stehen;
-            m.tempo = 0.;
         }
         // One walker leaves next to nothing, a hundred leave a path.
         weg.land.tritt(m.ort, dt * 0.0042 * if m.fuhre == Fuhre::Hand { 1. } else { 2.5 });
