@@ -73,13 +73,14 @@ void vertex() {
         p=mod(p+vec3(windweg.x*zug,-faellt*TIME,windweg.y*zug)-aug,b)+aug-b*.5;
         p.xz+=schneit*.28*vec2(sin(TIME+p.z),cos(TIME+p.x));
         float d=distance(CAMERA_POSITION_WORLD,p);
+        vec3 mitte=p;
+        vec4 dach=textureLod(ufer,LANDORT(mitte.xz),0.)*255.;
         float r=mix(.0098+.005*k,.026+.014*k,schneit)*max(.28,d*mix(.085,.048,schneit));
         p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.055,hoch*r*3.,schneit);
         farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.27,smoothstep(12.,60.,d)),schneit));
         schein=beschienen(p);
-        // Under a roof it is dry.
-        vec4 dach=textureLod(ufer,LANDORT(p.xz),0.)*255.;
-        if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
+        // Under a roof it is dry. The middle decides for all four corners, or one at the eaves is drawn out into a long streak.
+        if (dach.g>0. && mitte.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
         }
     } else if (art==1 && MODEL_MATRIX[1].y<0.) {
         // Now and then a bough lets go of its snow, in a wind more often: eight puffs fall together, spread and are gone.
