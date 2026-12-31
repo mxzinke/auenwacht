@@ -352,6 +352,11 @@ impl Welt {
             if i == j || n.drin.is_some() || n.tot().is_some() || n.bahre.is_some() || !nah(m.ort, n.ort, 1.32) {
                 return;
             }
+            // The partner waving you over for a hug must stay within reach.
+            let umarmt = |a: &Mensch, b: &Mensch| a.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(id)) if *id == b.id));
+            if umarmt(m, n) || umarmt(n, m) {
+                return;
+            }
             let d = abstand(m.ort, n.ort);
             let platz = if n.wer == crate::Wer::Kind || m.wer == crate::Wer::Kind { 1.0 } else { 1.32 };
             if d < platz {

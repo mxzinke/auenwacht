@@ -504,3 +504,27 @@ fn anstossen_reisst_niemanden_aus_dem_tanz() {
         assert!(w.leute[..2].iter().all(|m| matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
     }
 }
+
+#[test]
+fn wer_eine_umarmung_erwartet_weicht_nicht_beim_winken_zurueck() {
+    let (mut w, ids) = wiese(2);
+    let z = [25., 13.];
+    let m = &mut w.leute[0];
+    m.ort = z;
+    m.haltung = Haltung::Winken;
+    m.plan = [Tun::Tu(Haltung::Winken, 5., Wirkung::Nichts)].into();
+    let m = &mut w.leute[1];
+    let ziel = [25., 13.53];
+    m.ort = [25., 14.15];
+    m.blick = std::f32::consts::PI;
+    m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 0.1, Wirkung::Umarme(ids[0]))].into();
+    m.pfad_nehmen(vec![ziel]);
+    for _ in 0..30 {
+        w.schritt();
+        assert!(abstand(w.leute[0].ort, z) < 0.01);
+        if w.leute.iter().all(|m| m.haltung == Haltung::Umarmen) {
+            return;
+        }
+    }
+    panic!("Beide verpassen die Umarmung");
+}
