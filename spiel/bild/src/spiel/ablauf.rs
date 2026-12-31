@@ -295,7 +295,7 @@ impl Spiel {
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }
-            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.stellt(), t.leute.ramme(), t.leute.rammtakt, dt * tempo);
+            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.stellt(), t.leute.rammbalken, dt * tempo);
             t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
             let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
             let wahl = self.wahl;

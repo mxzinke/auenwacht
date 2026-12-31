@@ -214,20 +214,15 @@ pub fn ramme() -> Bau {
             w.rund(1., Eisen, kopf, Z * u, Z * o, r);
         }
         if w.nah {
-            for z in [-0.63, -0.37, 0.77, 1.03] {
+            for (z, x) in [(-0.63, 0.285), (-0.37, 0.315), (0.77, 0.285), (1.03, 0.315)] {
                 w.rund(0.7, Tuch, STROH, Z * (z - 0.05), Z * (z + 0.05), 0.205);
                 // A loop for each hand, drawn up by the weight.
                 for s in [-1., 1.] {
-                    let [a, b, c, d] = [(0.17, 0.11, -0.05), (0.285, 0.18, -0.055), (0.285, 0.18, 0.055), (0.17, 0.11, 0.05)].map(|(x, y, t)| V(s * x, y, z + t));
-                    for (a, b, r) in [(a, b, 0.015), (b, c, 0.021), (c, d, 0.015)] {
+                    let [a, b, c, d] = [(0.15, 0.10, -0.04), (x, 0.18, -0.065), (x, 0.18, 0.065), (0.15, 0.10, 0.04)].map(|(x, y, t)| V(s * x, y, z + t));
+                    for (a, b, r) in [(a, b, 0.022), (b, c, 0.024), (c, d, 0.022)] {
                         w.rund(0.8, Tuch, STROH * 0.75, a, b, r);
                     }
                 }
-            }
-            for i in 0..5 {
-                let a = i as f32 * 1.9;
-                let p = V(a.sin() * 0.17, a.cos() * 0.17, -1.4 + 0.7 * i as f32);
-                w.brett(0.6, HOLZ * 0.5, p, p + V(a.sin(), a.cos(), 0.3) * 0.13, 0.07);
             }
         }
     })

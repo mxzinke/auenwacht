@@ -455,10 +455,11 @@ class Pose:
                 beuge, dreh = 0.1 + 0.014 * cos(2 * a), dreh * 0.45
                 nick = 0.13 + 0.024 * cos(2 * a - 0.8)
             elif name.startswith("ramme_tragen"):
-                neige = 0.13 if name.endswith("_2") else -0.13
-                x -= 0.03 * (1 if name.endswith("_2") else -1)
-                y -= 0.02
-                beuge, dreh = 0.15 + 0.02 * cos(2 * a), dreh * 0.4
+                seite = 1 if name.endswith("_2") else -1
+                neige = 0.08 * seite
+                x -= 0.02 * seite
+                y -= 0.076
+                beuge, dreh = 0.38 + 0.02 * cos(2 * a), seite * 0.48 + dreh * 0.25
                 nick = 0.1 + 0.03 * cos(2 * a - 0.8)
             elif name == "gehen_schieber":
                 beuge, nick = 0.12 + 0.012 * cos(2 * a), 0.2 + 0.024 * cos(2 * a - 0.8)

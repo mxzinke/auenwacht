@@ -664,10 +664,11 @@ impl Wirkung {
                     }
                     let n = if bricht { 16 } else { 6 };
                     for k in 0..n {
-                        let quer = (k as f32 / (n - 1) as f32 - 0.5) * 2.3;
-                        let p = s.ort + Vector3::new(quer * s.blick.cos(), 0.35 + 1.1 * self.z(), -quer * s.blick.sin());
+                        let quer = (k as f32 / (n - 1) as f32 - 0.5) * if bricht { 2.3 } else { 0.35 };
+                        let hoch = if bricht { 0.35 + 1.1 * self.z() } else { 0.24 * (self.z() - 0.5) };
+                        let p = s.ort + Vector3::new(quer * s.blick.cos(), hoch, -quer * s.blick.sin());
                         let v = Vector3::new(-s.blick.sin() * 0.7, -0.3, -s.blick.cos() * 0.7);
-                        self.sende(Staub::Kampf, p, v, 1.3, 0.5);
+                        self.sende(Staub::Kampf, p, v, if bricht { 1.3 } else { 0.75 }, 0.5);
                     }
                 }
                 "boden" => {
