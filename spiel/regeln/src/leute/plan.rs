@@ -302,7 +302,7 @@ impl Welt {
         let zecht = !self.schankpause()
             && m.wer != Wer::Kind
             && (21. ..crate::not::SPERRSTUNDE).contains(&h)
-            && self.bauten.iter().any(|b| b.art == Taverne && b.lager[Bier] > 0 && (m.drin == Some(b.id) || abstand(b.tuer(), m.ort) < 7.));
+            && self.bauten.iter().any(|b| b.art == Taverne && b.lager()[Bier] > 0 && (m.drin == Some(b.id) || abstand(b.tuer(), m.ort) < 7.));
         let nacht = h < morgens || h > if baeckt { 20.6 } else { 21.6 } + laune && !zecht;
         if m.wer != Wer::Kind && h >= morgens {
             if m.tagwerk.tag != self.tag() + 1 {
@@ -493,8 +493,8 @@ impl Welt {
         // Families in the hall of the castle keep a common shelf.
         let viele = self.wohnen_hier(id);
         let kommt = |w: Ware| self.kommt(id, w);
-        let essen: u16 = b.lager.essen() + Ware::ESSEN.iter().map(|&w| kommt(w)).sum::<u16>();
-        let holz = b.lager.waerme() + kommt(Brennholz) + 3 * kommt(Kohle);
+        let essen: u16 = b.lager().essen() + Ware::ESSEN.iter().map(|&w| kommt(w)).sum::<u16>();
+        let holz = b.lager().waerme() + kommt(Brennholz) + 3 * kommt(Kohle);
         let vorrat = if self.jahreszeit() >= 2 { 5 } else { 3 };
         let mut wunsch: Vec<Ware> = vec![];
         // On market day the basket waits for the stalls, as long as there is supper in the house.
@@ -511,7 +511,7 @@ impl Welt {
             wunsch.splice(vorn..vorn, [Kohle, Brennholz]);
         }
         let hh = self.haushalt(m.haushalt);
-        if self.einwohner() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager[Tuch] + kommt(Tuch) == 0 {
+        if self.einwohner() >= 60 && hh.is_some_and(|h| h.tuch <= 0.) && b.lager()[Tuch] + kommt(Tuch) == 0 {
             wunsch.push(Tuch);
         }
         let von = b.tuer();
@@ -575,15 +575,15 @@ fn in_den_keller_geht_man_hinunter() {
     }
     let (mut unten, mut am_tor) = (std::collections::HashMap::<u32, f32>::new(), 0);
     for _ in 0..6000 {
-        let vorher = w.bau(id).unwrap().lager[Bier];
+        let vorher = w.bau(id).unwrap().lager()[Bier];
         w.schritt();
-        am_tor += usize::from(w.bau(id).unwrap().lager[Bier] != vorher && !w.leute.iter().any(|m| m.drin == Some(id)));
+        am_tor += usize::from(w.bau(id).unwrap().lager()[Bier] != vorher && !w.leute.iter().any(|m| m.drin == Some(id)));
         for m in &w.leute {
             let t = unten.entry(m.id).or_default();
             *t = if m.drin == Some(id) { *t + 0.1 } else { 0. };
             assert!(*t < 30., "{} sitzt im Keller fest", m.id);
         }
     }
-    assert!(w.bau(id).unwrap().lager[Bier] > 0, "niemand bringt etwas");
+    assert!(w.bau(id).unwrap().lager()[Bier] > 0, "niemand bringt etwas");
     assert_eq!(am_tor, 0, "vor dem Tor abgegeben");
 }

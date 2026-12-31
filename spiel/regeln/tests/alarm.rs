@@ -18,7 +18,7 @@ fn dorf(saat: u64, stufe: Option<u8>, wachen: usize, stunde: f32) -> Welt {
         .find(|&o| w.land.y(o) > 0.5 && !w.bauten.iter().any(|b| b.drin(o, 4.)) && (stufe.is_none() || w.drinnen(o)))
         .unwrap();
     let id = w.stelle_hin(Art::Wachturm, t, 0.);
-    w.bau_mut(id).unwrap().lager[Ware::Waffen] = wachen as u16;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, wachen as u16);
     w.buch.rein[Ware::Waffen as usize] += wachen as i64;
     let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(wachen).collect();
     w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
@@ -260,7 +260,7 @@ fn der_baecker_faellt(saat: u64) -> bool {
         "{:?}",
         w.leute.iter().filter(|m| m.arbeit == Some(ofen) || m.arbeit == Some(turm)).map(|m| (m.id, &m.name, m.fest, m.tot())).collect::<Vec<_>>()
     );
-    assert_eq!(w.bau(ofen).unwrap().lager[Ware::Brot], 0);
+    assert_eq!(w.bau(ofen).unwrap().lager()[Ware::Brot], 0);
     assert!(!w.graeber.is_empty());
     assert!(w.haushalt(heim).is_none_or(|h| h.trauer() > 0.), "daheim trauert niemand");
     w.bilanz().unwrap();

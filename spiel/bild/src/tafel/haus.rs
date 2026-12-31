@@ -5,7 +5,7 @@ impl Werk {
     /// What a site needs and how much of it lies there. Red, if the village has none left to bring.
     pub(super) fn baustoffe<T: Inherits<Node>>(&self, z: &Gd<T>, welt: &Welt, b: &regeln::bauen::Bau, px: f32) {
         for &(w, n) in b.posten().iter() {
-            let da = b.verbaut()[w] + b.lager[w];
+            let da = b.verbaut()[w] + b.lager()[w];
             let p = self.posten(w, format!("{da}/{n}"), px, false);
             if da < n && welt.gezaehlt(w)[0] == 0 {
                 knapp(&p);
@@ -191,7 +191,7 @@ impl Werk {
         }
         let mut r = self.stapel(8);
         let mut z = self.zeile(7);
-        let raeumen = b.abriss() && b.fortschritt() <= 0. && b.lager.summe() > 0;
+        let raeumen = b.abriss() && b.fortschritt() <= 0. && b.lager().summe() > 0;
         if b.abriss() {
             z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Die Leute bringen das gerettete Material ins Lager."));
             z.add_child(&self.text(if raeumen { "Wird geräumt" } else { "Wird abgetragen" }, 18, false));
@@ -232,8 +232,8 @@ impl Werk {
             t.add_child(&self.kopf(baubild(b.art), &r));
             let mut k = self.zeile(8);
             if b.abriss() {
-                if b.lager.summe() > 0 {
-                    t.add_child(&self.lagerreihe(&b.lager, 4));
+                if b.lager().summe() > 0 {
+                    t.add_child(&self.lagerreihe(b.lager(), 4));
                 }
                 k.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Doch stehen lassen", Wunsch::Abriss(id)));
                 t.add_child(&k);
@@ -284,7 +284,7 @@ impl Werk {
             r.add_child(&self.haendereihe(welt, id, s.modus, 50.));
         }
         if b.art.lager() {
-            let (n, platz) = (b.lager.summe(), b.raum());
+            let (n, platz) = (b.lager().summe(), b.raum());
             let mut z = self.zeile(8);
             // Without the shelf nobody knows what is counted here.
             z.add_child(&self.bild(bild("grund", "vollesregal"), 34., "Der Vorrat hier drin"));
@@ -306,7 +306,7 @@ impl Werk {
         }
         .filter(|_| b.fertig())
         {
-            let (n, platz) = (b.lager[w], regeln::auskunft::STAPEL);
+            let (n, platz) = (b.lager()[w], regeln::auskunft::STAPEL);
             let wort = "Ist der Hof voll, ruht die Arbeit, bis die Waren abgeholt werden.";
             let mut z = self.zeile(6);
             z.add_child(&self.bild(ware(w), 28., wort));
@@ -536,8 +536,8 @@ impl Werk {
         if let Some(z) = self.bullenzeile(welt, id) {
             t.add_child(&z);
         }
-        if b.lager.summe() > 0 && b.art != Art::Wachturm {
-            t.add_child(&self.lagerreihe(&b.lager, 5));
+        if b.lager().summe() > 0 && b.art != Art::Wachturm {
+            t.add_child(&self.lagerreihe(b.lager(), 5));
         }
         let mut z = self.zeile(6);
         if b.art.plan().haende > 0 && b.art != Art::Wachturm {
@@ -604,7 +604,7 @@ impl Werk {
     pub(super) fn wehr(&self, welt: &Welt, b: &regeln::bauen::Bau, modus: Modus) -> Gd<VBoxContainer> {
         let mut s = self.stapel(8);
         let mut z = self.zeile(8);
-        let (da, soll) = (b.lager[Ware::Waffen].min(b.art.plan().haende as u16), b.art.plan().haende);
+        let (da, soll) = (b.lager()[Ware::Waffen].min(b.art.plan().haende as u16), b.art.plan().haende);
         let p = self.posten_still(Ware::Waffen, format!("{da}/{soll}"), 38., false);
         self.sag(&p.clone().upcast(), "Die Wachen im Turm brauchen Spieße. Ohne Waffen müssen sie mit bloßen Händen kämpfen.");
         let bar = welt.unbewaffnet(b) > 0;
@@ -637,7 +637,7 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, "Zurück auf die Runde", Wunsch::Tu(Befehl::Wache(ids, None))));
         }
         // Twice the weapons: a spear and a shirt of mail each.
-        let ruestung = (b.lager[Ware::Waffen] as usize).saturating_sub(alle.len()).min(alle.len());
+        let ruestung = (b.lager()[Ware::Waffen] as usize).saturating_sub(alle.len()).min(alle.len());
         let geht = b.waffen || welt.bauten.iter().any(|x| x.art == Art::Schmiede && x.fertig());
         if !geht {
             let mut k = self.knopf(bild("knopf", "helm"), 46., false, "Für Rüstungen brauchst du eine Schmiede.", Wunsch::Rat);

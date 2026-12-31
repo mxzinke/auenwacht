@@ -14,7 +14,7 @@ fn stadt(saat: u64) -> Welt {
     let mut w = Welt::neu(saat);
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
     for (x, n) in [(Ware::Bretter, 30), (Ware::Stein, 30), (Ware::Brot, 24), (Ware::Brennholz, 40)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     w.rang = Rang::Marktflecken;
@@ -50,7 +50,7 @@ fn um_brennholz_bittet_nur_wer_friert() {
         let da = (0..60).any(|saat| {
             let mut w = stadt(saat);
             let lager = w.bauten.iter().rposition(|b| b.art == Art::Lager).unwrap();
-            w.bauten[lager].lager[Ware::Brennholz] = holz;
+            w.bauten[lager].stelle_lager(Ware::Brennholz, holz);
             w.zeit = tag as f64 * TAG as f64 + 9. * 45.;
             w.herold() && w.herren.angebot.as_ref().is_some_and(|a| matches!(a.ziel, Ziel::Waren(Ware::Brennholz, _)))
         });
@@ -90,7 +90,7 @@ fn zum_besuch_gehoert_ein_fest_und_der_herr_kommt_selbst() {
     for saat in 0..60 {
         w = stadt(saat);
         let burg = w.bauten[0].id;
-        w.bau_mut(burg).unwrap().lager[Ware::Wein] = 2;
+        w.bau_mut(burg).unwrap().stelle_lager(Ware::Wein, 2);
         w.buch.rein[Ware::Wein as usize] += 2;
         if w.herold() && w.herren.angebot.as_ref().is_some_and(|a| a.ziel == Ziel::Fest) {
             da = w.herren.angebot.as_ref().map(|a| a.herr);
@@ -116,7 +116,7 @@ fn ein_gebrochenes_wort_kostet_und_feilschen_ist_ein_wagnis() {
     // Everything burns, nobody can deliver.
     for b in &mut w.bauten {
         for x in Ware::ALLE {
-            let n = std::mem::take(&mut b.lager[x]);
+            let n = b.nimm_hoechstens(x, u16::MAX);
             w.buch.raus[x as usize] += n as i64;
         }
     }
@@ -156,7 +156,7 @@ fn im_grossen_land_bittet_ein_echter_nachbar() {
         .find_map(|saat| {
             let mut w = Welt::probeland(saat, None);
             let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
-            w.bau_mut(lager).unwrap().lager[Ware::Bretter] += 30;
+            w.bau_mut(lager).unwrap().einlagern(Ware::Bretter, 30);
             w.buch.rein[Ware::Bretter as usize] += 30;
             w.rang = Rang::Marktflecken;
             w.zeit = 8. * TAG as f64 + 9. * 45.;

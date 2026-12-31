@@ -108,7 +108,7 @@ fn uebung_kostet_arbeit_und_gibt_mut() {
 #[test]
 fn freibier_kostet_einmal_und_der_kater_bleibt() {
     let mut w = Welt::neu(3);
-    w.bauten[0].lager[Ware::Bier] = 5;
+    w.bauten[0].stelle_lager(Ware::Bier, 5);
     w.buch.rein[Ware::Bier as usize] += 5;
     ruf(&mut w, Freibier);
     ruf(&mut w, Freibier);

@@ -65,7 +65,7 @@ fn ohne_taler_kein_meister_und_unberuehrt_gibt_er_sie_zurueck() {
 fn das_brunnenhaus_wird_getragen_und_gebaut() {
     let mut w = dorf(Rang::Dorf, 400);
     for (x, n) in [(Ware::Stein, 14), (Ware::Stamm, 8), (Ware::Bretter, 12)] {
-        w.bauten[0].lager[x] += n;
+        w.bauten[0].einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     let art = Art::Brunnenhaus;
@@ -152,12 +152,12 @@ fn das_tuch_fuers_marktkreuz_wird_kein_hemd() {
     }
     let (ort, dreh) = w.vorhabenplaetze(art)[0];
     w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
-    w.bauten[0].lager[Ware::Tuch] += 1;
+    w.bauten[0].einlagern(Ware::Tuch, 1);
     w.buch.rein[Ware::Tuch as usize] += 1;
     let (haus, bau) = (w.bauten[1].id, w.bauten.iter().find(|b| b.art == art).unwrap().id);
     assert!(!w.zu_haben(Ware::Tuch, haus), "nicht für die Haushalte");
     assert!(w.zu_haben(Ware::Tuch, bau), "aber für den Bau");
-    w.bauten[0].lager[Ware::Tuch] += 1;
+    w.bauten[0].einlagern(Ware::Tuch, 1);
     w.buch.rein[Ware::Tuch as usize] += 1;
     assert!(w.zu_haben(Ware::Tuch, haus), "was übrig ist, darf ins Hemd");
 }

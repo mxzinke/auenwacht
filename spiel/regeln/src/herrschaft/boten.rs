@@ -101,7 +101,7 @@ impl Welt {
         let strecke = self.weg_zu(nr).filter(|w| w.len() > 1).ok_or(Nein::KeinWeg)?;
         if was == Angebot::Weingabe {
             let i = self.weinfass().ok_or(Nein::Gesperrt)?;
-            self.bauten[i].lager[crate::Ware::Wein] -= 1;
+            self.bauten[i].entnehmen(crate::Ware::Wein, 1);
             self.verbrauche(crate::Ware::Wein, 1);
         }
         let id = self.bote_neu(Seite::Wir, Seite::Herr(nr), was, strecke);

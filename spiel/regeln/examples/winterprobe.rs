@@ -32,7 +32,7 @@ fn lauf(saat: u64, wirt: Wirt, jahre: u32) -> Vec<String> {
         }
         for x in [Ware::Stamm, Ware::Brennholz] {
             let weg: i64 =
-                w.bauten.iter_mut().map(|b| std::mem::take(&mut b.lager[x]) as i64).sum::<i64>() + w.dinge.iter().filter(|d| d.ware == x).map(|d| d.menge as i64).sum::<i64>();
+                w.bauten.iter_mut().map(|b| b.nimm_hoechstens(x, u16::MAX) as i64).sum::<i64>() + w.dinge.iter().filter(|d| d.ware == x).map(|d| d.menge as i64).sum::<i64>();
             w.dinge.retain(|d| d.ware != x);
             w.buch.rein[x as usize] -= weg;
         }

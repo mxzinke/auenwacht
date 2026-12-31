@@ -165,7 +165,7 @@ fn lauf(art: String, stand: String, tage: u32, ziel: String) {
                                 gut * 100.,
                                 w.haende(*id),
                                 voll.get(id).map_or(0., |v| v.1),
-                                Ware::ALLE.iter().filter(|x| b.lager[**x] > 0).map(|x| format!("{} {}", x.name(), b.lager[*x])).collect::<Vec<_>>()
+                                Ware::ALLE.iter().filter(|x| b.lager()[**x] > 0).map(|x| format!("{} {}", x.name(), b.lager()[*x])).collect::<Vec<_>>()
                             );
                         }
                     }

@@ -28,8 +28,8 @@ fn regale_leeren(w: &mut Welt) {
     let haeuser: Vec<usize> = (1..w.bauten.len()).filter(|&i| w.bauten[i].art == Art::Wohnhaus).collect();
     for i in haeuser {
         for x in Ware::ESSEN {
-            let n = std::mem::take(&mut w.bauten[i].lager[x]);
-            w.bauten[0].lager[x] += n;
+            let n = w.bauten[i].nimm_hoechstens(x, u16::MAX);
+            w.bauten[0].einlagern(x, n);
         }
     }
 }
@@ -80,7 +80,7 @@ fn kinder_allein_essen_in_der_burg() {
     bis(&mut w, 0, 10., false);
     w.leute.retain(|m| m.wer == Wer::Kind || m.traegt().is_some());
     // Nobody fishes any more: what they need is there from the start.
-    w.bauten[0].lager[Ware::Kohl] += 60;
+    w.bauten[0].einlagern(Ware::Kohl, 60);
     w.buch.rein[Ware::Kohl as usize] += 60;
     let kinder = w.dorf().filter(|m| m.wer == Wer::Kind).count();
     bis(&mut w, 6, 21., false);
@@ -101,11 +101,11 @@ fn rodungsholz_bleibt_auf_dem_bauplatz() {
     assert_eq!(w.lage(id), Lage::Roden);
     let mut holz = 0;
     while !w.bau(id).unwrap().fertig() && w.tag() < 2 {
-        let vorher = (w.geschichte.gemacht[Ware::Stamm as usize], w.bau(id).unwrap().lager[Ware::Stamm]);
+        let vorher = (w.geschichte.gemacht[Ware::Stamm as usize], w.bau(id).unwrap().lager()[Ware::Stamm]);
         w.schritt();
         let b = w.bau(id).unwrap();
         // Felled in this very tenth of a second, and there it lies.
-        holz += (w.geschichte.gemacht[Ware::Stamm as usize] > vorher.0) as u32 * b.lager[Ware::Stamm].saturating_sub(vorher.1) as u32;
+        holz += (w.geschichte.gemacht[Ware::Stamm as usize] > vorher.0) as u32 * b.lager()[Ware::Stamm].saturating_sub(vorher.1) as u32;
     }
     assert!(w.tag() == 0, "erst an Tag {} um {:.1} fertig", w.tag() + 1, w.stunde());
     assert!(holz > 0, "kein Stamm blieb liegen");
@@ -121,7 +121,7 @@ fn wer_gehen_kann_geht_vorher() {
         w.schritt();
         for i in 0..w.bauten.len() {
             for x in [Ware::Fisch, Ware::Brot, Ware::Kohl, Ware::Salzfisch] {
-                let n = std::mem::take(&mut w.bauten[i].lager[x]);
+                let n = w.bauten[i].nimm_hoechstens(x, u16::MAX);
                 w.buch.raus[x as usize] += n as i64;
             }
         }
@@ -212,9 +212,9 @@ fn zum_markt_stehen_die_haendler_da() {
 fn frisches_haelt_bis_zur_zweiten_nacht() {
     let mut w = Welt::neu(6);
     bis(&mut w, 0, 23.9, false);
-    let burg = |w: &Welt| w.bauten[0].lager[Ware::Fisch];
+    let burg = |w: &Welt| w.bauten[0].lager()[Ware::Fisch];
     let alt = burg(&w);
-    w.bauten[0].lager[Ware::Fisch] += 30;
+    w.bauten[0].einlagern(Ware::Fisch, 30);
     w.buch.rein[Ware::Fisch as usize] += 30;
     bis(&mut w, 1, 0.1, false);
     assert!(burg(&w) >= 30, "von {} sind noch {} da", alt + 30, burg(&w));
@@ -348,14 +348,14 @@ fn neben_vollem_holzlager_friert_niemand() {
     }
     let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
     for (x, n) in [(Ware::Brennholz, 60), (Ware::Fisch, 60)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
-    let ofen = |w: &Welt| w.haushalt(h).unwrap().glut() + w.bau(haus).unwrap().lager.waerme() as f32;
+    let ofen = |w: &Welt| w.haushalt(h).unwrap().glut() + w.bau(haus).unwrap().lager().waerme() as f32;
     while w.zeit < (winter + 8.5 / 24.) * TAG as f64 {
         w.schritt();
     }
-    let da = std::mem::take(&mut w.bau_mut(haus).unwrap().lager[Ware::Brennholz]);
+    let da = w.bau_mut(haus).unwrap().nimm_hoechstens(Ware::Brennholz, u16::MAX);
     w.buch.raus[Ware::Brennholz as usize] += da as i64;
     w.haushalte[0].feuer_loeschen();
     while w.zeit < (winter + 14. / 24.) * TAG as f64 && ofen(&w) == 0. {

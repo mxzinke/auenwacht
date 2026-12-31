@@ -332,7 +332,7 @@ impl Hofteil {
             Hofart::Stueck(z) => z,
         };
         r.kasten(self.lage, self.kasten, || match was {
-            Holzstoss => haus().filter(|b| b.art == Art::Wohnhaus).map_or_else(|| zier(Zier::Holzstoss), |b| ware(Ware::Brennholz, b.lager[Ware::Brennholz])),
+            Holzstoss => haus().filter(|b| b.art == Art::Wohnhaus).map_or_else(|| zier(Zier::Holzstoss), |b| ware(Ware::Brennholz, b.lager()[Ware::Brennholz])),
             Hackklotz => wort("Hackklotz", "stamm"),
             Lattenzaun => wort("Lattenzaun", "bretter"),
             Flechtzaun => wort("Flechtzaun", "bretter"),

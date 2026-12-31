@@ -49,11 +49,11 @@ impl Welt {
     }
     /// Has a spear, or fights with whatever comes to hand.
     pub fn bewaffnet(&self, m: &Mensch) -> bool {
-        m.waffe || self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
+        m.waffe || self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager()[Waffen])
     }
     /// Helmet and mail: what lies in the rack beyond the spears.
     pub fn geruestet(&self, m: &Mensch) -> bool {
-        self.turm_von(m).is_some_and(|b| b.lager[Waffen] >= self.haende(b.id) as u16 + self.platz_im_gestell(m))
+        self.turm_von(m).is_some_and(|b| b.lager()[Waffen] >= self.haende(b.id) as u16 + self.platz_im_gestell(m))
     }
     fn turm_von(&self, m: &Mensch) -> Option<&crate::Bau> {
         m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Wachturm)
@@ -335,18 +335,18 @@ impl Welt {
         // Shafts splinter: the smith has something to do again.
         for turm in zerbrochen {
             if self.zufall.zahl() < 0.3
-                && let Some(b) = self.bau_mut(turm).filter(|b| b.lager[Waffen] > 0)
+                && let Some(b) = self.bau_mut(turm).filter(|b| b.lager()[Waffen] > 0)
             {
-                b.lager[Waffen] -= 1;
+                b.entnehmen(Waffen, 1);
                 self.verbrauche(Waffen, 1);
             }
         }
         // A round for everybody on the next evening.
         if gefallen > 1
             && self.feier.is_none()
-            && let Some(b) = self.bauten.iter_mut().find(|b| b.lager[Bier] > 0)
+            && let Some(b) = self.bauten.iter_mut().find(|b| b.lager()[Bier] > 0)
         {
-            b.lager[Bier] -= 1;
+            b.entnehmen(Bier, 1);
             self.verbrauche(Bier, 1);
             self.feste_feiern(crate::fest::Anlass::Sieg);
         }
@@ -461,7 +461,7 @@ impl Welt {
                     .bauten
                     .iter()
                     .filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Burg | Wachturm | Marktplatz))
-                    .flat_map(|b| b.lager.paare().map(move |(w, _)| (b, w)))
+                    .flat_map(|b| b.lager().paare().map(move |(w, _)| (b, w)))
                     .filter(|(_, w)| !matches!(w, Stamm | Stein | Brennholz | Bretter | Korn))
                     .map(|(b, w)| (w.wert() * 100 - abstand(b.ort, m.ort) as i32, self.uebrig(b, w), b.id, b.tuer(), w))
                     .filter(|x| x.1 > 0)

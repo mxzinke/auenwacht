@@ -74,7 +74,7 @@ impl Welt {
             (Sache::Verlaufen, _) => self.kind_heim(true),
             (Sache::Fremder(f), 0) => {
                 if let Some((i, w)) = Ware::ESSEN.iter().find_map(|&w| self.bauten.iter().position(|b| b.fertig() && b.art.lager() && self.uebrig(b, w) > 0).map(|i| (i, w))) {
-                    self.bauten[i].lager[w] -= 1;
+                    self.bauten[i].entnehmen(w, 1);
                     self.verbrauche(w, 1);
                 }
                 self.aufnehmen(&v, f);

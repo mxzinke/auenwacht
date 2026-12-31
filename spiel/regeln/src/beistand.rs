@@ -30,11 +30,11 @@ impl Welt {
     /// Nothing to eat lies in the house and nothing is on its way there.
     fn topf_leer(&self, h: u32) -> bool {
         let id = self.heim(h);
-        self.bau(id).is_some_and(|b| b.lager.essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>() < self.portion(h))
+        self.bau(id).is_some_and(|b| b.lager().essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>() < self.portion(h))
     }
     fn holz_im_haus(&self, h: u32) -> u16 {
         let id = self.heim(h);
-        self.bau(id).map_or(0, |b| b.lager.waerme() + self.kommt(id, Brennholz) + 3 * self.kommt(id, Kohle))
+        self.bau(id).map_or(0, |b| b.lager().waerme() + self.kommt(id, Brennholz) + 3 * self.kommt(id, Kohle))
     }
     /// A store has it to give away.
     pub(crate) fn gibt_es(&self, h: u32, waren: &[Ware]) -> bool {

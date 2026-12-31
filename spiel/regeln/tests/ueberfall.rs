@@ -11,7 +11,7 @@ fn land(saat: u64, art: Kriegsart, friedlich: bool) -> Welt {
     let mut w = Welt::probeland(saat, None);
     let burg = w.bauten[0].id;
     (0..5).for_each(|_| w.familie_hin(3, burg));
-    w.bau_mut(burg).unwrap().lager[Ware::Tuch] += 10;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Tuch, 10);
     w.buch.rein[Ware::Tuch as usize] += 10;
     w.herrschaften_gruenden(&[Platz { ort: [104., -100.], dreh: -0.8, ..Default::default() }], friedlich);
     let h = &mut w.herrschaften.liste[0];

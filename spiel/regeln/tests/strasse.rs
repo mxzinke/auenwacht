@@ -6,7 +6,7 @@ fn reich(saat: u64) -> Welt {
     let mut w = Welt::neu(saat);
     w.offen = wunsch::REIHE.len() - 1;
     w.zeit = 0.3 * TAG as f64;
-    w.bauten[0].lager[Ware::Stein] += 60;
+    w.bauten[0].einlagern(Ware::Stein, 60);
     w.buch.rein[Ware::Stein as usize] += 60;
     w.schritt();
     w
@@ -231,7 +231,7 @@ fn ueber_den_bach_fuehrt_eine_bruecke() {
         .to_vec();
     let v = w.vorschlag(&[zug.clone()], Decke::Kies);
     assert!(v.kosten[Ware::Bretter] >= 3, "{v:?}");
-    w.bauten[0].lager[Ware::Bretter] += 9;
+    w.bauten[0].einlagern(Ware::Bretter, 9);
     w.buch.rein[Ware::Bretter as usize] += 9;
     w.befehl(Befehl::Strasse { zuege: vec![zug.clone()], decke: Decke::Kies }).unwrap();
     bis_fertig(&mut w, 9.);
@@ -300,8 +300,8 @@ fn zurueck_gibt_alle_gelieferten_steine_des_auftrags_frei() {
     assert!(w.bauten.len() > ab + 1);
     for i in ab..w.bauten.len() {
         let n = w.bauten[i].preis()[Ware::Stein];
-        w.bauten[0].lager[Ware::Stein] -= n;
-        w.bauten[i].lager[Ware::Stein] += n;
+        w.bauten[0].entnehmen(Ware::Stein, n);
+        w.bauten[i].einlagern(Ware::Stein, n);
     }
     w.befehl(Befehl::Abriss(w.bauten[ab + 1].id)).unwrap();
     assert_eq!(w.bauten.len(), ab);

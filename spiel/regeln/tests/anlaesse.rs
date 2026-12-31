@@ -80,7 +80,7 @@ fn ein_ganzer_posten() {
 fn der_nachbar_hat_krieg() {
     let mut w = dorf(2, 9);
     for x in [Ware::Bretter, Ware::Korn, Ware::Fisch, Ware::Bier] {
-        w.bauten[0].lager[x] += 40;
+        w.bauten[0].einlagern(x, 40);
         w.buch.rein[x as usize] += 40;
     }
     let a = suche(&mut w, 40., |g| matches!(g, Geschaeft::Nachfrage { .. }));

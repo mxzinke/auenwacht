@@ -76,7 +76,7 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     use Art::*;
     let mut wunsch: Vec<Art> = vec![];
     let h = w.haushalte.len();
-    let essen: usize = w.bauten.iter().map(|b| b.lager.essen() as usize).sum();
+    let essen: usize = w.bauten.iter().map(|b| b.lager().essen() as usize).sum();
     let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
     // Idle hands and thin stores: another boat, field, oven.
     let mehr = (suche.tuechtig && leute > 40 && frei >= 6 && essen < h * 6) as usize;
@@ -169,8 +169,8 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     }
     // With enough families for the market, keep a season in store before inviting more.
     let holz = if suche.tuechtig && w.jahreszeit() < 2 { 3 } else { 2 * JAHRESZEIT as usize };
-    let winter = w.bauten.iter().map(|b| b.lager.essen() as usize).sum::<usize>() >= h * JAHRESZEIT as usize
-        && w.bauten.iter().map(|b| b.lager.waerme() as usize).sum::<usize>() >= h * holz;
+    let winter = w.bauten.iter().map(|b| b.lager().essen() as usize).sum::<usize>() >= h * JAHRESZEIT as usize
+        && w.bauten.iter().map(|b| b.lager().waerme() as usize).sum::<usize>() >= h * holz;
     let not = w.haushalte.iter().filter(|h| h.kalt() >= 0.3 || h.hunger() > 0.).count();
     let zuzug = leute < 60 || winter && not <= if suche.tuechtig { h / 12 } else { 0 };
     if w.erlaubt(Wohnhaus)
@@ -337,7 +337,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             Holz => reicht(Ware::Brennholz),
             Essen => reicht(Ware::Fisch) || reicht(Ware::Brot),
             Speise(x) => reicht(x),
-            Bier => w.bauten.iter().any(|b| b.art == Art::Taverne && b.lager[Ware::Bier] > 0),
+            Bier => w.bauten.iter().any(|b| b.art == Art::Taverne && b.lager()[Ware::Bier] > 0),
             Tuch => w.bestand(Ware::Tuch) > 0,
             Werkzeug => true,
             Wache => w.bauten.iter().any(|b| b.art == Art::Wachturm),

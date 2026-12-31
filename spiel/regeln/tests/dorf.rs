@@ -149,7 +149,7 @@ fn wehrlose_laufen_weg() {
 fn pfeile_treffen() {
     let mut w = Welt::neu(5);
     let turm = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
-    w.bauten.iter_mut().find(|b| b.id == turm).unwrap().lager[Ware::Waffen] = 4;
+    w.bauten.iter_mut().find(|b| b.id == turm).unwrap().stelle_lager(Ware::Waffen, 4);
     w.buch.rein[Ware::Waffen as usize] += 4;
     let maenner: Vec<u32> = w.leute.iter().filter(|m| m.wer == Wer::Mann).take(4).map(|m| m.id).collect();
     for m in w.leute.iter_mut().filter(|m| maenner.contains(&m.id)) {
@@ -196,7 +196,7 @@ fn der_burgausbau_laesst_sich_abblasen() {
     w.rang = regeln::wunsch::Rang::Hofdorf;
     w.befehl(Befehl::Burg).unwrap();
     let id = w.bauten.iter().find(|b| b.art.burgteil()).unwrap().id;
-    w.bau_mut(id).unwrap().lager[Ware::Stein] = 3;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Stein, 3);
     w.buch.rein[Ware::Stein as usize] += 3;
     let da = w.alles()[Ware::Stein as usize];
     w.befehl(Befehl::Abriss(id)).unwrap();
@@ -213,7 +213,7 @@ fn die_burg_waechst() {
     assert!(w.befehl(Befehl::Burg).is_ok());
     assert!(w.befehl(Befehl::Burg).is_err(), "one yard at a time");
     for (x, n) in [(Ware::Stein, 14), (Ware::Stamm, 8), (Ware::Bretter, 10), (Ware::Brennholz, 40), (Ware::Fisch, 30)] {
-        w.bauten[0].lager[x] += n;
+        w.bauten[0].einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     for _ in 0..(3. * TAG / SCHRITT) as usize {
@@ -239,8 +239,8 @@ fn korn_auf_pump() {
         let da = w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Kornhaendler);
         for b in w.bauten.iter_mut().filter(|_| da) {
             for x in Ware::ESSEN {
-                w.buch.raus[x as usize] += b.lager[x] as i64;
-                b.lager[x] = 0;
+                w.buch.raus[x as usize] += b.lager()[x] as i64;
+                b.stelle_lager(x, 0);
             }
         }
         w.schritt();
@@ -255,8 +255,8 @@ fn korn_auf_pump() {
     assert!(liegt == n, "{liegt} of {n} cabbages lie beside his wagon");
     assert_eq!(w.schuld, (n * 6).div_ceil(5));
     w.bilanz().unwrap();
-    w.bauten[0].lager[Ware::Kohl] += 60;
-    w.bauten[0].lager[Ware::Brennholz] += 60;
+    w.bauten[0].einlagern(Ware::Kohl, 60);
+    w.bauten[0].einlagern(Ware::Brennholz, 60);
     w.buch.rein[Ware::Kohl as usize] += 60;
     w.buch.rein[Ware::Brennholz as usize] += 60;
     let jahrmarkt = kalender::im_jahre(1, kalender::JAHRMARKT);
@@ -271,7 +271,7 @@ fn korn_auf_pump() {
         0,
         "he did not get his cabbage back: {:?} {:?} {:?} {}",
         w.haendler.iter().map(|h| (h.gast, h.da)).collect::<Vec<_>>(),
-        w.bauten[0].lager,
+        w.bauten[0].lager(),
         w.jahrmarkt(),
         w.stunde()
     );
@@ -307,7 +307,7 @@ fn handel_geht_durch_haende() {
     assert!(w.dinge.iter().any(|d| d.ware == Ware::Eisen && d.menge == 4 && abstand(d.ort, h.platz) < 4.));
     // Boards for sale are only paid when somebody has brought them.
     w.bestellt = [0; WAREN];
-    w.bauten[0].lager[Ware::Bretter] += 20;
+    w.bauten[0].einlagern(Ware::Bretter, 20);
     w.buch.rein[Ware::Bretter as usize] += 20;
     w.kerben[Ware::Bretter as usize] = Some(4);
     // The village's part of a sale. What the dealers pay for their place goes elsewhere.
@@ -388,7 +388,7 @@ fn die_taverne_weiss_etwas() {
     let t = w.stelle_hin(Art::Taverne, [24., 8.], 0.);
     let mut gehoert = 0;
     for _ in 0..8 {
-        w.bauten.iter_mut().find(|b| b.id == t).unwrap().lager[Ware::Bier] = 6;
+        w.bauten.iter_mut().find(|b| b.id == t).unwrap().stelle_lager(Ware::Bier, 6);
         w.buch.rein[Ware::Bier as usize] = 0;
         while w.stunde() < 20. {
             schritte(&mut w, 5., false);
@@ -444,7 +444,7 @@ fn der_dieb_laesst_alles_fallen() {
                     // One with a spear stands around the corner.
                     let ort = m.ort;
                     let turm = w.stelle_hin(Art::Wachturm, [30., -30.], 0.);
-                    w.bau_mut(turm).unwrap().lager[Ware::Waffen] = 1;
+                    w.bau_mut(turm).unwrap().stelle_lager(Ware::Waffen, 1);
                     w.buch.rein[Ware::Waffen as usize] += 1;
                     let i = w.leute.iter().position(|m| m.rolle == leute::Rolle::Dorf && m.tauglich() && m.traegt().is_none()).unwrap();
                     let m = &mut w.leute[i];
@@ -486,12 +486,12 @@ fn ein_leeres_haus_isst_nicht_mit() {
 fn die_wache_behaelt_ihre_waffen() {
     let mut w = Welt::neu(5);
     let id = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
-    w.bauten[0].lager[Ware::Waffen] = 4;
+    w.bauten[0].stelle_lager(Ware::Waffen, 4);
     w.buch.rein[Ware::Waffen as usize] += 4;
     schritte(&mut w, TAG * 0.4, false);
     for _ in 0..60 {
         schritte(&mut w, 5., false);
-        assert_eq!(w.bau(id).unwrap().lager[Ware::Waffen], 4);
+        assert_eq!(w.bau(id).unwrap().lager()[Ware::Waffen], 4);
     }
     w.bilanz().unwrap();
 }
@@ -510,10 +510,10 @@ fn die_letzte_last_kommt_nur_einmal() {
     }
     w.schritt();
     assert_eq!(w.adern[0].menge, 0);
-    assert_eq!(w.bau(id).unwrap().lager[Ware::Eisen], 0);
+    assert_eq!(w.bau(id).unwrap().lager()[Ware::Eisen], 0);
     assert_eq!(w.dinge.iter().filter(|d| d.ware == Ware::Eisen).map(|d| d.menge).sum::<u16>(), 1);
     // Out of the gallery, round the heap and to the cart, or straight to a store with whoever came by first.
-    let da = |w: &Welt| w.bauten.iter().map(|b| b.lager[Ware::Eisen]).sum::<u16>();
+    let da = |w: &Welt| w.bauten.iter().map(|b| b.lager()[Ware::Eisen]).sum::<u16>();
     for _ in 0..1200 {
         w.schritt();
         if da(&w) > 0 {
@@ -556,7 +556,7 @@ fn pruefe_stollen(saat: u64, nr: usize) {
     w.schritt();
     let was = w.adern[nr].was;
     schritte(&mut w, 600., false);
-    assert!(w.bauten.iter().any(|b| b.id != id && b.lager[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
+    assert!(w.bauten.iter().any(|b| b.id != id && b.lager()[was] > 0) || w.buch.raus[was as usize] > 0, "Saat {saat}: nichts aus dem Stollen geliefert");
     w.bilanz().unwrap();
 }
 
@@ -587,10 +587,10 @@ fn leerer_winter(k: usize) -> bool {
         betriebe.push(id);
     }
     for b in &mut w.bauten {
-        for (x, n) in b.lager.paare() {
+        for (x, n) in b.lager().paare() {
             w.buch.raus[x as usize] += n as i64;
         }
-        b.lager = Vorrat::default();
+        b.lager_raeumen();
     }
     w.bilanz().unwrap();
     let mut hilfe = Welt::laden(&w.speichern()).unwrap();
@@ -625,7 +625,7 @@ fn der_schmied_zaehlt_jede_waffe_nur_einmal() {
     let mut w = Welt::neu(2);
     let id = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
     let schmiede = w.stelle_hin(Art::Schmiede, [22., -4.], 0.);
-    w.bau_mut(id).unwrap().lager[Ware::Waffen] = 2;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, 2);
     w.buch.rein[Ware::Waffen as usize] += 2;
     schritte(&mut w, 60., false);
     assert_eq!(w.haende(id), 4);
@@ -657,12 +657,12 @@ fn auch_der_zweite_turm_bekommt_waffen() {
     let rechts = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
     let schmiede = w.stelle_hin(Art::Schmiede, [22., -4.], 0.);
     for (ort, ware, n) in [(links, Ware::Waffen, 4), (schmiede, Ware::Eisen, 6), (schmiede, Ware::Brennholz, 6)] {
-        w.bau_mut(ort).unwrap().lager[ware] = n;
+        w.bau_mut(ort).unwrap().stelle_lager(ware, n);
         w.buch.rein[ware as usize] += n as i64;
     }
     schritte(&mut w, 2. * TAG, false);
     assert_eq!(w.haende(rechts), 4);
-    assert_eq!(w.bau(rechts).unwrap().lager[Ware::Waffen], 4);
+    assert_eq!(w.bau(rechts).unwrap().lager()[Ware::Waffen], 4);
     w.bilanz().unwrap();
 }
 
@@ -723,7 +723,7 @@ fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
     w.offen = wunsch::REIHE.len() - 1;
     w.zeit = 9.79 * TAG as f64;
     for x in [Ware::Wein, Ware::Stein] {
-        w.bauten[0].lager[x] += 1;
+        w.bauten[0].einlagern(x, 1);
         w.buch.rein[x as usize] += 1;
     }
     // Somebody asks for a feast only when the lord has had a rest from questions.
@@ -908,7 +908,7 @@ fn das_gewand_bleibt_warm_auch_wenn_es_nicht_mehr_neu_ist() {
     use welt::Grund;
     let mut w = Welt::neu(1);
     let haus = w.haushalte[0].haus.unwrap();
-    w.bau_mut(haus).unwrap().lager[Ware::Tuch] = 1;
+    w.bau_mut(haus).unwrap().stelle_lager(Ware::Tuch, 1);
     w.buch.rein[Ware::Tuch as usize] += 1;
     bis_um(&mut w, 23.1);
     let neu = |w: &Welt| w.haushalte[0].gruende().iter().any(|&(g, _)| g == Grund::Tuch);
@@ -955,7 +955,7 @@ fn weite_wege_brauchen_einen_karren() {
                 }
             }
         }
-        let da = w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager[Ware::Stein] as u32).sum();
+        let da = w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager()[Ware::Stein] as u32).sum();
         (voll, last, da)
     }
     let fern = [120.972664, 85.50754];
@@ -978,8 +978,8 @@ fn weite_wege_brauchen_einen_karren() {
 fn der_letzte_stamm_ist_nicht_das_ende() {
     let mut w = Welt::neu(1);
     for b in &mut w.bauten {
-        w.buch.rein[Ware::Stamm as usize] -= b.lager[Ware::Stamm] as i64;
-        b.lager[Ware::Stamm] = 0;
+        w.buch.rein[Ware::Stamm as usize] -= b.lager()[Ware::Stamm] as i64;
+        b.stelle_lager(Ware::Stamm, 0);
     }
     let ort = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.befehl(Befehl::Bau { art: Art::Forsthuette, ort, dreh: 0. }).unwrap();

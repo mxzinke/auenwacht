@@ -58,11 +58,11 @@ fn wer_auf_die_warnung_hoert_friert_nicht() {
 fn holz(w: &mut Welt, staemme: u16) {
     for x in [Ware::Stamm, Ware::Brennholz] {
         for b in &mut w.bauten {
-            w.buch.rein[x as usize] -= b.lager[x] as i64;
-            b.lager[x] = 0;
+            w.buch.rein[x as usize] -= b.lager()[x] as i64;
+            b.stelle_lager(x, 0);
         }
     }
-    w.bauten[0].lager[Ware::Stamm] = staemme;
+    w.bauten[0].stelle_lager(Ware::Stamm, staemme);
     w.buch.rein[Ware::Stamm as usize] += staemme as i64;
 }
 /// Ninety pieces of palisade once took every trunk of two summers, and in winter the ovens were cold.
@@ -149,7 +149,7 @@ fn ohne_baum_zaehlt_keine_axt() {
     w.zeit += kalender::im_jahre(0, kalender::am(7, 25)) as f64 * TAG as f64;
     holz(&mut w, 0);
     // Some of the winter's need is stacked already, the axes make the rest.
-    w.bauten[0].lager[Ware::Brennholz] += 160;
+    w.bauten[0].einlagern(Ware::Brennholz, 160);
     w.buch.rein[Ware::Brennholz as usize] += 160;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     let huetten = [0., 6.].map(|x| w.stelle_hin(Art::Holzfaeller, [platz[0] + x, platz[1]], 0.));
@@ -181,7 +181,7 @@ fn aus_dem_fernen_wald_tragen_die_anderen() {
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
     holz(&mut w, 0);
     // The ovens are full, both axes are free.
-    w.bauten[0].lager[Ware::Brennholz] = 90;
+    w.bauten[0].stelle_lager(Ware::Brennholz, 90);
     w.buch.rein[Ware::Brennholz as usize] += 90;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     let id = w.stelle_hin(Art::Holzfaeller, platz, 0.);
@@ -219,7 +219,7 @@ fn vor_dem_herbst(rang: wunsch::Rang) -> Welt {
     w.zeit = kalender::im_jahre(jahr, 0) as f64 * TAG as f64 + 9. * 45.;
     let voll = |w: &mut Welt| {
         for (x, n) in [(Ware::Brot, 60), (Ware::Fisch, 40), (Ware::Kohl, 40), (Ware::Brennholz, 80)] {
-            w.bauten[0].lager[x] += n;
+            w.bauten[0].einlagern(x, n);
             w.buch.rein[x as usize] += n as i64;
         }
     };

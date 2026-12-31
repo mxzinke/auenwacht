@@ -602,10 +602,10 @@ fn sechs_erfolge() {
                     if g.was == KRAEMER {
                         foto(&w, "4-handel");
                         let (ware, _) = g.wege[0].ware.unwrap();
-                        let da = w.bauten[0].lager[ware];
-                        w.bauten[0].lager[ware] = 0;
+                        let da = w.bauten[0].lager()[ware];
+                        w.bauten[0].stelle_lager(ware, 0);
                         assert!(!w.weg_moeglich(&g, 0), "kein Verkauf aus einem leeren Lager");
-                        w.bauten[0].lager[ware] = da;
+                        w.bauten[0].stelle_lager(ware, da);
                     }
                     if gruss {
                         foto(&w, "5-reiter");
@@ -858,8 +858,8 @@ fn baustufen_bei_hunger_frost_und_raeubern() {
             let id = w.stelle_hin(Art::Wohnhaus, o, d);
             let tuer = w.bau(id).unwrap().tuer();
             for ware in [Ware::Brennholz, Ware::Salzfisch] {
-                w.bauten[0].lager[ware] -= 2;
-                w.bauten.last_mut().unwrap().lager[ware] += 2;
+                w.bauten[0].entnehmen(ware, 2);
+                w.bauten.last_mut().unwrap().einlagern(ware, 2);
             }
             let h = &mut w.haushalte[i];
             h.stelle_not(1., 1.);

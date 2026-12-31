@@ -45,7 +45,7 @@ fn bewacht(w: &mut Welt, n: usize) -> u32 {
         })
         .unwrap();
     let id = w.stelle_hin(Art::Wachturm, t, 0.);
-    w.bau_mut(id).unwrap().lager[Ware::Waffen] = n as u16;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, n as u16);
     w.buch.rein[Ware::Waffen as usize] += n as i64;
     let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(n).collect();
     for m in w.leute.iter_mut().filter(|m| ids.contains(&m.id)) {
@@ -406,7 +406,7 @@ fn die_mauer_waechst_und_schuetzt_dabei() {
     w.rang = wunsch::Rang::Dorf;
     let lager = w.bauten[1].id;
     for (x, n) in [(Ware::Stamm, 130), (Ware::Bretter, 60), (Ware::Stein, 260), (Ware::Kohl, 200), (Ware::Brennholz, 100)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     w.schritt();
@@ -495,13 +495,13 @@ fn angriff(saat: u64, stufe: Option<u8>, wachen: usize, koepfe: u16) -> Ausgang 
     }
     let lager = w.bauten[1].id;
     for (x, n) in [(Ware::Wein, 12), (Ware::Tuch, 12)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     if wachen > 0 {
         if stufe.is_none() {
             let id = w.stelle_hin(Art::Wachturm, [26., 6.], 0.);
-            w.bau_mut(id).unwrap().lager[Ware::Waffen] = wachen as u16;
+            w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, wachen as u16);
             w.buch.rein[Ware::Waffen as usize] += wachen as i64;
             let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(wachen).collect();
             w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
@@ -589,7 +589,7 @@ fn belagerung(saat: u64, stufe: u8, wachen: usize) -> (f32, Option<f32>, usize) 
         bewacht(&mut w, wachen);
     }
     let lager = w.bauten[1].id;
-    w.bau_mut(lager).unwrap().lager[Ware::Wein] += 12;
+    w.bau_mut(lager).unwrap().einlagern(Ware::Wein, 12);
     w.buch.rein[Ware::Wein as usize] += 12;
     while w.stunde() < 22. {
         w.schritt();
@@ -637,7 +637,7 @@ fn die_ramme_wird_zu_brennholz_und_balken() {
         let mut w = umringt(saat, 0);
         bewacht(&mut w, 4);
         let lager = w.bauten[1].id;
-        w.bau_mut(lager).unwrap().lager[Ware::Wein] += 12;
+        w.bau_mut(lager).unwrap().einlagern(Ware::Wein, 12);
         w.buch.rein[Ware::Wein as usize] += 12;
         while w.stunde() < 22. {
             w.schritt();
@@ -733,11 +733,11 @@ fn das_dach_kommt_vor_dem_pfahl() {
     // Enough for the ovens, and just what the house and its boards need.
     for (x, soll) in [(Brennholz, 200u32), (Stamm, 4), (Bretter, 0), (Stein, 12)] {
         let da = w.bestand(x) as i64;
-        w.bauten.iter_mut().for_each(|b| b.lager[x] = 0);
-        w.bauten[0].lager[x] = soll as u16;
+        w.bauten.iter_mut().for_each(|b| b.stelle_lager(x, 0));
+        w.bauten[0].stelle_lager(x, soll as u16);
         w.buch.rein[x as usize] += w.bestand(x) as i64 - da;
     }
-    let am_ring = |w: &Welt| w.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| b.lager[Stamm] as u32).sum::<u32>();
+    let am_ring = |w: &Welt| w.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| b.lager()[Stamm] as u32).sum::<u32>();
     while w.am_bau_fehlt(Stamm) > 0 || w.am_bau_fehlt(Bretter) as u32 > w.bestand(Bretter) {
         w.schritt();
         assert_eq!(am_ring(&w), 0, "ein Stamm für den Ring, und dem Haus fehlen {} Stämme und {} Bretter", w.am_bau_fehlt(Stamm), w.am_bau_fehlt(Bretter));
@@ -787,7 +787,7 @@ fn der_umbau_laesst_sich_abblasen() {
     w.befehl(Befehl::AusbauHalt).unwrap();
     assert!(w.wehrziel == 0 && w.befehl(Befehl::AusbauHalt).is_err());
     w.wehrziel = 1;
-    w.bau_mut(lager).unwrap().lager[Ware::Stein] += 60;
+    w.bau_mut(lager).unwrap().einlagern(Ware::Stein, 60);
     w.buch.rein[Ware::Stein as usize] += 60;
     while w.bauten.iter().all(|b| b.wehr.as_ref().is_none_or(|x| x.steht.is_none())) {
         w.schritt();
@@ -800,7 +800,7 @@ fn der_umbau_laesst_sich_abblasen() {
     });
     if w.ausbau_haltbar() {
         w.befehl(Befehl::AusbauHalt).unwrap();
-        assert!(w.bauten.iter().filter(|b| b.wehr.is_some()).all(|b| b.stufe == 0 && b.fertig() && b.haelt() && b.lager.summe() == 0));
+        assert!(w.bauten.iter().filter(|b| b.wehr.is_some()).all(|b| b.stufe == 0 && b.fertig() && b.haelt() && b.lager().summe() == 0));
         assert_eq!((w.wehrstufe(), w.unterhalt()), vorher);
         w.bilanz().unwrap();
         w.wehrziel = 1;
@@ -864,7 +864,7 @@ fn wer_dem_hof_die_felder_nimmt_erfaehrt_es() {
 
 fn mauerrotte(w: &mut Welt) -> u32 {
     use regeln::herrschaft::rotte::{Rottenbefehl, Truppenart};
-    w.bauten[0].lager[Ware::Waffen] += 6;
+    w.bauten[0].einlagern(Ware::Waffen, 6);
     w.buch.rein[Ware::Waffen as usize] += 6;
     w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Bogen, zahl: 6, zwang: 6 })).unwrap();
     w.unsere_rotten().last().unwrap().id
@@ -1028,13 +1028,13 @@ fn schuetzen_raeumen_den_leiterkopf() {
     let turm = bewacht(&mut w, 6);
     let a = w.ring.aufgaenge[0].clone();
     w.zeit = 22. * TAG as f64 / 24.;
-    w.bauten[1].lager[Ware::Wein] += 12;
+    w.bauten[1].einlagern(Ware::Wein, 12);
     w.buch.rein[Ware::Wein as usize] += 12;
     let draussen = w.bau(a.tor).unwrap().welt([0., 8.]);
     w.ueberfall(draussen, 7);
     let ids: Vec<_> = w.dorf().filter(|m| w.schuetze(m)).map(|m| m.id).collect();
     assert!(ids.len() >= 2);
-    w.bau_mut(turm).unwrap().lager[Ware::Waffen] -= ids.len() as u16;
+    w.bau_mut(turm).unwrap().entnehmen(Ware::Waffen, ids.len() as u16);
     for id in &ids {
         let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
         m.waffe = true;

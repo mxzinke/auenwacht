@@ -9,7 +9,7 @@ impl Aufbauten {
             let t = if matches!(s.was, Was::Zier(Zier::Maibaum | Zier::Festtanne | Zier::Kettenseil)) { s.knoten.get_transform() } else { s.lage };
             let name = || match s.was {
                 Was::Zier(Zier::Feuerholz) if welt.lagerplatz() => {
-                    let n = welt.bauten[0].lager[regeln::Ware::Brennholz];
+                    let n = welt.bauten[0].lager()[regeln::Ware::Brennholz];
                     crate::benennen::wort(&format!("Feuerholz · {n}"), "brennholz")
                 }
                 _ => s.was.name(),

@@ -526,7 +526,7 @@ impl Welt {
             .bauten
             .iter()
             .filter(|x| x.fertig() && !matches!(x.art, Wohnhaus | Burg | Wachturm))
-            .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
+            .flat_map(|x| x.lager().paare().map(move |(w, _)| (x, w)))
             .map(|(x, w)| (self.uebrig(x, w), x.id, x.tuer(), w))
             .filter(|x| x.0 > 0 && x.3 != Stamm && x.3 != Stein && self.darf_weg(&b, x.3))
             // For cabbage nobody walks that far twice.
@@ -602,7 +602,7 @@ impl Welt {
         // The spare one can wait until the street is quiet.
         let alarm = self.alarm() || self.naechster_feind(m.ort).is_some_and(|f| f.2 < 40.);
         let soll = self.gestell_soll(turm) + !alarm as u16;
-        let fehlt = if turm.art == Wachturm && !zug { soll.saturating_sub(turm.lager[Waffen] + self.kommt(turm.id, Waffen)) } else { 0 };
+        let fehlt = if turm.art == Wachturm && !zug { soll.saturating_sub(turm.lager()[Waffen] + self.kommt(turm.id, Waffen)) } else { 0 };
         if fehlt > 0 {
             let weit = if alarm { 25. } else { f32::MAX };
             if let Some((s, ort, n)) = self.quelle(turm.ort, Waffen, 1, Some(turm.id)).filter(|q| abstand(q.1, m.ort) < weit) {

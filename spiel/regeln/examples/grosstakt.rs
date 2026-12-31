@@ -20,8 +20,7 @@ fn bevoelkern(w: &mut Welt, viele: usize) {
     }
     let id = w.bauten[1].id;
     for (ware, n) in [(Ware::Kohl, 900), (Ware::Brennholz, 400), (Ware::Bretter, 60)] {
-        let lager = &mut w.bauten.iter_mut().find(|b| b.id == id).unwrap().lager;
-        lager[ware] += n;
+        w.bauten.iter_mut().find(|b| b.id == id).unwrap().einlagern(ware, n);
     }
 }
 /// Milliseconds this thread has been working, all in all.

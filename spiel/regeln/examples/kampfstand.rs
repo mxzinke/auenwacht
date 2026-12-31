@@ -14,7 +14,7 @@ fn turm(w: &mut Welt, n: usize) {
         .find(|&o| w.land.y(o) > 0.5 && !w.bauten.iter().any(|b| b.drin(o, 4.)) && (w.drinnen(o) || !w.ring.zu))
         .unwrap();
     let id = w.stelle_hin(Art::Wachturm, t, 0.);
-    w.bau_mut(id).unwrap().lager[Ware::Waffen] = n as u16;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, n as u16);
     let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(n).collect();
     w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
 }

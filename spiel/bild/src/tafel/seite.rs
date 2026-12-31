@@ -9,7 +9,7 @@ impl Tafel {
             Wahl::Bau(id) => stempel(|h| {
                 let Some(b) = welt.bau(id) else { return };
                 welt.bauten.iter().filter(|x| x.an == Some(id)).for_each(|x| (x.art, x.fertig(), x.abriss()).hash(h));
-                (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss(), bauprozent(b.fortschritt()), format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
+                (1, id, b.lager().0, b.betrieb as u8, b.waffen, b.abriss(), bauprozent(b.fortschritt()), format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
                 (
                     b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)),
                     b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.gezaehlt(w)[0].min(n as u32))).collect::<Vec<_>>())),
@@ -84,7 +84,7 @@ impl Tafel {
                 if let Some(f) = welt.haushalt(m.haushalt) {
                     beliebt::familie(f, h);
                 }
-                (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager[Ware::Waffen]))).hash(h);
+                (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager()[Ware::Waffen]))).hash(h);
             }),
             Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),
             Wahl::Gebiet(i) => stempel(|h| (4, i, landstempel(welt)).hash(h)),

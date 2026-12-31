@@ -104,8 +104,8 @@ fn nichts_von_allein_wenn_dem_herrn_holz_fehlt() {
     let haus = platz(&w, Wohnhaus);
     w.befehl(Befehl::Bau { art: Wohnhaus, ort: haus.0, dreh: haus.1 }).unwrap();
     for b in &mut w.bauten {
-        w.buch.rein[Ware::Stamm as usize] -= b.lager[Ware::Stamm] as i64;
-        b.lager[Ware::Stamm] = 0;
+        w.buch.rein[Ware::Stamm as usize] -= b.lager()[Ware::Stamm] as i64;
+        b.stelle_lager(Ware::Stamm, 0);
     }
     let (ort, dreh) = platz(&w, Forsthuette);
     w.stelle_hin(Forsthuette, ort, dreh);
@@ -113,7 +113,7 @@ fn nichts_von_allein_wenn_dem_herrn_holz_fehlt() {
     sekunden(&mut w, 11);
     assert!(stehen(&w, Holzfaeller).is_empty() && stehen(&w, Saege).is_empty());
     let lager = w.bauten[1].id;
-    w.bau_mut(lager).unwrap().lager[Ware::Stamm] = 20;
+    w.bau_mut(lager).unwrap().stelle_lager(Ware::Stamm, 20);
     w.buch.rein[Ware::Stamm as usize] += 20;
     sekunden(&mut w, 11);
     assert_eq!((stehen(&w, Holzfaeller).len(), stehen(&w, Saege).len()), (1, 1));

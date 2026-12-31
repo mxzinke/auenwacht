@@ -48,7 +48,7 @@ impl Welt {
     }
     /// Loads of food there are for every family, and how many strangers want to see before they come.
     pub fn essen_je_familie(&self) -> (f32, f32) {
-        let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
+        let essen: u32 = self.bauten.iter().map(|b| b.lager().essen() as u32).sum();
         // Before the cold everybody looks into the larder. In summer they only ask whether we all had supper:
         // fresh fish does not keep, so nobody has four days of it lying about.
         (essen as f32 / self.haushalte.len().max(1) as f32, speisekammer(self.jahreszeit() >= 2))

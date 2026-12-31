@@ -13,7 +13,7 @@ fn ort(rang: Rang, tag: u32) -> Welt {
     w.ohne_vorfaelle = true;
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
     for (x, n) in [(Ware::Bretter, 30), (Ware::Brot, 200), (Ware::Fisch, 120), (Ware::Kohl, 80), (Ware::Brennholz, 300), (Ware::Tuch, 20)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     for (x, z) in [(-22., 26.), (-34., 26.), (-46., 26.), (-22., 40.)] {
@@ -31,7 +31,7 @@ fn bis(w: &mut Welt, tag: u32, stunde: f32) -> Vec<(u32, Was)> {
         if w.takt % 10800 == 0 {
             let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
             for (x, n) in [(Ware::Brot, 30), (Ware::Fisch, 20), (Ware::Brennholz, 20)] {
-                w.bau_mut(lager).unwrap().lager[x] += n;
+                w.bau_mut(lager).unwrap().einlagern(x, n);
                 w.buch.rein[x as usize] += n as i64;
             }
         }

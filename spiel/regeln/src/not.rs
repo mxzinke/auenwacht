@@ -219,10 +219,10 @@ impl Welt {
             let kuehl = self.bleibt_kuehl(&self.haushalte[i]);
             if self.haushalte[i].feuer_brennt_ab(bedarf * spart) {
                 let b = self.bau_mut(heim).unwrap();
-                if b.lager.nimm(Kohle, 1) == 1 {
+                if b.nimm_hoechstens(Kohle, 1) == 1 {
                     self.haushalte[i].nachlegen(3.);
                     self.verbrauche(Kohle, 1);
-                } else if b.lager.nimm(Brennholz, 1) == 1 {
+                } else if b.nimm_hoechstens(Brennholz, 1) == 1 {
                     self.haushalte[i].nachlegen(1.);
                     self.verbrauche(Brennholz, 1);
                 }
@@ -235,7 +235,7 @@ impl Welt {
     }
     /// The last log is burning down and there is no other in the house.
     pub fn glimmt_nur(&self, haus: u32) -> bool {
-        self.haushalte.iter().any(|h| self.heim(h.id) == haus && h.glut() < 1.) && self.bau(haus).is_some_and(|b| b.lager.waerme() == 0)
+        self.haushalte.iter().any(|h| self.heim(h.id) == haus && h.glut() < 1.) && self.bau(haus).is_some_and(|b| b.lager().waerme() == 0)
     }
     pub(crate) fn nur_kinder(&self, h: u32) -> bool {
         let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot().is_none()).peekable();
@@ -249,12 +249,12 @@ impl Welt {
     pub(crate) fn ofen_leer(&self, haushalt: u32) -> bool {
         let Some(h) = self.haushalt(haushalt).filter(|h| h.glut() < 0.25) else { return false };
         let Some(b) = h.unter.or(h.haus).and_then(|b| self.bau(b)) else { return false };
-        self.heizbedarf() > 0. && b.lager.waerme() + self.kommt(b.id, Brennholz) + self.kommt(b.id, Kohle) == 0
+        self.heizbedarf() > 0. && b.lager().waerme() + self.kommt(b.id, Brennholz) + self.kommt(b.id, Kohle) == 0
     }
     /// The own shelf is bare and nothing is on its way there.
     pub(crate) fn regal_leer(&self, h: u32) -> bool {
         let id = self.heim(h);
-        self.bau(id).is_some_and(|b| b.art == Wohnhaus && b.lager.essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>() < self.portion(h))
+        self.bau(id).is_some_and(|b| b.art == Wohnhaus && b.lager().essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>() < self.portion(h))
     }
     /// Children without parents do not stay alone: the neighbours take them in.
     fn waisen(&mut self) {
@@ -334,7 +334,7 @@ impl Welt {
         }
     }
     fn regal_voll(&self, h: u32) -> bool {
-        self.bau(self.heim(h)).is_some_and(|b| b.lager.essen() >= self.portion(h))
+        self.bau(self.heim(h)).is_some_and(|b| b.lager().essen() >= self.portion(h))
     }
     fn jemand_daheim(&self, h: u32) -> bool {
         self.bau(self.heim(h)).is_some_and(|b| self.leute.iter().any(|m| m.haushalt == h && m.tot().is_none() && b.drin(m.ort, 2.)))
@@ -348,7 +348,7 @@ impl Welt {
         let mut da = 0;
         let mut speise = vec![];
         for w in Ware::ESSEN {
-            let n = self.bau_mut(heim).map_or(0, |b| b.lager.nimm(w, soll - da));
+            let n = self.bau_mut(heim).map_or(0, |b| b.nimm_hoechstens(w, soll - da));
             if n > 0 {
                 self.verbrauche(w, n);
                 speise.push(w);
@@ -363,8 +363,8 @@ impl Welt {
             && self.haushalte[i].hunger() >= HUNGERT
             && let Some(b) = self.nachbar_gibt(id)
         {
-            let w = Ware::ESSEN.into_iter().find(|&w| self.bau(b).is_some_and(|b| b.lager[w] > 0)).unwrap();
-            self.bau_mut(b).unwrap().lager[w] -= 1;
+            let w = Ware::ESSEN.into_iter().find(|&w| self.bau(b).is_some_and(|b| b.lager()[w] > 0)).unwrap();
+            self.bau_mut(b).unwrap().entnehmen(w, 1);
             self.verbrauche(w, 1);
             if !speise.contains(&w) {
                 speise.push(w);
@@ -372,7 +372,7 @@ impl Welt {
             da += 1;
         }
         // Cloth is cut as soon as it is there.
-        if self.haushalte[i].tuch <= 0. && self.bau_mut(heim).is_some_and(|b| b.art == Wohnhaus && b.lager.nimm(Tuch, 1) == 1) {
+        if self.haushalte[i].tuch <= 0. && self.bau_mut(heim).is_some_and(|b| b.art == Wohnhaus && b.nimm_hoechstens(Tuch, 1) == 1) {
             self.haushalte[i].tuch = 1.;
             self.verbrauche(Tuch, 1);
         }
@@ -383,7 +383,7 @@ impl Welt {
     }
     /// The house with the most to eat beyond the next supper of its own family.
     pub(crate) fn nachbar_gibt(&self, h: u32) -> Option<u32> {
-        let mehr = |x: &crate::Haushalt| self.bau(x.haus?).filter(|b| b.lager.essen() > self.portion(x.id)).map(|b| (b.lager.essen() - self.portion(x.id), b.id));
+        let mehr = |x: &crate::Haushalt| self.bau(x.haus?).filter(|b| b.lager().essen() > self.portion(x.id)).map(|b| (b.lager().essen() - self.portion(x.id), b.id));
         self.haushalte.iter().filter(|x| x.id != h).filter_map(mehr).max().map(|x| x.1)
     }
     /// What fades from one evening to the next.
@@ -397,7 +397,7 @@ impl Welt {
     fn essen_holen(&mut self, h: u32) {
         let heim = self.heim(h);
         let Some(b) = self.bau(heim) else { return };
-        let fehlt = self.portion(h).saturating_sub(b.lager.essen() + Ware::ESSEN.iter().map(|&w| self.kommt(heim, w)).sum::<u16>());
+        let fehlt = self.portion(h).saturating_sub(b.lager().essen() + Ware::ESSEN.iter().map(|&w| self.kommt(heim, w)).sum::<u16>());
         if fehlt == 0 {
             return;
         }
@@ -424,7 +424,7 @@ impl Welt {
             {
                 let n = liegt.min(soll - da);
                 match s {
-                    Stelle::Bau(id) => self.bau_mut(id).unwrap().lager[w] -= n,
+                    Stelle::Bau(id) => self.bau_mut(id).unwrap().entnehmen(w, n),
                     Stelle::Ding(id) => {
                         self.dinge.iter_mut().find(|d| d.id == id).unwrap().menge -= n;
                         self.dinge.retain(|d| d.menge > 0);
@@ -714,9 +714,9 @@ impl Welt {
             for (k, w) in [Fisch, Brot].into_iter().enumerate() {
                 let frei = self.uebrig(&self.bauten[i], w).min(self.bauten[i].gestern[k]);
                 let n = self.schwindet(frei);
-                self.bauten[i].gestern[k] = self.bauten[i].lager[w] - n;
+                self.bauten[i].gestern[k] = self.bauten[i].lager()[w] - n;
                 if n > 0 {
-                    self.bauten[i].lager[w] -= n;
+                    self.bauten[i].entnehmen(w, n);
                     self.verbrauche(w, n);
                     let ort = self.bauten[i].ort;
                     if n > 2 {
@@ -1015,7 +1015,7 @@ impl Welt {
                 .bauten
                 .iter()
                 .filter(|a| a.art == art && self.haende(a.id) > 0 && a.betrieb != Betrieb::Steht)
-                .filter(|a| if art == Acker { a.reif > 0 } else { a.lager[Korn] + self.kommt(a.id, Korn) > 0 })
+                .filter(|a| if art == Acker { a.reif > 0 } else { a.lager()[Korn] + self.kommt(a.id, Korn) > 0 })
                 .min_by(|a, c| abstand(b.ort, a.ort).total_cmp(&abstand(b.ort, c.ort)));
             let Some(a) = quelle else { return false };
             a.ausgabe(ware).unwrap().0
@@ -1368,7 +1368,7 @@ impl Welt {
     }
     /// Who keeps the tavern spends the evening there as long as there is beer, and brings out full mugs, to two guests at a time.
     pub(crate) fn bewirten(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) else { return false };
+        let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Taverne && b.fertig() && b.lager()[Bier] > 0) else { return false };
         if self.schankpause() || !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
             return false;
         }
@@ -1421,7 +1421,7 @@ impl Welt {
         if self.schankpause() || !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
             return false;
         }
-        let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
+        let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager()[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
         else {
             return false;
         };
@@ -1522,7 +1522,7 @@ fn kleine_reste_sind_verderblich_und_mehl_braucht_ein_dach() {
     let mut w = Welt::neu(2);
     let id = w.stelle_hin(Keller, [-18., 23.], 0.);
     for (i, x, n) in [(0, Fisch, 1), (0, Brot, 2), (0, Salzfisch, 3), (0, Mehl, 4), (w.bauten.len() - 1, Fisch, 6)] {
-        w.bauten[i].lager[x] += n;
+        w.bauten[i].einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     w.lege_hin([2., 2.], Mehl, 2);
@@ -1538,9 +1538,9 @@ fn kleine_reste_sind_verderblich_und_mehl_braucht_ein_dach() {
         w.verderben();
         w.bilanz().unwrap();
     }
-    assert_eq!(w.bauten[0].lager[Fisch] + w.bauten[0].lager[Brot], 0);
-    assert_eq!(w.bauten[0].lager[Salzfisch], 3);
-    assert_eq!(w.bau(id).unwrap().lager[Fisch], 6);
+    assert_eq!(w.bauten[0].lager()[Fisch] + w.bauten[0].lager()[Brot], 0);
+    assert_eq!(w.bauten[0].lager()[Salzfisch], 3);
+    assert_eq!(w.bau(id).unwrap().lager()[Fisch], 6);
 }
 
 #[test]
@@ -1622,10 +1622,11 @@ mod todesproben {
         w.ohne_vorfaelle = true;
         w.zeit = kalender::im_jahre(0, kalender::WINTER + 2) as f64 * TAG as f64;
         for b in &mut w.bauten {
-            (b.lager[Kohle], b.lager[Brennholz]) = (0, 0);
+            b.stelle_lager(Kohle, 0);
+            b.stelle_lager(Brennholz, 0);
         }
         w.dinge.clear();
-        w.bauten[0].lager[Brennholz] = holz;
+        w.bauten[0].stelle_lager(Brennholz, holz);
         let id = w.haushalte.iter().map(|h| h.id).find(|&id| w.dorf().filter(|m| m.haushalt == id).count() >= 3 && !w.nur_kinder(id)).unwrap();
         let ids: Vec<u32> = w.dorf().filter(|m| m.haushalt == id).map(|m| m.id).collect();
         let v = [ids[0], ids[1], ids[2]];

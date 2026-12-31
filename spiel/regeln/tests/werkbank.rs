@@ -10,7 +10,7 @@ fn zutaten_sperren_keine_werkbank() {
         let m = w.leute.iter().find(|m| m.tauglich()).unwrap().id;
         w.leute.iter_mut().find(|x| x.id == m).unwrap().arbeit = Some(id);
         let b = w.bau_mut(id).unwrap();
-        zutaten.iter().for_each(|&(x, n)| b.lager[x] = n);
+        zutaten.iter().for_each(|&(x, n)| b.stelle_lager(x, n));
         (b.betrieb, b.ruhe) = (Betrieb::Immer, 100.);
         assert_ne!(w.lage(id), Lage::Voll, "{art:?} ist voll von dem, was sie verarbeiten soll");
     }

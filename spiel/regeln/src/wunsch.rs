@@ -526,7 +526,7 @@ impl Welt {
         let stumpf = self.leute.iter().any(|m| m.haushalt == h.id && self.werkt_stumpf(m));
         wenn(stumpf && g.gemacht[Werkzeug as usize] > 0, 1.2, Anliegen::Werkzeug);
         for w in Ware::ESSEN {
-            let da = h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.lager[w] > 0);
+            let da = h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.lager()[w] > 0);
             wenn(!h.speisen.contains(&w) && !da && g.gemacht[w as usize] > 0 && w != Kohl, 1., Anliegen::Speise(w));
         }
         let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
@@ -683,14 +683,14 @@ impl Welt {
     }
     /// The lord has done his part: it lies there, and only the family has not come for it yet.
     fn beschafft(&self, was: Anliegen) -> bool {
-        let da = |w: Ware| self.bauten.iter().any(|b| b.lager[w] > 0 && b.fertig() && (b.art == Marktplatz || self.abgabe(b, w)));
+        let da = |w: Ware| self.bauten.iter().any(|b| b.lager()[w] > 0 && b.fertig() && (b.art == Marktplatz || self.abgabe(b, w)));
         match was {
             Anliegen::Holz => da(Brennholz) || da(Kohle),
             Anliegen::Essen => Ware::ESSEN.into_iter().any(da),
             Anliegen::Speise(w) => da(w),
             Anliegen::Tuch => da(Tuch),
             Anliegen::Werkzeug => da(Werkzeug),
-            Anliegen::Bier => self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0),
+            Anliegen::Bier => self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager()[Bier] > 0),
             Anliegen::Fest => self.fest > 0. || self.feier.is_some(),
             Anliegen::Dach => self.leere_haeuser() > 0,
             // These count from the moment they stand.

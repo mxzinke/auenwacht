@@ -29,7 +29,7 @@ fn main() {
     }
     let fern = (0..4000).map(|k| [90. - (k % 60) as f32 * 3., 90. - (k / 60) as f32 * 3.]).find(|&o| w.pruefe(Art::Wachturm, o, 0.).is_ok()).unwrap_or([60., 60.]);
     let turm = w.stelle_hin(Art::Wachturm, fern, 0.);
-    w.bau_mut(turm).unwrap().lager[Ware::Waffen] = 4 * n as u16;
+    w.bau_mut(turm).unwrap().stelle_lager(Ware::Waffen, 4 * n as u16);
     let start = w.eingang();
     w.ueberfall(start, n as u16);
     let boese: Vec<u32> = w.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).map(|m| m.id).collect();

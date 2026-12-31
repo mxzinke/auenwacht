@@ -105,7 +105,7 @@ fn main() {
     stellen.sort_by(|a, b| abstand(a.0, burg).total_cmp(&abstand(b.0, burg)));
     let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap_or(&w.bauten[0]).id;
     for (x, n) in [(Ware::Bretter, 30), (Ware::Stein, 60)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     let zahlen: Vec<f32> = a[2..].iter().take_while(|x| *x != "bei").filter_map(|x| x.parse().ok()).collect();

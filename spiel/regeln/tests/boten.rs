@@ -135,7 +135,7 @@ fn ein_fass_wein_freut_sie_mehr_als_zehn_taler() {
     let mut w = land(1);
     assert!(w.botenrat(0, Angebot::Weingabe).is_err());
     let mut taler = w.clone();
-    w.bauten[0].lager[Ware::Wein] += 1;
+    w.bauten[0].einlagern(Ware::Wein, 1);
     w.buch.rein[Ware::Wein as usize] += 1;
     for (welt, gabe) in [(&mut taler, Angebot::Geschenk(10)), (&mut w, Angebot::Weingabe)] {
         welt.befehl(Befehl::Bote(0, gabe)).unwrap();

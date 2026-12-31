@@ -57,7 +57,7 @@ fn die_kisten_und_die_gruppe_waehlt_der_spieler() {
     assert_eq!(wie.kisten, [Kiste::Bretter, Kiste::Saatkorn], "Zweimal dieselbe ändert nichts");
     let a = Welt::gegruendet(3, &wie);
     let b = Welt::gegruendet(3, &Aufbruch { gruppe: 99, ..wie.clone() });
-    assert_eq!(a.bauten[0].lager[Ware::Korn], 8);
+    assert_eq!(a.bauten[0].lager()[Ware::Korn], 8);
     assert_ne!(a.haushalte.iter().map(|h| &h.name).collect::<Vec<_>>(), b.haushalte.iter().map(|h| &h.name).collect::<Vec<_>>());
     // The same valley, but for the ground levelled under the store that `neu` has already.
     let neu = Welt::neu(3);
@@ -89,9 +89,9 @@ fn aus_dem_lagerplatz_wird_die_burg() {
     assert!(w.lagerplatz() && w.burgstand() == Burgstand::Bau(0.) && w.burgbaustelle().is_some_and(|b| b.ort == ort && b.id != id));
     let preis = w.burgbaustelle().unwrap().preis();
     for (x, n) in preis.paare() {
-        let da = w.bauten[0].lager[x];
-        w.bauten[0].lager[x] = da.max(n + 2);
-        w.buch.rein[x as usize] += (w.bauten[0].lager[x] - da) as i64;
+        let da = w.bauten[0].lager()[x];
+        w.bauten[0].stelle_lager(x, da.max(n + 2));
+        w.buch.rein[x as usize] += (w.bauten[0].lager()[x] - da) as i64;
     }
     w.bilanz().unwrap();
     let mut gemeldet = false;

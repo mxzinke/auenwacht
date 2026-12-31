@@ -19,15 +19,15 @@ impl Welt {
         let Some(heim) = self.bau(id) else { return false };
         let markt = self.marktort();
         let viele = self.wohnen_hier(id);
-        let essen = heim.lager.essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>();
+        let essen = heim.lager().essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>();
         let braucht = |w: Ware| {
             let hh = self.haushalt(m.haushalt);
             match w {
                 Bier => heim.art == Wohnhaus && hh.is_some_and(|h| h.bier < 0.8) && self.kommt(id, Bier) == 0,
-                Tuch => heim.art == Wohnhaus && hh.is_some_and(|h| h.tuch < 0.4) && heim.lager[Tuch] + self.kommt(id, Tuch) == 0,
+                Tuch => heim.art == Wohnhaus && hh.is_some_and(|h| h.tuch < 0.4) && heim.lager()[Tuch] + self.kommt(id, Tuch) == 0,
                 Werkzeug => {
                     heim.art == Wohnhaus
-                        && heim.lager[Werkzeug] + self.kommt(id, Werkzeug) == 0
+                        && heim.lager()[Werkzeug] + self.kommt(id, Werkzeug) == 0
                         && self
                             .leute
                             .iter()
@@ -36,7 +36,7 @@ impl Welt {
                 }
                 // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
                 _ if !self.fremder_markt() => w.essbar() && essen < 3 * viele,
-                _ => w.essbar() && essen < if heim.lager[w] == 0 { 2 * KORB } else { KORB } * viele,
+                _ => w.essbar() && essen < if heim.lager()[w] == 0 { 2 * KORB } else { KORB } * viele,
             }
         };
         let mut buden: Vec<_> = self
@@ -134,7 +134,7 @@ impl Welt {
             return;
         }
         // When the tap runs dry, the news still goes round in the yard.
-        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) {
+        if m.wer != Wer::Kind && !self.bauten.iter().any(|b| b.art == Taverne && b.fertig() && b.lager()[Bier] > 0) {
             self.tuscheln(m);
         }
         if self.bahn.is_some() && self.am_eis(m, p) {

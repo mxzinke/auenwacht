@@ -19,7 +19,7 @@ fn stadt(taler: i32) -> (Welt, u32) {
 }
 fn vorrat(w: &mut Welt, was: &[(Ware, u16)]) {
     for &(x, n) in was {
-        w.bauten[0].lager[x] += n;
+        w.bauten[0].einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
 }
@@ -32,7 +32,7 @@ fn tage(w: &mut Welt, n: f32) {
 fn liefere(w: &mut Welt, id: u32) {
     let posten = w.bau(id).unwrap().posten().to_vec();
     for (x, n) in posten {
-        w.bau_mut(id).unwrap().lager[x] += n;
+        w.bau_mut(id).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
 }
@@ -278,7 +278,7 @@ fn die_letzte_glocke_macht_die_reichsstadt() {
     b.kirche.as_mut().unwrap().oben = 1.;
     let preis = b.preis();
     b.stelle_bau(b.fortschritt(), Some(preis));
-    b.lager = Vorrat::default();
+    b.lager_raeumen();
     for x in Ware::ALLE {
         w.buch.raus[x as usize] += preis[x] as i64;
     }

@@ -14,7 +14,7 @@ fn raub(f: &Fall, saat: u64) -> [f32; SPALTEN] {
     let mut w = Welt::probeland(saat, None);
     let burg = w.bauten[0].id;
     (0..8).for_each(|_| w.familie_hin(3, burg));
-    w.bau_mut(burg).unwrap().lager[Ware::Waffen] += 20;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Waffen, 20);
     w.buch.rein[Ware::Waffen as usize] += 20;
     w.herrschaften_gruenden(&[Platz { ort: [74., -66.], dreh: -0.8, ..Default::default() }], false);
     let b = &mut w.herrschaften.liste[0].buch;

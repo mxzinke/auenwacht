@@ -12,7 +12,7 @@ fn stadt(rang: Rang, taler: i32) -> Welt {
     w.ohne_vorfaelle = true;
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
     for (x, n) in [(Ware::Bretter, 30), (Ware::Brot, 60), (Ware::Fisch, 40), (Ware::Brennholz, 60), (Ware::Waffen, 4)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     w.stelle_hin(Art::Wachturm, [-22., 26.], 0.);
@@ -105,7 +105,7 @@ fn ohne_sold_murrt_die_wache_und_einer_geht_erst_nach_ansage() {
     // With an empty table or a cold hearth nobody would sign on, and that is not the question here: the winter lies in between.
     let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
     for x in [Ware::Brot, Ware::Kohl, Ware::Brennholz] {
-        w.bau_mut(lager).unwrap().lager[x] += 500;
+        w.bau_mut(lager).unwrap().einlagern(x, 500);
         w.buch.rein[x as usize] += 500;
     }
     bis(&mut w, erster + 8, 20.);

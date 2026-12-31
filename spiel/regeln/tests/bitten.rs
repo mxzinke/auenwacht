@@ -63,10 +63,10 @@ fn ein_gehaltenes_wort_bringt_taler_ans_tor() {
     let haus = w.haushalt(haushalt).unwrap().haus.unwrap();
     let name = w.wer(wer).unwrap().name.clone();
     w.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.stelle_not(h.hunger(), 1.));
-    let weg = std::mem::take(&mut w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[Ware::Brennholz]);
+    let weg = w.bauten.iter_mut().find(|b| b.id == haus).unwrap().nimm_hoechstens(Ware::Brennholz, u16::MAX);
     w.buch.raus[Ware::Brennholz as usize] += weg as i64;
     assert_eq!(w.bitte_menge(&w.bitten[0]), (0, 4));
-    w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[Ware::Brennholz] += 4;
+    w.bauten.iter_mut().find(|b| b.id == haus).unwrap().einlagern(Ware::Brennholz, 4);
     w.buch.rein[Ware::Brennholz as usize] += 4;
     assert_eq!(w.bitte_menge(&w.bitten[0]), (4, 4));
     let ab = w.zeit;
@@ -146,7 +146,8 @@ fn jede_antwort_sagt_was_sie_kostet() {
 }
 fn leg_hin(w: &mut Welt, haus: u32, x: Ware, n: u16) {
     let b = w.bauten.iter_mut().find(|b| b.id == haus).unwrap();
-    let da = std::mem::replace(&mut b.lager[x], n);
+    let da = b.lager()[x];
+    b.stelle_lager(x, n);
     w.buch.rein[x as usize] += n as i64;
     w.buch.raus[x as usize] += da as i64;
 }

@@ -412,8 +412,8 @@ impl Welt {
                 if self.bestand(Ware::Wein) == 0 || self.fest_steht_an() || self.fest > 0. {
                     return Err(Nein::Gesperrt);
                 }
-                if let Some(b) = self.bauten.iter_mut().find(|b| b.lager[Ware::Wein] > 0) {
-                    b.lager[Ware::Wein] -= 1;
+                if let Some(b) = self.bauten.iter_mut().find(|b| b.lager()[Ware::Wein] > 0) {
+                    b.entnehmen(Ware::Wein, 1);
                 }
                 self.verbrauche(Ware::Wein, 1);
                 let tag = self.tag();

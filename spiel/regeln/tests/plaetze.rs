@@ -150,15 +150,15 @@ fn fang_und_vlies_erst_in_der_hand() {
                 }
             }
             if m.traegt() == Some((ware, 1)) {
-                assert_eq!(w.bau(id).unwrap().lager[ware], 0);
+                assert_eq!(w.bau(id).unwrap().lager()[ware], 0);
                 weg += abstand(alt, m.ort);
                 ablegen |= m.haltung == Haltung::Ablegen;
             }
-            if w.bau(id).unwrap().lager[ware] > 0 {
+            if w.bau(id).unwrap().lager()[ware] > 0 {
                 break;
             }
         }
-        assert_eq!(w.bau(id).unwrap().lager[ware], 1);
+        assert_eq!(w.bau(id).unwrap().lager()[ware], 1);
         // Three fish fill the basket, each time with a turn towards it.
         let (soll, spiel) = if art == Art::Fischer { (7.5, 0.7) } else { (14., 0.25) };
         assert!(ablegen && weg > 0.6 && (zeit - soll).abs() < spiel, "{art:?} {zeit} {weg}");
@@ -257,7 +257,7 @@ fn ein_block_fuer_zwei_und_frei_beim_abriss() {
     let id = w.stelle_hin(Art::Holzfaeller, [21., 21.], 0.3);
     w.zeit = 9. * 45.;
     (w.steuer.von_hand, w.kerben[Ware::Brennholz as usize]) = (true, Some(40));
-    w.bau_mut(id).unwrap().lager[Ware::Stamm] = 3;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Stamm, 3);
     w.buch.rein[Ware::Stamm as usize] += 3;
     w.leute.truncate(2);
     for m in &mut w.leute {
@@ -586,7 +586,7 @@ fn das_brot_kommt_aus_dem_ofen() {
     let id = w.stelle_hin(Art::Backstube, [44., 30.], 0.7);
     let wer = w.leute.iter().find(|m| m.tauglich()).unwrap().id;
     w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(id) }).unwrap();
-    w.bau_mut(id).unwrap().lager[Ware::Mehl] = 12;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Mehl, 12);
     w.buch.rein[Ware::Mehl as usize] += 12;
     let (ofen, _) = w.bau(id).unwrap().backofen().unwrap();
     let mut folge = vec![];

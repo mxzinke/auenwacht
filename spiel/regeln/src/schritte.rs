@@ -540,7 +540,7 @@ impl Welt {
         for i in 0..self.bauten.len() {
             if n > 0 && self.bauten[i].fertig() && self.bauten[i].art.lager() {
                 let k = self.uebrig(&self.bauten[i], w).min(n);
-                self.bauten[i].lager[w] -= k;
+                self.bauten[i].entnehmen(w, k);
                 self.verbrauche(w, k);
                 n -= k;
             }

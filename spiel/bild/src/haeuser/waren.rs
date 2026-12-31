@@ -148,7 +148,7 @@ impl Waren {
         // A new road or a neighbour's garden may drive the goods inside.
         welt.land.strassen.len().hash(&mut h);
         for b in &welt.bauten {
-            (b.id, b.fertig(), b.lager.0).hash(&mut h);
+            (b.id, b.fertig(), b.lager().0).hash(&mut h);
             if b.art == Art::Kelter {
                 (b.wein.trauben, b.wein.most, welt.im_jahr() < regeln::kalender::WINTER).hash(&mut h);
             }
@@ -194,7 +194,7 @@ impl Waren {
         let mut hoelzer: Vec<(usize, u8)> = vec![];
         for b in &welt.bauten {
             let ab = orte[Ware::Stamm as usize].len();
-            let mut lager = b.lager.clone();
+            let mut lager = b.lager().clone();
             for (_, w, n) in ausgelagert.iter().filter(|a| a.0 == b.id) {
                 lager[*w] = lager[*w].saturating_sub(*n);
             }

@@ -74,8 +74,8 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
         }
         if std::env::var_os("GENAU").is_some() && w.takt % 900 == 0 && (8. ..17.).contains(&w.stunde()) {
             let markt = w.bau(w.marktort()).unwrap();
-            let voll: Vec<u16> = w.haushalte.iter().filter_map(|h| h.haus).filter_map(|h| w.bau(h)).map(|b| b.lager.essen()).collect();
-            let da: Vec<_> = w.staende.iter().map(|s| (s.ware, s.da, s.wer.is_some(), markt.lager[s.ware], w.bestand(s.ware))).collect();
+            let voll: Vec<u16> = w.haushalte.iter().filter_map(|h| h.haus).filter_map(|h| w.bau(h)).map(|b| b.lager().essen()).collect();
+            let da: Vec<_> = w.staende.iter().map(|s| (s.ware, s.da, s.wer.is_some(), markt.lager()[s.ware], w.bestand(s.ware))).collect();
             println!("  {:.1} h {da:?}, daheim {voll:?}, ohne Arbeit {}", w.stunde(), w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count());
         }
         if schlaegt(17.) {

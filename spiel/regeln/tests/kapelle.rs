@@ -61,7 +61,7 @@ fn die_leute_bauen_sie_und_trauern_vor_der_tuer() {
     let mut w = Welt::neu(4);
     w.ohne_vorfaelle = true;
     for &(ware, n) in Kapelle.plan().preis {
-        w.bauten[0].lager[ware] += n;
+        w.bauten[0].einlagern(ware, n);
         w.buch.rein[ware as usize] += n as i64;
     }
     let ort = platz(&w);

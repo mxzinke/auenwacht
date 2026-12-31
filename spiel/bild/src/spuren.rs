@@ -49,7 +49,7 @@ pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
 }
 /// Rows of logs in the rack: one for every load that is really there.
 pub fn scheite(b: &Bau) -> u8 {
-    b.lager[Ware::Brennholz].min(6) as u8
+    b.lager()[Ware::Brennholz].min(6) as u8
 }
 /// What stands about at every wall, nothing of it a stock of the village: the butt, a ladder, crates, tubs and hollyhocks.
 fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3D)> {

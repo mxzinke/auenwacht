@@ -13,10 +13,10 @@ fn still(saat: u64, tag: f64) -> Welt {
 }
 fn setze(w: &mut Welt, x: Ware, n: u16) {
     for b in &mut w.bauten {
-        b.lager[x] = 0;
+        b.stelle_lager(x, 0);
     }
     w.dinge.retain(|d| d.ware != x);
-    w.bauten[0].lager[x] = n;
+    w.bauten[0].stelle_lager(x, n);
     w.buch.rein[x as usize] = w.buch.raus[x as usize] + n as i64;
 }
 /// Food for six days and not a log in the house: the wood ends first, and it is unloaded first when the purse is thin.
@@ -54,7 +54,7 @@ fn bestellte_waffen_zaehlen_bis_auf_den_turm() {
     let mut w = still(7, 5. + 9. / 24.);
     let turm = w.stelle_hin(Art::Wachturm, [24., 24.], 0.);
     for b in &mut w.bauten {
-        b.lager[Ware::Waffen] = 0;
+        b.stelle_lager(Ware::Waffen, 0);
     }
     let plaetze = Art::Wachturm.plan().haende as u16;
     assert_eq!(w.spiesse_fehlen(), plaetze);
@@ -65,7 +65,7 @@ fn bestellte_waffen_zaehlen_bis_auf_den_turm() {
         w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();
     }
     let (tag, _): (u32, Gast) = w.bringt_wann(Ware::Waffen).unwrap();
-    while w.bau(turm).unwrap().lager[Ware::Waffen] < plaetze {
+    while w.bau(turm).unwrap().lager()[Ware::Waffen] < plaetze {
         w.schritt();
         assert_eq!(w.spiesse_fehlen(), 0, "Tag {} um {}: noch einmal kaufen?", w.tag(), w.stunde());
         assert!(w.tag() < tag + 3, "sie kommen nie an");

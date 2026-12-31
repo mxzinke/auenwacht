@@ -22,7 +22,7 @@ fn wachen(w: &mut Welt) {
         return;
     };
     let id = w.stelle_hin(Art::Wachturm, t, 0.);
-    w.bau_mut(id).unwrap().lager[Ware::Waffen] = 3;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, 3);
     let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(3).collect();
     w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(id), true));
 }
@@ -37,7 +37,7 @@ fn lauf(nr: usize, stand: Option<&String>, tage: u32) -> Vec<String> {
         for id in w.bauten.iter().filter(|b| b.art == Art::Holzfaeller).map(|b| b.id).collect::<Vec<_>>() {
             let _ = w.befehl(Befehl::Betrieb(id, bauen::Betrieb::Steht));
         }
-        w.bauten.iter_mut().for_each(|b| [Ware::Stamm, Ware::Brennholz].into_iter().for_each(|x| b.lager[x] = 0));
+        w.bauten.iter_mut().for_each(|b| [Ware::Stamm, Ware::Brennholz].into_iter().for_each(|x| b.stelle_lager(x, 0)));
         w.dinge.retain(|d| !matches!(d.ware, Ware::Stamm | Ware::Brennholz));
     }
     let mut s = spieler::Suche::default();

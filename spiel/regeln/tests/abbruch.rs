@@ -13,7 +13,7 @@ fn dorf() -> (Welt, u32, u32) {
     w.haushalte[0].haus = Some(haus);
     w.leute[1].arbeit = Some(hof);
     w.leute[1].fest = true;
-    w.bau_mut(hof).unwrap().lager[Ware::Korn] = 7;
+    w.bau_mut(hof).unwrap().stelle_lager(Ware::Korn, 7);
     w.buch.rein[Ware::Korn as usize] += 7;
     (w, haus, hof)
 }
@@ -146,7 +146,7 @@ fn eine_aufgegebene_baustelle_ist_sofort_weg() {
         let id = w.bauten.last().unwrap().id;
         let b = w.bau_mut(id).unwrap();
         b.stelle_bau(fortschritt, None);
-        b.lager[Ware::Stamm] += 2;
+        b.einlagern(Ware::Stamm, 2);
         w.buch.rein[Ware::Stamm as usize] += 2;
         let liegt = |w: &Welt| w.dinge.iter().filter(|d| d.ware == Ware::Stamm && abstand(d.ort, ort) < 12.).map(|d| d.menge).sum::<u16>();
         let vorher = liegt(&w);

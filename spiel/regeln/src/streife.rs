@@ -421,7 +421,7 @@ impl Welt {
         }
         for b in self.bauten.iter().filter(|b| b.fortschritt() >= 1. && !b.abriss() && b.wehr.as_ref().is_some_and(|w| w.schaden > 0.02)) {
             let dran = self.leute.iter().filter(|x| x.plan().iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Flicken(i)) if *i == b.id))).count();
-            if let Some(w) = Self::flickt_mit(b).filter(|&w| b.lager[w] == 0) {
+            if let Some(w) = Self::flickt_mit(b).filter(|&w| b.lager()[w] == 0) {
                 if self.kommt(b.id, w) == 0
                     && let Some((s, ort, _)) = self.quelle(b.ort, w, 1, Some(b.id))
                 {
@@ -445,7 +445,7 @@ impl Welt {
             w.bruch = false;
         }
         if w.schaden <= 0. {
-            let lager = std::mem::take(&mut b.lager);
+            let lager = b.lager_raeumen();
             for (w, n) in lager.paare() {
                 self.verbrauche(w, n);
             }

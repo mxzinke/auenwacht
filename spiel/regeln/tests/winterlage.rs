@@ -11,7 +11,7 @@ fn stadt() -> Welt {
     let mut w = Welt::laden(&altstadt::geschrieben().to_string()).unwrap();
     w.zeit = (kalender::im_jahre(w.jahr(), kalender::WINTER) as f64 + 0.25) * TAG as f64;
     for (x, n) in [(Ware::Brot, 60), (Ware::Fisch, 60), (Ware::Kohl, 150), (Ware::Brennholz, 250), (Ware::Korn, 40), (Ware::Stamm, 30)] {
-        w.bauten[0].lager[x] += n;
+        w.bauten[0].einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     w
@@ -179,10 +179,10 @@ fn ohne_mueller_zaehlt_nur_das_mehl_ohne_baecker_beides_nicht() {
     w.leute[1].arbeit = Some(b);
     let tage = |w: &Welt| [w.winteraussicht().essen, w.essen_mit_korn()];
     let vorher = tage(&w);
-    w.bauten[0].lager[Ware::Korn] += 12;
+    w.bauten[0].einlagern(Ware::Korn, 12);
     w.buch.rein[Ware::Korn as usize] += 12;
     assert_eq!(tage(&w), vorher);
-    w.bauten[0].lager[Ware::Mehl] += 6;
+    w.bauten[0].einlagern(Ware::Mehl, 6);
     w.buch.rein[Ware::Mehl as usize] += 6;
     let mehl = tage(&w);
     assert!((0..2).all(|i| mehl[i] > vorher[i]));

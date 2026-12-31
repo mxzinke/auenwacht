@@ -107,7 +107,7 @@ mod proben {
         w.leute[0].arbeit = Some(alt);
         w.leute[0].drin = Some(haus);
         w.zuerst = Some(alt);
-        w.bau_mut(haus).unwrap().lager[Ware::Brot] = 3;
+        w.bau_mut(haus).unwrap().stelle_lager(Ware::Brot, 3);
         let vorher = w.alles()[Ware::Brot as usize];
         w.bauten_fort(&[haus, alt]);
         assert!(w.bau(haus).is_none() && w.bau(alt).is_none());

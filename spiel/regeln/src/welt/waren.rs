@@ -50,7 +50,7 @@ impl Welt {
     pub fn alles(&self) -> [i64; WAREN] {
         let mut s = [0i64; WAREN];
         for b in &self.bauten {
-            for (fach, n) in s.iter_mut().zip(b.lager.0) {
+            for (fach, n) in s.iter_mut().zip(b.lager().0) {
                 *fach += n as i64;
             }
         }
@@ -110,7 +110,7 @@ impl Welt {
     }
     /// What nobody has laid claim to yet.
     pub(crate) fn uebrig(&self, b: &Bau, w: Ware) -> u16 {
-        b.lager[w].saturating_sub(self.verplant.get(&b.id).map_or(0, |v| v.0[w]))
+        b.lager()[w].saturating_sub(self.verplant.get(&b.id).map_or(0, |v| v.0[w]))
     }
     /// What is on its way there.
     pub fn kommt(&self, id: u32, w: Ware) -> u16 {
@@ -141,7 +141,7 @@ impl Welt {
                 w == Brennholz
                     || w == Stamm
                         && (b.betrieb == crate::bauen::Betrieb::Steht
-                            || b.lager[Stamm] > 1 && (b.lager[Stamm] > 2 || !self.holz_knapp())
+                            || b.lager()[Stamm] > 1 && (b.lager()[Stamm] > 2 || !self.holz_knapp())
                             || self.bestand(Brennholz) >= self.ziel(Brennholz))
             }
             Braukeller if w == Hopfen => b.betrieb == crate::bauen::Betrieb::Steht,
@@ -166,7 +166,7 @@ impl Welt {
             }
         }
         let bauten =
-            self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), self.griff(b, w).0, self.uebrig(b, w)));
+            self.bauten.iter().filter(|b| b.lager()[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), self.griff(b, w).0, self.uebrig(b, w)));
         let dinge = self.dinge.iter().filter(|d| d.ware == w && self.karte.greifbar(d.ort)).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }

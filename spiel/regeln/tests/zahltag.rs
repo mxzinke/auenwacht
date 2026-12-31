@@ -23,7 +23,7 @@ fn dorf(tag: u32) -> Welt {
     w
 }
 fn hinein(w: &mut Welt, x: Ware, n: u16) {
-    w.bauten[0].lager[x] += n;
+    w.bauten[0].einlagern(x, n);
     w.buch.rein[x as usize] += n as i64;
 }
 const BIER: Ware = Ware::Bier;

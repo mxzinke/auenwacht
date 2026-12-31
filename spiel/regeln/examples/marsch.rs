@@ -12,7 +12,7 @@ fn land(saat: u64) {
     println!("\nSaat {saat}: {} Herren, bezogen in {:.0} ms", w.herrschaften.liste.len(), a.elapsed().as_secs_f32() * 1000.);
     let burg = w.bauten[0].id;
     (0..6).for_each(|_| w.familie_hin(3, burg));
-    w.bau_mut(burg).unwrap().lager[Ware::Waffen] += 12;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Waffen, 12);
     w.buch.rein[Ware::Waffen as usize] += 12;
     while w.stunde() < 7. {
         w.schritt();

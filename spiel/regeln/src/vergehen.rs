@@ -235,7 +235,7 @@ impl Welt {
         markt.is_some_and(|b| !self.bewacht() && !self.wache_bei(b.ort))
     }
     fn schenke(&self) -> Option<&crate::Bau> {
-        self.bauten.iter().find(|b| b.art == Art::Taverne && b.fertig() && b.lager[Ware::Bier] > 0)
+        self.bauten.iter().find(|b| b.art == Art::Taverne && b.fertig() && b.lager()[Ware::Bier] > 0)
     }
     /// Whether the village gives cause for it just now. Whoever takes the cause away has peace.
     pub fn anlass_zur_tat(&self, tat: Untat) -> bool {
@@ -337,7 +337,7 @@ impl Welt {
         let Some(taeter) = self.wer_tut_es(tat) else { return false };
         let haus = self.wer(taeter).map_or(0, |m| m.haushalt);
         let vorrat = |w: &Self, geht: &dyn Fn(Ware) -> bool| {
-            let v = w.bauten.iter().filter(|b| b.fertig() && b.art.lager()).flat_map(|b| b.lager.paare().map(move |(x, _)| (b, x)));
+            let v = w.bauten.iter().filter(|b| b.fertig() && b.art.lager()).flat_map(|b| b.lager().paare().map(move |(x, _)| (b, x)));
             v.filter(|(b, x)| geht(*x) && w.uebrig(b, *x) > 0).map(|(b, x)| (w.uebrig(b, x), b.id, x)).max_by_key(|x| (x.0, x.1))
         };
         let mut ware = None;
@@ -348,7 +348,7 @@ impl Welt {
                 let Some((n, b, w)) = vorrat(self, &|x| if tat == Mundraub { x.essbar() } else { Some(x) == sperre }) else { return false };
                 let n = n.min(3);
                 let Some(b) = self.bau_mut(b) else { return false };
-                b.lager[w] -= n;
+                b.entnehmen(w, n);
                 let o = b.tuer();
                 self.verbrauche(w, n);
                 (ware, taler) = (Some((w, n)), (w.wert() * n as i32).clamp(1, 8));
@@ -387,7 +387,7 @@ impl Welt {
                 if !heil && let Some((n, b, w)) = vorrat(self, &|x| x == Ware::Bretter) {
                     let n = n.min(2);
                     if let Some(b) = self.bau_mut(b) {
-                        b.lager[w] -= n;
+                        b.entnehmen(w, n);
                     }
                     self.verbrauche(w, n);
                 }
@@ -930,11 +930,11 @@ impl Welt {
     /// Out of our stores to their fire.
     fn bande_nimmt(&mut self, id: u32, n: u16) {
         let ich = &*self;
-        let v = ich.bauten.iter().filter(|b| b.fertig() && b.art.lager()).flat_map(|b| b.lager.paare().map(move |(w, _)| (ich.uebrig(b, w), b.id, w)));
+        let v = ich.bauten.iter().filter(|b| b.fertig() && b.art.lager()).flat_map(|b| b.lager().paare().map(move |(w, _)| (ich.uebrig(b, w), b.id, w)));
         let Some((da, b, w)) = v.filter(|x| x.0 > 2 && !matches!(x.2, Ware::Stamm | Ware::Stein)).max_by_key(|x| (x.2.essbar(), x.0, x.1)) else { return };
         let n = n.min(da / 2);
         if let Some(b) = self.bau_mut(b) {
-            b.lager[w] -= n;
+            b.entnehmen(w, n);
         }
         if let Some(b) = self.banden.iter_mut().find(|b| b.id == id) {
             b.hort[w] += n;

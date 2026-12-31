@@ -32,7 +32,7 @@ impl Welt {
         // A new tool when the old one is done. The smith makes his own as he goes: sent for one, he would do nothing else.
         let stumpf = self.stumpf(b);
         if stumpf {
-            if b.lager[Werkzeug] > 0 {
+            if b.lager()[Werkzeug] > 0 {
                 // It lies there, so one goes there for it.
                 if !b.drin(m.ort, 3.) {
                     p.push_back(Tun::Geh(b.tuer()));
@@ -40,7 +40,7 @@ impl Welt {
                     return true;
                 }
                 let x = self.bau_mut(id).unwrap();
-                x.lager[Werkzeug] -= 1;
+                x.entnehmen(Werkzeug, 1);
                 x.werkzeug_ersetzen();
                 self.verbrauche(Werkzeug, 1);
             } else if let Some(heim) = self.bau(self.heim(m.haushalt)).filter(|h| h.art == Wohnhaus && self.uebrig(h, Werkzeug) > 0 && self.kommt(id, Werkzeug) == 0) {
@@ -65,7 +65,7 @@ impl Welt {
         let voll = b.art.platz() / 2;
         if let Some((w, n)) = Ware::ALLE
             .into_iter()
-            .filter(|&w| b.lager[w] >= voll.max(w.last()) && (w != Werkzeug || b.art == Schmiede))
+            .filter(|&w| b.lager()[w] >= voll.max(w.last()) && (w != Werkzeug || b.art == Schmiede))
             .filter(|&w| self.abgabe(b, w))
             .map(|w| (w, self.uebrig(b, w)))
             .find(|x| x.1 >= voll.max(x.0.last()))
@@ -95,7 +95,7 @@ impl Welt {
             Weise::Werk(..) => {
                 let (dauer, ein, _) = b.rezept().unwrap();
                 for &(w, n) in ein {
-                    if b.lager[w] >= n {
+                    if b.lager()[w] >= n {
                         continue;
                     }
                     if self.saege_wartet(b) {
@@ -109,7 +109,7 @@ impl Welt {
                 }
                 // Optional: never wait for hops. The recipe is chosen again when the brew is finished.
                 if b.art == Braukeller
-                    && b.lager[Hopfen] == 0
+                    && b.lager()[Hopfen] == 0
                     && self.kommt(id, Hopfen) == 0
                     && b.frei() > self.kommt_alles(id)
                     && let Some((s, ort, da)) = self.quelle(b.ort, Hopfen, 1, Some(id))
@@ -147,14 +147,14 @@ impl Welt {
                 // Then one splits while the other brings the next trunk. Not in spring: the first farm waits for its trunks, and
                 // a field sown a day late feeds nobody in winter.
                 let knapp = self.holz_knapp();
-                if (kahl || !stamm_fehlt || knapp) && holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 1 + knapp as u16 && b.frei() >= 4 {
+                if (kahl || !stamm_fehlt || knapp) && holz_fehlt && b.lager()[Stamm] + self.kommt(id, Stamm) < 1 + knapp as u16 && b.frei() >= 4 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Stamm, 1, Some(id)) {
                         self.hole(p, s, ort, Stamm, 1);
                         self.bringe(p, id, Stamm, 1);
                         return true;
                     }
                 }
-                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || knapp || m.id % 2 == 0 || b.lager[Stamm] > 1 || !stamm_fehlt) {
+                if holz_fehlt && self.uebrig(b, Stamm) > 0 && b.frei() >= 4 && (kahl || knapp || m.id % 2 == 0 || b.lager()[Stamm] > 1 || !stamm_fehlt) {
                     let (o, z) = b.werk().unwrap();
                     if !self.frei_fuer(m.id, o) {
                         return false;
@@ -174,7 +174,7 @@ impl Welt {
                     .filter(|d| !(self.weit_im_wald(d.ort) && self.ruecker(m.id) && self.dinge.iter().filter(|x| x.ware == Stamm && x.menge > x.verplant).count() < 5));
                 if let Some(d) = liegt {
                     let (did, dort) = (d.id, d.ort);
-                    let hier = holz_fehlt && b.lager[Stamm] + self.kommt(id, Stamm) < 3;
+                    let hier = holz_fehlt && b.lager()[Stamm] + self.kommt(id, Stamm) < 3;
                     let ziel = if hier {
                         Some(id)
                     } else if let Some((h, _)) = self.gleich_zum_bau(dort, Stamm, 1) {
@@ -289,7 +289,7 @@ impl Welt {
             Weise::Acker | Weise::Weide => return self.feldtag(m, b, p),
             Weise::Herberge => return self.herbergsarbeit(m, b, p),
             Weise::Ausschank => {
-                if b.lager[Bier] + self.kommt(id, Bier) < 6 {
+                if b.lager()[Bier] + self.kommt(id, Bier) < 6 {
                     if let Some((s, ort, _)) = self.quelle(b.ort, Bier, 1, Some(id)) {
                         self.hole(p, s, ort, Bier, 1);
                         self.bringe(p, id, Bier, 1);
@@ -492,7 +492,7 @@ impl Welt {
                     continue;
                 }
                 // No store has room for it: the other sites go on all the same.
-                if let Some((w, n)) = b.lager.paare().map(|(w, _)| (w, self.uebrig(b, w))).find(|x| x.1 > 0)
+                if let Some((w, n)) = b.lager().paare().map(|(w, _)| (w, self.uebrig(b, w))).find(|x| x.1 > 0)
                     && self.schaffe(m, Stelle::Bau(b.id), b.tuer(), w, n, None, p)
                 {
                     return true;
@@ -520,7 +520,7 @@ impl Welt {
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 && b.kirche.is_none() && (b.lager.summe() > 0 || b.fortschritt() > 0.) || self.mauer_wartet(b, w) {
+                if fehlt == 0 || bereit && bauer == 0 && b.kirche.is_none() && (b.lager().summe() > 0 || b.fortschritt() > 0.) || self.mauer_wartet(b, w) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
@@ -646,7 +646,7 @@ impl Welt {
             // What is on its way takes its place already, and one round of goods must still fit.
             let platz = b.frei() > self.kommt_alles(b.id) + aus[0].1.max(4);
             for &(w, n) in ein.iter().filter(|_| platz) {
-                if b.lager[w] + self.kommt(b.id, w) < n * 2 + 1 {
+                if b.lager()[w] + self.kommt(b.id, w) < n * 2 + 1 {
                     if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
                         let k = da.min(w.last());
                         let id = b.id;
@@ -660,7 +660,7 @@ impl Welt {
         // Finished goods and trunks in the wood.
         let mut gut: Vec<(f32, Stelle, Ort, Ware, u16)> = vec![];
         for b in self.bauten.iter().filter(|b| b.fertig() && !b.art.lager()) {
-            for (w, _) in b.lager.paare() {
+            for (w, _) in b.lager().paare() {
                 if !self.abgabe(b, w) {
                     continue;
                 }
@@ -776,7 +776,7 @@ impl Welt {
             .flat_map(|q| [([x + weg, q * z], [x, q * z]), ([-x - weg, q * z], [-x, q * z]), ([q * x, z + weg], [q * x, z]), ([q * x, -z - weg], [q * x, -z])])
             .filter(|(o, _)| geruest.is_none() || o[1] > -z)
             // Beside the door lies what is built in.
-            .filter(|(o, _)| b.wehr.is_some() || b.lager.summe() == 0 || o[1] < z || o[0] * b.reihe() < -0.1)
+            .filter(|(o, _)| b.wehr.is_some() || b.lager().summe() == 0 || o[1] < z || o[0] * b.reihe() < -0.1)
             .map(|(o, z)| (b.welt(o), b.welt(z)))
             .collect();
         // A stage is built from the bank.
@@ -882,14 +882,14 @@ impl Welt {
             .bauten
             .iter()
             .filter(|s| s.fertig() && !s.art.lager())
-            .flat_map(|s| s.lager.paare().map(move |(w, _)| (s, w)))
+            .flat_map(|s| s.lager().paare().map(move |(w, _)| (s, w)))
             .filter(|(s, w)| self.abgabe(s, *w))
             .map(|(s, w)| (self.uebrig(s, w), s.id, s.tuer(), w))
             .filter(|x| x.0 >= 2 || x.0 == 1 && matches!(x.3, Stein | Stamm))
             .max_by_key(|x| (matches!(x.3, Stein | Stamm), x.0));
         let Some((n, id, ort, w)) = gut else { return false };
         // Reserve the cart's space. Only what has actually arrived by pickup time is loaded.
-        let n = if matches!(w, Stein | Stamm) && self.bau(id).is_some_and(|b| b.lager[w] == n) { last(w) } else { n };
+        let n = if matches!(w, Stein | Stamm) && self.bau(id).is_some_and(|b| b.lager()[w] == n) { last(w) } else { n };
         self.schaffe(m, Stelle::Bau(id), ort, w, n, Some(last(w)), p)
     }
     /// Everybody out. `fort`: it is gone altogether, so nobody comes to tear it down or to fetch something either.

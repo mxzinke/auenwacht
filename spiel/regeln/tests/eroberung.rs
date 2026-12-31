@@ -21,7 +21,9 @@ fn heer(saat: u64, rotten: &[(Truppenart, u8)], spiesse: u16, mauer: u8, strich:
     let burg = w.bauten[0].id;
     (0..8 * zahl).for_each(|_| w.familie_hin(3, burg));
     let b = w.bau_mut(burg).unwrap();
-    (b.lager[Ware::Waffen], b.lager[Ware::Korn], b.lager[Ware::Brot]) = (b.lager[Ware::Waffen] + 12 * zahl, b.lager[Ware::Korn] + 60, b.lager[Ware::Brot] + 60);
+    b.einlagern(Ware::Waffen, 12 * zahl);
+    b.einlagern(Ware::Korn, 60);
+    b.einlagern(Ware::Brot, 60);
     for (x, n) in [(Ware::Waffen, 12 * zahl as i64), (Ware::Korn, 60), (Ware::Brot, 60)] {
         w.buch.rein[x as usize] += n;
     }

@@ -33,7 +33,7 @@ impl Welt {
     /// How much of what was asked for is there, and how much it has to be.
     pub fn bitte_menge(&self, b: &Bitte) -> (u16, u16) {
         let ganz = self.erfuellt(b);
-        let daheim = |essen: bool| self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)).map_or(0, |h| if essen { h.lager.essen() } else { h.lager[Brennholz] });
+        let daheim = |essen: bool| self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)).map_or(0, |h| if essen { h.lager().essen() } else { h.lager()[Brennholz] });
         let (da, soll) = match b.was {
             Anliegen::Holz => (daheim(false), HOLZ),
             Anliegen::Essen => (daheim(true), self.koepfe(b.haushalt)),
@@ -45,9 +45,9 @@ impl Welt {
     pub(crate) fn genug_daheim(&self, b: &Bitte) -> bool {
         let Some(h) = self.haushalt(b.haushalt).and_then(|h| self.bau(h.haus?)) else { return false };
         match b.was {
-            Anliegen::Holz => h.lager[Brennholz] >= HOLZ,
-            Anliegen::Essen => h.lager.essen() >= self.koepfe(b.haushalt),
-            Anliegen::Speise(w) => h.lager[w] > 0,
+            Anliegen::Holz => h.lager()[Brennholz] >= HOLZ,
+            Anliegen::Essen => h.lager().essen() >= self.koepfe(b.haushalt),
+            Anliegen::Speise(w) => h.lager()[w] > 0,
             _ => false,
         }
     }
@@ -59,7 +59,7 @@ impl Welt {
         let Some(was) = self.bitten.iter().find(|b| b.haushalt == m.haushalt && b.stand == Stand::Versprochen).map(|b| b.was) else { return false };
         let id = self.heim(m.haushalt);
         let Some(b) = self.bau(id).filter(|b| b.art == Wohnhaus) else { return false };
-        let da = |w: Ware| b.lager[w] + self.kommt(id, w);
+        let da = |w: Ware| b.lager()[w] + self.kommt(id, w);
         let (waren, soll) = match was {
             Anliegen::Speise(w) => (vec![w], 1),
             Anliegen::Tuch => (vec![Tuch], 1),

@@ -442,7 +442,7 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         let ab = w.zeit;
         let (mut tut, mut ende) = (BTreeSet::new(), None);
         while ende.is_none() && w.her(ab) < 260. {
-            let da = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Lager).map(|b| b.lager.clone()).collect::<Vec<_>>();
+            let da = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Lager).map(|b| b.lager().clone()).collect::<Vec<_>>();
             let traegt = |w: &Welt, g: Ware| w.leute.iter().filter_map(|m| m.traegt()).filter(|t| t.0 == g).map(|t| t.1 as i64).sum::<i64>();
             let (rein, lager, haende) = (w.buch.rein, da(&w), Ware::ALLE.map(|g| traegt(&w, g)));
             w.schritt();

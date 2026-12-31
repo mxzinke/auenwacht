@@ -37,13 +37,13 @@ fn bis(w: &mut Welt, tage: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
     false
 }
 fn hinein(w: &mut Welt, x: Ware, n: u16) {
-    w.bauten[0].lager[x] += n;
+    w.bauten[0].einlagern(x, n);
     w.buch.rein[x as usize] += n as i64;
 }
 fn leeren(w: &mut Welt, ist: impl Fn(Ware) -> bool) {
     for i in 0..w.bauten.len() {
         for x in Ware::ALLE.into_iter().filter(|x| ist(*x)) {
-            let n = std::mem::take(&mut w.bauten[i].lager[x]);
+            let n = w.bauten[i].nimm_hoechstens(x, u16::MAX);
             w.buch.raus[x as usize] += n as i64;
         }
     }

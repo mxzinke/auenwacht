@@ -6,13 +6,13 @@ use regeln::{gelegenheit::*, leute::Rolle, vergehen::*, welt::Was, *};
 use std::collections::HashMap;
 
 fn hinein(w: &mut Welt, x: Ware, n: u16) {
-    w.bauten[0].lager[x] += n;
+    w.bauten[0].einlagern(x, n);
     w.buch.rein[x as usize] += n as i64;
 }
 fn essen(w: &mut Welt, abende: f32) {
     for i in 0..w.bauten.len() {
         for x in Ware::ALLE.into_iter().filter(|x| x.essbar()) {
-            let n = std::mem::take(&mut w.bauten[i].lager[x]);
+            let n = w.bauten[i].nimm_hoechstens(x, u16::MAX);
             w.buch.raus[x as usize] += n as i64;
         }
     }
@@ -67,8 +67,8 @@ fn lage(w: &mut Welt, tat: Untat, da: bool) {
             }
             if tat == Untat::Schlaegerei {
                 let b = w.bauten.iter_mut().find(|b| b.art == art).unwrap();
-                let n = 12u16.saturating_sub(b.lager[Ware::Bier]);
-                b.lager[Ware::Bier] += n;
+                let n = 12u16.saturating_sub(b.lager()[Ware::Bier]);
+                b.einlagern(Ware::Bier, n);
                 w.buch.rein[Ware::Bier as usize] += n as i64;
                 if da {
                     w.haushalte[0].streiten(3.);

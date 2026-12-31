@@ -486,7 +486,7 @@ fn ein_stamm_ohne_platz_haelt_nichts_anderes_auf() {
     // No store takes as many as lie there, and every one of them is near.
     for b in w.bauten.iter_mut().filter(|b| b.fertig() && b.art == Art::Holzfaeller) {
         let n = b.frei();
-        b.lager[Ware::Stamm] += n;
+        b.einlagern(Ware::Stamm, n);
         w.buch.rein[Ware::Stamm as usize] += n as i64;
     }
     for k in 0..8 {
@@ -639,7 +639,7 @@ fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
     let p = w.leute.iter_mut().find(|m| m.id == d).unwrap();
     (p.drin, p.ort, p.arbeit) = (None, [m[0] - hin[0] * 4., m[1] - hin[1] * 4.], None);
     let lager = w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap();
-    lager.lager[Ware::Stein] += 8;
+    lager.einlagern(Ware::Stein, 8);
     w.buch.rein[Ware::Stein as usize] += 8;
     let mut trug = 0;
     for _ in 0..(1. * TAG / SCHRITT) as usize {
@@ -658,7 +658,7 @@ fn eine_mauer_wird_von_der_seite_versorgt_die_man_erreicht() {
 fn fuer_eine_aufgegebene_strasse_traegt_keiner_mehr() {
     let mut w = morgens(8.);
     w.offen = wunsch::REIHE.len() - 1;
-    w.bauten[0].lager[Ware::Stein] += 60;
+    w.bauten[0].einlagern(Ware::Stein, 60);
     w.buch.rein[Ware::Stein as usize] += 60;
     w.schritt();
     let tor = w.bauten[0].tuer();
@@ -723,10 +723,10 @@ fn der_schmied_schmiedet_auch_nach_jahren() {
     let haus = w.stelle_hin(Art::Schmiede, [21., 21.], 0.);
     w.bauten.iter_mut().find(|b| b.id == haus).unwrap().stelle_geschirr(0.);
     for (ware, n) in [(Ware::Eisen, 4), (Ware::Brennholz, 4)] {
-        w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[ware] += n;
+        w.bauten.iter_mut().find(|b| b.id == haus).unwrap().einlagern(ware, n);
         w.buch.rein[ware as usize] += n as i64;
     }
-    w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap().lager[Ware::Werkzeug] += 6;
+    w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap().einlagern(Ware::Werkzeug, 6);
     w.buch.rein[Ware::Werkzeug as usize] += 6;
     let wer = w.dorf().find(|m| m.id != 0 && m.tauglich()).unwrap().id;
     w.befehl(Befehl::Umsetzen { mensch: wer, bau: Some(haus) }).unwrap();
@@ -751,16 +751,16 @@ fn ein_abriss_ohne_platz_haelt_keine_baustelle_auf() {
             b.abriss_beginnen();
             b.stelle_bau(0., None);
             b.hof_steht = 0;
-            b.lager[Ware::Stein] += 60;
+            b.einlagern(Ware::Stein, 60);
             w.buch.rein[Ware::Stein as usize] += 60;
         } else if b.id == neu {
             for &(g, n) in &posten {
-                w.buch.rein[g as usize] += n as i64 - b.lager[g] as i64;
-                b.lager[g] = n;
+                w.buch.rein[g as usize] += n as i64 - b.lager()[g] as i64;
+                b.stelle_lager(g, n);
             }
         } else if b.art.lager() {
             let n = b.frei();
-            b.lager[Ware::Korn] += n;
+            b.einlagern(Ware::Korn, n);
             w.buch.rein[Ware::Korn as usize] += n as i64;
         }
     }

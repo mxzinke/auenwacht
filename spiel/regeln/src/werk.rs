@@ -270,7 +270,7 @@ impl Bau {
                 ]
             }
             Steinbruch => {
-                let hub = if self.lager[Stein] >= UNTERSTE { HUBZEIT + SENKEN + UMWEG } else { 0. };
+                let hub = if self.lager()[Stein] >= UNTERSTE { HUBZEIT + SENKEN + UMWEG } else { 0. };
                 vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh - hub, fertig)]
             }
             Saege => {
@@ -441,7 +441,7 @@ impl Welt {
         m.aufnehmen(w, hand);
         if b.art == Backstube {
             // Off the peel they slid into the baskets.
-            self.bau_mut(id).unwrap().lager[w] += n;
+            self.bau_mut(id).unwrap().einlagern(w, n);
             m.hergeben();
             // And the peel back to its post.
             m.einplanen([Tun::Geh(b.welt(BACKGANG[1])), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Werkt(id))]);
@@ -499,7 +499,7 @@ impl Welt {
                 self.hole(&mut p, Stelle::Ding(id), von, w, k);
                 ablegen(k, &mut p);
             }
-            if b.art == Steinbruch && b.lager[w] >= UNTERSTE && self.frei_fuer(m.id, b.welt(HASPEL.0)) {
+            if b.art == Steinbruch && b.lager()[w] >= UNTERSTE && self.frei_fuer(m.id, b.welt(HASPEL.0)) {
                 let (o, z) = HASPEL;
                 p.extend([
                     Tun::Geh(b.welt(o)),
@@ -698,7 +698,7 @@ impl Welt {
                 .find(|h| !h.fertig() && !h.abriss() && h.drin(b.stueck(j), if h.baum_stoert(&b) { LANG } else { 1.3 }) && h.fehlt(Stamm) > self.kommt(h.id, Stamm))
                 .map(|h| h.id);
             if let Some(h) = hier.and_then(|id| self.bau_mut(id)) {
-                h.lager[Stamm] += 1;
+                h.einlagern(Stamm, 1);
                 h.stapelt(b.form + 1);
                 continue;
             }
@@ -854,6 +854,6 @@ fn dauerlauf_nach_unterbrechung_den_vollen_fangkorb_holen() {
             break;
         }
     }
-    assert_eq!(w.bau(id).unwrap().lager[Fisch], 1);
+    assert_eq!(w.bau(id).unwrap().lager()[Fisch], 1);
     assert!(w.dinge.iter().all(|d| d.ort != ort));
 }

@@ -339,12 +339,12 @@ impl Welt {
         w.meister = w.meister_fuer(crate::wunsch::REIHE[1]).into_iter().collect();
         let start = [(Stamm, 20), (Brennholz, 14), (Bretter, 12), (Fisch, 6), (Kohl, 34)];
         for (ware, n) in start {
-            w.bau_mut(lager).unwrap().lager[ware] = n;
+            w.bau_mut(lager).unwrap().anfangsvorrat(ware, n);
             w.buch.rein[ware as usize] += n as i64;
         }
         let id = w.bauten[0].id;
         for (ware, n) in [(Kohl, 6), (Brennholz, 6), (Werkzeug, 3)] {
-            w.bau_mut(id).unwrap().lager[ware] = n;
+            w.bau_mut(id).unwrap().anfangsvorrat(ware, n);
             w.buch.rein[ware as usize] += n as i64;
         }
         w.austreten();

@@ -317,9 +317,9 @@ fn am_markt_liegt_die_ware_wo_man_sie_ablegt() {
     for tag in 0..12 {
         // The village may finish one of its own meanwhile, and the first one is the one in use.
         let markt = w.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()).unwrap().id;
-        w.bau_mut(markt).unwrap().lager[Ware::Bier] = 0;
+        w.bau_mut(markt).unwrap().stelle_lager(Ware::Bier, 0);
         let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap().id;
-        w.bau_mut(lager).unwrap().lager[Ware::Bier] = 24;
+        w.bau_mut(lager).unwrap().stelle_lager(Ware::Bier, 24);
         let mut lag = vec![];
         for _ in 0..(TAG / SCHRITT) as usize {
             w.schritt();

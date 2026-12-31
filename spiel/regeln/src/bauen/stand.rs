@@ -12,7 +12,7 @@ impl Welt {
     }
     /// Guards of a tower for whom no spear stands in the rack.
     pub fn unbewaffnet(&self, turm: &Bau) -> u16 {
-        (self.haende(turm.id) as u16).saturating_sub(turm.lager[Waffen])
+        (self.haende(turm.id) as u16).saturating_sub(turm.lager()[Waffen])
     }
     /// The tools of a workplace are worn out.
     pub fn stumpf(&self, b: &Bau) -> bool {
@@ -36,8 +36,8 @@ impl Welt {
         // A house being taken down can still give out everything inside, including the timber just salvaged.
         self.bauten
             .iter()
-            .filter(|b| b.lager[w] > 0 && (b.abriss() || b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))))
-            .map(|b| b.lager[w] as u32)
+            .filter(|b| b.lager()[w] > 0 && (b.abriss() || b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))))
+            .map(|b| b.lager()[w] as u32)
             .sum()
     }
     pub(crate) fn bewohnt(&self, haus: u32) -> bool {
@@ -45,7 +45,7 @@ impl Welt {
     }
     /// What the families have carried home already.
     pub fn daheim(&self, w: Ware) -> u32 {
-        self.bauten.iter().filter(|b| b.lager[w] > 0 && b.fertig() && b.art == Wohnhaus && self.bewohnt(b.id)).map(|b| b.lager[w] as u32).sum()
+        self.bauten.iter().filter(|b| b.lager()[w] > 0 && b.fertig() && b.art == Wohnhaus && self.bewohnt(b.id)).map(|b| b.lager()[w] as u32).sum()
     }
     /// The same for whoever reads it: in our stores and in the homes, each with what is on its way there in somebody's hands.
     /// A board between saw and store lies nowhere, but it is not gone.
@@ -176,7 +176,7 @@ impl Welt {
             return if self.unbewaffnet(b) > 0 && !holt { Lage::Fehlt(Waffen) } else { Lage::Arbeitet };
         }
         // An empty tap, and no cask anywhere to put on it.
-        if b.art == Taverne && b.lager[Bier] == 0 && self.kommt(id, Bier) == 0 && self.quelle(b.ort, Bier, 1, Some(id)).is_none() {
+        if b.art == Taverne && b.lager()[Bier] == 0 && self.kommt(id, Bier) == 0 && self.quelle(b.ort, Bier, 1, Some(id)).is_none() {
             return Lage::Fehlt(Bier);
         }
         if b.ruhe < 25. {
@@ -200,13 +200,13 @@ impl Welt {
                     return Some(Lage::Genug);
                 }
                 // What goes in makes room for what comes out.
-                if b.frei() + ein.iter().map(|p| p.1.min(b.lager[p.0])).sum::<u16>() < aus[0].1 {
+                if b.frei() + ein.iter().map(|p| p.1.min(b.lager()[p.0])).sum::<u16>() < aus[0].1 {
                     return Some(Lage::Voll);
                 }
-                ein.iter().find(|(w, n)| b.lager[*w] < *n && self.quelle(b.ort, *w, 1, Some(b.id)).is_none()).map(|p| Lage::Fehlt(p.0))
+                ein.iter().find(|(w, n)| b.lager()[*w] < *n && self.quelle(b.ort, *w, 1, Some(b.id)).is_none()).map(|p| Lage::Fehlt(p.0))
             }
             Weise::Wald if genug(Stamm) && genug(Brennholz) => Some(Lage::Genug),
-            Weise::Wald if !genug(Brennholz) && (b.lager[Stamm] > 0 || self.quelle(b.ort, Stamm, 1, Some(b.id)).is_some()) => None,
+            Weise::Wald if !genug(Brennholz) && (b.lager()[Stamm] > 0 || self.quelle(b.ort, Stamm, 1, Some(b.id)).is_some()) => None,
             Weise::Wald => self.naechster_baum(b.revier, b.ort).is_none().then_some(Lage::KeinBaum),
             Weise::Angeln if genug(Fisch) => Some(Lage::Genug),
             Weise::Acker if !self.acker_ruft(b) => Some(if b.besaet() { Lage::Waechst } else { Lage::Winterruhe }),
@@ -231,7 +231,7 @@ pub const WAFFENREZEPT: Rezept = (140., &[(Eisen, 1), (Brennholz, 1)], &[(Waffen
 pub const HOPFENSUD: Rezept = (80., &[(Korn, 1), (Brennholz, 1), (Hopfen, 1)], &[(Bier, 3)]);
 impl Bau {
     pub fn rezept(&self) -> Option<Rezept> {
-        if self.art == Braukeller && self.lager[Hopfen] > 0 {
+        if self.art == Braukeller && self.lager()[Hopfen] > 0 {
             return Some(HOPFENSUD);
         }
         if self.art == Schmiede && (self.waffen || self.eilig) {
@@ -249,7 +249,7 @@ fn beim_abriss_bleiben_die_bretter_im_vorrat() {
     use crate::{Befehl, abbruch::BEDENKZEIT};
     let mut w = Welt::neu(2);
     let id = w.stelle_hin(Lager, [30., 28.], 0.);
-    w.bau_mut(id).unwrap().lager[Bretter] = 160;
+    w.bau_mut(id).unwrap().stelle_lager(Bretter, 160);
     w.buch.rein[Bretter as usize] += 160;
     let vorher = w.gezaehlt(Bretter);
     w.befehl(Befehl::Abriss(id)).unwrap();
@@ -267,12 +267,12 @@ fn die_leere_taverne_ruft_nach_bier() {
     let id = w.stelle_hin(Taverne, [30., 28.], 0.);
     let wirt = w.leute.iter().position(|m| m.wer != crate::Wer::Kind && m.id != 0).unwrap();
     w.leute[wirt].arbeit = Some(id);
-    w.bauten.iter_mut().for_each(|b| b.lager[Bier] = 0);
+    w.bauten.iter_mut().for_each(|b| b.stelle_lager(Bier, 0));
     assert_eq!(w.lage(id), Lage::Fehlt(Bier));
     assert_eq!(daneben(Taverne), [Braukeller]);
     let ruft = |w: &Welt| Abstecken::neu(w).plaetze(None).iter().any(|p| p.haus == id);
     assert!(ruft(&w));
-    w.bau_mut(id).unwrap().lager[Bier] = 1;
+    w.bau_mut(id).unwrap().stelle_lager(Bier, 1);
     assert_ne!(w.lage(id), Lage::Fehlt(Bier));
     w.stelle_hin(Braukeller, [-34., 30.], 0.);
     assert!(w.genug_daneben(id, Braukeller) && !ruft(&w));

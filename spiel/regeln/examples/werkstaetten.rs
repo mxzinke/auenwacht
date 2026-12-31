@@ -77,7 +77,7 @@ fn main() {
         let b = w.bau_mut(id).unwrap();
         let ein: Vec<(Ware, u16)> = b.rezept().map_or(vec![], |r| r.1.iter().map(|&(x, n)| (x, if art == Salzerei { 1 } else { 3 } * n)).collect());
         for (x, n) in ein.into_iter().chain((art == Holzfaeller).then_some((Stamm, 3))).chain(matches!(art, Taverne | Gaestehaus).then_some((Bier, 6))) {
-            w.bau_mut(id).unwrap().lager[x] += n;
+            w.bau_mut(id).unwrap().einlagern(x, n);
             w.buch.rein[x as usize] += n as i64;
         }
         neu.push((art, id));

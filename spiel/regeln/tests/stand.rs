@@ -190,7 +190,7 @@ fn alte_spielstaende_nach_zwei_tagen() {
 #[test]
 fn altes_warenbuch_uebernimmt_den_vorrat() {
     let mut w = Welt::neu(1);
-    w.bauten[0].lager[Ware::Waffen] += 5;
+    w.bauten[0].einlagern(Ware::Waffen, 5);
     w.buch.rein[Ware::Stamm as usize] += 7;
     let da = w.alles();
     let heute = w.speichern();

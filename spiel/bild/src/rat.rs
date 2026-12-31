@@ -342,7 +342,7 @@ mod proben {
         w.taler = preis - 1;
         assert!(!karte(&w), "{}", rat(&w).text);
         // With something to sell he says what for.
-        w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap().lager[Ware::Stamm] += 40;
+        w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap().einlagern(Ware::Stamm, 40);
         w.steuer.gesperrt[Ware::Stamm as usize] = true;
         let r = rat(&w);
         println!("{}", r.text);
@@ -384,11 +384,11 @@ mod proben {
             m.hergeben();
         });
         for x in Ware::ESSEN.into_iter().chain([Ware::Brennholz, Ware::Kohle]) {
-            w.bauten.iter_mut().for_each(|b| b.lager[x] = 0);
+            w.bauten.iter_mut().for_each(|b| b.stelle_lager(x, 0));
             w.dinge.retain(|d| d.ware != x);
         }
         while w.essen_reicht() < 6. {
-            w.bauten[0].lager[Ware::Kohl] += 1;
+            w.bauten[0].einlagern(Ware::Kohl, 1);
         }
         w
     }
@@ -454,9 +454,9 @@ mod proben {
         }
         for b in &mut w.bauten {
             for x in [Ware::Kohl, Ware::Brennholz, Ware::Stamm, Ware::Bretter] {
-                b.lager[x] = if b.art == Lager || b.art == Burg { 60 } else { 0 };
+                b.stelle_lager(x, if b.art == Lager || b.art == Burg { 60 } else { 0 });
             }
-            b.lager[Ware::Stein] = 0;
+            b.stelle_lager(Ware::Stein, 0);
         }
         let b = hindernis(&w).unwrap();
         assert_eq!(b.was, "strasse", "{:?}", w.bedingungen().iter().map(|b| (b.was, b.ist, b.soll)).collect::<Vec<_>>());
@@ -465,10 +465,10 @@ mod proben {
         assert_eq!(r.warum.0, "rang");
         assert!(r.text.contains("Stein"), "{}", r.text);
         // With stone in the store he speaks of the road itself.
-        w.bauten[0].lager[Ware::Stein] = 60;
+        w.bauten[0].stelle_lager(Ware::Stein, 60);
         assert!(matches!(haelt_auf(&w).unwrap().tu, Wunsch::Hauptstrasse));
         // Nobody brings any in time, nothing breaks any: then the neighbours send a wagon, if the chest can bear it.
-        w.bauten[0].lager[Ware::Stein] = 0;
+        w.bauten[0].stelle_lager(Ware::Stein, 0);
         let r = fuhre(&w, Ware::Stein).unwrap();
         assert!(matches!(r.tu, Wunsch::Tu(Befehl::Fuhre(Ware::Stein))));
         w.taler = w.fuhrpreis(Ware::Stein).unwrap();
@@ -528,7 +528,7 @@ mod proben {
     fn bei_leerer_truhe_denkt_er_an_die_steuer() {
         let mut w = Welt::neu(3);
         assert!(matches!(geld(&w).unwrap().tu, Wunsch::Blatt(Some(Blatt::Truhe))));
-        w.bauten[0].lager[Ware::Bretter] += 60;
+        w.bauten[0].einlagern(Ware::Bretter, 60);
         w.steuer.gesperrt[Ware::Bretter as usize] = true;
         assert!(matches!(geld(&w).unwrap().tu, Wunsch::Tu(Befehl::Sperre(Ware::Bretter, false))));
         (w.steuer.gesperrt[Ware::Bretter as usize], w.steuer.satz) = (false, 25);
@@ -570,17 +570,17 @@ mod proben {
         let b = w.bauten.last().unwrap();
         let (x, k) = b.posten().iter().map(|&(x, _)| (x, b.fehlt(x))).find(|x| x.1 > 1).unwrap();
         for b in &mut w.bauten {
-            b.lager[x] = 0;
+            b.stelle_lager(x, 0);
         }
-        w.bauten[0].lager[x] = k - 1;
+        w.bauten[0].stelle_lager(x, k - 1);
         let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
         assert!(t.contains(&(k - 1).to_string()) && t.contains("nur") && !t.contains("reicht dafür"), "{t}");
-        w.bauten[0].lager[x] = k;
+        w.bauten[0].stelle_lager(x, k);
         let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
         assert!(!t.contains("nur") && t.contains("noch"), "{t}");
         assert_eq!(w.kommt(w.bauten.last().unwrap().id, x), 0);
         assert!(t.contains(&texte::stueck(k as u32, x)) && !t.contains("unterwegs"), "{t}");
-        w.bauten.last_mut().unwrap().lager[x] = k - 1;
+        w.bauten.last_mut().unwrap().stelle_lager(x, k - 1);
         let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
         assert!(t.contains(&texte::stueck(1, x)) && !t.contains("fehlen 1"), "{t}");
     }

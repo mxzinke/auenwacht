@@ -167,7 +167,7 @@ impl Welt {
                 Kelter if im == WINTER => b.wein.trauben = 0,
                 Kelter if im == 0 && b.wein.most > 0 => {
                     let n = std::mem::take(&mut b.wein.most);
-                    b.lager[Wein] += n;
+                    b.einlagern(Wein, n);
                     self.mache(Wein, n);
                 }
                 _ => {}

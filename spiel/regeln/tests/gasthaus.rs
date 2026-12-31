@@ -71,7 +71,7 @@ fn wo_kein_platz_ist_kommt_das_marktkreuz_dran() {
 fn ein_reisender_schlaeft_oben_und_zahlt() {
     let mut w = flecken(true);
     let id = w.gasthaus().unwrap().id;
-    w.bauten.iter_mut().find(|b| b.id == id).unwrap().lager[Ware::Brot] += 4;
+    w.bauten.iter_mut().find(|b| b.id == id).unwrap().einlagern(Ware::Brot, 4);
     w.buch.rein[Ware::Brot as usize] += 4;
     auf(&mut w, 1, 14.);
     let mut gast = None;

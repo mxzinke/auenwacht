@@ -176,7 +176,7 @@ impl Backwerk {
             }
         }
         // As many empty baskets as there is room for full ones.
-        let voll = b.lager[Ware::Brot] as usize;
+        let voll = b.lager()[Ware::Brot] as usize;
         for (i, k) in self.koerbe.iter_mut().enumerate() {
             zeig(k, i >= voll);
             let t = in_reihe(Ware::Brot, i);

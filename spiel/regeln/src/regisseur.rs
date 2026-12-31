@@ -593,7 +593,7 @@ mod tests {
         let tag = (8..24).find(|&t| (w.tageslos(t, 94) as f32) < 65536. * w.diebesgefahr()).unwrap();
         w.zeit = (tag as f64 + 21. / 24.) * TAG as f64;
         let lager = w.stelle_hin(crate::Art::Lager, [25., 22.], 0.);
-        w.bau_mut(lager).unwrap().lager[crate::Ware::Wein] = 24;
+        w.bau_mut(lager).unwrap().stelle_lager(crate::Ware::Wein, 24);
         w.taler = 120;
         w.ring.zu = true;
         w.dieb_am_waldrand();

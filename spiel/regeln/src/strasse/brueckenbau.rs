@@ -103,7 +103,7 @@ mod tests {
             assert_eq!(v.kosten[Bretter], if d == Decke::Kies { 3 } else { 0 });
             assert_eq!(v.kosten[Stein], kosten(v.laenge, d, false)[0].1 + if d == Decke::Pflaster { 5 } else { 0 });
             for (ware, n) in v.kosten.paare() {
-                w.bauten[0].lager[ware] += n;
+                w.bauten[0].einlagern(ware, n);
                 w.buch.rein[ware as usize] += n as i64;
             }
             w.befehl(Befehl::Strasse { zuege: v.zuege.clone(), decke: d }).unwrap();

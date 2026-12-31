@@ -45,7 +45,7 @@ fn dorf() -> Welt {
     w.taler = 80;
     w.geld_zaehlen();
     for ware in Ware::ALLE {
-        w.bauten[0].lager[ware] += 5;
+        w.bauten[0].einlagern(ware, 5);
         w.mache(ware, 5);
     }
     w
@@ -223,10 +223,10 @@ fn alle_dorffragen_mit_jeder_antwort() {
                 Woran::Knapp(x, n) => {
                     let mut rest = (n - 1) as u16;
                     for b in &mut w.bauten {
-                        let weg = b.lager[x].saturating_sub(rest);
-                        b.lager[x] -= weg;
+                        let weg = b.lager()[x].saturating_sub(rest);
+                        b.entnehmen(x, weg);
                         w.buch.raus[x as usize] += weg as i64;
-                        rest -= b.lager[x];
+                        rest -= b.lager()[x];
                     }
                 }
                 Woran::Abgabe => w.haushalte.iter_mut().for_each(|h| h.stelle_beutel(h.beutel(), 1500, h.schuldet(), h.besteuert())),
@@ -239,14 +239,14 @@ fn alle_dorffragen_mit_jeder_antwort() {
                     }
                 }
                 Woran::Genug => {
-                    w.bauten[1].lager[Kohl] += 300;
+                    w.bauten[1].einlagern(Kohl, 300);
                     w.mache(Kohl, 300);
                 }
                 Woran::Hunger => {
                     for b in &mut w.bauten {
                         for x in Ware::ESSEN {
-                            let weg = b.lager[x].saturating_sub(2);
-                            b.lager[x] -= weg;
+                            let weg = b.lager()[x].saturating_sub(2);
+                            b.entnehmen(x, weg);
                             w.buch.raus[x as usize] += weg as i64;
                         }
                     }
@@ -267,7 +267,7 @@ fn alle_dorffragen_mit_jeder_antwort() {
                 }
                 Wenn::Da(x, n) if w.lieferbar(x) < n => {
                     let fehlt = (n - w.lieferbar(x)) as u16;
-                    w.bauten[0].lager[x] += fehlt;
+                    w.bauten[0].einlagern(x, fehlt);
                     w.mache(x, fehlt);
                 }
                 Wenn::Ledig => {
@@ -373,7 +373,7 @@ fn jedes_winterwort() {
             }
             Maeuse | Frostkohl => {
                 o.haus = Some(d.bauten[1].id);
-                d.bauten[1].lager[Korn] += 15;
+                d.bauten[1].einlagern(Korn, 15);
                 d.mache(Korn, 15);
             }
             Vieh | Winterarbeit | Eisfang | Duenneis => {
@@ -519,7 +519,7 @@ fn alle_mitgiften_und_briefe() {
 fn alle_nachbarfragen() {
     let mut w = nachbar();
     for ware in Ware::ALLE {
-        w.bauten[0].lager[ware] += 5;
+        w.bauten[0].einlagern(ware, 5);
         w.mache(ware, 5);
     }
     for k in 0..crate::nachbarfragen::SACHEN.len() {
@@ -573,7 +573,7 @@ fn vorfaelle_mit_jeder_antwort() {
     basis.zeit = 2.4 * TAG as f64;
     let [a, b] = paar(&basis);
     for (ware, n) in [(Brennholz, 100), (Bretter, 60)] {
-        basis.bauten[1].lager[ware] += n;
+        basis.bauten[1].einlagern(ware, n);
         basis.mache(ware, n);
     }
     let arten = [Fund, Wette, Nachbar, Hochzeit, Herold, Tausch].into_iter().chain((0..KLEIN.len() as u8).map(Klein));
@@ -610,7 +610,7 @@ fn vorfaelle_mit_jeder_antwort() {
                     let [(Zug::Ware(Brennholz, mehr), _)] = d.fragezuege(Frage::Holz, 0)[..] else { unreachable!() };
                     // holz_fehlt truncates towards zero. Leave a whole load to cover the fraction.
                     let n = (d.holz_fehlt() - mehr + 1).max(0) as u16;
-                    d.bauten[1].lager[Brennholz] += n;
+                    d.bauten[1].einlagern(Brennholz, n);
                     d.mache(Brennholz, n);
                     assert!(d.frage_geht(Frage::Holz, 0), "Fehlende Scheite {}, Mehrbedarf {}", d.holz_fehlt(), -mehr);
                 }
@@ -680,9 +680,9 @@ fn vorfaelle_mit_jeder_antwort() {
                     let (x, mut fehlt) = v.ware.unwrap();
                     let mut traeger = w.wer(a).unwrap().clone();
                     for i in 0..w.bauten.len() {
-                        let n = w.bauten[i].lager[x].min(fehlt);
+                        let n = w.bauten[i].lager()[x].min(fehlt);
                         if n > 0 {
-                            w.bauten[i].lager[x] -= n;
+                            w.bauten[i].entnehmen(x, n);
                             traeger.aufnehmen(x, n);
                             w.uebergabe(&mut traeger, v.id);
                             fehlt -= n;
@@ -723,14 +723,14 @@ fn eine_antwort_kann_nicht_mit_mehl_aus_der_backstube_bezahlt_werden() {
     let haus = w.stelle_hin(Backstube, [35., 20.], 0.);
     let [_, b] = paar(&w);
     w.leute.iter_mut().find(|m| m.id == b).unwrap().arbeit = Some(haus);
-    w.bau_mut(haus).unwrap().lager[Mehl] = 2;
+    w.bau_mut(haus).unwrap().stelle_lager(Mehl, 2);
     w.mache(Mehl, 2);
     let id = zeige(&mut w, 41);
     // Both weighing the loaves and giving flour cost two sacks.
     for k in [0, 2] {
         assert!(!w.richte(id, k), "Weg {k} trotz leerem Lager, noch {} Mehl", w.bestand(Mehl));
     }
-    w.bauten[0].lager[Mehl] = 2;
+    w.bauten[0].stelle_lager(Mehl, 2);
     w.mache(Mehl, 2);
     assert!(w.richte(id, 2));
     assert_eq!(w.bestand(Mehl), 2);
@@ -753,7 +753,7 @@ fn ein_sturm_kostet_genau_das_angezeigte_korn() {
     vor_dem_regen(&mut w);
     let id = zeige(&mut w, 31);
     assert!(!w.richte(id, 0));
-    w.bauten[0].lager[Korn] = 2;
+    w.bauten[0].stelle_lager(Korn, 2);
     w.mache(Korn, 2);
     assert!(w.richte(id, 0));
     assert_eq!(w.bestand(Korn), 0);
@@ -766,11 +766,11 @@ fn das_essen_fuer_den_wintergast_muss_im_lager_sein() {
     let mut w = Welt::neu(1);
     for b in &mut w.bauten {
         for x in Ware::ESSEN {
-            b.lager[x] = 0;
+            b.stelle_lager(x, 0);
         }
     }
     let id = w.stelle_hin(Fischer, [33., 20.], 0.);
-    w.bau_mut(id).unwrap().lager[Fisch] = 2;
+    w.bau_mut(id).unwrap().stelle_lager(Fisch, 2);
     assert!(!w.frage_geht(Frage::Quartier, 1));
 }
 
@@ -1427,7 +1427,7 @@ fn zur_andacht_bleibt_der_hahn_zu_und_am_freien_nachmittag_offen() {
             w.stelle_hin(Kapelle, [-38., 20.], 0.);
         }
         let t = w.stelle_hin(Taverne, [38., -20.], 0.);
-        w.bau_mut(t).unwrap().lager[Bier] += 3;
+        w.bau_mut(t).unwrap().einlagern(Bier, 3);
         w.mache(Bier, 3);
         let [a, b] = paar(&w);
         w.leute.iter_mut().find(|m| m.id == b).unwrap().arbeit = Some(t);

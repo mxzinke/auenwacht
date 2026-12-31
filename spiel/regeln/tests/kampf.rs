@@ -29,7 +29,7 @@ fn dorf(saat: u64, wachen: usize, stunde: f32) -> (Welt, Option<u32>) {
     (w, turm)
 }
 fn waffen(w: &mut Welt, turm: u32, n: u16) {
-    w.bau_mut(turm).unwrap().lager[Ware::Waffen] += n;
+    w.bau_mut(turm).unwrap().einlagern(Ware::Waffen, n);
     w.buch.rein[Ware::Waffen as usize] += n as i64;
 }
 fn raeuber(w: &Welt) -> Vec<u32> {
@@ -127,7 +127,7 @@ fn ohne_wache_holen_sie_mehr() {
         for saat in 0..6 {
             let (mut w, _) = dorf(saat, 0, 22.2);
             let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
-            w.bau_mut(lager).unwrap().lager[Ware::Werkzeug] = 30;
+            w.bau_mut(lager).unwrap().stelle_lager(Ware::Werkzeug, 30);
             w.buch.rein[Ware::Werkzeug as usize] += 30;
             (w.taler, w.geschichte.ueberfaelle) = (80, bisher);
             let vorher = w.gemeldet;
@@ -211,7 +211,7 @@ fn am_abend_davor_ist_noch_zeit() {
     for was in [Mistgabeln, Burg, Topfdeckel] {
         let (mut w, _) = dorf(5, 0, 16.5);
         let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
-        w.bau_mut(lager).unwrap().lager[Ware::Werkzeug] = 12;
+        w.bau_mut(lager).unwrap().stelle_lager(Ware::Werkzeug, 12);
         w.buch.rein[Ware::Werkzeug as usize] += 12;
         assert!(w.befehl(Befehl::Vorsorge(was)).is_err(), "ohne Nachricht keine Vorsorge");
         while w.stunde() < 17.8 {
@@ -225,7 +225,7 @@ fn am_abend_davor_ist_noch_zeit() {
         assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Feuerschein(_))));
         w.befehl(Befehl::Vorsorge(was)).unwrap();
         assert!(w.befehl(Befehl::Vorsorge(was)).is_err(), "nur eins an einem Abend");
-        let burg = w.bauten[0].lager[Ware::Werkzeug];
+        let burg = w.bauten[0].lager()[Ware::Werkzeug];
         while w.stunde() < 21.9 {
             w.schritt();
         }
@@ -242,7 +242,7 @@ fn am_abend_davor_ist_noch_zeit() {
                 laufe(&mut w, TAG);
                 assert!(w.dorf().all(|m| m.miliz == 0), "die Gabeln stehen noch in der Stube");
             }
-            Burg => assert!(w.bauten[0].lager[Ware::Werkzeug] > burg, "nichts in der Burg"),
+            Burg => assert!(w.bauten[0].lager()[Ware::Werkzeug] > burg, "nichts in der Burg"),
             Topfdeckel => assert_eq!(w.vorhaben.as_ref().unwrap().koepfe, 3),
         }
         w.bilanz().unwrap();

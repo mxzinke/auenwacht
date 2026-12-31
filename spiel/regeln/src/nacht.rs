@@ -92,7 +92,7 @@ impl Nacht {
         self.wachen.iter().map(|&p| abstand(o, p)).fold(40., f32::min)
     }
     fn gruende(&self, b: &crate::Bau) -> Gruende {
-        Gruende { voll: b.lager.summe() >= b.raum().max(2) / 2, dunkel: self.licht(b.tuer()) < 0.25, unbewacht: self.frei(b.tuer()) > LATERNE }
+        Gruende { voll: b.lager().summe() >= b.raum().max(2) / 2, dunkel: self.licht(b.tuer()) < 0.25, unbewacht: self.frei(b.tuer()) > LATERNE }
     }
 }
 
@@ -215,7 +215,7 @@ impl Welt {
     pub(crate) fn merke_tat(&mut self, dieb: u32, bau: u32, ware: Ware, menge: u16) {
         let Some(b) = self.bau(bau) else { return };
         let mut vorher = b.clone();
-        vorher.lager[ware] += menge;
+        vorher.einlagern(ware, menge);
         let warum = Nacht::neu(self).gruende(&vorher);
         let tag = self.tag();
         self.taten.push(crate::welt::Tat { dieb, bau, ware, menge, tag, warum, weg: false });
@@ -315,7 +315,7 @@ impl Welt {
             .iter()
             // The cart of the camp stands in the open.
             .filter(|x| x.fertig() && (x.zeltlager || !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz)) && kommt(x.tuer()))
-            .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
+            .flat_map(|x| x.lager().paare().map(move |(w, _)| (x, w)))
             .map(|(x, w)| (self.uebrig(x, w), x, w))
             .filter(|x| x.0 > 0 && !matches!(x.2, Stamm | Stein | Brennholz | Bretter | Korn))
             .map(|(n, x, w)| {
@@ -427,7 +427,7 @@ impl Welt {
         true
     }
     pub fn runde_moeglich(&self) -> bool {
-        self.bauten.iter().any(|b| b.art == Taverne && b.lager[Bier] > 0)
+        self.bauten.iter().any(|b| b.art == Taverne && b.lager()[Bier] > 0)
     }
     /// Ends the quarrel somebody told about.
     pub(crate) fn schlichten(&mut self, u: Urteil) -> bool {
@@ -437,8 +437,8 @@ impl Welt {
         }
         let ziel = match u {
             Urteil::Runde => {
-                let Some(t) = self.bauten.iter_mut().find(|b| b.art == Taverne && b.lager[Bier] > 0) else { return false };
-                t.lager[Bier] -= 1;
+                let Some(t) = self.bauten.iter_mut().find(|b| b.art == Taverne && b.lager()[Bier] > 0) else { return false };
+                t.entnehmen(Bier, 1);
                 self.verbrauche(Bier, 1);
                 self.ausschenken(a);
                 self.ausschenken(b);
@@ -470,7 +470,7 @@ mod tests {
         let id = w.stelle_hin(Lager, [25., 22.], 0.);
         let z = w.bau(id).unwrap().tuer();
         let anzahl = w.bau(id).unwrap().raum() / 2;
-        w.bau_mut(id).unwrap().lager[Wein] = anzahl;
+        w.bau_mut(id).unwrap().stelle_lager(Wein, anzahl);
         w.buch.rein[Wein as usize] += anzahl as i64;
         assert_eq!(w.diebstahlgruende(id), Some(Gruende { voll: true, dunkel: true, unbewacht: true }));
         let turm = w.stelle_hin(Wachturm, [25., z[1] + 4.], std::f32::consts::PI);
@@ -479,7 +479,7 @@ mod tests {
         m.ort = z;
         assert_eq!(w.diebstahlgruende(id), Some(Gruende { voll: true, dunkel: false, unbewacht: false }));
         let anderes = w.stelle_hin(Lager, [-25., -16.], 0.);
-        w.bau_mut(anderes).unwrap().lager[Wein] = anzahl;
+        w.bau_mut(anderes).unwrap().stelle_lager(Wein, anzahl);
         w.buch.rein[Wein as usize] += anzahl as i64;
         w.ueberfall([0., 40.], 1);
         w.banden[0].dieb = true;

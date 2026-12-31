@@ -69,7 +69,7 @@ impl Welt {
             ..Folgen::default()
         };
         for b in alle.iter().filter_map(|&i| self.bau(i)) {
-            b.lager.paare().for_each(|(w, n)| f.zurueck[w] += n);
+            b.lager().paare().for_each(|(w, n)| f.zurueck[w] += n);
             b.verbaut().abriss_ertrag(&mut f.zurueck);
         }
         f
@@ -78,7 +78,7 @@ impl Welt {
     pub fn will_frage(&self, id: u32) -> bool {
         self.bau(id).is_some_and(|b| b.fertig()) && {
             let f = self.abriss_folgen(id);
-            f.leute + f.haende + f.anbauten > 0 || self.mit_anbauten(id).iter().any(|&i| self.bau(i).is_some_and(|b| b.lager.summe() > 0))
+            f.leute + f.haende + f.anbauten > 0 || self.mit_anbauten(id).iter().any(|&i| self.bau(i).is_some_and(|b| b.lager().summe() > 0))
         }
     }
     /// The last house to go that can still be kept as it is, and how much of the time is left.
@@ -197,7 +197,7 @@ impl Welt {
         for &id in weg {
             self.raeume_bau(id, true);
             let Some(b) = self.bau(id) else { continue };
-            let (tuer, rest) = (b.tuer(), b.lager);
+            let (tuer, rest) = (b.tuer(), *b.lager());
             for (w, n) in rest.paare() {
                 self.lege_dazu(tuer, w, n);
             }

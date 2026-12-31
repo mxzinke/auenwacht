@@ -15,8 +15,8 @@ const WEIT: f32 = 42.;
 impl Bau {
     pub(crate) fn stapel_voll(&self) -> bool {
         match self.art {
-            Steinbruch => self.lager[Stein] >= STAPEL,
-            Holzfaeller => self.lager[Stamm] >= STAPEL,
+            Steinbruch => self.lager()[Stein] >= STAPEL,
+            Holzfaeller => self.lager()[Stamm] >= STAPEL,
             _ => false,
         }
     }
@@ -27,7 +27,7 @@ impl Welt {
         if !matches!((b.art, w), (Steinbruch, Stein) | (Holzfaeller, Stamm)) || b.abriss() {
             return true;
         }
-        if frei != b.lager[w] {
+        if frei != b.lager()[w] {
             return false;
         }
         if frei == 1 && b.ruhe > 100. {
@@ -79,7 +79,7 @@ impl Welt {
         self.schaffe(m, Stelle::Ding(d.id), d.ort, Stamm, d.menge - d.verplant, Some(last), p)
     }
     pub(crate) fn stapel_frei(&self, b: &Bau) -> u16 {
-        let platz = STAPEL.saturating_sub(b.lager[Stamm] + self.kommt(b.id, Stamm));
+        let platz = STAPEL.saturating_sub(b.lager()[Stamm] + self.kommt(b.id, Stamm));
         platz.min(b.frei().saturating_sub(self.kommt_alles(b.id)))
     }
 }
@@ -93,9 +93,9 @@ mod tests {
     fn die_letzte_luecke_im_lager_wird_genutzt() {
         let mut w = Welt::neu(2);
         let id = w.stelle_hin(Saege, [15., 20.], 0.);
-        w.bau_mut(id).unwrap().lager[Bretter] = 2;
+        w.bau_mut(id).unwrap().stelle_lager(Bretter, 2);
         for b in w.bauten.iter_mut().filter(|b| b.art.lager()) {
-            b.lager[Stein] += b.frei() - 1;
+            b.einlagern(Stein, b.frei() - 1);
         }
         let mut p = VecDeque::new();
         assert!(w.schaffe(&w.leute[0], Stelle::Bau(id), w.bau(id).unwrap().tuer(), Bretter, 2, None, &mut p));
@@ -110,7 +110,7 @@ mod tests {
         let id = w.stelle_hin(Holzfaeller, ort, 0.);
         let b = w.bau_mut(id).unwrap();
         b.revier = ort;
-        b.lager[Stamm] = STAPEL - 1;
+        b.stelle_lager(Stamm, STAPEL - 1);
         w.lege_hin(ort, Stamm, 3);
         let d = w.dinge.last().unwrap();
         assert_eq!(w.holzplatz(d.ort).unwrap().id, id);
@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(wohin(&w), bau);
         // It has all it needs: now the store may have it.
         let b = w.bau_mut(bau).unwrap();
-        b.lager[Stamm] = b.preis()[Stamm];
+        b.stelle_lager(Stamm, b.preis()[Stamm]);
         assert_ne!(wohin(&w), bau);
     }
 }

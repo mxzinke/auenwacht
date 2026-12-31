@@ -357,7 +357,7 @@ fn der_saeger_geht_mit_dem_schnitt() {
     w.zeit = 0.3 * crate::TAG as f64;
     w.land.baeume.clear();
     let id = w.stelle_hin(Saege, [25., 26.], 0.4);
-    w.bau_mut(id).unwrap().lager[Stamm] = 3;
+    w.bau_mut(id).unwrap().stelle_lager(Stamm, 3);
     w.nach_dem_laden();
     let b = w.bau(id).unwrap().clone();
     let m = &mut w.leute[1];
@@ -393,7 +393,7 @@ fn im_saegewerk_schwenkt_kein_brett() {
         w.zeit = 0.3 * crate::TAG as f64;
         w.land.baeume.clear();
         let id = w.stelle_hin(Saege, [25., 26.], dreh);
-        w.bau_mut(id).unwrap().lager[Stamm] = 1;
+        w.bau_mut(id).unwrap().stelle_lager(Stamm, 1);
         w.nach_dem_laden();
         let b = w.bau(id).unwrap().clone();
         let m = &mut w.leute[1];
@@ -401,7 +401,7 @@ fn im_saegewerk_schwenkt_kein_brett() {
         m.neuer_plan(b.griffe(46., 1., Wirkung::Rezept(id)).into());
         let (wer, ab) = (m.id, w.zeit);
         let (mut blick, mut weit) = (vec![], 0f32);
-        while w.bau(id).unwrap().lager[Bretter] < 2 && w.zeit < ab + 120. {
+        while w.bau(id).unwrap().lager()[Bretter] < 2 && w.zeit < ab + 120. {
             w.schritt();
             let m = w.wer(wer).unwrap();
             if !matches!(m.traegt(), Some((Stamm | Bretter, _))) {
@@ -459,7 +459,7 @@ fn nach_dem_baecker() {
     let nachfolger = w.dorf().find(|m| m.tauglich()).unwrap().id;
     w.befehl(crate::Befehl::Umsetzen { mensch: nachfolger, bau: Some(id) }).unwrap();
     w.bau_mut(id).unwrap().betrieb = Betrieb::Immer;
-    w.bau_mut(id).unwrap().lager[Mehl] = 12;
+    w.bau_mut(id).unwrap().stelle_lager(Mehl, 12);
     w.buch.rein[Mehl as usize] += 12;
     let mut pausen = [0.; 4];
     let mut teig = [0.; 4];
@@ -473,7 +473,7 @@ fn nach_dem_baecker() {
             w.bilanz().unwrap()
         }
         if i == 29000 {
-            w.bau_mut(id).unwrap().lager[Mehl] += 4;
+            w.bau_mut(id).unwrap().einlagern(Mehl, 4);
             w.buch.rein[Mehl as usize] += 4;
         }
         if i == 4000 {
@@ -528,8 +528,8 @@ fn am_stand_nur_kaufen_was_da_ist() {
     w.anreise.clear();
     assert!(p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Reden, ..))));
     assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
-    w.bau_mut(id).unwrap().lager[Brot] = 1;
-    w.bau_mut(heim).unwrap().lager[Kohl] = 2;
+    w.bau_mut(id).unwrap().stelle_lager(Brot, 1);
+    w.bau_mut(heim).unwrap().stelle_lager(Kohl, 2);
     w.buch.rein[Brot as usize] += 1;
     w.buch.rein[Kohl as usize] += 2;
     // Nobody buys at a stall that is still being put up.
@@ -550,14 +550,14 @@ fn am_stand_nur_kaufen_was_da_ist() {
         w.bilanz().unwrap();
         if w.leute[0].traegt() == Some((Brot, 1)) {
             hand = true;
-            assert_eq!(w.bau(id).unwrap().lager[Brot] + w.bau(heim).unwrap().lager[Brot], 0);
+            assert_eq!(w.bau(id).unwrap().lager()[Brot] + w.bau(heim).unwrap().lager()[Brot], 0);
         }
-        if w.bau(heim).unwrap().lager[Brot] > 0 {
+        if w.bau(heim).unwrap().lager()[Brot] > 0 {
             break;
         }
     }
     assert!(hand);
-    assert_eq!(w.bau(heim).unwrap().lager[Brot], 1);
+    assert_eq!(w.bau(heim).unwrap().lager()[Brot], 1);
     let m = w.leute.remove(0);
     let mut p = Plan::new();
     w.besorgung(&m, &mut p);
@@ -572,7 +572,7 @@ fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
     w.zeit = 7.3 * crate::TAG as f64;
     let burg = w.bauten[0].tuer();
     for (x, n) in [(crate::Ware::Bretter, 90), (crate::Ware::Stamm, 60)] {
-        w.bauten[0].lager[x] += n;
+        w.bauten[0].einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     let kreis = |r0: f32| (0..4000).map(move |k| (r0 + k as f32 * 0.02, k as f32 * 2.4)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
@@ -685,10 +685,10 @@ fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
     w.befehl(crate::Befehl::Bau { art: Wohnhaus, ort: o, dreh: 0. }).unwrap();
     let bau = w.bauten.last().unwrap().id;
     for (x, n) in [(crate::Ware::Stamm, 4), (crate::Ware::Bretter, 6)] {
-        w.bauten.last_mut().unwrap().lager[x] += n;
+        w.bauten.last_mut().unwrap().einlagern(x, n);
     }
     for b in w.bauten.iter_mut().filter(|b| b.id != bau) {
-        b.lager[crate::Ware::Stamm] = 0;
+        b.stelle_lager(crate::Ware::Stamm, 0);
     }
     let fern = kreis(60.).find(|&o| w.weit_im_wald(o) && w.karte.gut(o) && w.karte.suche(burg, o).is_some()).unwrap();
     w.lege_hin(fern, crate::Ware::Stamm, 1);
@@ -939,9 +939,9 @@ fn beide_fuhrwerke_vom_holzplatz_in_jedes_lager() {
         assert!(tal.bau(ziel).unwrap().art.lager());
         for fuhre in [Fuhre::Karre, Fuhre::Ochse] {
             let mut w = tal.clone();
-            w.bau_mut(holz).unwrap().lager[Brennholz] = 4;
+            w.bau_mut(holz).unwrap().stelle_lager(Brennholz, 4);
             w.buch.rein[Brennholz as usize] += 4;
-            let vorher = w.bau(ziel).unwrap().lager[Brennholz];
+            let vorher = w.bau(ziel).unwrap().lager()[Brennholz];
             let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
             (m.ort, m.blick, m.fuhre, m.drin) = (b.welt([0., 12.]), b.dreh + std::f32::consts::PI, fuhre, None);
             m.pfad_verwerfen();
@@ -957,11 +957,11 @@ fn beide_fuhrwerke_vom_holzplatz_in_jedes_lager() {
                 if let Some((was, o, d)) = w.gespann_steckt(&w.leute[0]) {
                     assert_ne!(was, b.art.name(), "{fuhre:?} bei {o:?} um {d} im Sockel, {:?}", w.leute[0].plan());
                 }
-                if w.bau(ziel).unwrap().lager[Brennholz] == vorher + 4 {
+                if w.bau(ziel).unwrap().lager()[Brennholz] == vorher + 4 {
                     break;
                 }
             }
-            assert_eq!(w.bau(ziel).unwrap().lager[Brennholz], vorher + 4, "{fuhre:?} nach {ziel}: {:?}", w.leute[0].plan());
+            assert_eq!(w.bau(ziel).unwrap().lager()[Brennholz], vorher + 4, "{fuhre:?} nach {ziel}: {:?}", w.leute[0].plan());
         }
     }
 }

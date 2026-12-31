@@ -68,15 +68,16 @@ fn eine_volle_forsthuette_und_zu_wenig_bretter() {
     }
     assert!(!w.nimmt_auf(Saege));
     for b in &mut w.bauten {
-        b.lager[Ware::Stamm] = 0;
-        b.lager[Ware::Bretter] = 0;
+        b.stelle_lager(Ware::Stamm, 0);
+        b.stelle_lager(Ware::Bretter, 0);
     }
     let bau = |w: &Welt| wahl::Wahl::neu(w).baubar(w).contains(&Forsthuette);
-    w.bauten[0].lager[Ware::Stamm] = 6;
+    w.bauten[0].stelle_lager(Ware::Stamm, 6);
     assert!(!bau(&w));
-    w.bauten[0].lager[Ware::Stamm] += 1;
+    w.bauten[0].einlagern(Ware::Stamm, 1);
     assert!(bau(&w));
-    w.bauten[0].lager[Ware::Bretter] = w.ziel(Ware::Bretter) as u16;
+    let ziel = w.ziel(Ware::Bretter) as u16;
+    w.bauten[0].stelle_lager(Ware::Bretter, ziel);
     assert!(!bau(&w));
 }
 /// It pours: whoever has time stands under a roof or goes home, nobody sits down on a wet bench, and work goes on.

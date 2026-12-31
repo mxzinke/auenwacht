@@ -36,7 +36,7 @@ fn lauf(saat: u64, tag: u32) -> (String, [f32; 5]) {
     let kauf = if kostet <= w.taler { kauf } else { (w.taler / Ware::Waffen.wert()) as u16 };
     w.taler -= kauf as i32 * Ware::Waffen.wert();
     let burg = w.bauten[0].id;
-    w.bau_mut(burg).unwrap().lager[Ware::Waffen] += kauf;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Waffen, kauf);
     w.buch.rein[Ware::Waffen as usize] += kauf as i64;
     let da = (kopf as u16).min(w.freie_waffen()) as usize;
     let mut rotten = vec![];

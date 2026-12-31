@@ -424,7 +424,7 @@ impl Welt {
             }
             Wirkung::Nimm(Stelle::Bau(id), w, n) => {
                 let Some(b) = self.bau_mut(id) else { return false };
-                let n = b.lager.nimm(w, n);
+                let n = b.nimm_hoechstens(w, n);
                 if n == 0 {
                     return false;
                 }
@@ -459,7 +459,7 @@ impl Welt {
                             self.ausschenken(m.haushalt);
                         } else {
                             let b = self.bau_mut(id).unwrap();
-                            b.lager[w] += n;
+                            b.einlagern(w, n);
                             if w == Stamm {
                                 b.stapelt(m.holz());
                             }
@@ -493,7 +493,7 @@ impl Welt {
             Wirkung::Rezept(id) => {
                 let Some((_, ein, aus)) = self.bau(id).and_then(|b| b.rezept()) else { return false };
                 let b = self.bau_mut(id).unwrap();
-                if ein.iter().any(|(w, n)| b.lager[*w] < *n) {
+                if ein.iter().any(|(w, n)| b.lager()[*w] < *n) {
                     return false;
                 }
                 b.nutze_ab(1.);
@@ -501,7 +501,7 @@ impl Welt {
                     b.sude += 1;
                 }
                 for &(w, n) in ein {
-                    b.lager[w] -= n;
+                    b.entnehmen(w, n);
                 }
                 for &(w, n) in ein {
                     self.verbrauche(w, n);
@@ -513,8 +513,8 @@ impl Welt {
                 self.ertrag(m, id, w, n);
             }
             Wirkung::Spalten(id) => {
-                let Some(b) = self.bau_mut(id).filter(|b| b.lager[Stamm] > 0) else { return false };
-                b.lager[Stamm] -= 1;
+                let Some(b) = self.bau_mut(id).filter(|b| b.lager()[Stamm] > 0) else { return false };
+                b.entnehmen(Stamm, 1);
                 b.nutze_ab(1.);
                 self.verbrauche(Stamm, 1);
                 self.ertrag(m, id, Brennholz, SPALTEN.1);
@@ -607,8 +607,8 @@ impl Welt {
                 if self.schankpause() {
                     return false;
                 }
-                if let Some(b) = self.bau_mut(id).filter(|b| b.lager[Bier] > 0) {
-                    b.lager[Bier] -= 1;
+                if let Some(b) = self.bau_mut(id).filter(|b| b.lager()[Bier] > 0) {
+                    b.entnehmen(Bier, 1);
                     self.verbrauche(Bier, 1);
                     self.ausschenken(m.haushalt);
                 }

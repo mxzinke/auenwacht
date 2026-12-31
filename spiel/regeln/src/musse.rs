@@ -313,7 +313,7 @@ impl Welt {
     fn kleinholz(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, s)) = self.vom_haus(m, Zeug::Hackklotz) else { return false };
         // Without a log in the house there is nothing to split.
-        if self.bau(id).is_none_or(|b| b.lager[crate::Ware::Brennholz] == 0) {
+        if self.bau(id).is_none_or(|b| b.lager()[crate::Ware::Brennholz] == 0) {
             return false;
         }
         let Some((o, _)) = self.hackplatz(id).filter(|h| self.frei_fuer(m.id, h.0)) else { return false };
@@ -346,7 +346,7 @@ impl Welt {
     /// The logs are laid straight, so that the wind gets through.
     fn holz_stapeln(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, s)) = self.vom_haus(m, Zeug::Holzstoss) else { return false };
-        if self.bau(id).is_none_or(|b| b.lager[crate::Ware::Brennholz] == 0) {
+        if self.bau(id).is_none_or(|b| b.lager()[crate::Ware::Brennholz] == 0) {
             return false;
         }
         let Some(o) = [0.95, -0.95].map(|z| s.welt([0., z])).into_iter().find(|&o| self.karte.gut(o) && self.frei_fuer(m.id, o)) else { return false };

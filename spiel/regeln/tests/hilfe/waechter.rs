@@ -74,7 +74,7 @@ fn wer(m: &Mensch) -> String {
     )
 }
 fn was(b: &Bau) -> String {
-    format!("{} {} {:.1?} fertig {:.2} abriss {} lager {:?} ruhe {:.0}", b.id, b.art.name(), b.ort, b.fortschritt(), b.abriss(), b.lager.paare().collect::<Vec<_>>(), b.ruhe)
+    format!("{} {} {:.1?} fertig {:.2} abriss {} lager {:?} ruhe {:.0}", b.id, b.art.name(), b.ort, b.fortschritt(), b.abriss(), b.lager().paare().collect::<Vec<_>>(), b.ruhe)
 }
 /// Seconds of steps: at night the clock goes faster than legs do.
 fn echt(w: &Welt) -> f64 {
@@ -121,7 +121,7 @@ impl Waechter {
     /// What everything else is built of must be there or to be had: from a trunk of their own, or from rock with room for a quarry.
     fn sackgasse(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
         for (k, g) in [Ware::Stamm, Ware::Stein].into_iter().enumerate() {
-            let da = w.bauten.iter().any(|b| b.lager[g] > 0) || w.dinge.iter().any(|d| d.ware == g) || w.leute.iter().any(|m| m.traegt().is_some_and(|t| t.0 == g));
+            let da = w.bauten.iter().any(|b| b.lager()[g] > 0) || w.dinge.iter().any(|d| d.ware == g) || w.leute.iter().any(|m| m.traegt().is_some_and(|t| t.0 == g));
             if da || w.alarm() || w.dorf().filter(|m| m.tauglich()).count() < 3 {
                 self.ohne[k] = w.zeit;
             }
@@ -284,7 +284,7 @@ impl Waechter {
         let erstes = zuerst.or_else(|| w.bauten.iter().find(|b| !b.fertig() && !b.art.wehr()).map(|b| b.id));
         for b in &w.bauten {
             let r = self.bauten.get_mut(&b.id).unwrap();
-            let zeichen = (b.fortschritt().to_bits(), b.lager.summe());
+            let zeichen = (b.fortschritt().to_bits(), b.lager().summe());
             if b.fertig() {
                 let hand = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.tauglich() && !w.liegt_im_sterben(m) && m.fuhre == Fuhre::Hand);
                 let werkt = matches!(b.art.weise(), Weise::Werk(..) | Weise::Wald | Weise::Angeln | Weise::Bruch | Weise::Stollen);
@@ -405,8 +405,8 @@ impl Waechter {
             let hier = || was(b);
             sag(b.abriss() || b.an.is_none_or(|a| bau(a) || b.art == Weg), "lehnt an", &hier);
             sag(w.haende(b.id) <= b.stellen(), "mehr Hände als Plätze", &|| format!("{} von {} {}", w.haende(b.id), b.stellen(), hier()));
-            sag(b.lager.summe() <= b.raum().max(b.preis().summe()) + if b.art == Burg { 24 } else { 12 }, "Haus überfüllt", &|| {
-                format!("{} von {} {}", b.lager.summe(), b.raum(), hier())
+            sag(b.lager().summe() <= b.raum().max(b.preis().summe()) + if b.art == Burg { 24 } else { 12 }, "Haus überfüllt", &|| {
+                format!("{} von {} {}", b.lager().summe(), b.raum(), hier())
             });
             sag(b.fortschritt().is_finite() && b.geschirr().is_finite(), "keine Zahl", &hier);
             sag(b.lehre.is_none_or(|l| mensch(l.0)), "Lehrling", &hier);

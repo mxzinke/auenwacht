@@ -101,7 +101,7 @@ fn anfang(l: &Lauf) -> Welt {
         // As much as finds room; the first families need some of it too.
         for (x, n) in [(Ware::Stamm, 30), (Ware::Bretter, 30), (Ware::Stein, 30), (Ware::Brennholz, 15), (Ware::Kohl, 15), (Ware::Eisen, 5), (Ware::Wein, 2)] {
             let n = n.min(w.bauten[lager].frei() / 2);
-            w.bauten[lager].lager[x] += n;
+            w.bauten[lager].einlagern(x, n);
             w.buch.rein[x as usize] += n as i64;
         }
     }

@@ -322,7 +322,7 @@ impl Welt {
             return true;
         }
         self.kerbe_gilt(w).is_some_and(|k| {
-            let da: u32 = self.bestand(w) + self.bau(self.marktort()).filter(|b| b.art == Marktplatz).map_or(0, |b| b.lager[w] as u32);
+            let da: u32 = self.bestand(w) + self.bau(self.marktort()).filter(|b| b.art == Marktplatz).map_or(0, |b| b.lager()[w] as u32);
             da > k
         }) && (6. ..17.).contains(&self.stunde())
             && self.haendler.iter().any(|h| h.gast.will().contains(&w) && self.lohnt(h, w))
@@ -565,7 +565,7 @@ impl Welt {
         self.staende[i].wer = Some(m.id);
         let Stand { ware, platz, blick, da, .. } = self.staende[i].clone();
         let platz = self.vor_dem_stand(platz);
-        let liegt = markt.lager[ware];
+        let liegt = markt.lager()[ware];
         let quelle = self.quelle(markt.ort, ware, 1, Some(markt.id)).filter(|_| h < SCHLUSS - 1.5 && markt.frei() > 4);
         let kommt = self.kommt(markt.id, ware);
         if h >= SCHLUSS || liegt + kommt == 0 && (quelle.is_none() || da && h > 14.) {

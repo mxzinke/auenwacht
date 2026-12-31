@@ -30,7 +30,7 @@ pub(super) fn am_gestell(m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(
     let b = welt.bau(m.arbeit?).filter(|b| b.art == Art::Saege)?;
     let h = haeuser.alle.get(&b.id)?;
     let platz = |name: &str| h.plan.bau.plaetze.iter().find(|p| p.name == name).map_or(Vector3::ZERO, |p| Vector3::from_array(p.ort));
-    let oben = crate::haeuser::in_reihe(Ware::Stamm, (b.lager[Ware::Stamm] as usize).saturating_sub(1).min(5));
+    let oben = crate::haeuser::in_reihe(Ware::Stamm, (b.lager()[Ware::Stamm] as usize).saturating_sub(1).min(5));
     let quer = Transform3D::new(Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2), platz("bock"));
     Some((h.lage * Transform3D::new(Basis::IDENTITY, platz("stamm")) * oben, h.lage * quer * Transform3D::new(Basis::IDENTITY, -crate::haeuser::STAMMITTE)))
 }

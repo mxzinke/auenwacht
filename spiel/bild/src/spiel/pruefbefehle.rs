@@ -32,8 +32,8 @@ impl Spiel {
         b.betrieb = regeln::bauen::Betrieb::Immer;
         let (ein, aus) = b.rezept().map_or((&[][..], &[][..]), |r| (r.1, r.2));
         let mal = if b.art == regeln::Art::Salzerei { 1 } else { 2 };
-        ein.iter().for_each(|&(w, n)| b.lager[w] = b.lager[w].max(mal * n));
-        aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
+        ein.iter().for_each(|&(w, n)| b.stelle_lager(w, b.lager()[w].max(mal * n)));
+        aus.iter().for_each(|&(w, _)| b.stelle_lager(w, b.lager()[w].min(if mal == 1 { 0 } else { 4 })));
     }
     /// The next order of a recorded game.
     pub(crate) fn spielen(&mut self, dt: f32) {
@@ -746,7 +746,7 @@ impl Spiel {
                     k.find(|&p| self.welt.pruefe(Art::Wachturm, p, 0.).is_ok()).map(|p| self.welt.probenhand().stelle_hin(Art::Wachturm, p, 0.))
                 });
                 if let Some(b) = self.welt.probenhand().bauten.iter_mut().find(|b| Some(b.id) == turm) {
-                    b.lager[Ware::Waffen] = 4;
+                    b.stelle_lager(Ware::Waffen, 4);
                 }
                 self.welt.probenhand().ueberfall([o[0], o[1] - z(4)], z(3) as u16);
                 // Whoever has had enough goes home, and does not vanish on the square.
@@ -951,7 +951,7 @@ impl Spiel {
                                     _,
                                     _,
                                     regeln::leute::Wirkung::Gib(regeln::welt::Stelle::Bau(b), g @ (regeln::Ware::Stamm | regeln::Ware::Bretter), _),
-                                )) => w.bau(*b).filter(|b| !b.fertig() && b.lager[*g] > 0).map(|_| m.ort),
+                                )) => w.bau(*b).filter(|b| !b.fertig() && b.lager()[*g] > 0).map(|_| m.ort),
                                 _ => None,
                             })
                         };

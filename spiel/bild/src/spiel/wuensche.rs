@@ -522,7 +522,7 @@ impl Spiel {
                 }
                 Wunsch::Wo(w) => {
                     self.kette = Some((w, 14.));
-                    let mut orte: Vec<_> = self.welt.bauten.iter().filter(|b| b.lager[w] > 0).map(|b| (b.lager[w], b.id)).collect();
+                    let mut orte: Vec<_> = self.welt.bauten.iter().filter(|b| b.lager()[w] > 0).map(|b| (b.lager()[w], b.id)).collect();
                     orte.sort_by(|a, b| b.cmp(a));
                     let jetzt = orte.iter().position(|o| self.wahl == Wahl::Bau(o.1)).map_or(0, |i| i + 1);
                     let Some(&(_, id)) = orte.get(jetzt % orte.len().max(1)) else {

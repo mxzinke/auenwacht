@@ -137,7 +137,7 @@ fn die_antwort_haelt_was_sie_verspricht() {
 fn ein_brautpaar_dankt_wie_versprochen() {
     let mut w = dorf();
     let bier = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
-    bier.lager[Ware::Bier] += 6;
+    bier.einlagern(Ware::Bier, 6);
     w.buch.rein[Ware::Bier as usize] += 6;
     let mut haus = vec![];
     for m in w.leute.iter_mut().filter(|m| m.wer == Wer::Kind) {

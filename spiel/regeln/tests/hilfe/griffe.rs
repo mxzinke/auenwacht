@@ -25,7 +25,7 @@ type Bild = HashMap<(u8, u32), Haufen>;
 fn bild(w: &Welt) -> Bild {
     let mut b = Bild::new();
     for x in &w.bauten {
-        b.insert((0, x.id), (x.ort, x.lager.0, Some(x.id)));
+        b.insert((0, x.id), (x.ort, x.lager().0, Some(x.id)));
     }
     for m in &w.leute {
         let mut v = [0; WAREN];

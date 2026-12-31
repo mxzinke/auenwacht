@@ -40,7 +40,7 @@ fn satt(mut w: Welt) -> Welt {
     let holz = (8. * not::HEIZT[3] * w.haushalte.len() as f32) as u16;
     for (x, n) in [(Ware::Brennholz, holz), (Ware::Kohl, 60)] {
         let b = w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap();
-        b.lager[x] += n;
+        b.einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     (w.vorfall, w.szene) = (None, None);
@@ -128,8 +128,8 @@ fn eingeheizt_wird_nur_mit_vorrat() {
     assert!(w.stuben() > 1.);
     for b in &mut w.bauten {
         for x in [Ware::Brennholz, Ware::Kohle] {
-            w.buch.raus[x as usize] += b.lager[x] as i64;
-            b.lager[x] = 0;
+            w.buch.raus[x as usize] += b.lager()[x] as i64;
+            b.stelle_lager(x, 0);
         }
     }
     assert_eq!(w.stuben(), 1.);
@@ -175,7 +175,7 @@ fn feuer_am_eis_bringt_fisch() {
         (w.vorfall, w.szene) = (None, None);
         // Nobody lights a fire for fish that has no room any more.
         for b in &mut w.bauten {
-            w.buch.raus[Ware::Fisch as usize] += std::mem::take(&mut b.lager[Ware::Fisch]) as i64;
+            w.buch.raus[Ware::Fisch as usize] += b.nimm_hoechstens(Ware::Fisch, u16::MAX) as i64;
         }
         // And somebody has to be angling.
         for b in w.bauten.iter().filter(|b| b.art == Art::Fischer && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {

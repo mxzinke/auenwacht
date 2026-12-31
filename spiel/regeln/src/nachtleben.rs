@@ -177,7 +177,7 @@ impl Welt {
             Sache::Zecher => leer(m, self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or([c[0] + 2.4, c[1] + 2.4], |b| b.tuer())),
             Sache::Raschelt => {
                 // Where there is most to gnaw on.
-                let b = self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).max_by_key(|b| b.lager.essen())?;
+                let b = self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).max_by_key(|b| b.lager().essen())?;
                 leer(m, b.tuer())
             }
             Sache::Hahn => {
@@ -321,7 +321,7 @@ impl Welt {
             }
             (Sache::Nachtwache, _) => {
                 let wo = match k {
-                    0 => self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).max_by_key(|b| b.lager.summe()).map(|b| b.tuer()),
+                    0 => self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).max_by_key(|b| b.lager().summe()).map(|b| b.tuer()),
                     1 => {
                         // Where the road comes into the village.
                         let c = crate::hof::PLATZ;
@@ -386,7 +386,7 @@ impl Welt {
                     let hier = self.bauten.iter().position(|b| abstand(b.tuer(), v.ort) < 0.1);
                     if let Some((i, w)) = hier.and_then(|i| essen.max_by_key(|&w| self.uebrig(&self.bauten[i], w)).map(|w| (i, w))) {
                         weg = self.uebrig(&self.bauten[i], w).min(3);
-                        self.bauten[i].lager[w] -= weg;
+                        self.bauten[i].entnehmen(w, weg);
                         self.verbrauche(w, weg);
                         // And nobody but the player sees him go, with a loaf in his mouth.
                         if weg > 0

@@ -26,7 +26,7 @@ fn dorf(haeuser: &[grundriss::Haus], koepfe: usize, jahreszeit: u32) -> Welt {
     }
     let lager = w.bauten[0].id;
     for (x, n) in [(Ware::Brot, 60), (Ware::Fisch, 40), (Ware::Brennholz, 60), (Ware::Bretter, 20)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     // These are settled households, not new arrivals with empty meal histories and worn-out coats.

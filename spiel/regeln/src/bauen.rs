@@ -45,12 +45,12 @@ impl Bau {
     }
     /// Another trunk on top of the pile.
     pub(crate) fn stapelt(&mut self, holz: u8) {
-        self.hoelzer.resize((self.lager[Stamm] as usize).saturating_sub(1), 0);
+        self.hoelzer.resize((self.lager()[Stamm] as usize).saturating_sub(1), 0);
         self.hoelzer.push(holz);
     }
     /// The one just taken off the pile.
     pub(crate) fn oberster(&mut self) -> u8 {
-        self.hoelzer.resize(self.lager[Stamm] as usize + 1, 0);
+        self.hoelzer.resize(self.lager()[Stamm] as usize + 1, 0);
         self.hoelzer.pop().unwrap()
     }
     /// From the frame of the house to the valley.
@@ -157,7 +157,7 @@ impl Bau {
         let [x, z] = self.baustapel(w)?;
         if matches!(w, Stamm | Bretter) {
             // The trunk comes down where the next one is due: the first beside the wall, the others further out.
-            let (hin, reihe) = if w == Stamm { (-0.29, [-0.28, 0., 0.28][self.lager[Stamm].min(2) as usize]) } else { (0., 0.) };
+            let (hin, reihe) = if w == Stamm { (-0.29, [-0.28, 0., 0.28][self.lager()[Stamm].min(2) as usize]) } else { (0., 0.) };
             let [o, u] = [x + hin, z + reihe + 0.41];
             return Some([(self.welt([o, u]), self.welt([o - 40., u])), (self.welt([x, z + 0.95]), self.welt([x, z]))]);
         }
@@ -335,7 +335,7 @@ impl Bau {
         self.wuchs > 0.15
     }
     pub fn frei(&self) -> u16 {
-        self.raum().saturating_sub(self.lager.summe())
+        self.raum().saturating_sub(self.lager().summe())
     }
 }
 /// A yard that is complete, as in every older save.

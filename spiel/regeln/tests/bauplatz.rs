@@ -10,7 +10,7 @@ fn reif(saat: u64) -> Welt {
     w.offen = wunsch::REIHE.len() - 1;
     w.wehr_frei = true;
     w.zeit = 0.3 * TAG as f64;
-    w.bauten[0].lager[Ware::Stein] += 80;
+    w.bauten[0].einlagern(Ware::Stein, 80);
     w.buch.rein[Ware::Stein as usize] += 80;
     w.schritt();
     w
@@ -270,7 +270,7 @@ fn wild_gebaut(saat: u64) -> (u32, Vec<String>) {
         for b in w.bauten.iter_mut() {
             if b.abriss() {
                 b.stelle_bau(0., Some(Default::default()));
-                b.lager = Default::default();
+                b.lager_raeumen();
             } else if !b.fertig() {
                 b.stelle_bau(1., Some(b.preis()));
             }
@@ -438,8 +438,8 @@ fn ohne_bild_wird_das_dach_auch_gedeckt() {
             break;
         }
         for (x, n) in b.preis().paare().collect::<Vec<_>>() {
-            let da = b.lager[x] + b.verbaut()[x];
-            b.lager[x] += n.saturating_sub(da);
+            let da = b.lager()[x] + b.verbaut()[x];
+            b.einlagern(x, n.saturating_sub(da));
             w.buch.rein[x as usize] += n.saturating_sub(da) as i64;
         }
         let f = w.bau(id).unwrap().fortschritt();
@@ -579,10 +579,10 @@ fn die_ferne_saege_arbeitet_auch_ohne_forsthuette() {
     w.befehl(Befehl::Bau { art: Saege, ort: fern, dreh: 0. }).unwrap();
     let saege = w.bauten.last().unwrap().id;
     let gib = |w: &mut Welt| {
-        w.bauten[0].lager[Ware::Stamm] += 20;
+        w.bauten[0].einlagern(Ware::Stamm, 20);
         w.buch.rein[Ware::Stamm as usize] += 20;
         // Boards enough and it would rest.
-        let n: u16 = w.bauten.iter_mut().map(|b| b.lager.nimm(Ware::Bretter, 99)).sum();
+        let n: u16 = w.bauten.iter_mut().map(|b| b.nimm_hoechstens(Ware::Bretter, 99)).sum();
         w.buch.raus[Ware::Bretter as usize] += n as i64;
     };
     let tag = |w: &mut Welt, n: f32| (0..(n * TAG / SCHRITT) as usize).for_each(|_| w.schritt());
@@ -631,7 +631,7 @@ fn roden_und_ebnen_halten_kaum_auf() {
         let mut w = reif(saat);
         w.ohne_vorfaelle = true;
         for x in [Stamm, Bretter, Stein] {
-            w.bauten[0].lager[x] += 40;
+            w.bauten[0].einlagern(x, 40);
             w.buch.rein[x as usize] += 40;
         }
         for art in [Art::Wohnhaus, Art::Bauernhof] {

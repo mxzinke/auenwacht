@@ -19,11 +19,11 @@ fn jage(saat: u64, wachen: usize, befehl: u8) -> Jagd {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
     let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
-    w.bau_mut(lager).unwrap().lager[Ware::Wein] = 12;
+    w.bau_mut(lager).unwrap().stelle_lager(Ware::Wein, 12);
     w.buch.rein[Ware::Wein as usize] += 12;
     if wachen > 0 {
         let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
-        w.bau_mut(t).unwrap().lager[Ware::Waffen] = wachen as u16;
+        w.bau_mut(t).unwrap().stelle_lager(Ware::Waffen, wachen as u16);
         w.buch.rein[Ware::Waffen as usize] += wachen as i64;
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(wachen).collect();
         w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));

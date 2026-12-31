@@ -226,7 +226,7 @@ fn der_diebstahl_hat_gruende() {
     w.zeit = 23. * 45.;
     let id = w.stelle_hin(Art::Lager, [25., 22.], 0.);
     let n = w.bau(id).unwrap().raum() / 2;
-    w.bau_mut(id).unwrap().lager[Ware::Wein] = n;
+    w.bau_mut(id).unwrap().stelle_lager(Ware::Wein, n);
     w.buch.rein[Ware::Wein as usize] += n as i64;
     w.ueberfall([40., 40.], 1);
     w.banden[0].dieb = true;
@@ -255,7 +255,7 @@ fn um_einen_kampf_ist_platz() {
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(6).collect();
         for k in 0..2 {
             let id = w.stelle_hin(Art::Wachturm, [18. + 9. * k as f32, 16.], 0.);
-            w.bau_mut(id).unwrap().lager[Ware::Waffen] = 4;
+            w.bau_mut(id).unwrap().stelle_lager(Ware::Waffen, 4);
             w.buch.rein[Ware::Waffen as usize] += 4;
             for m in w.leute.iter_mut().filter(|m| ids[k * 3..k * 3 + 3].contains(&m.id)) {
                 (m.arbeit, m.fest) = (Some(id), true);

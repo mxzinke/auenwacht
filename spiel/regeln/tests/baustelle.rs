@@ -9,7 +9,7 @@ fn morgen(saat: u64) -> Welt {
     w.kenner = true;
     w.ohne_vorfaelle = true;
     for x in [Ware::Stamm, Ware::Bretter] {
-        w.bauten[0].lager[x] += 40;
+        w.bauten[0].einlagern(x, 40);
         w.buch.rein[x as usize] += 40;
     }
     while !(8. ..8.2).contains(&w.stunde()) {
@@ -95,8 +95,8 @@ fn die_ruhende_baustelle_sagt_worauf_sie_wartet() {
     let b = reif.bauten.iter_mut().find(|b| b.id == id).unwrap();
     b.stelle_bau(0.3, None);
     b.ruhe = 30.;
-    b.lager[Ware::Stamm] = 4;
-    b.lager[Ware::Bretter] = 6;
+    b.stelle_lager(Ware::Stamm, 4);
+    b.stelle_lager(Ware::Bretter, 6);
     reif.leute.iter_mut().for_each(|m| {
         m.plan_abbrechen();
     });
@@ -105,7 +105,7 @@ fn die_ruhende_baustelle_sagt_worauf_sie_wartet() {
     reif.zeit = 0.02 * TAG as f64 + TAG as f64 * reif.tag() as f64;
     assert_eq!(was(&reif), Some(Warten::Nacht));
     let b = reif.bauten.iter_mut().find(|b| b.id == id).unwrap();
-    b.lager[Ware::Stamm] = 0;
+    b.stelle_lager(Ware::Stamm, 0);
     assert_eq!(was(&reif), Some(Warten::Ware(Ware::Stamm)));
     while w.bau(id).unwrap().fortschritt() < 0.05 {
         w.schritt();
@@ -121,7 +121,7 @@ fn ohne_bretter_wartet_der_bau_auf_nachschub() {
     for saat in 0..4 {
         let mut w = morgen(saat);
         for b in &mut w.bauten {
-            w.buch.raus[Bretter as usize] += i64::from(std::mem::take(&mut b.lager[Bretter]));
+            w.buch.raus[Bretter as usize] += i64::from(b.nimm_hoechstens(Bretter, u16::MAX));
         }
         let id = bau(&mut w, Art::Wohnhaus);
         for _ in 0..1200 {
@@ -130,7 +130,7 @@ fn ohne_bretter_wartet_der_bau_auf_nachschub() {
         let b = w.bau(id).unwrap();
         assert!(b.fortschritt() > 0. && b.fortschritt() <= 0.4 && b.fehlt(Bretter) == 6, "{saat}: {}", b.fortschritt());
         w.bilanz().unwrap();
-        w.bauten[1].lager[Bretter] += 6;
+        w.bauten[1].einlagern(Bretter, 6);
         w.buch.rein[Bretter as usize] += 6;
         let mut buendel = false;
         for _ in 0..1800 {

@@ -9,15 +9,15 @@ fn nacht(saat: u64, wachen: usize, koepfe: u16) -> (Welt, u32) {
     w.ohne_vorfaelle = true;
     let lager = w.stelle_hin(Art::Lager, [25., 22.], 0.);
     for x in [Ware::Werkzeug, Ware::Brot, Ware::Wolle] {
-        w.bau_mut(lager).unwrap().lager[x] += 18;
+        w.bau_mut(lager).unwrap().einlagern(x, 18);
         w.buch.rein[x as usize] += 18;
     }
     let s = w.stelle_hin(Art::Schmiede, [27., -6.], 0.);
-    w.bau_mut(s).unwrap().lager[Ware::Bretter] = 6;
+    w.bau_mut(s).unwrap().stelle_lager(Ware::Bretter, 6);
     w.buch.rein[Ware::Bretter as usize] += 6;
     if wachen > 0 {
         let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
-        w.bau_mut(t).unwrap().lager[Ware::Waffen] = 2 * wachen as u16;
+        w.bau_mut(t).unwrap().stelle_lager(Ware::Waffen, 2 * wachen as u16);
         w.buch.rein[Ware::Waffen as usize] += 2 * wachen as i64;
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(wachen).collect();
         w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));
@@ -141,7 +141,7 @@ fn am_morgen_holt_man_sie_zurueck() {
         assert!(bis(&mut w, 10.5, |w| bande(w, id).is_some_and(|b| b.gemeldet)));
         let b = bande(&w, id).unwrap().clone();
         let t = w.stelle_hin(Art::Wachturm, [6., 26.], 0.);
-        w.bau_mut(t).unwrap().lager[Ware::Waffen] = 8;
+        w.bau_mut(t).unwrap().stelle_lager(Ware::Waffen, 8);
         w.buch.rein[Ware::Waffen as usize] += 8;
         let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(4).collect();
         w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));

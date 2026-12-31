@@ -70,7 +70,7 @@ fn main() {
             println!("        Laune {}", warum.iter().map(|(g, x)| format!("{g} {x:+.2}")).collect::<Vec<_>>().join(", "));
             if a.get(2).is_some_and(|x| x == "9") {
                 for b in w.bauten.iter().filter(|b| b.art.plan().haende > 0 || !b.fertig()) {
-                    println!("        {} bei {:.0?} {:?} {:?} drin {:?}", b.art.name(), b.ort, w.lage(b.id), b.betrieb, b.lager.paare().collect::<Vec<_>>());
+                    println!("        {} bei {:.0?} {:?} {:?} drin {:?}", b.art.name(), b.ort, w.lage(b.id), b.betrieb, b.lager().paare().collect::<Vec<_>>());
                 }
                 println!("        zuerst Dinge {:?}", w.dinge.iter().map(|d| (d.ware, d.menge, d.ort)).collect::<Vec<_>>());
                 for m in w.dorf().filter(|m| m.arbeit.is_some()) {

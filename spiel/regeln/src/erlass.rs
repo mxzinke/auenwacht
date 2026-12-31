@@ -279,7 +279,7 @@ impl Welt {
             return;
         }
         for (i, k) in quellen {
-            self.bauten[i].lager[Ware::Bier] -= k;
+            self.bauten[i].entnehmen(Ware::Bier, k);
         }
         self.verbrauche(Ware::Bier, n);
         self.erlasse.bier = Some(tag);

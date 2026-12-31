@@ -68,7 +68,7 @@ fn main() {
                         b.fortschritt(),
                         b.abriss(),
                         b.an,
-                        b.lager.paare().collect::<Vec<_>>(),
+                        b.lager().paare().collect::<Vec<_>>(),
                         w.lage(b.id),
                         b.ruhe,
                         b.betrieb,

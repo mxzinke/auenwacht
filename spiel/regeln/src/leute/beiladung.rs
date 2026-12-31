@@ -38,7 +38,7 @@ impl Welt {
             }
         };
         for b in self.bauten.iter().filter(|b| nah(b.ort, m.ort, UMWEG + 12.)) {
-            for (w, _) in b.lager.paare().filter(|x| taugt(x.0) && self.abgabe(b, x.0)) {
+            for (w, _) in b.lager().paare().filter(|x| taugt(x.0) && self.abgabe(b, x.0)) {
                 let (ort, da) = (self.griff(b, w).0, self.uebrig(b, w));
                 if da > 0 && nah(ort, m.ort, UMWEG) && self.handlast(b, w, da) {
                     biete(Stelle::Bau(b.id), ort, w, da, b.art.lager());
@@ -75,11 +75,11 @@ impl Welt {
                 } else {
                     0
                 };
-                (voll.min(b.frei()).saturating_sub(b.lager[w] + kommt), false)
+                (voll.min(b.frei()).saturating_sub(b.lager()[w] + kommt), false)
             } else if b.art.lager() {
                 (if aus_dem_lager { 0 } else { b.frei().saturating_sub(self.kommt_alles(b.id)) }, false)
             } else if let Some((_, ein, _)) = b.rezept().filter(|(_, _, aus)| self.nimmt_rohstoff(b, aus[0].0)) {
-                let braucht = ein.iter().find(|x| x.0 == w).map_or(0, |x| (2 * x.1 + 1).saturating_sub(b.lager[w] + kommt));
+                let braucht = ein.iter().find(|x| x.0 == w).map_or(0, |x| (2 * x.1 + 1).saturating_sub(b.lager()[w] + kommt));
                 (braucht.min(b.frei().saturating_sub(self.kommt_alles(b.id))), true)
             } else {
                 (0, false)
@@ -234,7 +234,7 @@ mod tests {
         let nimmt = |w: &Welt| w.abnehmer(&w.leute[i], ziel, Korn, 1, true).map(|a| a.0);
         assert_eq!(nimmt(&w), Some(id));
         let genug = w.ziel(Mehl) as u16;
-        w.bauten[0].lager[Mehl] = genug;
+        w.bauten[0].stelle_lager(Mehl, genug);
         assert_eq!(nimmt(&w), None);
         w.bau_mut(id).unwrap().betrieb = Betrieb::Immer;
         assert_eq!(nimmt(&w), Some(id));

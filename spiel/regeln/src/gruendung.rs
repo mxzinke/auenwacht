@@ -138,7 +138,7 @@ impl Welt {
     }
     pub fn karren(&self) -> Option<Karren> {
         let (ort, dreh) = self.lager_da()?.karren;
-        let mit = |menge: fn(Ware) -> u16| Ware::ALLE.into_iter().map(|w| (w, self.bauten[0].lager[w].min(menge(w)))).filter(|x| x.1 > 0).collect();
+        let mit = |menge: fn(Ware) -> u16| Ware::ALLE.into_iter().map(|w| (w, self.bauten[0].lager()[w].min(menge(w)))).filter(|x| x.1 > 0).collect();
         Some(Karren { ort, dreh, ladung: mit(|_| u16::MAX), oben: mit(auf_dem_karren) })
     }
     pub fn zelte(&self) -> Vec<Zelt> {
@@ -149,7 +149,7 @@ impl Welt {
     pub fn feuerstelle(&self) -> Option<Feuerstelle> {
         let g = self.lager_da()?;
         let glut = self.haushalte.iter().any(|h| h.haus.is_none() && h.glut() > 0.05);
-        Some(Feuerstelle { ort: g.feuer, brennt: g.angezuendet && (glut || self.bauten[0].lager[Brennholz] > 0) })
+        Some(Feuerstelle { ort: g.feuer, brennt: g.angezuendet && (glut || self.bauten[0].lager()[Brennholz] > 0) })
     }
     /// Where one sits around it: on logs, looking into the flames.
     pub fn feuersitze(&self) -> Vec<(Ort, f32)> {
@@ -397,7 +397,7 @@ impl Welt {
         w.friedlich = wie.friedlich;
         let ladung = LADUNG[w.zufall.unter(LADUNG.len())];
         for &(ware, n) in ladung.iter().chain(wie.kisten.iter().flat_map(|k| k.inhalt())) {
-            w.bauten[0].lager[ware] += n;
+            w.bauten[0].einlagern(ware, n);
             w.buch.rein[ware as usize] += n as i64;
         }
         w.gestelle_pruefen();

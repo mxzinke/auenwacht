@@ -141,7 +141,7 @@ impl Spiel {
                 };
                 let n = zahl(2).clamp(4, 10);
                 if art != Truppenart::Landsturm {
-                    self.welt.probenhand().bauten[0].lager[Ware::Waffen] += n as u16;
+                    self.welt.probenhand().bauten[0].einlagern(Ware::Waffen, n as u16);
                 }
                 let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: n, zwang: u8::MAX }));
                 let id = self.welt.unsere_rotten().map(|r| r.id).max();

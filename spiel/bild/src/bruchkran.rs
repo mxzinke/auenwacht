@@ -98,7 +98,7 @@ impl Bruchkran {
         self.pendel = (self.pendel + dt) % 1000.;
         let lot = Vector3::new(self.rolle.x - ROLLE, 0., self.rolle.z);
         let vorn = Vector3::new(HINGELEGT[0], 0., HINGELEGT[1]);
-        let n = b.lager[Ware::Stein] as usize;
+        let n = b.lager()[Ware::Stein] as usize;
         let fach = in_reihe(Ware::Stein, n.saturating_sub(1).min(crate::haeuser::haufenhoehe(Ware::Stein) - 1));
         let platz = self.stapel + fach.origin;
         let oben = UNTEN + TAU * TROMMEL;

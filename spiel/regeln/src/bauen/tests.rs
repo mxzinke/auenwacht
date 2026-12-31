@@ -127,10 +127,10 @@ fn das_letzte_brett_kommt_aufs_dach() {
     let mut verbaut = b.preis();
     verbaut[Bretter] -= 1;
     b.stelle_bau(b.fortschritt(), Some(verbaut));
-    b.lager = Default::default();
+    b.lager_raeumen();
     b.stelle_bau(b.deckel() - 5e-5, None);
     assert!(b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt())), "{} ist nicht am Dach", b.fortschritt());
-    w.bauten[0].lager[Bretter] += 5;
+    w.bauten[0].einlagern(Bretter, 5);
     for _ in 0..(0.4 * crate::TAG / crate::SCHRITT) as usize {
         w.schritt();
     }
@@ -152,7 +152,7 @@ fn am_bau_kommt_alles_auf_seinen_stapel() {
         let platz = |w: &crate::Welt, g| w.bau(id).unwrap().baustapel(g).unwrap();
         let (stamm, bretter) = (platz(&w, Stamm), platz(&w, Bretter));
         for n in 0..4 {
-            w.bau_mut(id).unwrap().lager[Stamm] = n;
+            w.bau_mut(id).unwrap().stelle_lager(Stamm, n);
             assert_eq!((platz(&w, Stamm), platz(&w, Bretter)), (stamm, bretter), "{art:?}: a heap has moved");
             for g in [Stamm, Bretter, Stein] {
                 let mut p = crate::leute::Plan::new();
@@ -171,7 +171,7 @@ fn mit_zelten(saat: u64) -> Welt {
     w.rang = crate::wunsch::Rang::Hofdorf;
     w.familie_kommt(4);
     w.familie_kommt(4);
-    w.bauten[0].lager[Stein] += 18;
+    w.bauten[0].einlagern(Stein, 18);
     w.buch.rein[Stein as usize] += 18;
     w
 }
@@ -396,7 +396,7 @@ fn burgplatz_heimweg_im_grossen_tal() {
     use crate::herrschaft::rotte::{Auftrag, Rotte, Truppenart};
     let wacht = Rotte { seite: crate::herrschaft::Seite::Wir, art: Truppenart::Wache, auftrag: Auftrag::Zurueck, sammelplatz: w.bauten[0].tuer(), ..Default::default() };
     w.herrschaften.rotten.push(wacht);
-    let vorher = w.bauten[0].lager;
+    let vorher = *w.bauten[0].lager();
     w.burg_steht(platz);
     w.karte_pruefen();
     let tor = w.bauten[0].tuer();
@@ -406,7 +406,7 @@ fn burgplatz_heimweg_im_grossen_tal() {
         assert_eq!(w.wer(leute[i]).unwrap().plan().iter().filter(|t| matches!(t, Tun::Geh(z) if *z == tor)).count(), n);
     }
     assert_eq!(w.wer(leute[2]).unwrap().ort, tor);
-    assert!(Ware::ALLE.into_iter().all(|x| w.bauten[0].lager[x] == vorher[x]));
+    assert!(Ware::ALLE.into_iter().all(|x| w.bauten[0].lager()[x] == vorher[x]));
     for (nr, burg) in nachbarn {
         assert_eq!(w.herrschaft(nr).unwrap().dorf.bauten[0].ort, burg);
         assert_eq!(w.weg_zu(nr).unwrap()[0], tor);

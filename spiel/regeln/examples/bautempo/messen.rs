@@ -16,7 +16,7 @@ impl Zeit {
     }
 }
 fn vorrat(w: &mut Welt, i: usize, x: Ware, n: u16) {
-    w.bauten[i].lager[x] += n;
+    w.bauten[i].einlagern(x, n);
     w.buch.rein[x as usize] += i64::from(n);
 }
 fn platz(w: &Welt, a: Art, um: Ort) -> (Ort, f32) {
@@ -79,7 +79,7 @@ fn bau(w: &mut Welt, art: Art, um: Ort, stein: bool, zeit: &mut Zeit) {
         }
         if art == Stadtkirche && w.takt % 100 == 0 {
             for x in [Stamm, Stein, Bretter, Eisen, Glas, Brennholz, Kohl, Brot] {
-                if w.bauten[1].lager[x] < 50 {
+                if w.bauten[1].lager()[x] < 50 {
                     vorrat(w, 1, x, 50);
                 }
             }
@@ -105,7 +105,7 @@ fn bau(w: &mut Welt, art: Art, um: Ort, stein: bool, zeit: &mut Zeit) {
             "{}: {art:?} {f} {:?} {:?}",
             w.saat,
             w.lage(id),
-            w.bau(id).map(|b| b.lager.paare().collect::<Vec<_>>())
+            w.bau(id).map(|b| b.lager().paare().collect::<Vec<_>>())
         );
     }
     // Roads become terrain, and a completed castle or upgrade replaces the previous stage.

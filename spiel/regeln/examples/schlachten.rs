@@ -26,7 +26,7 @@ fn schlacht(f: &Fall, saat: u64, e: &mut Ergebnis) {
     let mut w = Welt::probeland(saat, f.huegel.then_some([48., -30.]));
     let burg = w.bauten[0].id;
     (0..8).for_each(|_| w.familie_hin(3, burg));
-    w.bau_mut(burg).unwrap().lager[Ware::Waffen] += 20;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Waffen, 20);
     w.buch.rein[Ware::Waffen as usize] += 20;
     w.herrschaften_gruenden(&[Platz { ort, dreh: -0.8, ..Default::default() }], false);
     // As many soldiers as wanted, whatever the book says.

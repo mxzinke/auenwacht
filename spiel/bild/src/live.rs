@@ -530,13 +530,13 @@ impl Spiel {
                 k.bezahlt = b.stufe + (teil.is_some() && !fertig) as u8;
                 (k.oben, k.hub, k.haken) = (fortschritt, 0., None);
                 k.geruest = wort("geruest") as u8 as f32;
-                b.lager = Default::default();
+                b.lager_raeumen();
                 let mut verbaut = regeln::Vorrat::default();
                 b.stelle_bau(fortschritt, Some(verbaut));
                 for (w, n) in b.posten().into_owned() {
                     verbaut[w] = (n as f32 * fortschritt).ceil() as u16;
                     b.stelle_bau(fortschritt, Some(verbaut));
-                    b.lager[w] = n - verbaut[w];
+                    b.stelle_lager(w, n - verbaut[w]);
                 }
             }
             "lagerplatz" => {
@@ -547,7 +547,8 @@ impl Spiel {
                     godot_print!("SPUR ERROR lagerplatz: hier steht schon eine Burg");
                     return true;
                 }
-                Ware::ALLE.into_iter().for_each(|x| w.bauten[0].lager[x] = (w.bauten[0].lager[x] as f32 * zahl(1)).ceil() as u16);
+                let b = &mut w.bauten[0];
+                Ware::ALLE.into_iter().for_each(|x| b.stelle_lager(x, (b.lager()[x] as f32 * zahl(1)).ceil() as u16));
                 let burg = zahl(2);
                 if burg > 0. && w.burgbaustelle().is_none() {
                     w.rang = w.rang.max(Rang::Hofdorf);
@@ -645,7 +646,7 @@ impl Spiel {
                             drin -= k;
                             verbaut[w] = k;
                             b.stelle_bau(fortschritt, Some(verbaut));
-                            b.lager[w] = if z.len() > 3 { 0 } else { n - k };
+                            b.stelle_lager(w, if z.len() > 3 { 0 } else { n - k });
                         }
                     }
                     None => godot_print!("SPUR ERROR rohbau: kein Haus {rest}"),

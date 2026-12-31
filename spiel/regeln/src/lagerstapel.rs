@@ -97,13 +97,13 @@ pub(crate) fn ladeplatz(karren: (Ort, f32)) -> Kasten {
 impl Welt {
     fn stapelplaetze(&self, w: Ware) -> Vec<Stapel> {
         let Some(k) = self.lager_da().map(|g| g.karren) else { return vec![] };
-        let (je, mut rest) = (je_stapel(w), self.bauten[0].lager[w].saturating_sub(auf_dem_karren(w)));
+        let (je, mut rest) = (je_stapel(w), self.bauten[0].lager()[w].saturating_sub(auf_dem_karren(w)));
         let lege = |(o, d, mass): Kasten| {
             let menge = rest.min(je);
             rest -= menge;
             Stapel { ware: w, menge, ort: von(k, o), dreh: k.1 + d, mass }
         };
-        plaetze(w, self.bauten[0].lager[Hopfen] > 0).into_iter().map(lege).collect()
+        plaetze(w, self.bauten[0].lager()[Hopfen] > 0).into_iter().map(lege).collect()
     }
     /// The ground on which the founders put down their load, however much of it is still there: middle, turn and size.
     pub fn ladehof(&self) -> Option<(Ort, f32, Ort)> {
@@ -205,7 +205,7 @@ mod tests {
                     while w.haushalte.len() < AM_FEUER {
                         w.familie(4, None, None);
                     }
-                    Ware::ALLE.into_iter().for_each(|x| w.bauten[0].lager[x] = 40);
+                    Ware::ALLE.into_iter().for_each(|x| w.bauten[0].stelle_lager(x, 40));
                     w.zelte_pruefen();
                 }
                 w.gestelle_pruefen();

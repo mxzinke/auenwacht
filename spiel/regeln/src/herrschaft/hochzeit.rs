@@ -98,7 +98,7 @@ impl Welt {
                     self.familie(2, None, None);
                 }
                 let ids = self.leute[start..].iter().map(|m| m.id).collect();
-                self.bauten[0].lager[Ware::Waffen] += n;
+                self.bauten[0].einlagern(Ware::Waffen, n);
                 self.mache(Ware::Waffen, n);
                 self.rotte_bilden(Truppenart::Spiess, ids, vec![], vec![]);
             }

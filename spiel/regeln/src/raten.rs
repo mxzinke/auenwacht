@@ -26,14 +26,14 @@ impl Welt {
     pub fn waffen_unterwegs(&self) -> u16 {
         let liegt: u16 = self.dinge.iter().filter(|d| d.ware == Waffen).map(|d| d.menge).sum();
         let getragen: u16 = self.leute.iter().filter_map(|m| m.traegt()).filter(|t| t.0 == Waffen).map(|t| t.1).sum();
-        let regal: u16 = self.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager[Waffen]).sum();
+        let regal: u16 = self.bauten.iter().filter(|b| b.art != Art::Wachturm).map(|b| b.lager()[Waffen]).sum();
         self.bestellt[Waffen as usize] + liegt + getragen + regal
     }
     /// Spears nobody has seen to yet: every place on a tower wants one, the empty ones and the sites counted in,
     /// for the dealer only comes every few days.
     pub fn spiesse_fehlen(&self) -> u16 {
         let tuerme = self.bauten.iter().filter(|b| b.art == Art::Wachturm && !b.abriss());
-        let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager[Waffen])).sum();
+        let soll: u16 = tuerme.map(|b| (b.art.plan().haende as u16).saturating_sub(b.lager()[Waffen])).sum();
         soll.saturating_sub(self.waffen_unterwegs())
     }
     /// The rank everything is ready for. Free first, that is a day of its own: see `freie_stadt`.

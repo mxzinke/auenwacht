@@ -385,7 +385,7 @@ impl Welt {
     fn fertige_melden(&mut self) {
         let mut weg = vec![];
         for b in &self.bauten {
-            if b.abriss() && b.fortschritt() <= 0. && b.lager.summe() == 0 {
+            if b.abriss() && b.fortschritt() <= 0. && b.lager().summe() == 0 {
                 weg.push(b.id);
             }
         }

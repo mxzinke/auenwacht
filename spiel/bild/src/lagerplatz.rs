@@ -627,7 +627,7 @@ mod tests {
         for w in Ware::ALLE {
             let mut vorher: Vec<(Transform3D, bool)> = vec![];
             for n in 1..30u16 {
-                welt.bauten[0].lager[w] = n;
+                welt.bauten[0].stelle_lager(w, n);
                 let l = lager(&welt).expect("camp");
                 let da = plaetze(w, n as usize, kasten, &l.stapel);
                 let unten: u16 = l.stapel.iter().filter(|s| s.ware == w).map(|s| s.menge).sum();

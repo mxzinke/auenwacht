@@ -116,7 +116,7 @@ fn handelsdorf() -> Welt {
     let mut w = nachbarn();
     let ware = w.herrschaft(0).unwrap().wesen.mangel;
     let n = LAST * TAGE as u16;
-    w.bauten[0].lager[ware] += n;
+    w.bauten[0].einlagern(ware, n);
     w.buch.rein[ware as usize] += n as i64;
     w
 }

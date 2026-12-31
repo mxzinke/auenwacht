@@ -24,7 +24,7 @@ fn winter(saat: u64) -> (Welt, Vec<u32>) {
 fn leeren(w: &mut Welt) {
     for x in [Ware::ESSEN.as_slice(), &[Ware::Brennholz, Ware::Kohle, Ware::Korn, Ware::Mehl]].concat() {
         for b in &mut w.bauten {
-            b.lager[x] = 0;
+            b.stelle_lager(x, 0);
         }
         w.dinge.retain(|d| d.ware != x);
         for m in &mut w.leute {
@@ -36,7 +36,7 @@ fn leeren(w: &mut Welt) {
     }
 }
 fn fuelle(w: &mut Welt, x: Ware, n: u16) {
-    w.bauten[0].lager[x] += n;
+    w.bauten[0].einlagern(x, n);
     w.buch.rein[x as usize] += n as i64;
 }
 fn haus(w: &mut Welt, h: u32, neben: Ort) -> u32 {
@@ -301,7 +301,7 @@ fn verlassen(saat: u64) {
     }
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
     for x in [Ware::Brot, Ware::Brennholz] {
-        w.bau_mut(lager).unwrap().lager[x] += 400;
+        w.bau_mut(lager).unwrap().einlagern(x, 400);
         w.buch.rein[x as usize] += 400;
     }
     w.rang = wunsch::Rang::Marktflecken;
@@ -342,7 +342,7 @@ fn was_die_fortgezogenen_im_regal_lassen_isst_wer_noch_da_ist() {
     let id = haus(&mut w, h, [-18., 18.]);
     w.leute.retain(|m| m.haushalt == h);
     w.haushalte.retain(|x| x.id == h);
-    w.bau_mut(leer).unwrap().lager[Ware::Fisch] = 8;
+    w.bau_mut(leer).unwrap().stelle_lager(Ware::Fisch, 8);
     w.buch.rein[Ware::Fisch as usize] += 8;
     let mitte = w.bau(id).unwrap().ort;
     w.leute.iter_mut().for_each(|m| {
@@ -366,7 +366,7 @@ fn der_nachbar_gibt_ab_ehe_jemand_verhungert() {
     haus(&mut w, ids[0], [-18., 18.]);
     w.leute.retain(|m| m.haushalt == ids[0] || m.haushalt == ids[1]);
     w.haushalte.retain(|x| x.id == ids[0] || x.id == ids[1]);
-    w.bau_mut(voll).unwrap().lager[Ware::Kohl] = 12;
+    w.bau_mut(voll).unwrap().stelle_lager(Ware::Kohl, 12);
     w.buch.rein[Ware::Kohl as usize] += 12;
     let h = w.haushalte.iter_mut().find(|x| x.id == ids[0]).unwrap();
     h.stelle_not(3.4, h.kalt());
@@ -431,7 +431,9 @@ fn wer_nie_etwas_tut_verliert_sein_dorf() {
             toter = Some(w.zeit / TAG as f64 - ZWEITER);
         }
         // Whatever somebody might still find or earn: here nothing ever gets into the stores.
-        w.bauten.iter_mut().filter(|b| b.art != Art::Wohnhaus).for_each(|b| b.lager = Default::default());
+        w.bauten.iter_mut().filter(|b| b.art != Art::Wohnhaus).for_each(|b| {
+            b.lager_raeumen();
+        });
         w.land.baeume.clear();
     }
     println!("erster Toter nach {toter:?} Tagen, {gaben} mal Gaben, von {koepfe} noch {}", w.einwohner());

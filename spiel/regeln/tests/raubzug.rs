@@ -9,7 +9,7 @@ fn land(saat: u64) -> Welt {
     let mut w = Welt::probeland(saat, None);
     let burg = w.bauten[0].id;
     (0..5).for_each(|_| w.familie_hin(3, burg));
-    w.bau_mut(burg).unwrap().lager[Ware::Waffen] += 12;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Waffen, 12);
     w.buch.rein[Ware::Waffen as usize] += 12;
     w.herrschaften_gruenden(&[Platz { ort: [70., -62.], dreh: -0.8, ..Default::default() }], false);
     w

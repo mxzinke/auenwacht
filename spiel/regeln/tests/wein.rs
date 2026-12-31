@@ -131,7 +131,7 @@ fn der_salzfuhrmann_kauft_wein_und_laesst_den_festbedarf_da() {
     w.ohne_vorfaelle = true;
     w.steuer.von_hand = true;
     w.stelle_hin(Marktplatz, [-34., 26.], 0.);
-    w.bauten[1].lager[Wein] += 3;
+    w.bauten[1].einlagern(Wein, 3);
     w.buch.rein[Wein as usize] += 3;
     w.kerben = [None; WAREN];
     let tag = (1..=24).find(|&t| w.gaeste(t).contains(&Gast::Salzfuhrmann)).unwrap();

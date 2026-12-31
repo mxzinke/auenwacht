@@ -558,7 +558,7 @@ impl Figur {
         let holz = match m.plan().front() {
             Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Ding(id), ..))) if m.traegt().is_none() => welt.dinge.iter().find(|d| d.id == *id).map_or(0, |d| d.holz),
             Some(Tun::Tu(Haltung::Heben, _, Wirkung::Nimm(Stelle::Bau(id), ..))) if m.traegt().is_none() => {
-                welt.bau(*id).and_then(|b| b.hoelzer.get((b.lager[Ware::Stamm] as usize).wrapping_sub(1))).copied().unwrap_or(0)
+                welt.bau(*id).and_then(|b| b.hoelzer.get((b.lager()[Ware::Stamm] as usize).wrapping_sub(1))).copied().unwrap_or(0)
             }
             _ => m.holz(),
         };

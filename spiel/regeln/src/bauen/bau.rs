@@ -1,6 +1,7 @@
 //! One building, from the first stakes to the last board.
 mod baustelle;
 mod feuer;
+mod vorrat;
 mod werkzeug;
 use super::{Art, Betrieb, Dach, alles};
 use crate::{Ort, Vorrat, Ware, strasse::Decke};
@@ -20,7 +21,7 @@ pub struct Bau {
     /// When the house was finished, so its garden keeps growing across a save.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fertig_seit: Option<f64>,
-    pub lager: Vorrat,
+    lager: Vorrat,
     /// What of the price is already in its walls.
     verbaut: Vorrat,
     pub betrieb: Betrieb,

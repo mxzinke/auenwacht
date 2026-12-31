@@ -95,7 +95,7 @@ impl Bau {
         let mut luecke = false;
         for &(w, n) in self.posten().iter() {
             ganz += n;
-            let hier = (self.verbaut[w] + self.lager[w]).min(n);
+            let hier = (self.verbaut[w] + self.lager()[w]).min(n);
             if !luecke {
                 da += hier;
             }
@@ -104,7 +104,7 @@ impl Bau {
         if ganz == 0 { 1. } else { da as f32 / ganz as f32 }
     }
     pub fn fehlt(&self, w: Ware) -> u16 {
-        self.preis()[w].saturating_sub(self.verbaut[w] + self.lager[w])
+        self.preis()[w].saturating_sub(self.verbaut[w] + self.lager()[w])
     }
     /// Puts into the walls what the progress has reached.
     pub(crate) fn verbauen(&mut self) -> Vorrat {
@@ -116,7 +116,7 @@ impl Bau {
             let t = n.min(soll);
             soll -= t;
             if t > self.verbaut[w] {
-                let k = self.lager.nimm(w, t - self.verbaut[w]);
+                let k = self.nimm_hoechstens(w, t - self.verbaut[w]);
                 self.verbaut[w] += k;
                 weg[w] += k;
             }
@@ -138,7 +138,7 @@ impl Bau {
             let (w, _) = self.verbaut.paare().last().unwrap();
             self.verbaut[w] -= 1;
             if self.verbaut.summe() % 3 != 0 {
-                self.lager[w] += 1;
+                self.einlagern(w, 1);
                 heil.push(w);
             }
         }
@@ -169,6 +169,6 @@ mod proben {
         let mut b = Bau::probe(Wohnhaus, [0.; 2], 0.);
         b.stelle_bau(1., Some(Vorrat::von(&[(Bretter, 3)])));
         assert_eq!(b.heraus(0), vec![Bretter, Bretter]);
-        assert_eq!((b.verbaut().summe(), b.lager[Bretter]), (0, 2));
+        assert_eq!((b.verbaut().summe(), b.lager()[Bretter]), (0, 2));
     }
 }

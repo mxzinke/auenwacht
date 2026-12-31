@@ -20,7 +20,7 @@ fn dorf(saat: u64) -> Welt {
 }
 
 fn dazu(w: &mut Welt, id: u32, ware: Ware, n: u16) {
-    w.bau_mut(id).unwrap().lager[ware] += n;
+    w.bau_mut(id).unwrap().einlagern(ware, n);
     w.buch.rein[ware as usize] += n as i64;
 }
 
@@ -69,7 +69,7 @@ fn im_september_von_der_stange_ins_lager() {
             w.schritt();
         }
         assert!(gepflueckt && getragen, "Tal {saat}");
-        assert_eq!(w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager[Hopfen]).sum::<u16>(), reif, "Tal {saat}");
+        assert_eq!(w.bauten.iter().filter(|b| b.art.lager()).map(|b| b.lager()[Hopfen]).sum::<u16>(), reif, "Tal {saat}");
         w.zeit = tag(am(1, 6)) - 0.01;
         w.schritt();
         let b = w.bau(g).unwrap();
@@ -256,15 +256,15 @@ fn vorrat_im_tal(saat: u64) -> (usize, u32, u32) {
             vorher = w.buch.raus[Hopfen as usize];
         }
         for (ware, soll) in [(Korn, 10), (Brennholz, 20), (Brot, 30), (Hopfen, 12)] {
-            let da = w.bau(lager).unwrap().lager[ware];
+            let da = w.bau(lager).unwrap().lager()[ware];
             if da < soll {
                 dazu(&mut w, lager, ware, soll - da);
             }
         }
         let mut weg = [3, 6][durst];
         for b in w.bauten.iter_mut().filter(|b| b.art.lager()) {
-            let n = weg.min(b.lager[Bier]);
-            b.lager[Bier] -= n;
+            let n = weg.min(b.lager()[Bier]);
+            b.entnehmen(Bier, n);
             w.buch.raus[Bier as usize] += n as i64;
             weg -= n;
         }

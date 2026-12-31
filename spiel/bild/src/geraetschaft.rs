@@ -131,7 +131,7 @@ impl Geraetschaft {
                 let mut p = m.plan().iter().filter_map(|t| if let Tun::Tu(h, _, Wirkung::Korb(i, k)) = t { Some((*h, *i, *k)) } else { None });
                 p.next().is_some_and(|(h, i, k)| i == *id && (k == Korb::Leer || k == Korb::Holen && m.haltung == h))
             });
-            let voll = b.lager[Ware::Fisch] as usize + welt.dinge.iter().filter(|d| d.ware == Ware::Fisch && regeln::abstand(d.ort, b.ort) < 5.).count();
+            let voll = b.lager()[Ware::Fisch] as usize + welt.dinge.iter().filter(|d| d.ware == Ware::Fisch && regeln::abstand(d.ort, b.ort) < 5.).count();
             let weg = voll + usize::from(b.korb > 0 || holt);
             for (i, k) in s.leer.iter_mut().enumerate() {
                 k.set_visible(i == 0 || i + weg < STAPEL);

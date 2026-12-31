@@ -88,7 +88,7 @@ fn geheiratet_wird_vor_allen_leuten() {
                         m.wer = if haus.len() == 1 { Wer::Mann } else { Wer::Frau };
                     }
                 }
-                w.bauten[0].lager[Ware::Bier] += 6;
+                w.bauten[0].einlagern(Ware::Bier, 6);
                 w.buch.rein[Ware::Bier as usize] += 6;
                 while !w.beginne(Sache::Hochzeit) {
                     w.schritt();

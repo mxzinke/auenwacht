@@ -15,7 +15,7 @@ pub fn stadt_in(tal: u64, tuerme: usize, taler: i32) -> Welt {
     w.ohne_vorfaelle = true;
     let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
     for (x, n) in [(Ware::Bretter, 40), (Ware::Brot, 160), (Ware::Fisch, 40), (Ware::Brennholz, 90), (Ware::Waffen, 24)] {
-        w.bau_mut(lager).unwrap().lager[x] += n;
+        w.bau_mut(lager).unwrap().einlagern(x, n);
         w.buch.rein[x as usize] += n as i64;
     }
     for ort in [[-22., 26.], [30., -8.], [-30., 4.]].into_iter().take(tuerme) {

@@ -186,7 +186,7 @@ impl Welt {
             p.extend([Tun::Gang(b.welt([x, AUFWAERTS])), Tun::Schau(b.welt([x, 12.])), tu(Haltung::Staunen, 5.), tu(Haltung::Stehen, 6.)]);
             return Some(p);
         }
-        let essen = h > 18. && !self.herberge.zimmer[i].satt && SPEISE.iter().any(|w| b.lager[*w] > 0);
+        let essen = h > 18. && !self.herberge.zimmer[i].satt && SPEISE.iter().any(|w| b.lager()[*w] > 0);
         if let Some((o, blick)) = self.sitzplatz(m.id, b.tuer(), 6.)
             && (essen || self.zufall.zahl() < 0.6)
         {
@@ -209,8 +209,8 @@ impl Welt {
     pub(crate) fn abendbrot(&mut self, m: &Mensch) {
         let Some(id) = self.gasthaus().map(|b| b.id) else { return };
         let b = self.bau_mut(id).unwrap();
-        let Some(w) = SPEISE.into_iter().find(|w| b.lager[*w] > 0) else { return };
-        b.lager[w] -= 1;
+        let Some(w) = SPEISE.into_iter().find(|w| b.lager()[*w] > 0) else { return };
+        b.entnehmen(w, 1);
         self.verbrauche(w, 1);
         if let Some(z) = self.herberge.zimmer.iter_mut().find(|z| z.mensch == m.id) {
             z.satt = true;
@@ -288,7 +288,7 @@ impl Welt {
     }
     /// The innkeeper: something for the pot as long as there are guests, and a broom for the gallery.
     pub(crate) fn herbergsarbeit(&mut self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) -> bool {
-        let da: u16 = SPEISE.iter().map(|w| b.lager[*w] + self.kommt(b.id, *w)).sum();
+        let da: u16 = SPEISE.iter().map(|w| b.lager()[*w] + self.kommt(b.id, *w)).sum();
         if da < 1 + self.herberge.zimmer.len() as u16 {
             // Only what the village can spare.
             let uebrig = |w: &&Ware| self.bestand(**w) > self.haushalte.len() as u32;
@@ -315,7 +315,7 @@ impl Welt {
     /// What the innkeeper can put on the table: portions in the house or on the way, and if there are none, what there is most of
     /// in the village with how much of it and how much would have to be there before he may take any.
     pub fn kueche(&self, b: &Bau) -> (u16, Option<(Ware, u32, u32)>) {
-        let da: u16 = SPEISE.iter().map(|w| b.lager[*w] + self.kommt(b.id, *w)).sum();
+        let da: u16 = SPEISE.iter().map(|w| b.lager()[*w] + self.kommt(b.id, *w)).sum();
         let soll = self.haushalte.len() as u32 + 1;
         let meist = SPEISE.into_iter().map(|w| (w, self.bestand(w), soll)).max_by_key(|x| x.1);
         (da, meist.filter(|x| da == 0 && x.1 < soll))

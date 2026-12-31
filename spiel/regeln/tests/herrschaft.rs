@@ -20,7 +20,7 @@ fn land(saat: u64, huegel: Option<Ort>) -> Welt {
 }
 fn waffen(w: &mut Welt, n: u16) {
     let burg = w.bauten[0].id;
-    w.bau_mut(burg).unwrap().lager[Ware::Waffen] += n;
+    w.bau_mut(burg).unwrap().einlagern(Ware::Waffen, n);
     w.buch.rein[Ware::Waffen as usize] += n as i64;
 }
 /// More grown people than the village has at the start.
@@ -145,7 +145,7 @@ fn aufstellen_und_aufloesen() {
 fn wachen_sind_eine_rotte() {
     let mut w = land(4, None);
     let t = w.stelle_hin(Art::Wachturm, [22., 22.], 0.);
-    w.bau_mut(t).unwrap().lager[Ware::Waffen] += 2;
+    w.bau_mut(t).unwrap().einlagern(Ware::Waffen, 2);
     w.buch.rein[Ware::Waffen as usize] += 2;
     let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich() && m.id != 0).map(|m| m.id).take(2).collect();
     w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(t), true));

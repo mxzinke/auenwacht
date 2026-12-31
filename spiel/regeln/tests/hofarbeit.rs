@@ -252,7 +252,7 @@ fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[H
     let id = w.stelle_hin(art, HOF, 0.);
     let b = w.bau_mut(id).unwrap();
     (b.betrieb, b.hof_steht) = (bauen::Betrieb::Immer, bauen::ALLES);
-    vorrat.iter().for_each(|&(x, n)| b.lager[x] = n);
+    vorrat.iter().for_each(|&(x, n)| b.stelle_lager(x, n));
     let wer = w.leute.iter().find(|m| m.id != 0 && m.rolle == Rolle::Dorf && m.wer != Wer::Kind).unwrap().id;
     for m in w.leute.iter_mut() {
         m.fest = true;

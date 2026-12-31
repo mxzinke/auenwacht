@@ -492,7 +492,7 @@ impl Welt {
                 }
             }
         }
-        let steine = b.lager[Stein] > 0 || b.verbaut()[Stein] > 0;
+        let steine = b.lager()[Stein] > 0 || b.verbaut()[Stein] > 0;
         if !bereit {
             // Nothing to set, but always something to dress.
             let Some(o) = BANKEISEN.map(platz).into_iter().find(|o| frei(o.0)).filter(|_| steine) else { return false };

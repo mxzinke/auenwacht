@@ -26,10 +26,10 @@ fn dorf() -> Welt {
 fn essen(w: &mut Welt, n: u16) {
     for b in &mut w.bauten {
         for x in Ware::ESSEN {
-            b.lager[x] = 0;
+            b.stelle_lager(x, 0);
         }
     }
-    w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap().lager[Ware::Kohl] = n;
+    w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap().stelle_lager(Ware::Kohl, n);
 }
 #[test]
 fn ein_verpasstes_abendessen_verzeihen_fremde() {
@@ -107,8 +107,8 @@ fn der_wirt_sagt_was_ihm_fehlt() {
     let n = w.haushalte.len() as u32;
     essen(&mut w, 0);
     let lager = w.stelle_hin(Art::Lager, [-26., -26.], 0.);
-    w.bau_mut(lager).unwrap().lager[Ware::Brot] = n as u16;
+    w.bau_mut(lager).unwrap().stelle_lager(Ware::Brot, n as u16);
     assert_eq!(w.kueche(w.bau(id).unwrap()), (0, Some((Ware::Brot, n, n + 1))), "genau eins je Familie bleibt den Familien");
-    w.bau_mut(lager).unwrap().lager[Ware::Brot] += 1;
+    w.bau_mut(lager).unwrap().einlagern(Ware::Brot, 1);
     assert_eq!(w.kueche(w.bau(id).unwrap()), (0, None));
 }

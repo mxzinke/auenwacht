@@ -434,8 +434,8 @@ impl Welt {
             Lage::Kalt => o.haus.is_some_and(|b| !self.hat_rauch(b)),
             Lage::Schneelast => o.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.heil()),
             Lage::Stube => o.haus.is_some() && self.haushalte.iter().any(|h| h.unter == o.haus),
-            Lage::Frostkohl => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Kohl] > 0),
-            Lage::Maeuse => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager[Korn] > 0),
+            Lage::Frostkohl => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager()[Kohl] > 0),
+            Lage::Maeuse => o.haus.and_then(|id| self.bau(id)).is_some_and(|b| b.lager()[Korn] > 0),
             Lage::Alte => o.mensch.and_then(|id| self.wer(id)).is_some_and(|m| !m.krank()),
             Lage::Winterarbeit => self.verschneite_aecker(),
             _ => true,
@@ -556,8 +556,8 @@ impl Welt {
             }
             Lage::Schneewege => (self.schneetief() > 0.65).then(|| (crate::hof::PLATZ, None, None)),
             Lage::Maeuse => {
-                let b = self.bauten.iter().filter(|b| matches!(b.art, Lager | Muehle | Bauernhof) && b.fertig()).max_by_key(|b| b.lager[Korn])?;
-                (b.lager[Korn] >= 12).then_some((b.tuer(), Some(b.id), None))
+                let b = self.bauten.iter().filter(|b| matches!(b.art, Lager | Muehle | Bauernhof) && b.fertig()).max_by_key(|b| b.lager()[Korn])?;
+                (b.lager()[Korn] >= 12).then_some((b.tuer(), Some(b.id), None))
             }
             Lage::Kalt => {
                 let h = self
@@ -580,8 +580,8 @@ impl Welt {
                 (self.himmel().kaelte(self.uhr()) > 1.1 && self.schneetief() < 0.4).then_some((ort, None, None))
             }
             Lage::Frostkohl => {
-                let b = self.bauten.iter().filter(|b| matches!(b.art, Lager | Burg) && b.fertig()).max_by_key(|b| b.lager[Kohl])?;
-                (b.lager[Kohl] >= 16 && self.himmel().kaelte(self.uhr()) > 1.1).then_some((b.tuer(), Some(b.id), None))
+                let b = self.bauten.iter().filter(|b| matches!(b.art, Lager | Burg) && b.fertig()).max_by_key(|b| b.lager()[Kohl])?;
+                (b.lager()[Kohl] >= 16 && self.himmel().kaelte(self.uhr()) > 1.1).then_some((b.tuer(), Some(b.id), None))
             }
             Lage::Duenneis => {
                 let kinder = self.dorf().filter(|m| m.wer == Wer::Kind && m.tot().is_none() && !m.krank()).count();
@@ -729,7 +729,7 @@ impl Welt {
                     if n > 0
                         && let Some(b) = o.haus.and_then(|b| self.bau_mut(b))
                     {
-                        b.lager[was] -= n;
+                        b.entnehmen(was, n);
                         self.verbrauche(was, n);
                         self.melde(Was::Verdorben(was, n), o.ort);
                     }
@@ -804,7 +804,7 @@ impl Welt {
         if let Some(x) = self.haushalte.iter_mut().find(|x| x.id == h) {
             x.unter = Some(zu);
         }
-        let Some((tuer, lager)) = self.bau(alt).map(|b| (b.tuer(), b.lager.clone())) else { return };
+        let Some((tuer, lager)) = self.bau(alt).map(|b| (b.tuer(), b.lager().clone())) else { return };
         let leute: Vec<u32> = self.dorf().filter(|m| m.haushalt == h && m.tauglich() && !self.ist_wache(m)).map(|m| m.id).collect();
         let waren = Ware::ESSEN.into_iter().chain([Brennholz]).filter(|&w| lager[w] > 0).collect::<Vec<_>>();
         for (id, w) in leute.into_iter().zip(waren) {

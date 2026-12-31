@@ -377,7 +377,7 @@ impl Welt {
             let Some(alt) = b.wehr.as_mut().and_then(|w| w.steht.take()) else { continue };
             b.stufe = alt;
             b.fertigstellen();
-            let (tuer, rest) = (b.tuer(), std::mem::take(&mut b.lager));
+            let (tuer, rest) = (b.tuer(), b.lager_raeumen());
             for (w, n) in rest.paare() {
                 self.lege_dazu(tuer, w, n);
             }

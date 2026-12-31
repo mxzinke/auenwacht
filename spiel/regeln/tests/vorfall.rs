@@ -68,15 +68,15 @@ fn jede_geschichte_geht_zu_ende() {
                         }
                         w.taler = 20;
                         let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
-                        burg.lager[Ware::Bier] += 6;
+                        burg.einlagern(Ware::Bier, 6);
                         w.buch.rein[Ware::Bier as usize] += 6;
                         // Nobody takes a stranger in with the larder empty.
-                        burg.lager[Ware::Brot] += 90;
+                        burg.einlagern(Ware::Brot, 90);
                         w.buch.rein[Ware::Brot as usize] += 90;
                         if was == Sache::Nachbar {
                             // The neighbour only asks where there is something to spare.
                             let burg = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
-                            burg.lager[Ware::Kohl] += 90;
+                            burg.einlagern(Ware::Kohl, 90);
                             w.buch.rein[Ware::Kohl as usize] += 90;
                         }
                         if was == Sache::Hochzeit {

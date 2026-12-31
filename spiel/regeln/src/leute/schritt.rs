@@ -335,7 +335,7 @@ impl Welt {
             }
             Tun::Tu(h, dauer, wirkung) => {
                 if let (Haltung::Kaufen, Wirkung::Nimm(Stelle::Bau(id), w, _)) = (h, wirkung)
-                    && (!self.bau(id).is_some_and(|b| b.fertig() && b.lager[w] > 0)
+                    && (!self.bau(id).is_some_and(|b| b.fertig() && b.lager()[w] > 0)
                         || !self.staende.iter().any(|s| s.offen(self.zeit) && s.ware == w && abstand(s.platz, m.ort) < 3.))
                 {
                     self.verwerfen(m);
@@ -346,7 +346,7 @@ impl Welt {
                 if let (Haltung::Heben, Wirkung::Nimm(s, w, _)) = (h, wirkung)
                     && m.haltung != h
                     && !match s {
-                        Stelle::Bau(id) => self.bau(id).is_some_and(|b| b.lager[w] > 0),
+                        Stelle::Bau(id) => self.bau(id).is_some_and(|b| b.lager()[w] > 0),
                         Stelle::Ding(id) => self.dinge.iter().any(|d| d.id == id && d.ware == w),
                     }
                 {

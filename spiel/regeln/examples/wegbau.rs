@@ -8,7 +8,7 @@ fn main() {
     let decke = if a.get(6).is_some_and(|d| d == "kies") { Decke::Kies } else { Decke::Pflaster };
     let anteil: f32 = a.get(7).and_then(|v| v.parse().ok()).unwrap_or(0.5);
     let lager = w.bauten.iter().find(|b| b.art == Art::Lager && b.fertig()).unwrap_or(&w.bauten[0]).id;
-    w.bau_mut(lager).unwrap().lager[Ware::Stein] += 80;
+    w.bau_mut(lager).unwrap().einlagern(Ware::Stein, 80);
     w.buch.rein[Ware::Stein as usize] += 80;
     println!("{:?}", w.befehl(Befehl::Strasse { zuege: vec![vec![[z[0], z[1]], [z[2], z[3]]]], decke }));
     let bis = w.zeit + 6. * f64::from(TAG);
