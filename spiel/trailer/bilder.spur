@@ -1,24 +1,74 @@
-lager 0 @5003
+ramme 0 +bilder-steinmauer
 ohne
-uhr heute 6.05
-lauf 3
-blick -3 -23 201 36 .34 .2
-warte 15
-fahrt 6 -3 -23 181 22 .245
-warte 23
+kampfumrisse aus
+tempo 0
+lauf 1.8
+blick -54.7 21.3 354 6.7 .08 1.13
+warte 12
+fahrt 2.45 -54.15 21.37 342 5.3 .08
+tempo 1
+warte 7
+
+sehne 1.37 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 2.8
+blick -53.25 20.86 321 4.93 .11 5.28
+warte 13
+fahrt 2.4 -53.25 20.85 293 4.4 .105
+tempo 1
+warte 12
+
+stoss 3.03 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 4.65
+blick -53.6 20.7 246 15.4 .07 2.18
+warte 12
+fahrt 2.35 -53.9 20.9 243 12.35 .066
+tempo 1
+warte 4
+
+frueher 4.03 -
+
+karren 6 +bilder-lagerabend
+ohne
+tempo 0
+uhr heute 20.19
+nebel .25
+wind .95 125
+blick -2.35 -17.2 301 13.35 .228 .87
+warte 12
+fahrt 4.6 -2.35 -17.2 315 10.45 .16
+tempo 1
+warte 21
+
+feuer 8.8 +bilder-lagerabend
+ohne
+tempo 0
+uhr heute 20.19
+nebel .25
+wind .95 125
+blick -3.1 -17.32 206 5.68 .15 .78
+warte 12
+fahrt 4.2 -3.1 -17.32 212 4.93 .145
+tempo .8
+warte 17
 
 baum W0 /hand
 ohne
 tempo 0
 uhr heute 7
-lauf 29.9
-blick -49.5 -57.2 -24 8.6 .26 .33
-warte 14
-fahrt 5 -49.7 -57.3 -5 9.3 .25
-tempo 1
-warte 20
+lauf 29.8
+blick -49.5 -57.2 -18 7 .185 .92
+warte 13
+fahrt 2.1 -49.7 -57.3 -5 7.7 .22
+tempo 2.4
+warte 8
 
-saege W2 /hand
+saege W4 /hand
 ohne
 tempo 0
 uhr heute 7
@@ -26,243 +76,311 @@ bis Saegen @ -35.8 -47.7 2
 lauf 6.8
 blick -35.8 -47.7 84 5.4 .24 .45
 warte 15
-fahrt 3 -35.8 -47.7 74 5.1 .23
+fahrt 2 -35.8 -47.7 74 5.1 .23
 tempo 1
 warte 14
 
-haus W3 b1-tag6
-film
-uhr heute 8
-blick -13.85 -26.6 165 44 .76
-zeiger 600 385
-warte 18
-+nimm wohnhaus
-+zeiger 800 473
-+warte 27
-+klick 800 473
-+rechts 800 473
-+zeiger 980 440
-
-balken W5 +trailer-haus
+dach W7 +trailer-haus
 ohne
 blick -13.85 -26.6 150 23 .54 .65
 warte 14
-fahrt 3 -13.85 -26.6 137 20 .49
+fahrt 2.7 -13.85 -26.6 137 20 .49
 tempo 9
-warte 18
+warte 35
 
-dorf W6 stufe4
-ohne
-uhr 1 7.5 1
-lauf 45
-blick -10 -22 0 98 .52
-warte 18
-fahrt 5.2 -4 -18 17 64 .49
-warte 22
-
-ernte W8 /dorf2
+ernte W12 /dorf2
 ohne
 uhr 1 6 3
 lauf 120
 bis Sicheln
 begleite Sicheln 0
-blick 0 0 229 7.6 .37 .42
+blick 0 0 229 7.35 .37 .42
 warte 11
-fahrt 3 0 0 245 7.2 .32
+fahrt 2 0 0 243 7.2 .32
 warte 12
 
-muehle W9 hand
+muehle W15 hand
 ohne
 uhr 1 8 3
 lauf 12
 blick 3.8 29.3 218 32 .34 5
 warte 15
-fahrt 3 3.8 29.3 237 29 .32
+fahrt 2.3 3.8 29.3 237 29 .32
 warte 15
 
-brot W10 hand
+brot W18 hand
 ohne
 uhr heute 16.4
 blick -35.8 36.7 136 5.9 .24 .37
 warte 14
-fahrt 3 -35.8 36.7 158 5.4 .22
+fahrt 2.2 -35.8 36.7 155 5.4 .22
 warte 13
 
-markt W11 hand
+markt W21 hand
 ohne
 uhr heute 16.4
 blick -28 42 220 16 .25 .38
 warte 20
-fahrt 3 -27.5 42 209 13 .23
+fahrt 2.3 -27.5 42 209 13 .23
 warte 12
 
-hopfen W12 +hopfenlese-0
+lachen W24 gesellig-lachen-gasthof
 ohne
 tempo 0
-uhr heute 16.9
-blick -46.8 -20 285 13 .61 1.2
-warte 15
-fahrt 3 -46.8 -20 253 12 .57
+licht 17
+bis Lachen @ -32.5 42 2
+blick -32.5 42 88 3.64 .12 .83
+warte 14
+fahrt 2.4 -32.5 42 108 3.35 .12
 tempo 1
-warte 13
+warte 8
 
-krug W13 johanni-fackel
+fest W28 johanni-fackel
 ohne
 blick -35.6 36.1 215 7.7 .3 .25
 warte 12
-fahrt 3 -35.6 36.1 231 7.1 .28
+fahrt 2.2 -35.6 36.1 231 7.1 .28
 warte 11
 
-tanz W14 johanni-fackel
+tanz W32 johanni-fackel
 ohne
 lauf 48
 blick -31 36 311 23 .42 .65
 warte 18
-fahrt 5 -31 36 325 18 .37
+fahrt 3 -31 36 325 18 .37
 warte 20
 
-hochzeit W16 stufe4
+tal1 W36 +trailer-tal1
+ohne
+licht 7.4
+blick 8 -12 309 140 .485 3
+warte 19
+
+tal2 W39 +trailer-tal2
+ohne
+licht 8.6
+blick 8 -12 309 140 .485 3
+warte 19
+
+tal3 W42 +trailer-tal3
+ohne
+licht 13
+blick 8 -12 309 140 .485 3
+warte 19
+
+tal4 W45 +trailer-tal4
+ohne
+licht 16
+blick 8 -12 309 140 .485 3
+warte 19
+
+tal5 W48 +trailer-tal5
+ohne
+licht 15
+blick 8 -12 309 140 .485 3
+warte 19
+
+tal6 W51 +trailer-tal6
+ohne
+licht 16.8
+blick 8 -12 309 140 .485 3
+warte 19
+
+tal7 W54 +trailer-tal7
+ohne
+licht 17.45
+blick 8 -12 309 140 .485 3
+warte 19
+
+kunigunde W57 +bilder-kunigunde
+ohne
+licht 16.3
+tempo .65
+blick -4.7 -28.15 40 7.2 .18 .95
+warte 12
+fahrt 3.4 -4.7 -28.15 65 5.85 .145
+warte 14
+
+urteil W64 +bilder-kunigunde
 film
-uhr heute 16.5
-geschichte hochzeit 0
-blick -4.5 -29 -14 22 .53 .3
-zeiger 1010 525
-warte 24
-+warte 10
-+klick 1380 586
-+warte 86
-+knopf Mit Fest
-+warte 3
-+zeiger 570 596
+licht 16.3
+tempo .52
+blick -3.84 -28.81 37 7.56 .17 1.07
+wahl mensch 105
+zeiger 352 546
+warte 15
++warte 65
++knopf Grab nach
 
-steuer W20 hand
+antwort W74 +bilder-kunigunde
+licht 16.3
+tempo .52
+blick -4.7 -28.15 51 6.65 .17 1.03
+wahl mensch 105
+warte 79
+knopf Grab nach
+zeiger 105 932
+warte 6
+
+steuer W79 hand
 film
-uhr heute 17
-blick -10 -23 20 72 .56
-zeiger 930 330
-warte 28
-+klick 886 33
-+warte 17
-+zieh 546 {steuer_y} 729 {steuer_y}
+licht 16
+blick -30.3 38.2 215 18 .37 2.5
+klick 895 30
+zeiger 533 311
+warte 10
++warte 4
++zieh 546 296 729 296
 
-abend W22 hand
-ohne
-uhr 2 19.3 2
-lauf 60
-blick 4 2 -65 72 .45
-warte 18
-fahrt 5 2 -2 -52 58 .42
-warte 22
-
-holz W24 hand
+schnee W84 +bilder-holztraeger
 ohne
 tempo 0
-uhr 3 8.5 2
-lauf 15
-blick 3.5 -20.2 42 8 .26 .24
-warte 17
-fahrt 5 3.5 -20.2 26 7 .25
-tempo 1
-warte 22
-
-schnee 48 stufe4
-ohne
-uhr 3 9.5 1
-lauf 52
-blick 0 -10 26 65 .46
-warte 25
-fahrt 6 -5 -36 10 54 .4
-warte 25
-
-trupp K0 /hand
-film
-tempo 0
-uhr heute 15.6
-rotte spiess 8 0 0
-lauf 220
-sturm
-uhr 0 18.6 1
-blick 0 0 115 30 .74
-tempo 1
-zeiger 780 580
-warte 25
-+warte 8
-+rechts 867 307
-+warte 16
-+zeiger 1020 490
-
-tor K2 /wacht
-ohne
-blick 53.5 -12.6 84 17 .3
-lauf 24
-warte 25
-fahrt 5.6 53.5 -12.6 80 13 .27
-warte 22
-
-sturm K4 +trailer-sturm
-ohne
-tempo 0
-lauf 14
-blick 65 -10 15 13 .35 .35
-warte 17
-fahrt 5.6 58 -11 36 12 .30
-tempo 1
-warte 24
-
-bogen K6 +trailer-sturm
-ohne
-tempo 0
-lauf 85.1
-blick 51 -10 217 8 .31 2.85
-warte 17
-fahrt 5.6 51 -10 230 7 .26
-tempo 1
+schnee 1 1
+nebel .49
+wind 2.2 185
+uhr heute 20.48
+blick -17.25 -30 118 7.5 .128 .87
+warte 14
+fahrt 5.8 -13 -30 98 8.9 .14
+tempo .72
 warte 24
 
-ramme K8 +trailer-sturm
+grab 40.1 bel-zuschuettet
 ohne
-lauf 31
-blick 55 -12 54 9 .3 .35
-warte 17
-fahrt 3 55 -12 61 8.2 .29
+tempo 0
+bis Trauern @ -14.6 -63 4
+lauf 2.7
+schnee 1 .8
+licht 16.5
+blick -14.75 -65 253 9.8 .23 .72
+warte 12
+fahrt 5.5 -14.9 -65 235 7.4 .2
+tempo 1
+warte 15
+
+wein 44 +bilder-weinlese
+ohne
+tempo 0
+licht 8.16
+blick -2.1 -84.3 146 9.68 .36 1.22
+warte 14
+fahrt 3.5 -2.1 -84.3 127 9.15 .34
+tempo 1
 warte 12
 
-pfeil K9 +trailer-sturm
+furt 46 +bilder-land-5034
 ohne
-tempo 0
-lauf 36.1
-blick 51 -10 206 8 .3 1.8
+licht 8.16
+blick -394 -288 159 122 .32
+warte 12
+lauf 28
 warte 14
-fahrt 3 51 -10 224 7.3 .27
-tempo 1
-warte 10
+fahrt 3.5 -390 -293 166 98 .31
+warte 15
 
-schlag K10 +trailer-sturm
+tor K0 /wacht
 ohne
-lauf 25.3
-blick 55 -12 126 8 .31 .3
-warte 14
-fahrt 3 55 -12 119 7.3 .29
+kampfumrisse aus
+blick 53.5 -12.6 84 14 .19 1.45
+lauf 25.55
+warte 22
+fahrt 4.1 53.5 -12.6 76 10.5 .13
+warte 17
+
+anlauf K5 +trailer-anlauf
+ohne
+kampfumrisse aus
+tempo 0
+blick -60 26 117 6.7 .08 1.05
+warte 12
+fahrt 3.7 -57 23.8 146 6.7 .083
+tempo 1
+warte 17
+
+wehr K9 +trailer-sturm
+ohne
+kampfumrisse aus
+tempo 0
+lauf 78.72
+blick 45.7 -12.7 301 8.45 .19 .94
+warte 12
+fahrt 3 49.8 -9.9 279 7.3 .16
+tempo 1
+warte 17
+
+pfeil K13 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 3.39
+blick -53.3 20.8 252 4.65 .09 5.13
+warte 12
+fahrt 2.6 -53.3 20.8 273 4.2 .12
+tempo 1
 warte 12
 
-klinge K11 /hand
-tempo 0
+leiter K17 +bilder-steinmauer
 ohne
-uhr 1 19 0
-lauf 60
-raub 2 0 4
-lauf 2
-blick 1.8 1 246 10 .34 .25
-warte 14
-fahrt 3 1.6 1 257 9 .29
+kampfumrisse aus
+tempo 0
+lauf 8.4
+blick -59 7 223 7.8 .12 2.6
+warte 16
+fahrt 2.7 -59 7 244 6.72 .105
 tempo 1
-warte 10
+warte 13
 
-stadt K12 kirche-fertig
+fackel K20 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 4.6
+blick -55.55 21.75 246 13.25 .084 1.65
+warte 12
+fahrt 2.6 -55.4 21.7 229 9.65 .074
+tempo 1
+warte 14
+
+wache K23 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 14.56
+blick -56.2 9.6 93 6.24 .22 3.82
+warte 12
+fahrt 2.25 -54.7 13.2 122 5.37 .15
+tempo 1
+warte 16
+
+klinge K25 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 17.1
+blick -54.84 12.88 274 4.28 .195 3.58
+warte 14
+fahrt 2.5 -54.84 12.88 304 3.75 .152
+tempo 1
+warte 9
+
+schlag K28 +bilder-steinmauer
+ohne
+kampfumrisse aus
+tempo 0
+lauf 3.76
+blick -54.4 21.4 349 5.75 .055 1.05
+warte 14
+fahrt 2 -54 21.4 358 4.8 .065
+tempo 1
+warte 9
+
+stille K30 -
+
+stadt 62.8 kirche-fertig
 ohne
 uhr 1 6.9 1
 lauf 30
 blick -46 -32 319 119 .34 7
 warte 20
-fahrt 10 -46 -32 302 173 .45
+fahrt 8.3 -46 -32 302 173 .45
 warte 32

@@ -32,73 +32,111 @@ def mischen():
         start, dauer = eintrag["cuts"][nr]
         spur(GODOT / "klang" / (eintrag["file"] + ".mp3"), an, dauer, db, start, .004, .035, seite)
 
-    # Laute, Flöte und Fiedel. Nach der Kadenz bleibt der Wind übrig.
-    spur(GODOT / "musik/werktag.mp3", 3.95, 24 * W, -20, ab=.75)
-    spur(GODOT / "musik/kampf.mp3", 52, 12 * K + 3, -18.5, 20 * K, .06, 1.8)
-    for an, bis, von, zu in [(31, 31.7, 1, .708), (40.5, 41.5, .708, 1)]:
-        band[round(an*HZ):round(bis*HZ)] *= np.linspace(
-            von, zu, round(bis*HZ)-round(an*HZ))[:, None]
-    band[round(31.7*HZ):round(40.5*HZ)] *= .708
+    # Am Tor. Der zweite Schlag hängt noch über dem Schwarz.
+    def stoss(an, nr):
+        laut("thud", an, -18, nr)
+        laut("taborBass", an, -22, nr)
+        laut("logs", an + .012, -23, 0)
+        laut("stone", an + .075, -27, nr, -.24)
 
-    ort("dawn", .25, 6.75, -36)
-    laut("rooster", .82, -30, 0, -.26)
-    ort("leaves", 2.8, 8, -34)
-    for i, t in enumerate([3.94, 4.61]):
-        laut("chop", t, -19, i, -.12)
-    laut("creak", 5.34, -26, 2, -.22)
-    laut("logs", 6.32, -22, 1)
-    laut("frameSaw", 7.24, -26)
-    laut("hammer", 12.52, -22)
-    laut("hammer", 13.37, -22, 1)
-    laut("bauplatz", 11.14, -24)
-    ort("birds", 10, 10, -35)
-    laut("bellSmall", 14.1, -28, 1, .3)
-    ort("millstones", 19, 2.4, -26)
-    laut("oven", 20.86, -25)
-    ort("murmur", 21.6, 9.8, -29)
-    laut("babble", 22.76, -29, 1, -.28)
-    laut("mugs", 26.4, -22, 1)
-    ort("bonfire", 27, 4.6, -29)
-    ort("wind", 30.7, 14, -36)
-    laut("tafelAuf", 32.35, -27)
-    laut("knopf", 36.62, -21, 1)
-    laut("mugs", 36.64, -25, 2)
-    laut("entrollen", 38.56, -29)
-    laut("coins", 40.1, -24)
-    ort("rain", 41.05, 4.1, -32)
-    laut("bell", 42.1, -28)
-    ort("gale", 43.8, 10, -29)
-    laut("iceCrack", 47.92, -25, 1, .32)
-    laut("horn", 50.3, -26)
+    ort("din", 0, 4.12, -24)
+    ort("fire", 0, 4.06, -30)
+    laut("creak", 0, -25, 1)
+    stoss(.71, 0)
+    laut("span", 1.52, -24)
+    laut("arrow", 1.98, -20, 1, .34)
+    laut("span", 2.46, -26, 1, -.2)
+    laut("arrow", 2.85, -22, 0, -.33)
+    laut("creak", 3.02, -27, 2)
+    stoss(3.91, 1)
+    band[:round(4.09 * HZ)] *= 1.32
+    band[round(4.09 * HZ):round(4.68 * HZ)] *= np.linspace(1.32, 0, round(.59 * HZ))[:, None]
+    band[round(4.68 * HZ):] = 0
+
+    ort("crickets", 5.79, 6.7, -34)
+    ort("bonfire", 5.94, 6.58, -30)
+    laut("nightingale", 6.81, -31, 0, -.3)
+    laut("geese", 10.77, -33, 1, .43)
+
+    # „Werktag“. Das erste Achtel gehört der Axt. Vor dem Urteil
+    # tritt die Musik zurück und mit dem ersten Schnee bricht sie ab.
+    spur(GODOT / "musik/werktag.mp3", 11.95, 14 * W + .07, -21.2, ab=.09)
+    a, b, c = (round(t * HZ) for t in (27.91, 28.45, 35.8))
+    band[a:b] *= np.linspace(1, .72, b-a)[:, None]
+    band[b:c] *= .72
+    laut("chop", 11.99, -19)
+    laut("chop", 12.25, -20, 1)
+    laut("creak", 12.38, -26, 2, -.22)
+    laut("logs", 12.86, -23)
+    laut("frameSaw", 13.05, -30)
+    laut("hammer", 14.19, -22)
+    laut("hammer", 14.87, -22, 1)
+    ort("birds", 14.3, 5.8, -34)
+    ort("millstones", 15.92, 1.86, -28)
+    laut("oven", 16.97, -27)
+    ort("murmur", 17.12, 4.86, -28)
+    laut("babble", 18.37, -28, 1, -.28)
+    laut("mugs", 19.91, -27, 1)
+    ort("bonfire", 20.48, 2, -32)
+    laut("cheer", 20.88, -32)
+    ort("leaves", 21.8, 7.3, -36)
+    laut("hammer", 23.01, -26, 0, -.33)
+    laut("hammer", 23.88, -26, 1, .3)
+    laut("bellSmall", 25.56, -27, 1, .28)
+    ort("wind", 27.8, 8.44, -36)
+    laut("tafelAuf", 30.07, -25)
+    laut("knopf", 32.83, -21, 1)
+    laut("entrollen", 34.18, -27)
+    laut("coins", 34.94, -22)
+
+    # Vom eisigen Wind zur Kelter. Das Horn nimmt die Rückkehr zum Tor vorweg.
+    ort("gale", 35.34, 8.96, -27)
+    laut("iceCrack", 35.74, -25, 1, .32)
+    laut("march", 37.85, -32)
+    laut("bell", 40.13, -32)
+    ort("birds", 43.81, 4.4, -30)
+    laut("pour", 44.27, -27)
+    ort("brook", 45.1, 3.21, -32)
+    laut("horn", 46.36, -23)
+
+    # Ab Takt 21 von „Kampf“. Der letzte Schlag beendet auch die Musik.
+    def k(viertel):
+        return 48 + viertel * K / 4
+
+    spur(GODOT / "musik/kampf.mp3", 48, 7.5 * K, -16.3, 20 * K, .04, .045)
+    ort("rain", 47.32, 15, -36)
+    laut("creak", 48.5, -24)
+    laut("thud", 50.07, -19, 1)
+    ort("din", 49.54, 12.85, -23.5)
+    ort("fire", 50.33, 11.88, -30)
     for i in range(3):
-        laut("march", 52.43 + i * .95, -25, i)
-    ort("rain", 55.65, 17.4, -35)
-    laut("creak", 57.96, -24)
-    laut("thud", 59.32, -19, 1)
-    ort("din", 58.6, 16.7, -27)
-    ort("fire", 60, 10, -32)
-    for i in [7.85, 9.2, 9.6]:
-        laut("arrow", 52 + i * K, -21, int(i * 4) % 2, .4 if i < 8 else -.4)
-    for i in [8, 8.95, 10, 10.95]:
-        laut("thud", 52 + i * K, -17, int(i * 2) % 3)
-    laut("logs", 52 + 10 * K, -23)
-    laut("shield", 52 + 10.8 * K, -20)
-    laut("sword", 52 + 11 * K, -20, 1)
-    laut("sword", 52 + 11.5 * K, -19, 2)
-    ort("dawn", 74.6, 7.4, -31)
-    laut("bellSmall", 75.6, -27)
-    laut("rooster", 79.72, -30, 1, -.26)
-    band.tofile(ZIEL / "ton.f32")
-    # Zweipassmessung mit Reserve für die AAC-Wandlung.
-    quelle = [*FF, "-loglevel", "info", "-ar", str(HZ), "-ac", "2", "-f", "f32le", "-i", ZIEL / "ton.f32"]
-    norm = "loudnorm=I=-14:TP=-3.9:LRA=10"
-    messung = sp.run([*quelle, "-af", norm + ":print_format=json", "-f", "null", "-"],
-                     check=True, stderr=sp.PIPE, text=True).stderr
-    werte = json.loads(messung[messung.rindex("{"):messung.rindex("}")+1])
-    for key in ["I", "TP", "LRA", "thresh"]:
-        norm += f":measured_{key}=" + werte["input_" + key.lower()]
-    norm += ":offset=" + werte["target_offset"] + ":linear=true"
-    sp.run([*quelle, "-af", norm, "-ar", str(HZ), "-c:a", "pcm_s24le", ZIEL / "ton.wav"], check=True)
+        laut("march", k(5 + 2 * i), -26, i)
+    laut("shield", k(10.16), -25, 1)
+    laut("span", k(13.45), -24)
+    laut("arrow", k(15.97), -20, 0, .35)
+    laut("knock", k(17.2), -25)
+    laut("arrow", k(18.47), -23, 1, -.32)
+    stoss(k(21.3), 2)
+    laut("span", k(23), -23, 1)
+    laut("arrow", k(24), -21, 1, .25)
+    laut("swipe", k(24.77), -25)
+    laut("sword", k(25), -21, 1)
+    laut("shield", k(26), -22)
+    laut("sword", k(27), -21, 2)
+    laut("creak", k(27.93), -25, 2)
+    stoss(k(29.66), 1)
+    a, b = round(62.29 * HZ), round(62.55 * HZ)
+    band[a:b] *= np.linspace(1, 0, b-a)[:, None] ** 2
+    band[b:] = 0
+
+    ort("dawn", 62.78, 5.22, -30)
+    laut("rooster", 62.92, -25, 0, -.26)
+    laut("bellSmall", 63.7, -30)
+    # Fester Pegel für den ganzen Film. Den Ausklang im Schnee nicht
+    # hochziehen. Nur kurze Spitzen begrenzen, mit Reserve für AAC.
+    master = "aresample=96000,volume=3.5dB,alimiter=limit=0.61:attack=4:release=52:level=false:latency=true,aresample=48000"
+    sp.run([*FF, "-ar", str(HZ), "-ac", "2", "-f", "f32le", "-i", "-", "-af", master,
+            "-c:a", "pcm_s24le", ZIEL / "ton.wav"], input=band.tobytes(), check=True)
 
 
 if __name__ == "__main__":
