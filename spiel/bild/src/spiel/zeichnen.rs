@@ -901,13 +901,15 @@ impl Spiel {
             setze(Vector3::new(o[0], self.welt.land.y(o) + 3.4, o[1]), ordner, name, 34.);
         }
         let griffe = kopfzeichen::griffe(&self.welt);
+        const HUB: f32 = 0.12;
+        const HERZ: f32 = 38.;
         // Glad or cross about what the lord has just said: the whole house shows it, and it goes with them.
         for r in self.welt.regungen() {
             let Some(mut p) = t.leute.ort(r.mensch).filter(|_| self.welt.wer(r.mensch).is_some_and(|m| m.drin.is_none())) else { continue };
             let rest = (r.bis - self.welt.spielzeit()) as f32;
-            p.y += 2.1 + 0.12 * (self.uhr * 2.4 + r.mensch as f32).sin() as f32;
+            p.y += 2.1 + HUB * (self.uhr * 2.4 + r.mensch as f32).sin() as f32;
             let ((ordner, name), _) = kopfzeichen::Anlass::Antwort(r.froh).bild(&self.welt);
-            blasen.extend(setze(p, ordner, &name, 38. * (rest / 1.5).clamp(0.2, 1.)).map(|(q, px)| (q, px, Wahl::Mensch(r.mensch))));
+            blasen.extend(setze(p, ordner, &name, HERZ * (rest / 1.5).clamp(0.2, 1.)).map(|(q, px)| (q, px, Wahl::Mensch(r.mensch))));
         }
         for m in &self.welt.leute {
             let Some(mut p) = t.leute.ort(m.id) else { continue };
@@ -1000,7 +1002,9 @@ impl Spiel {
             }
             let q = k.unproject_position(p);
             if (0. ..gross.x).contains(&q.x) && (90. ..gross.y).contains(&q.y) {
-                worte.push((s.mensch, q - Vector2::new(0., 44.), texte::spruch(s)));
+                // Keep the entire rise of the heart clear, without making the sentence bob with it.
+                let unten = if self.welt.regungen().any(|r| r.mensch == s.mensch) { k.unproject_position(p + Vector3::UP * HUB).y - HERZ * 1.25 - 8. } else { q.y - 44. };
+                worte.push((s.mensch, Vector2::new(q.x, unten), texte::spruch(s)));
             }
         }
         t.tafel.sprechen(&worte, gross);

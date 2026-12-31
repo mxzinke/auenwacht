@@ -16,6 +16,8 @@ impl Tafel {
         for (wer, p, t) in v.iter().take(HOECHSTENS) {
             let i = self.sprueche.iter().position(|x| x.0 == *wer).unwrap_or_else(|| {
                 let mut r = self.werk.rahmen("sprechblase", 8.);
+                // A sign created later for a neighbour must never be drawn across these words.
+                r.set_z_index(1);
                 r.set_mouse_filter(MouseFilter::IGNORE);
                 let mut l = self.werk.satz(t, 15, BREIT);
                 l.set_mouse_filter(MouseFilter::IGNORE);
