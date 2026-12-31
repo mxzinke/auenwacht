@@ -320,7 +320,7 @@ fn mit_dem_schild_am_lattenzaun_entlang() {
     let m = &mut w.leute[0];
     m.rolle = regeln::leute::Rolle::Raeuber(1);
     m.ort = [z.0[0] - 1., z.0[1] - 0.94];
-    let ziel = [z.0[0] + 4., z.0[1] - 0.52];
+    let ziel = [z.0[0] + 1.4, z.0[1] - 0.52];
     m.blick = 1.36;
     m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
     m.pfad_nehmen(vec![ziel]);

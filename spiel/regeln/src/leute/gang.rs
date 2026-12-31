@@ -492,7 +492,7 @@ impl Welt {
         let marsch = matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_none() && m.stau() <= crate::platz::DURCH;
         if marsch {
             // Room for the shield, but where the way itself leads close to a fence one still has to arrive.
-            let rand = if d > 1.5 { 0.8 } else { weg.karte.zaun_bis(z, 0.8) };
+            let rand = if d > 0.6 { 0.8 } else { weg.karte.zaun_bis(z, 0.8) };
             m.ort = weg.karte.am_zaun_entlang(vorher, m.ort, rand, 0.4 * dt);
             if d > 1.5 && m.plan.iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
                 m.ort = weg.land.leiter_vorbei(weg.karte, m, dt);
