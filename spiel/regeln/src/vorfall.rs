@@ -363,8 +363,13 @@ impl Welt {
             }
             return;
         }
-        if v.stand == Stand::Offen && v.was.von_allein() && self.zeit > v.bis {
-            return self.selbst(&v);
+        if v.stand == Stand::Offen && v.was.von_allein() {
+            if self.zeit > v.bis {
+                return self.selbst(&v);
+            }
+            // The night hurries, the evening does not: told at the edge of the two, nobody waits four times as long.
+            let laengstens = self.zeit + BERATEN * self.uhrgang();
+            self.vorfall.iter_mut().for_each(|v| v.bis = v.bis.min(laengstens));
         }
         if matches!(v.was, Sache::Klein(_)) {
             return self.klein_sekunde(&v);

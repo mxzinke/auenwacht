@@ -320,7 +320,7 @@ fn mit_dem_schild_am_lattenzaun_entlang() {
     let m = &mut w.leute[0];
     m.rolle = regeln::leute::Rolle::Raeuber(1);
     m.ort = [z.0[0] - 1., z.0[1] - 0.94];
-    let ziel = [z.0[0] + 1., z.0[1] - 0.52];
+    let ziel = [z.0[0] + 4., z.0[1] - 0.52];
     m.blick = 1.36;
     m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
     m.pfad_nehmen(vec![ziel]);
@@ -333,6 +333,30 @@ fn mit_dem_schild_am_lattenzaun_entlang() {
         }
     }
     panic!("Am Zaun stehen geblieben")
+}
+
+/// Where the way ends right at a fence, the room for the shield gives way, and nobody leaps aside.
+#[test]
+fn auch_mit_schild_bis_dicht_an_den_zaun() {
+    let (mut w, _) = wiese(1);
+    let id = w.stelle_hin(Art::Acker, [25., 13.], 0.);
+    w.bau_mut(id).unwrap().stelle_bau(1., None);
+    w.nach_dem_laden();
+    let z = w.zaeune().into_iter().find(|z| z.2[0] > 10. && z.1.cos().abs() > 0.99 && abstand(z.0, [25., 13.]) < 10.).unwrap();
+    let ziel = [z.0[0], z.0[1] - 0.55];
+    for von in [[ziel[0] - 3., ziel[1] - 1.], [ziel[0] + 0.3, ziel[1] + 0.2]] {
+        let m = &mut w.leute[0];
+        m.rolle = regeln::leute::Rolle::Raeuber(1);
+        m.ort = von;
+        m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into();
+        m.pfad_nehmen(vec![ziel]);
+        for _ in 0..80 {
+            let alt = w.leute[0].ort;
+            w.schritt();
+            assert!(abstand(alt, w.leute[0].ort) < 0.3, "{alt:?} {:?}", w.leute[0].ort);
+        }
+        assert!(abstand(w.leute[0].ort, ziel) < 0.1, "{:?} {ziel:?}", w.leute[0].ort);
+    }
 }
 
 #[test]

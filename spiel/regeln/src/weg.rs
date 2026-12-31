@@ -516,8 +516,9 @@ impl Karte {
     }
     /// A route goes round a fence, but the shoulder of a neighbour can still
     /// push the last step into it. Slide along the side we came from.
-    pub(crate) fn am_zaun_entlang(&self, von: Ort, mut p: Ort, rand: f32) -> Ort {
-        let z = &self.zaeune;
+    /// `schub`: how far it may push beyond the length of the step itself.
+    pub(crate) fn am_zaun_entlang(&self, von: Ort, mut p: Ort, rand: f32, schub: f32) -> Ort {
+        let (z, tritt) = (&self.zaeune, p);
         if z.1.is_empty() {
             return p;
         }
@@ -539,11 +540,24 @@ impl Karte {
                     raus = rand - vor - (p[0] - von[0]) * n[0] - (p[1] - von[1]) * n[1];
                 }
                 // On an old path the starting point can already be too close.
-                let schub = raus.min((vor - d).max(0.) + 0.12);
-                p = [0, 1].map(|i| p[i] + n[i] * schub);
+                let weg = raus.min((vor - d).max(0.) + schub);
+                p = [0, 1].map(|i| p[i] + n[i] * weg);
             }
         }
-        p
+        // Several laths at once must not add up to a leap.
+        let (weit, darf) = (abstand(tritt, p), abstand(von, tritt) + schub);
+        if weit > darf { [0, 1].map(|i| tritt[i] + (p[i] - tritt[i]) * darf / weit) } else { p }
+    }
+    /// How far it is to the nearest fence, looking no further than `weit`.
+    pub(crate) fn zaun_bis(&self, p: Ort, weit: f32) -> f32 {
+        let z = &self.zaeune;
+        if z.1.is_empty() {
+            return weit;
+        }
+        Zaeune::eimer(z.0, p.map(|x| x - weit), p.map(|x| x + weit))
+            .flat_map(|e| &z.1[e])
+            .filter(|k| crate::platz::nah(k.0, p, 0.5 * (k.2[0] + k.2[1]) + weit))
+            .fold(weit, |n, k| n.min(crate::platz::abstand_kasten(p, k).1))
     }
     /// Is there a fence or a trestle between here and there?
     pub(crate) fn am_zaun(&self, a: Ort, b: Ort) -> bool {

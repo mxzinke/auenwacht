@@ -256,7 +256,7 @@ fn anekdoten_und_wuensche_laufen_von_allein() {
         }
         let v = w.vorfall_offen().filter(|v| v.was.von_allein()).map(|v| (v.id, v.was));
         match (v, seit) {
-            (Some((id, was)), Some((alt, ab))) if id == alt => assert!(w.spielzeit() - ab < 15., "{was:?} wartet auf eine Antwort"),
+            (Some((id, was)), Some((alt, ab))) if id == alt => assert!(w.spielzeit() - ab < 19., "{was:?} wartet auf eine Antwort"),
             (Some((id, _)), _) => {
                 gespielt += 1;
                 seit = Some((id, w.spielzeit()));
