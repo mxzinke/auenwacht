@@ -439,6 +439,9 @@ impl Welt {
         }
         if lauf {
             m.ort = weg.lauftritt(m, vorher, m.ort);
+            if m.pfad().is_empty() && matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Rein(_)))) && abstand(m.ort, z) > 0.35 {
+                m.pfad_nehmen(vec![z]);
+            }
         }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);

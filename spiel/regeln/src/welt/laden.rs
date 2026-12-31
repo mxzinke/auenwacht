@@ -53,6 +53,20 @@ impl Welt {
             d.verplant = 0;
         }
         for i in 0..self.leute.len() {
+            // The old escape plans ended beside the house. The last few
+            // metres to the door need a path too, especially past gardens.
+            for k in 1..self.leute[i].plan.len() {
+                if let Tun::Tu(_, _, Wirkung::Rein(id)) = self.leute[i].plan[k]
+                    && let Tun::Renn(z) = self.leute[i].plan[k - 1]
+                    && let Some(t) = self.bau(id).map(|b| b.tuer())
+                    && abstand(t, z) > 0.01
+                {
+                    self.leute[i].plan[k - 1] = Tun::Renn(t);
+                    if k == 1 {
+                        self.leute[i].pfad_verwerfen();
+                    }
+                }
+            }
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }

@@ -277,7 +277,7 @@ impl Welt {
             .map(|b| (muehe(b.id, b.tuer()) * if b.kirche.is_some() { kirche } else { 1. }, b.id, b.tuer()))
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, id, tuer)) = tuer else { return };
-        let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
+
         let (ruft, wagen) = (m.id % 4 == 0 && m.traegt().is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);
         let mut p = VecDeque::new();
         if wagen {
@@ -305,7 +305,7 @@ impl Welt {
         if ruft {
             p.extend([Tun::Schau(f), tu(Haltung::Rufen, 1.2, Wirkung::Nichts)]);
         }
-        p.extend([Tun::Renn(ziel), tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), tu(Haltung::Stehen, warten, Wirkung::Nichts)]);
+        p.extend([Tun::Renn(tuer), tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), tu(Haltung::Stehen, warten, Wirkung::Nichts)]);
         self.leute[i].plan = p;
     }
 }

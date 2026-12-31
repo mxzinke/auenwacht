@@ -251,3 +251,34 @@ fn mit_schwung_die_zaunecke_umrunden() {
     w.schritt();
     assert!(w.leute[0].ort[1] >= z.0[1] + z.2[1] * 0.5 + 0.23, "{:?} {z:?}", w.leute[0].ort);
 }
+
+#[test]
+fn bei_der_flucht_einzeln_bis_an_die_tuer() {
+    let (mut w, _) = wiese(3);
+    let id = w.stelle_hin(Art::Wohnhaus, [25., 13.], 0.);
+    let b = w.bau_mut(id).unwrap();
+    b.stelle_bau(1., None);
+    let t = b.tuer();
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        let ziel = [t[0] + (i as f32 - 1.) * 1.1, t[1] + 1.];
+        m.ort = [ziel[0], ziel[1] + 2.];
+        m.blick = std::f32::consts::PI;
+        m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)].into();
+    }
+    w.nach_dem_laden();
+    let mut drin = 0;
+    let mut zuletzt = -10;
+    for k in 0..180 {
+        w.schritt();
+        let anzahl = w.leute.iter().filter(|m| m.drin == Some(id)).count();
+        if anzahl > drin {
+            assert!(w.leute.iter().filter(|m| m.drin == Some(id)).all(|m| abstand(m.ort, t) < 0.6));
+            assert!(anzahl == drin + 1 && k - zuletzt >= 4);
+            (drin, zuletzt) = (anzahl, k);
+            if drin == 3 {
+                return;
+            }
+        }
+    }
+    panic!("Nur {drin} drinnen");
+}
