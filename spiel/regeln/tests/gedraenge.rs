@@ -385,6 +385,59 @@ fn zum_jubeln_nicht_auf_den_nachbarn_zulaufen() {
 }
 
 #[test]
+fn das_paar_tanzt_bis_zum_blick_zum_feuer() {
+    let (mut w, _) = wiese(5);
+    let musik = w.spielleute();
+    w.leute.sort_by_key(|m| musik.contains(&Some(m.id)));
+    w.feste(fest::Anlass::Wein);
+    let f = w.feier.as_mut().unwrap();
+    f.laeuft = true;
+    f.bis = w.zeit + 200.;
+    f.ort = [25., 13.];
+    let id = f.id;
+    f.dinge = vec![fest::Aufbau { was: fest::Festding::Grossfeuer, ort: [25., 19.], dreh: 0., da: true, geholt: 10, stand: 1., leiter: None, reigen: 0. }];
+    for (i, m) in w.leute.iter_mut().take(2).enumerate() {
+        m.ort = [25. + (i as f32 - 0.5) * 0.85, 13.];
+        m.haltung = Haltung::Tanzen;
+        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+    }
+    let m = &mut w.leute[2];
+    m.ort = [25., 15.5];
+    m.haltung = Haltung::Zeigen;
+    m.plan = [Tun::Tu(Haltung::Zeigen, 0.1, Wirkung::Zuenden(id))].into();
+    w.schritt();
+
+    assert!(w.feier.as_ref().unwrap().feuer.is_some());
+    w.schritt();
+    for m in &w.leute[..2] {
+        assert_eq!(m.haltung, Haltung::Tanzen, "{:?}", m.plan);
+    }
+    for _ in 0..34 {
+        w.schritt();
+    }
+    assert!(w.leute[..2].iter().all(|m| m.haltung == Haltung::Staunen));
+}
+
+#[test]
+fn ein_paar_beendet_den_letzten_takt_gemeinsam() {
+    let (mut w, _) = wiese(2);
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        m.ort = [25. + (i as f32 - 0.5) * 0.85, 13.];
+        m.haltung = Haltung::Tanzen;
+        m.seit = 12. + i as f32;
+        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+    }
+    for _ in 0..70 {
+        w.schritt();
+        assert!(w.leute.iter().all(|m| m.haltung == Haltung::Tanzen && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, _)))));
+    }
+    for _ in 0..8 {
+        w.schritt();
+    }
+    assert!(w.leute.iter().all(|m| m.haltung != Haltung::Tanzen));
+}
+
+#[test]
 fn am_rand_des_tanzes_ist_auch_platz_zum_trinken() {
     let (mut w, _) = wiese(3);
     for (i, m) in w.leute.iter_mut().take(2).enumerate() {
