@@ -335,6 +335,45 @@ impl Welt {
             }
         })
     }
+    /// Anyone with both hands free can give a neighbour elbow room, even if
+    /// they arrived later. Keep the centre of a group roughly where it was.
+    pub(crate) fn armfreiheit(&mut self, i: usize, dt: f32) {
+        let m = &self.leute[i];
+        if m.drin.is_some() || m.hand.is_some() || m.gegner.is_some() || m.traegt().is_some() || m.auf_bank() || m.tot().is_some() {
+            return;
+        }
+        let frei = |t: &Tun| matches!(t, Tun::Tu(Jubeln | Lachen | Winken | Zeigen | Strecken | Staunen, _, Wirkung::Nichts));
+        if !m.plan.front().is_some_and(frei) && !(matches!(m.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts) | Tun::Schau(_))) && m.plan.get(1).is_some_and(frei)) {
+            return;
+        }
+        let mut schritt = [0.; 2];
+        self.verkehr.nachbarn(m.ort, 1.32, |j| {
+            let Some(n) = self.leute.get(j) else { return };
+            if i == j || n.drin.is_some() || n.tot().is_some() || n.bahre.is_some() || !nah(m.ort, n.ort, 1.32) {
+                return;
+            }
+            // The partner waving you over for a hug must stay within reach.
+            let umarmt = |a: &Mensch, b: &Mensch| a.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(id)) if *id == b.id));
+            if umarmt(m, n) || umarmt(n, m) {
+                return;
+            }
+            let d = abstand(m.ort, n.ort);
+            let platz = if n.wer == crate::Wer::Kind || m.wer == crate::Wer::Kind { 1.0 } else { 1.32 };
+            if d < platz {
+                let von = if d < 0.001 { [if m.id < n.id { -1. } else { 1. }, 0.] } else { [0, 1].map(|k| (m.ort[k] - n.ort[k]) / d) };
+                for k in 0..2 {
+                    schritt[k] += von[k] * (platz - d) * 0.5;
+                }
+            }
+        });
+        let l = abstand([0.; 2], schritt);
+        if l > 0.002 {
+            let ort = [0, 1].map(|k| m.ort[k] + schritt[k] * (0.65 * dt / l).min(1.));
+            if self.karte.tritt(m.ort, ort) && !self.land.im_weg(ort, 0.3) && self.feste_baenke().iter().all(|b| b.abstand(ort) > 0.34) {
+                self.leute[i].ort = ort;
+            }
+        }
+    }
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
         // Somebody comes to them with open arms: they do not step aside just then.
@@ -458,7 +497,7 @@ impl Verkehr {
         }
     }
     #[inline]
-    fn nachbarn(&self, o: Ort, weit: f32, mut f: impl FnMut(usize)) {
+    pub(crate) fn nachbarn(&self, o: Ort, weit: f32, mut f: impl FnMut(usize)) {
         self.zuege.iter().for_each(|&i| f(i));
         // Nobody gets further than that within one step.
         let weit = weit + 0.45;
@@ -485,7 +524,8 @@ fn fuehlung(m: &Mensch, n: &Mensch) -> f32 {
         Some(_) => 0.85,
         None => 0.25,
     };
-    lang(m) + lang(n) + 0.15
+    let kontakt: f32 = lang(m) + lang(n) + 0.15;
+    if matches!(n.haltung, Tanzen | Jubeln) { kontakt.max(1.65) } else { kontakt }
 }
 fn langes_holz(m: &Mensch) -> bool {
     m.fuhre == Fuhre::Hand && matches!(m.traegt(), Some((Ware::Stamm | Ware::Bretter, _)))
@@ -1044,11 +1084,36 @@ impl Weg<'_> {
         let (l, hoch) = (abstand(von, nach).max(0.01), |t: f32| crate::wunsch::bretter(b, [0, 1].map(|k| von[k] + (nach[k] - von[k]) * t)));
         (0..60).map(|k| k as f32 * 0.12 / l).take_while(|t| *t < 1.).any(|t| (hoch(t) - hoch((t + 0.12 / l).min(1.))).abs() > 0.28)
     }
+    /// A runner covers up to 42 cm in a step. Test the actual landing spot
+    /// even at a corner or the very end, where steering has already stopped.
+    pub(crate) fn lauftritt(&self, m: &Mensch, von: Ort, mut p: Ort) -> Ort {
+        self.umstehende(|n| {
+            if n.id == 0 || n.id == m.id || n.drin.is_some() || n.tot().is_some() || n.gegner == Some(m.id) || !nah(p, n.ort, 0.54) {
+                return;
+            }
+            let rand = if m.wer == crate::Wer::Kind || n.wer == crate::Wer::Kind { 0.4 } else { 0.54 };
+            let alt = abstand(von, n.ort);
+            let d = abstand(p, n.ort);
+            if d < rand && d < alt {
+                let v = [0, 1].map(|i| (von[i] - n.ort[i]) / alt);
+                let vor = (p[0] - n.ort[0]) * v[0] + (p[1] - n.ort[1]) * v[1];
+                p = [0, 1].map(|i| p[i] + v[i] * (alt.min(rand) - vor));
+            }
+        });
+        let rand = if m.wer == crate::Wer::Kind { 0.2 } else { 0.31 };
+        self.karte.am_zaun_entlang(von, p, rand)
+    }
     /// Shoulder to shoulder is close enough: rather along the other than through. Who stands where the way ends does not count.
     pub(crate) fn schulter(&self, m: &Mensch, mut p: Ort, ende: Option<Ort>) -> Ort {
         self.umstehende(|n| {
             let vorbei = n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() || n.tot().is_some() || n.fuhre != Fuhre::Hand;
-            if vorbei || !nah(p, n.ort, 0.5) || ende.is_some_and(|z| nah(z, n.ort, 0.55)) {
+            let rand = match n.haltung {
+                Jubeln if m.wer == crate::Wer::Kind || n.wer == crate::Wer::Kind => 0.94,
+                Jubeln => 1.1,
+                Tanzen if m.wer != crate::Wer::Kind => 0.9,
+                _ => 0.5,
+            };
+            if vorbei || !nah(p, n.ort, rand) || ende.is_some_and(|z| nah(z, n.ort, 0.55)) {
                 return;
             }
             let (alt, neu) = (abstand(m.ort, n.ort), abstand(p, n.ort));
@@ -1073,11 +1138,30 @@ impl Weg<'_> {
         let ende = m.pfad().len() == 1;
         let vorbei = |m: &Mensch, n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() && n.fuhre != Fuhre::Ochse || n.tot().is_some();
         let mut dicht = false;
+        let mut folge = 1.0f32;
         self.umstehende(|n| {
             let weit = (n.ort[0] - m.ort[0]).powi(2) + (n.ort[1] - m.ort[1]).powi(2);
             dicht |= weit < fuehlung(m, n).powi(2);
             if weit >= reich(n).powi(2) || vorbei(m, n) {
                 return;
+            }
+            // On the march the torch hand needs room behind the next
+            // shield. Shorten the stride until there is a gap again.
+            if weit < 1.05 * 1.05
+                && matches!(m.rolle, Rolle::Raeuber(_))
+                && matches!(n.rolle, Rolle::Raeuber(_))
+                && m.gegner.is_none()
+                && n.gegner.is_none()
+                && m.haltung == Gehen
+                && n.haltung == Gehen
+                && n.tempo > 0.5
+                && !crate::rammzug::an_der_ramme(m)
+            {
+                let (s, c) = n.blick.sin_cos();
+                let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
+                if x * s + y * c > 0.8 && a * x + b * y > 0.35 && (b * x - a * y).abs() < 0.6 {
+                    folge = folge.min(((weit.sqrt() - 0.85) / 0.2).clamp(0.35, 1.));
+                }
             }
             je_kreis(n, |o, r| {
                 if nur_leib && n.fuhre == Fuhre::Hand && (o != n.ort || r > 0.4) {
@@ -1112,6 +1196,7 @@ impl Weg<'_> {
                 }
             });
         });
+        let weg = weg * folge;
         // Bushes and trunks one sees from afar, and takes the nearer side.
         let mut klotz = true;
         if m.fuhre != Fuhre::Ochse && m.stau() < 15 {

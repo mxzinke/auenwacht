@@ -19,6 +19,7 @@ pub fn hat(m: &Mensch, haende_voll: bool) -> bool {
     m.wer == Wer::Kind
         && m.id % 3 == 0
         && !haende_voll
+        && m.zuflucht().is_none()
         && m.tot().is_none()
         && m.hand.is_none()
         && !m.gefasst
@@ -54,6 +55,25 @@ impl Reif {
             o
         };
         Reif { ring: ding(&form.upcast(), 70.), stock: ding(&stab.upcast(), 40.), rollt: 0., dreh: 0. }
+    }
+    /// Release both pieces in world space. They no longer follow the running child.
+    pub fn fallen_lassen(self, welt: &regeln::Welt) {
+        use godot::classes::tween::{EaseType, TransitionType};
+        for (mut teil, winkel, hoehe) in [(self.ring, 0., 0.024), (self.stock, std::f32::consts::FRAC_PI_2, 0.012)] {
+            let stand = teil.get_global_transform();
+            teil.set_as_top_level(true);
+            teil.set_global_transform(stand);
+            let mut ziel = stand.origin;
+            ziel.y = welt.boden_hoehe([ziel.x, ziel.z]) + hoehe;
+            let mut dreh = teil.get_rotation();
+            dreh.x = 0.;
+            dreh.z = winkel;
+            let mut t = teil.create_tween();
+            t.tween_property(&teil, "position", &ziel.to_variant(), 0.38).set_trans(TransitionType::QUAD).set_ease(EaseType::IN);
+            t.parallel().tween_property(&teil, "rotation", &dreh.to_variant(), 0.38);
+            t.tween_interval(5.);
+            t.tween_callback(&teil.callable("queue_free"));
+        }
     }
     pub fn weg(mut self) {
         self.ring.queue_free();
@@ -93,4 +113,18 @@ impl Reif {
 /// Sitting children are lifted onto the bench.
 fn m_hub(m: &Mensch) -> f32 {
     if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. }
+}
+
+#[test]
+fn auf_der_flucht_bleibt_der_reifen_liegen() {
+    use regeln::leute::{Tun, Wirkung};
+    let mut w = regeln::Welt::neu(1);
+    let m = &mut w.leute[0];
+    m.id = 27;
+    m.wer = Wer::Kind;
+    m.haltung = Haltung::Rennen;
+    m.plan = [Tun::Renn([2., 7.])].into();
+    assert!(hat(m, false));
+    m.plan.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Rein(53)));
+    assert!(!hat(m, false));
 }

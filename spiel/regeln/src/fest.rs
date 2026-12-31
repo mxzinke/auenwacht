@@ -727,9 +727,9 @@ impl Welt {
         }
         // Somebody near has a mug too.
         if self.zufall.zahl() < 0.18 {
-            let wer = self.dorf().filter(|x| {
-                x.id != 0 && x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && matches!(x.haltung, Haltung::Tanzen | Haltung::Trinken | Haltung::Reden | Haltung::Stehen)
-            });
+            let wer = self
+                .dorf()
+                .filter(|x| x.id != 0 && x.id != m.id && x.wer != Wer::Kind && x.drin.is_none() && matches!(x.haltung, Haltung::Trinken | Haltung::Reden | Haltung::Stehen));
             let wer = wer.filter(|x| paar.is_none_or(|(a, b)| x.id != a && x.id != b));
             if let Some((d, id, z)) = wer.map(|x| (abstand(x.ort, m.ort), x.id, x.ort)).filter(|x| x.0 < 12. && x.0 > 0.3).min_by(|a, b| a.0.total_cmp(&b.0)) {
                 let k = 1.1 / d;
@@ -779,5 +779,94 @@ impl Welt {
         p.push_back(Tun::Schau(platz));
         let was = [Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Tanzen, Haltung::Jubeln, Haltung::Reden][self.zufall.unter(7)];
         p.push_back(tu(was, 12.));
+    }
+}
+impl Welt {
+    /// Turn about the shared midpoint. The two clips put the palms 42.5 cm
+    /// ahead of each dancer. Keep that reach even as the couple turns.
+    pub(crate) fn paartanz(&mut self, dt: f32) {
+        let tanzt = |m: &Mensch| {
+            m.haltung == Haltung::Tanzen
+                && m.am_band().is_none()
+                && m.wer != Wer::Kind
+                && m.drin.is_none()
+                && m.tot().is_none()
+                && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))
+        };
+        let mut leute: Vec<_> = self.leute.iter().enumerate().filter(|(_, m)| tanzt(m)).map(|(i, _)| i).collect();
+        // Same order as the hands in the picture: established couples first.
+        leute.sort_by(|&i, &j| self.leute[j].seit.total_cmp(&self.leute[i].seit).then(self.leute[i].id.cmp(&self.leute[j].id)));
+        while let Some(&i) = leute.first() {
+            leute.remove(0);
+            let a = &self.leute[i];
+            let Some(k) = leute.iter().position(|&j| {
+                let b = &self.leute[j];
+                (0.64..=1.07).contains(&abstand(a.ort, b.ort)) && (self.boden_hoehe(a.ort) - self.boden_hoehe(b.ort)).abs() <= 0.038
+            }) else {
+                continue;
+            };
+            let j = leute.remove(k);
+            // The approach is an estimate. When the partners meet with
+            // different clocks, allow one complete turn and finish together.
+            // A scheduled next action (e.g. watching the fire) takes precedence.
+            let rest = |m: &Mensch| match m.plan.front() {
+                Some(Tun::Tu(_, bis, _)) => *bis - m.seit,
+                _ => 0.,
+            };
+            let (x, y) = (rest(a), rest(&self.leute[j]));
+            if (x - y).abs() > 0.05 && a.plan.len() == 1 && self.leute[j].plan.len() == 1 {
+                for k in [i, j] {
+                    let m = &mut self.leute[k];
+                    if let Some(Tun::Tu(_, bis, _)) = m.plan.front_mut() {
+                        *bis = m.seit + x.max(y).max(7.2);
+                    }
+                }
+            }
+            let (a, b) = (&self.leute[i], &self.leute[j]);
+            let mitte = [0, 1].map(|n| (a.ort[n] + b.ort[n]) * 0.5);
+            // Three measures of 2.4 s for one turn.
+            let winkel = richtung(a.ort, b.ort) + dt * std::f32::consts::TAU / 7.2;
+            let [mut p, mut q] = [-0.5, 0.5].map(|r| um(mitte, winkel, r * PAAR));
+            // A passer-by at the rim of the circle: make a small sidestep
+            // together. The hands stay joined and the turn need not stop.
+            let mut schritt = [0.; 2];
+            for o in [p, q] {
+                self.verkehr.nachbarn(o, 1.12, |k| {
+                    let Some(m) = self.leute.get(k) else {
+                        return;
+                    };
+                    // A third dancer within hand reach would separate an established couple.
+                    let radius = if m.haltung == Haltung::Tanzen && m.wer != Wer::Kind { 1.12 } else { 0.82 };
+                    if k == i || k == j || m.drin.is_some() || m.tot().is_some() || !crate::platz::nah(o, m.ort, radius) {
+                        return;
+                    }
+                    let d = abstand(o, m.ort).max(0.01);
+                    for l in 0..2 {
+                        schritt[l] += (o[l] - m.ort[l]) * (radius - d) / d;
+                    }
+                });
+            }
+            let faktor = (0.45 * dt / abstand(schritt, [0.; 2]).max(0.001)).min(1.);
+            for k in 0..2 {
+                p[k] += faktor * schritt[k];
+                q[k] += faktor * schritt[k];
+            }
+            if [p, q].iter().any(|&o| {
+                !self.karte.frei(o)
+                    || self.land.im_weg(o, 0.34)
+                    || self.zu_heiss(o)
+                    || self.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Tisch && a.da && crate::platz::nah(o, a.ort, 1.1))
+                    || self.feste_baenke().iter().any(|b| b.abstand(o) < 0.4)
+                    || self.leute.iter().any(|m| m.id != a.id && m.id != b.id && m.drin.is_none() && m.tot().is_none() && crate::platz::nah(o, m.ort, 0.75))
+            }) || (self.boden_hoehe(p) - self.boden_hoehe(q)).abs() > 0.038
+            {
+                continue;
+            }
+            for (k, o, z) in [(i, p, q), (j, q, p)] {
+                let m = &mut self.leute[k];
+                m.ort = o;
+                m.blick = richtung(o, z);
+            }
+        }
     }
 }

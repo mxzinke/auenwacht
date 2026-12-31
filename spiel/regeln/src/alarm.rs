@@ -15,10 +15,12 @@ const NACHTS: f32 = 80.;
 fn tu(h: Haltung, t: f32, w: Wirkung) -> Tun {
     Tun::Tu(h, t, w)
 }
-/// On the way to a door, and in.
-fn zuflucht(m: &Mensch) -> Option<Ort> {
-    let ziel = m.plan.iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
+impl Mensch {
+    /// Running for shelter, also if the horn has just fallen silent.
+    pub fn zuflucht(&self) -> Option<Ort> {
+        let ziel = self.plan.iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
+        self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
+    }
 }
 fn traegt_leiche(m: &Mensch) -> bool {
     m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
@@ -229,7 +231,7 @@ impl Welt {
                 continue;
             }
             // Already running, and nobody stands at that door.
-            if let Some(z) = zuflucht(m)
+            if let Some(z) = m.zuflucht()
                 && (m.seit < 1. || abstand(m.ort, z) < 3. || self.feinde().all(|f| abstand(f.ort, z) > 6.))
             {
                 continue;
@@ -277,7 +279,7 @@ impl Welt {
             .map(|b| (muehe(b.id, b.tuer()) * if b.kirche.is_some() { kirche } else { 1. }, b.id, b.tuer()))
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, id, tuer)) = tuer else { return };
-        let ziel = if self.frei_fuer(m.id, tuer) { tuer } else { self.daneben(m.id, tuer).unwrap_or(tuer) };
+
         let (ruft, wagen) = (m.id % 4 == 0 && m.traegt().is_none() && d > 6. && m.seit > 0.5, m.fuhre != Fuhre::Hand);
         let mut p = VecDeque::new();
         if wagen {
@@ -305,7 +307,7 @@ impl Welt {
         if ruft {
             p.extend([Tun::Schau(f), tu(Haltung::Rufen, 1.2, Wirkung::Nichts)]);
         }
-        p.extend([Tun::Renn(ziel), tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), tu(Haltung::Stehen, warten, Wirkung::Nichts)]);
+        p.extend([Tun::Renn(tuer), tu(Haltung::Stehen, 0.2, Wirkung::Rein(id)), tu(Haltung::Stehen, warten, Wirkung::Nichts)]);
         self.leute[i].plan = p;
     }
 }

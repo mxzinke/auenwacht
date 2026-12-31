@@ -307,7 +307,7 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     let (von, bis) = b.schnitt();
     let mut schnitt = if von > 0. { von } else { -2. };
     for m in w.leute.iter().filter(|m| m.haltung == Haltung::Sicheln && b.drin(m.ort, 0.4)) {
-        let hier = b.mahd_bei(m.ort) + 0.35 + 1.1 * (m.seit / 7.).min(1.);
+        let hier = b.mahd_bei(m.ort) + 0.75 + 0.7 * (m.seit / 7.).min(1.);
         schnitt = schnitt.max(hier.clamp(von, bis));
     }
     // Who ties has cut all of it.
@@ -329,6 +329,17 @@ fn nebenan(jahr: f32) -> Stand {
         _ if jahr < 0.74 => Stand { hoch, gold, schnitt: MAHD + 4., grube: 0. },
         _ => Stand { hoch: 0., gold: 0., schnitt: -2., grube: MAHD * 1.1 },
     }
+}
+/// The edge eases along between strokes. Even after skipping time the tuft
+/// under the reaper and the ones within the sweep of his feet are already cut.
+fn kante(w: &Welt, b: &Bau, ist: f32, ziel: f32, dt: f32) -> f32 {
+    let mut sichtbar = naeher(ist, ziel, 0.7, 0.6, dt);
+    if sichtbar < ziel && b.reif > 0 {
+        for m in w.leute.iter().filter(|m| matches!(m.haltung, Haltung::Sicheln | Haltung::Binden) && b.drin(m.ort, 0.4)) {
+            sichtbar = sichtbar.max((b.mahd_bei(m.ort) + 0.75).min(ziel));
+        }
+    }
+    sichtbar
 }
 /// Never faster than the eye can follow, and never late by more than a few seconds. `eile`: what share of the way it makes in one.
 pub fn naeher(ist: f32, soll: f32, rate: f32, eile: f32, dt: f32) -> f32 {
@@ -424,7 +435,7 @@ impl Korn {
                 Stand {
                     hoch: if ziel.hoch > f.ist.hoch { waechst(f.ist.hoch, ziel.hoch, dt) } else { naeher(f.ist.hoch, ziel.hoch, 0.04, 0.6, dt) },
                     gold: naeher(f.ist.gold, ziel.gold, 0.06, 0.6, dt),
-                    schnitt: naeher(f.ist.schnitt, ziel.schnitt, 0.7, 0.6, dt),
+                    schnitt: kante(w, b, f.ist.schnitt, ziel.schnitt, dt),
                     grube: naeher(f.ist.grube, ziel.grube, 0.9, 0.6, dt).min(f.ist.grube + 1.6 * dt),
                 }
             };
@@ -465,6 +476,25 @@ mod tests {
         for i in 1..70 {
             let (o, _) = b.mahd(i as f32 * MAHD / 70.);
             assert!((b.mahd_bei(o) - (i as f32 * MAHD / 70.)).abs() < 0.31);
+        }
+    }
+    #[test]
+    fn der_schnitter_steht_auch_nach_einem_zeitsprung_auf_stoppeln() {
+        let (mut w, id) = feld();
+        let b = w.bau_mut(id).unwrap();
+        (b.garben, b.reif) = (34, 22);
+        let (von, bis) = b.schnitt();
+        let ort = b.mahd(bis - 1.45).0;
+        w.leute[0].ort = ort;
+        w.leute[0].haltung = Haltung::Sicheln;
+        for seit in [8.9, 0.] {
+            w.leute[0].seit = seit;
+            let b = w.bau(id).unwrap();
+            let ziel = soll(&w, b, None);
+            let sichtbar = kante(&w, b, von, ziel.schnitt, 1. / 30.);
+            let frei = sichtbar - b.mahd_bei(ort);
+            println!("Frei bis zum Korn {frei:.3} m");
+            assert!(frei >= 0.7 && sichtbar <= bis);
         }
     }
     #[test]

@@ -417,6 +417,15 @@ impl Welt {
                 if matches!(h, Haltung::Reden | Haltung::Sitzen | Haltung::Trinken | Haltung::Tanzen) && m.drin.is_none() {
                     m.tagwerk.pause = true
                 }
+                // Let the one ahead clear the sill before entering.
+                if let Wirkung::Rein(id) = wirkung
+                    && self
+                        .leute
+                        .iter()
+                        .any(|n| n.drin == Some(id) && n.seit < 0.4 && abstand(m.ort, n.ort) < 0.8 && matches!(n.plan.front(), Some(Tun::Tu(Haltung::Stehen, _, Wirkung::Nichts))))
+                {
+                    return;
+                }
                 fertig = m.seit >= dauer || self.waehrend(m, wirkung, dt);
                 if fertig && !self.wirke(m, wirkung) {
                     self.verwerfen(m);

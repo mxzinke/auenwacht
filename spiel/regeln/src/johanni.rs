@@ -180,12 +180,23 @@ impl Welt {
         for i in alle.into_iter().filter(|i| !spielt.contains(&Some(*i))) {
             let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
             let mal = i as usize * 7 % 10;
-            let von = self.wer(i).map_or(o, |m| m.ort);
+            let Some(m) = self.wer(i) else { continue };
+            let von = m.ort;
+            // Keep the beat until it is time to turn to the flames. Restarting
+            // the clip here would also exchange partners in the middle of a turn.
+            let tanzt = (abstand(von, o) >= HITZE && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))).then_some(m.seit);
             // First out of the heat, straight away from it.
             let w = (von[0] - o[0]).atan2(von[1] - o[1]);
             let weg = [0f32, 0.5, -0.5, 1., -1.].map(|q| [o[0] + (HITZE + 0.7) * (w + q).sin(), o[1] + (HITZE + 0.7) * (w + q).cos()]).into_iter().find(|&p| self.karte.frei(p));
-            let zuerst = if abstand(von, o) < HITZE { weg.map(Tun::Geh) } else { None }.unwrap_or(tu(Haltung::Stehen, 0.4 + 0.18 * mal as f32));
-            self.rufe(i, vec![zuerst, Tun::Schau(o), tu(Haltung::Staunen, 3.), tu([Haltung::Jubeln, Haltung::Zeigen, Haltung::Jubeln, Haltung::Lachen][mal % 4], 4.)]);
+            let warte = 0.4 + 0.18 * mal as f32;
+            let zuerst = if abstand(von, o) < HITZE { weg.map(Tun::Geh) } else { None }
+                .unwrap_or_else(|| tanzt.map_or_else(|| tu(Haltung::Stehen, warte), |seit| tu(Haltung::Tanzen, seit + 2.4)));
+            if self.rufe(i, vec![zuerst, Tun::Schau(o), tu(Haltung::Staunen, 3.), tu([Haltung::Jubeln, Haltung::Zeigen, Haltung::Jubeln, Haltung::Lachen][mal % 4], 4.)])
+                && let Some(seit) = tanzt
+                && let Some(m) = self.leute.iter_mut().find(|m| m.id == i)
+            {
+                m.seit = seit;
+            }
         }
     }
 }

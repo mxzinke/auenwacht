@@ -215,6 +215,29 @@ impl Torzu {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         [d[0] * self.cos - d[1] * self.sin, d[0] * self.sin + d[1] * self.cos]
     }
+    /// The left leaf opens first. Cross the threshold in that lane, leaving
+    /// the width of an arm on the right, even when approaching diagonally.
+    pub fn durch_den_spalt(&self, von: Ort, nach: Ort) -> Ort {
+        let [x, z] = self.lokal(von);
+        let blatt = if self.stein { 0.22 } else { 0.04 };
+        if !self.spalt || x.abs() > 1.5 || (z - blatt).abs() > 1.15 {
+            return nach;
+        }
+        let [u, v] = self.lokal(nach);
+        if (v - blatt).abs() >= 0.7 || (-0.94..=-0.65).contains(&u) {
+            return nach;
+        }
+        // Already beside the wood and walking away from it.
+        if (z - blatt).abs() < 0.7 && (v - blatt).abs() > (z - blatt).abs() && !(-0.94..=-0.65).contains(&x) {
+            return nach;
+        }
+        let breite = u.clamp(-0.94, -0.65);
+        let schritt = crate::abstand(von, nach);
+        let dx = (breite - x).clamp(-schritt, schritt);
+        let dz = (schritt * schritt - dx * dx).max(0.).sqrt();
+        let dz = (v - z).clamp(-dz, dz);
+        [von[0] + dx * self.cos + dz * self.sin, von[1] - dx * self.sin + dz * self.cos]
+    }
     /// Where a fist reaches the wood: the grating or the leaves in front, behind them the leaf that stays shut at night.
     pub fn klopfplatz(&self, p: Ort) -> Ort {
         let [aussen, innen] = TORFLUCHT[self.stein as usize];

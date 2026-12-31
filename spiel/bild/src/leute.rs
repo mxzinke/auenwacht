@@ -866,11 +866,15 @@ impl Leute {
             if am_gurt && zeigt {
                 f.gurtlampe_schwingt(m, c);
             }
-            let reif = crate::reif::hat(m, !haelt.is_empty() || f.dritte.is_some() || lasten.contains_key(&m.id)) && oben == Oben::Nein && !wand && paarplatz.is_none();
+            let reif = !horn && crate::reif::hat(m, !haelt.is_empty() || f.dritte.is_some() || lasten.contains_key(&m.id)) && oben == Oben::Nein && !wand && paarplatz.is_none();
             if reif && zeigt && f.reif.is_none() {
                 f.reif = Some(crate::reif::Reif::neu(&mut f.knoten));
             } else if !reif && let Some(r) = f.reif.take() {
-                r.weg();
+                if horn || m.zuflucht().is_some() {
+                    r.fallen_lassen(welt);
+                } else {
+                    r.weg();
+                }
             }
             if zeigt && let Some(r) = &mut f.reif {
                 let i = f.gestell.find_bone(&format!("{}_hand_r", u.art));
