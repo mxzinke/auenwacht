@@ -534,6 +534,10 @@ impl Karte {
                     continue;
                 }
                 let (alt, vor) = crate::platz::abstand_kasten(von, k);
+                // Already in the middle of it, say of a load just set down: simply walk out.
+                if vor <= 0. {
+                    continue;
+                }
                 let mut raus = rand - d;
                 if n[0] * alt[0] + n[1] * alt[1] < 0. {
                     n = alt;
