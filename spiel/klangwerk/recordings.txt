@@ -74,3 +74,8 @@ Meow of a pleading cat.oga
 # https://archive.org/details/aporee_60407_69381 — Piotrek Zyla (PDM 1.0)
 # https://archive.org/details/aporee_26642_30743 — Matthes (PDM 1.0)
 # https://archive.org/details/aporee_50831_57991 — Guillaume Capsowl Voisin (PDM 1.0)
+# Trailer III · single male vowels, both CC0 1.0, local files under AUDIO_HOME/dl/chor/
+# https://freesound.org/people/hy96/sounds/48171/ — hy96, ahh.wav
+# https://cdn.freesound.org/previews/48/48171_538964-hq.mp3
+# https://freesound.org/people/TheEndOfACycle/sounds/663189/ — TheEndOfACycle, Vocals - Man Singing Note
+# https://cdn.freesound.org/previews/663/663189_3130497-hq.mp3
