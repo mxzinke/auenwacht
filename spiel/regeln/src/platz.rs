@@ -1133,11 +1133,30 @@ impl Weg<'_> {
         let ende = m.pfad().len() == 1;
         let vorbei = |m: &Mensch, n: &Mensch| n.id == 0 || n.id == m.id || m.hand == Some(n.id) || n.drin.is_some() && n.fuhre != Fuhre::Ochse || n.tot().is_some();
         let mut dicht = false;
+        let mut folge = 1.0f32;
         self.umstehende(|n| {
             let weit = (n.ort[0] - m.ort[0]).powi(2) + (n.ort[1] - m.ort[1]).powi(2);
             dicht |= weit < fuehlung(m, n).powi(2);
             if weit >= reich(n).powi(2) || vorbei(m, n) {
                 return;
+            }
+            // On the march the torch hand needs room behind the next
+            // shield. Shorten the stride until there is a gap again.
+            if weit < 1.05 * 1.05
+                && matches!(m.rolle, Rolle::Raeuber(_))
+                && matches!(n.rolle, Rolle::Raeuber(_))
+                && m.gegner.is_none()
+                && n.gegner.is_none()
+                && m.haltung == Gehen
+                && n.haltung == Gehen
+                && n.tempo > 0.5
+                && !crate::rammzug::an_der_ramme(m)
+            {
+                let (s, c) = n.blick.sin_cos();
+                let (a, b) = (n.ort[0] - m.ort[0], n.ort[1] - m.ort[1]);
+                if x * s + y * c > 0.8 && a * x + b * y > 0.35 && (b * x - a * y).abs() < 0.6 {
+                    folge = folge.min(((weit.sqrt() - 0.85) / 0.2).clamp(0.35, 1.));
+                }
             }
             je_kreis(n, |o, r| {
                 if nur_leib && n.fuhre == Fuhre::Hand && (o != n.ort || r > 0.4) {
@@ -1172,6 +1191,7 @@ impl Weg<'_> {
                 }
             });
         });
+        let weg = weg * folge;
         // Bushes and trunks one sees from afar, and takes the nearer side.
         let mut klotz = true;
         if m.fuhre != Fuhre::Ochse && m.stau() < 15 {

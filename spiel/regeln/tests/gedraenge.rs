@@ -463,6 +463,29 @@ fn am_rand_des_tanzes_ist_auch_platz_zum_trinken() {
 }
 
 #[test]
+fn beim_anmarsch_hat_die_fackel_vor_der_brust_platz() {
+    let (mut w, _) = wiese(2);
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        m.rolle = regeln::leute::Rolle::Raeuber(1 + i as u32);
+        m.ort = [25. + i as f32 * 0.18, 12.65 - i as f32 * 0.65];
+        m.blick = 0.;
+        m.tempo = 1.34;
+        m.haltung = Haltung::Gehen;
+        let ziel = [m.ort[0], 17.];
+        m.plan = [Tun::Geh(ziel)].into();
+        m.pfad_nehmen(vec![ziel]);
+    }
+    for i in 0..20 {
+        w.schritt();
+        if i >= 8 {
+            let d = abstand(w.leute[0].ort, w.leute[1].ort);
+            assert!(d > 0.84, "{d:.3}");
+        }
+    }
+    assert!(w.leute.iter().all(|m| m.ort[1] > 13.8));
+}
+
+#[test]
 fn anstossen_reisst_niemanden_aus_dem_tanz() {
     let (mut w, ids) = wiese(3);
     for (i, m) in w.leute.iter_mut().take(2).enumerate() {
