@@ -1,10 +1,12 @@
 ![Auenwacht – die Stadt zwischen Kirche und Burg](docs/bilder/titel.jpg)
 
-<!-- TRAILER -->
-
 # Auenwacht
 
 Ein Aufbauspiel im Mittelalter. Du bist der Burgherr, und was dich erwartet, erzählt dir am besten Wendelin, dein Vogt.
+
+[![Trailer ansehen](docs/bilder/trailer.jpg)](https://mxzinke.github.io/auenwacht/trailer/)
+
+**Der Trailer:** gut eine Minute, am besten mit Ton. Ein Klick auf das Bild öffnet ihn.
 
 ## Willkommen, Herrschaft!
 
