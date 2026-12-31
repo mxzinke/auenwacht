@@ -1101,7 +1101,7 @@ impl Weg<'_> {
             }
         });
         let rand = if m.wer == crate::Wer::Kind { 0.2 } else { 0.31 };
-        self.karte.am_zaun_entlang(von, p, rand)
+        self.karte.am_zaun_entlang(von, p, rand, 0.12)
     }
     /// Shoulder to shoulder is close enough: rather along the other than through. Who stands where the way ends does not count.
     pub(crate) fn schulter(&self, m: &Mensch, mut p: Ort, ende: Option<Ort>) -> Ort {
