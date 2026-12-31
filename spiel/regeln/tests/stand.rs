@@ -11,6 +11,26 @@ fn stand() -> Value {
 fn grund(v: &Value) -> String {
     Welt::laden(&v.to_string()).err().unwrap_or_default()
 }
+#[test]
+fn alter_garten_behaelt_das_baudatum() {
+    let mut w = Welt::neu(1);
+    let b = w.bauten.iter().find(|b| b.art == Art::Wohnhaus && b.fertig()).unwrap();
+    let (id, tuer, seit) = (b.id, b.tuer(), w.zeit);
+    w.melde(regeln::welt::Was::Fertig(Art::Wohnhaus), tuer);
+    assert_eq!(w.bau(id).unwrap().fertig_seit, None);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(w.bau(id).unwrap().fertig_seit, Some(seit));
+    w.meldungen.clear();
+    let mut neu = Welt::laden(&w.speichern()).unwrap();
+    let bis = seit + TAG as f64;
+    while w.zeit < bis {
+        w.schritt();
+        neu.schritt();
+    }
+    assert_eq!(neu.bau(id).unwrap().fertig_seit, Some(seit));
+    assert!(w.speichern() == neu.speichern());
+}
+
 /// Sound JSON with nonsense in it is turned away with a reason, before anything is built from it.
 #[test]
 fn unsinn_im_stand_wird_abgewiesen() {

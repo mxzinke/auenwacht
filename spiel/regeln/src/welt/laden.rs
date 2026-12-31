@@ -121,6 +121,11 @@ impl Welt {
             b.lehre = b.lehre.filter(|(id, _)| w.leute.iter().any(|m| m.id == *id));
         }
         w.pruefen()?;
+        // An older save may still have the completion notice. Keep its date even after the news rolls off.
+        for b in w.bauten.iter_mut().filter(|b| b.fertig() && b.fertig_seit.is_none()) {
+            let tuer = b.tuer();
+            b.fertig_seit = w.meldungen.iter().rev().find(|m| m.was == super::Was::Fertig(b.art) && abstand(m.ort, tuer) < 0.05).map(|m| m.zeit);
+        }
         // In the old books, goods placed or taken away by hand could go unrecorded.
         // Settle just that difference once, before the migrations touch any of the stores.
         if w.fassung <= 2 {
