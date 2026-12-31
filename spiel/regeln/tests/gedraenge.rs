@@ -168,3 +168,30 @@ fn das_paar_dreht_sich_mit_abstand_um_die_gemeinsame_mitte() {
     }
     assert!(abstand(w.leute[0].ort, start) > 0.45);
 }
+#[test]
+fn beim_jubeln_bleibt_platz_fuer_die_arme() {
+    let (mut w, _) = wiese(3);
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        m.ort = [23. + i as f32 * 0.78, 16.];
+        m.haltung = Haltung::Jubeln;
+        m.plan = [Tun::Tu(Haltung::Jubeln, 4., Wirkung::Nichts)].into();
+    }
+    for _ in 0..10 {
+        w.schritt();
+    }
+    assert!(w.leute.windows(2).all(|p| abstand(p[0].ort, p[1].ort) > 1.05));
+}
+
+#[test]
+fn vor_dem_strecken_bleibt_platz_fuer_das_kind() {
+    let (mut w, _) = wiese(3);
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        m.ort = [25. + (i as f32 - 1.) * 0.62, 13.];
+        m.plan = [Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts), Tun::Tu(Haltung::Strecken, 3., Wirkung::Nichts)].into();
+    }
+    w.leute[1].wer = Wer::Kind;
+    for _ in 0..10 {
+        w.schritt();
+    }
+    assert!(w.leute.windows(2).all(|p| abstand(p[0].ort, p[1].ort) > 0.92));
+}

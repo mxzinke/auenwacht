@@ -166,6 +166,9 @@ impl Welt {
         let mut paartanz = false;
         crate::weg::gesucht(true);
         for i in 0..self.leute.len() {
+            if matches!(self.leute[i].haltung, Haltung::Jubeln | Haltung::Winken | Haltung::Lachen | Haltung::Zeigen | Haltung::Staunen | Haltung::Strecken | Haltung::Stehen) {
+                self.armfreiheit(i, SCHRITT);
+            }
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &self.leute[i];
             paartanz |= m.haltung == Haltung::Tanzen;

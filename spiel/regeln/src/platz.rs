@@ -335,6 +335,40 @@ impl Welt {
             }
         })
     }
+    /// Anyone with both hands free can give a neighbour elbow room, even if
+    /// they arrived later. Keep the centre of a group roughly where it was.
+    pub(crate) fn armfreiheit(&mut self, i: usize, dt: f32) {
+        let m = &self.leute[i];
+        if m.drin.is_some() || m.hand.is_some() || m.gegner.is_some() || m.traegt().is_some() || m.auf_bank() || m.tot().is_some() {
+            return;
+        }
+        let frei = |t: &Tun| matches!(t, Tun::Tu(Jubeln | Lachen | Winken | Zeigen | Strecken | Staunen, _, Wirkung::Nichts));
+        if !m.plan.front().is_some_and(frei) && !(matches!(m.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts))) && m.plan.get(1).is_some_and(frei)) {
+            return;
+        }
+        let mut schritt = [0.; 2];
+        self.verkehr.nachbarn(m.ort, 1.32, |j| {
+            let Some(n) = self.leute.get(j) else { return };
+            if i == j || n.drin.is_some() || n.tot().is_some() || n.bahre.is_some() || !nah(m.ort, n.ort, 1.32) {
+                return;
+            }
+            let d = abstand(m.ort, n.ort);
+            let platz = if n.wer == crate::Wer::Kind || m.wer == crate::Wer::Kind { 1.0 } else { 1.32 };
+            if d < platz {
+                let von = if d < 0.001 { [if m.id < n.id { -1. } else { 1. }, 0.] } else { [0, 1].map(|k| (m.ort[k] - n.ort[k]) / d) };
+                for k in 0..2 {
+                    schritt[k] += von[k] * (platz - d) * 0.5;
+                }
+            }
+        });
+        let l = abstand([0.; 2], schritt);
+        if l > 0.002 {
+            let ort = [0, 1].map(|k| m.ort[k] + schritt[k] * (0.65 * dt / l).min(1.));
+            if self.karte.tritt(m.ort, ort) && !self.land.im_weg(ort, 0.3) && self.feste_baenke().iter().all(|b| b.abstand(ort) > 0.34) {
+                self.leute[i].ort = ort;
+            }
+        }
+    }
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
         // Somebody comes to them with open arms: they do not step aside just then.
