@@ -1030,6 +1030,8 @@ impl Spiel {
                 if let Some(s) = &mut self.stufen {
                     s.sag();
                 }
+                // The movie writer mixes sound just once per frame, never after exit_tree.
+                self.mach_feierabend();
                 self.base().get_tree().quit();
                 return;
             }
