@@ -450,7 +450,9 @@ impl Welt {
             }
             // No corner is cut on the steps of the stage.
             let danach = m.pfad().len().checked_sub(2).map(|k| m.pfad()[k]);
-            if let Some(n) = danach.filter(|n| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 && !weg.karte.am_zaun(m.ort, *n) || m.stau() > 25)) {
+            // The map does not know the benches: a corner that leads round one is walked to, however long the wait, or one is back at the wood.
+            let ungeduldig = m.stau() > 25 && !(1..=crate::sitz::DRUEBER).contains(&m.am_holz());
+            if let Some(n) = danach.filter(|n| weg.karte.frei(z) && (d < 0.72 && abstand(m.ort, z) > d - schritt * 0.4 && !weg.karte.am_zaun(m.ort, *n) || ungeduldig)) {
                 // The next corner, or a new way if a house stands between.
                 if (m.stau() > 25 || karre && weg.karte.frei(n)) && !weg.karte.sieht(m.ort, n) {
                     // Not every time: if that is no better one is allowed through after a while, see `aussen`.

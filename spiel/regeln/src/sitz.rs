@@ -11,6 +11,8 @@ use std::f32::consts::PI;
 
 pub const MARKT: [(f32, f32, f32); 3] = [(8.4, -4.2, -PI * 0.36), (-0.9, -8.75, 0.), (0.7, 8.75, PI)];
 
+/// So many steps held up at the same log, and one steps over it.
+pub(crate) const DRUEBER: u8 = 25;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holz {
     Hof,
@@ -318,7 +320,6 @@ impl Welt {
     }
     /// Even after a shove or a change of plans nobody stands in a plank.
     pub(crate) fn neben_die_bank(&mut self) {
-        const DRUEBER: u8 = 25;
         let holz = self.sitzbaenke();
         let mut besetzt = vec![];
         for m in &mut self.leute {

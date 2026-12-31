@@ -76,7 +76,9 @@ impl Mensch {
     pub(crate) fn zwischenziel(&mut self, o: Ort) {
         self.pfad.push(o);
     }
+    /// Every round about the same log counts: whoever is sent round it again and again steps over it in the end.
     pub(crate) fn um_das_holz<const N: usize>(&mut self, ecken: [Ort; N]) {
+        self.am_holz = self.am_holz.saturating_add(10);
         self.pfad.extend(ecken.into_iter().rev());
     }
     /// Go back into the open before heading for the same corner again.
@@ -270,5 +272,21 @@ mod proben {
         m.weg_abbrechen();
         m.am_holz_vorbei(m.am_holz());
         assert_eq!(m.am_holz(), 59);
+    }
+    /// He is not to skip the second corner, but nobody goes round the same bench for ever either.
+    #[test]
+    fn ein_umweg_um_die_bank_zaehlt_bis_man_darueber_steigt() {
+        let mut m = Mensch::default();
+        let mut runden = 0;
+        while m.am_holz() <= crate::sitz::DRUEBER {
+            runden += 1;
+            m.an_der_bank();
+            m.um_das_holz([[1., 0.], [1., 1.]]);
+            for _ in 0..4 {
+                assert!(m.am_holz() > 0);
+                m.am_holz_vorbei(m.am_holz());
+            }
+        }
+        assert!((3..8).contains(&runden), "{runden}");
     }
 }
