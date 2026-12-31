@@ -1,5 +1,6 @@
 """Bildgenauer Schnitt, Wendelins Einblendungen und Bogen mit Zeitmarken."""
 import subprocess as sp
+from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -11,11 +12,10 @@ from ton import mischen
 RAHMEN = {"urteil": (1376, 774, 0, 180), "antwort": (1056, 594, 452, 292)}
 SCHRIFT = SPIEL / "godot/tafel/schrift"
 TEXTE = [
-    ("gruss", .08, 3.91, "Willkommen, Herrschaft!", 916),
-    ("zeichen", 1.1, 7.72, None, 0),
-    ("frage", 29, 31.48, "Was soll ich ihnen sagen?", 145),
+    ("gruss", .08, 3.91, "Willkommen, Herrschaft!", 270),
+    ("frage", 30.667, 32.6, "Was soll ich ihnen sagen?", 145),
     ("frost", 39.55, 43.1, "Das Brennholz geht zur Neige.", 144),
-    ("ruf", 56, 58.1, "Herrschaft, wacht auf!", 141),
+    ("ruf", 56, 57.8, "Herrschaft, wacht auf!", 865),
     ("titel", 69.68, 75.58, None, 0),
 ]
 
@@ -56,11 +56,58 @@ def titel(datei, name, zeile, y):
         text("Auenwacht", 960, 435, schrift("Alegreya", 207, 725), "#fff0bc", 3)
         text("Alpha für Mac, Windows und Linux", 960, 613, schrift("Alegreya", 65, 600))
         unclutter(960, 747)
-    elif name == "zeichen":
-        unclutter(1734, 1000)
     else:
         text(zeile, 960, y, schrift("Alegreya", 91 if name == "gruss" else 85, 625))
     bild.save(datei)
+
+
+def ausschnitt(name):
+    if name not in RAHMEN:
+        return ""
+    # Probe und große Aufnahme dürfen im Rohschnitt zusammenlaufen.
+    return "crop=" + ":".join(f"{v}*ih/1080" for v in RAHMEN[name]) + ","
+
+
+def pruefen(namen):
+    """Alle Viertelsekunden vor Schrift und Blenden, dazu das letzte Bild."""
+    ziel = ZIEL / "befunde/roh-4"
+    ziel.mkdir(exist_ok=True, parents=True)
+    w, h = 544, 306
+    font = schrift("SourceSans3", 20, 600)
+    for name, a, b, stand, _ in lesen():
+        if stand == "-" or namen and name not in namen:
+            continue
+        anfang, ende = round(a*FPS), round(b*FPS)
+        anzahl = ende - anfang + (EINZUG if name == "haus" else 0)
+        folge = [round(i*FPS/4) for i in range(anzahl) if round(i*FPS/4) < anzahl]
+        if folge[-1] != anzahl - 1:
+            folge.append(anzahl - 1)
+        bilder = "+".join(f"eq(n,{n})" for n in folge)
+        kette = f"select='{bilder}',{ausschnitt(name)}scale={w}:{h}:flags=area"
+        ort = arbeitsort("probe") / f"{name}.mp4"
+        spalten = min(4, len(folge))
+        zeilen = (len(folge) + spalten - 1) // spalten
+        bogen = Image.new("RGB", (w*spalten, (h+27)*zeilen), "#122321")
+        stift = ImageDraw.Draw(bogen)
+        with sp.Popen([*FF, "-threads", "2", "-i", ort, "-filter_threads", "1", "-vf", kette,
+                       "-fps_mode", "passthrough", "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                      stdout=sp.PIPE) as film:
+            for i, n in enumerate(folge):
+                x, y = i % spalten * w, i // spalten * (h+27)
+                bogen.paste(Image.frombytes("RGB", (w, h), film.stdout.read(w*h*3)), (x, y))
+                quelle = stand[1:]
+                if name == "haus" and n >= ende - anfang:
+                    quelle += " · Blende"
+                if name == "tal":
+                    from zeitraffer import TAGE
+                    i = n * len(TAGE) // anzahl
+                    quelle = "Tag " + " / ".join(map(str, TAGE[i:i+2]))
+                zeile = f"{(anfang+n)/FPS:.2f} s    {name}  ·  Bild {n}   ·   {quelle}"
+                stift.text((x+6, y+h), zeile, fill="#ffebc1", font=font)
+            if film.stdout.read(1) or film.wait():
+                raise RuntimeError(f"{name}: Fehler beim Lesen der Bilder")
+        bogen.save(ziel / f"{name}.jpg", quality=94, subsampling=0)
+        print(name, len(folge), flush=True)
 
 
 def kontaktbogen(film, ziel):
@@ -84,14 +131,39 @@ def kontaktbogen(film, ziel):
     bogen.save(ziel, quality=94, subsampling=0)
 
 
+def versand(film, ton, ort):
+    # Die stark bewegten Bauphasen brauchen mehr Platz als die ruhigen
+    # Bilder. Zwei Durchgänge verteilen das Bitbudget über den ganzen Film.
+    klein = ort / "klein.mp4"
+    with TemporaryDirectory(dir=ort) as arbeit:
+        quelle = [*FF, "-threads", "2", "-i", film]
+        video = ["-map", "0:v", "-filter_threads", "2", "-vf", "scale=1280:720:flags=lanczos",
+                 "-c:v", "libx264", "-threads", "4", "-preset", "slow", "-b:v", "900k",
+                 "-pix_fmt", "yuv420p", "-passlogfile", arbeit + "/lauf"]
+        sp.run([*quelle, *video, "-pass", "1", "-an", "-f", "null", "-"], check=True)
+        sp.run([*quelle, "-i", ton, *video, "-pass", "2", "-map", "1:a", "-c:a", "aac",
+                "-b:a", "96k", "-movflags", "+faststart", klein], check=True)
+    if bildzahl(klein) != ENDE * FPS or klein.stat().st_size >= 9_800_000:
+        raise RuntimeError("Versandfassung zu groß oder unvollständig")
+    klein.replace(ZIEL / "trailer-3-klein.mp4")
+
+
+def vorschau(film, ort):
+    bild = ort / "vorschau.jpg"
+    sp.run([*FF, "-ss", "55.8", "-threads", "2", "-i", film, "-frames:v", "1",
+            "-filter_threads", "2", "-vf", "scale=in_color_matrix=bt709:out_color_matrix=bt601:"
+            "in_range=tv:out_range=full", "-pix_fmt", "yuvj444p", "-q:v", "1", bild], check=True)
+    bild.replace(ZIEL / "vorschau-3.jpg")
+
+
 def schneiden(stufe):
     klein = stufe == "probe"
     mass = "1280x720" if klein else "1920x1080"
     ort = arbeitsort(stufe)
-    name = "roh-3" if klein else "trailer-3"
+    name = "roh-4" if klein else "trailer-3"
     ausgabe = ort / "schnitt.mp4"
     ton = ort / "ton.wav"
-    mischen(ton)
+    mischen(ton, mit_musik=not klein)
     eingaben, kette, teile = [], [], []
     nr = 0
     for i, (n, a, b, stand, spur) in enumerate(lesen()):
@@ -107,16 +179,13 @@ def schneiden(stufe):
         if not vorhanden(pfad, spur, anzahl):
             raise RuntimeError(f"{n}: Aufnahme aktualisieren")
         eingaben += ["-threads", "1", "-i", pfad]
-        rand = ""
-        if n in RAHMEN:
-            rand = "crop=" + ":".join(str(v if klein else 2*v) for v in RAHMEN[n]) + ","
         # JPEG-Pegel und Farbmatrix des Spiels vor der Schrift in HD-Video umrechnen.
-        kette.append(f"[{nr}:v]trim=end_frame={anzahl},setpts=PTS-STARTPTS,{rand}"
+        kette.append(f"[{nr}:v]trim=end_frame={anzahl},setpts=PTS-STARTPTS,{ausschnitt(n)}"
                      f"scale={mass}:flags=lanczos:in_range=full:out_range=tv:"
                      f"in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,setsar=1[v{i}]")
         if n == "einzug":
             # Der Bau und die Hausvergabe sind zwei Aufnahmen am selben
-            # Ort. Die letzten acht Bilder decken sich im Sonnenstand.
+            # Ort. Über die ganze Blende stimmt der Sonnenstand überein.
             einzug, haus = teile.pop(), teile.pop()
             kette.append(f"{haus}fps={FPS},format=yuv444p[bau]")
             kette.append(f"{einzug}fps={FPS},format=yuv444p[rauch]")
@@ -140,11 +209,14 @@ def schneiden(stufe):
     kette.append(f"[{vorher}]fade=out:st=75.25:d=0.72[v]")
     sp.run([*FF, *eingaben, "-i", ton, "-filter_complex_threads", "3", "-filter_complex", ";".join(kette),
             "-map", "[v]", "-map", f"{nr}:a", "-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709",
-            "-color_trc", "bt709", "-color_primaries", "bt709", "-c:v", "libx264", "-threads", "5",
+            "-color_trc", "bt709", "-color_primaries", "bt709", "-c:v", "libx264", "-threads", "4",
             "-preset", "fast" if klein else "slow", "-crf", "16" if klein else "18",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", ausgabe], check=True)
     if bildzahl(ausgabe) != ENDE * FPS:
         raise RuntimeError("Länge des Films stimmt nicht")
     kontaktbogen(ausgabe, ort / "bogen.jpg")
+    if not klein:
+        versand(ausgabe, ton, ort)
+        vorschau(ausgabe, ort)
     ausgabe.replace(ZIEL / (name + ".mp4"))
     (ort / "bogen.jpg").replace(ZIEL / (name + "-bogen.jpg"))

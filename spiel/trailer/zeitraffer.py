@@ -14,13 +14,18 @@ from film import FF, FPS, SPIEL, bildzahl, drehen
 TAGE = (14, 15, 16, 17, 19, 20, 21, 23, 24, 26, 28, 30, 31, 32, 34, 39)
 
 
-def tal(ziel, text, mass, anzahl):
+def tal(ziel, text, mass, anzahl, neu=False):
     if anzahl % len(TAGE):
         raise ValueError("Für jede Bauphase gleich viele Bilder vorsehen.")
     blende = anzahl // len(TAGE)
-    stunde = np.interp(np.arange(anzahl) / anzahl,
-                       [0, .13, .30, .48, .57, .645, .69, .74, .83, 1],
-                       [6.15, 8.6, 14.7, 18.5, 20.25, 21.3, 27.5, 28.95, 30.1, 31.7]) % 24
+    stunde = np.interp(np.arange(anzahl) / FPS,
+                       [0, .6, 1.4, 2.8, 3.6, 4.3, 4.8, 5.1, 5.6, 6, 6.6, 7.2, 8],
+                       [5.9, 6.45, 9.5, 16.7, 19.4, 20.4, 21.8, 23, 27, 28.65, 29.39, 29.88, 30.16]) % 24
+    # »licht« bewegt die Sonne. Laternen und Fenster folgen jedoch der
+    # Spieluhr. Zum Abend lassen wir das Licht in den Häusern angehen,
+    # zwischen 21 und 22 Uhr sind die meisten Bewohner noch wach.
+    uhr = (6, 7, 9, 12, 15, 17, 18, 19, 20, 21, 21.2, 21.3, 5, 5.35, 5.8, 6.15)
+    assert len(uhr) == len(TAGE)
     ort = ziel / "bauphasen"
     ort.mkdir(exist_ok=True)
     for i, tag in enumerate(TAGE):
@@ -28,10 +33,10 @@ def tal(ziel, text, mass, anzahl):
         von, bis = max(0, i - 1) * blende, (i + 1) * blende
         licht = [f"licht {s:.5f}" for s in stunde[von:bis]]
         vor = text.split("\nlos\n")[0].splitlines()[1:]
-        vor.insert(vor.index("warte 12"), licht[0])
+        vor[3:3] = [f"uhr 0 {uhr[i]} 4", licht[0]]
         spur = "\n".join([f"# {stand}", *vor, "los", *licht, "warte 8", "ende", ""])
         print(f"Tal, Tag {tag}, Bilder {von} bis {bis-1}", flush=True)
-        drehen(ort, f"tag{tag}", stand, spur, mass, bis-von, schnell=True)
+        drehen(ort, f"tag{tag}", stand, spur, mass, bis-von, schnell=True, neu=neu)
     sp.run([SPIEL / "werkzeug/dran", "spiel", sys.executable, Path(__file__).resolve(),
             ziel, mass, str(blende)], check=True)
     (ziel / "tal.spur").write_text(text)

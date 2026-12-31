@@ -1,42 +1,46 @@
 ankunft 0 +trailer-tal1
 tempo 0
 ohne
-nebel .49
-licht 6.95
-blick -3 -24 311 13 .28 .96
-warte 12
+nebel .3
+licht 7.12
+blick .2 -25.86 224 11.55 -.06 .95
+warte 24
 tempo .48
 
 feuer 4 +trailer3-feuer
 tempo 0
 ohne
-licht 19.8
+uhr heute 20
+licht 20.2
+nebel .045
 blick -10.4 -20.6 306 9.6 .24 .83
-warte 12
+warte 24
 tempo .74
 
 baum 8 +trailer3-baum
 tempo 0
 ohne
-licht 8.3
-lauf 5.4
-blick -30 -35 19 6.5 .18 1.18
-warte 12
-tempo 1.28
+licht 7.03
+nebel .08
+lauf 3.2
+blick -30.06 -35.3 214 3.65 -.048 .44
+warte 24
+tempo 1.93
 
 haus 11 +trailer3-pflock
 tempo 0
 ohne
-licht 7.1
+licht 6.85
 blick -10 3.8 106 26 .39 2.9
-warte 12
-tempo 4.29
-sonne 7.1 19.2
+warte 24
+tempo 7.5
+sonne 6.85 20.33
 
 einzug 15.6 +trailer3-einzug
 tempo 0
 ohne
-licht 19.2
+uhr heute 20.25
+licht 20.33
 blick -10 3.8 106 26 .39 2.9
 warte 24
 tempo 1
@@ -44,9 +48,10 @@ tempo 1
 weiler 16.85 +trailer-tal2
 tempo 0
 ohne
-licht 17.7
-blick 8 -12 309 112 .47 3
-warte 12
+licht 18.6
+nebel .045
+blick 8 -12 240 112 .115 7.25
+warte 36
 tempo 1
 
 korn 19 +trailer-tal3
@@ -61,55 +66,62 @@ tempo .76
 markt 21.5 +trailer3-markt
 tempo 0
 ohne
-licht 18.15
+uhr heute 20.86
+licht 20.86
+nebel .045
 blick 4.2 31.8 28 5.65 .145 .67
-warte 12
+warte 20
 tempo .8
 
-lachen 24 +trailer3-lachen
+reigen 24 +trailer3-reigen
 tempo 0
 ohne
-licht 19.07
-blick -1.6 25 105 4.15 .115 .42
-warte 12
-tempo .68
+uhr heute 21.1
+licht 21.36
+nebel .02
+blick -1.88 24.12 140 2.85 .05 .45
+warte 18
+tempo .94
 
 fest 26.5 +trailer3-fest
 tempo 0
 ohne
-licht 19.91
-blick -3.1 26.3 214 5.55 .13 .43
-warte 12
-tempo 1
+uhr heute 21.3
+licht 21.66
+nebel .02
+blick -3.1 26.3 234 5.85 .115 .26
+warte 18
+tempo .87
 
-streit 29 +trailer3-axt
+streit 30.667 +trailer3-konrad
 tempo 0
 ohne
-licht 16.65
-blick -3 -.9 0 4.65 .17 .33
-warte 12
-tempo .6
+licht 17.45
+blick -3.1 -1.05 10 3.75 .16 .34
+warte 24
+tempo .57
 
-urteil 31.5 +trailer3-axt
+urteil 32.6 +trailer3-konrad
 film
-licht 16.65
+licht 17.45
 tempo .18
 blick -2.48 -.9 0 6.05 .16 .5
-wahl mensch 4
+wahl mensch 24
 zeiger 306 244
 warte 15
-+warte 116
++warte 90
 +knopf Die Axt bleibt
 
-antwort 36.6 +trailer3-axt
-licht 16.65
+antwort 36.7 +trailer3-konrad
+licht 17.45
 tempo .18
 blick -3 -.9 0 6.05 .16 1.02
-wahl mensch 4
-warte 181
+wahl mensch 24
+warte 155
 knopf Die Axt bleibt
 zeiger 105 932
 warte 3
+tempo .29
 
 winter 39 +trailer3-tag14
 tempo 0
@@ -117,8 +129,8 @@ ohne
 uhr 3 19 2
 schnee 1 .5
 licht 16.25
-blick 8 -12 309 161 .54 3
-warte 12
+blick 8 -12 240 112 .115 7.25
+warte 36
 tempo 1.8
 sonne 16.25 20.25
 
@@ -131,81 +143,90 @@ blick -3 -28 177 6.15 .21 .53
 warte 12
 tempo .76
 
-grab 45.25 +trailer-tal7
+grab 45.25 +trailer3-abschied
 tempo 0
 ohne
-uhr 3 12 2
-schnee 1 .58
-licht 18.8
-lauf 12
-blick 37 -61.56 67 4.6 .3 .19
-warte 12
-tempo .8
+uhr 3 19 2
+schnee 1 .8
+nebel .08
+licht 18.9
+lauf 1.15
+blick 37 -60.4 40 5.85 .16 -.04
+warte 24
+tempo .72
 
 tal 48 +trailer3-tag14
 tempo 0
 ohne
-uhr 0 7 4
 schnee 0 0
-nebel .12
-blick 8 -12 309 161 .54 3
-warte 12
+nebel .05
+blick 8 -12 240 112 .115 7.25
+warte 36
 tempo 2
 
-alarm 56 +trailer3-alarm
+alarm 56 +trailer-tal7
 tempo 0
 ohne
 kampfumrisse aus
-licht 19.68
-blick 60 -6.8 70 22 .21 3.8
-warte 12
+uhr 0 21.13 4
+licht 3.75
+nebel .02
+blick 60 -6.8 95 38 -.243 10.1
+warte 36
 tempo .65
 
-flucht 57.8 +trailer3-flucht
+flucht 57.8 +trailer3-heimweg
 tempo 0
 ohne
 kampfumrisse aus
-licht 19.75
-blick -12 15 157 7.7 .21 .55
-warte 12
-tempo .67
+licht 22
+nebel .08
+blick -13 10.1 245 4.2 .18 .27
+warte 24
+tempo .49
 
 tor 59.6 +trailer3-alarm
 tempo 0
 ohne
 kampfumrisse aus
-licht 19.82
-blick 60 -6.8 62 12 .093 1.08
-warte 12
+uhr heute 21.15
+licht 22.25
+blick 60 -6.8 65 11.6 .06 1.08
+warte 24
 tempo 1.92
 
-fackeln 61.4 +trailer3-waldrand
+fackeln 61.4 +trailer3-fackelzug
 tempo 0
 ohne
 kampfumrisse aus
-licht 19.88
-blick 78.3 -3.4 285 8.7 .12 .89
-warte 12
-tempo .83
+licht 22
+nebel .08
+blick 79.8 29.4 235 9 .01 .32
+warte 24
+tempo .64
+fahrt 3.82 78.4 29.4 235 9 .01
 
-schuetze 63.2 +trailer3-spannen
+schuetze 65 +trailer3-spannen
 tempo 0
 ohne
 kampfumrisse aus
-licht 19.9
+uhr heute 21.15
+licht 22.25
 lauf 1.1
-blick 56.95 -1.7 73 3.65 .07 3.34
-warte 12
+blick 56.95 -1.7 80 3.65 .07 3.34
+warte 24
 tempo .78
 
-ramme 65 +trailer3-ramme
+ramme 66.8 +trailer3-ramme
 tempo 0
 ohne
 kampfumrisse aus
-licht 19.94
+uhr heute 22
+licht 22
+nebel .04
 lauf .35
 blick 62 -5.8 141 5.2 .07 .46
-warte 12
+warte 24
 tempo 1.11
 
 schwarz 68.6 -
@@ -213,9 +234,11 @@ schwarz 68.6 -
 morgen 69 +trailer-tal7
 tempo 0
 ohne
-uhr 0 7 4
-nebel .28
-licht 6.95
-blick 8 -12 309 161 .54 3
-warte 12
+uhr 0 6 4
+nebel .025
+licht 5.53
+blick 12 30 232 94 .061 7
+warte 36
 tempo 1
+fahrt 7.1 12 30 232 94 .144
+sonne 5.53 6.04

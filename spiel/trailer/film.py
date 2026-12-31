@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Auenwacht, Fassung 3. Einstellungen aus dem Spiel aufnehmen und schneiden.
+"""Auenwacht, vierter Rohschnitt und dritte Fassung. Einstellungen aus dem Spiel aufnehmen und schneiden.
 
 export LIVE_HEIM=$(mktemp -d)
 python3 trailer/film.py probe [Einstellung …]    # ohne Namen alle fehlenden
+python3 trailer/film.py probe --neu              # nach einer Änderung am Spiel alle
+python3 trailer/film.py pruefen [Einstellung …]  # Viertelsekunden aus den Aufnahmen
 python3 trailer/film.py schnitt probe
 python3 trailer/film.py gross [Einstellung …]
 python3 trailer/film.py schnitt gross
@@ -24,11 +26,11 @@ SPUREN = Path(__file__).with_name("bilder.spur")
 FF = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y"]
 ENDE = 76
 FPS = 30
-EINZUG = 8  # Überlappung in Bildern, bis die erste Familie den Ofen heizt
+EINZUG = 20  # Überlappung in Bildern, bis die erste Familie den Ofen heizt
 
 
 def arbeitsort(stufe):
-    return ZIEL / (stufe + "-3")
+    return ZIEL / ("probe-4" if stufe == "probe" else "gross-3")
 
 
 def sonnenlauf(von, bis, anzahl):
@@ -56,7 +58,22 @@ def lesen():
         if lauf:
             (_, von, bis), = lauf
             assert not nach
-            nach = sonnenlauf(float(von), float(bis), rest - 6)
+            # Bei der Schlussfahrt bleibt die Welt in Echtzeit. Nur die
+            # Sonne steigt im Takt der Befehle über den Kamm.
+            fahrt = any(z.startswith("fahrt ") for z in vor)
+            anzahl = rest - 6
+            nach = sonnenlauf(float(von), float(bis), anzahl // 4 if fahrt else anzahl)
+            if name == "haus":
+                # Am Bau von Haus 13 ruhen die Hände nach dem Sockel
+                # (Spielsekunde 15–28) und unter dem Dach (37–63).
+                # Dort schnell durch, die sichtbaren Arbeitsschritte dehnen.
+                for bild, tempo in [(8, 3), (22, 8.8), (33, .88), (74, .58),
+                                    (108, 6), (119, 3.65), (136, 1)]:
+                    nach[bild] = f"tempo {tempo}"
+                # Nur die Pause unter dem gedeckten Dach überspringen.
+                # Dazwischen ziehen die Schatten wie zuvor weiter.
+                for bild in (110, 112, 114, 116):
+                    nach[bild] = "lauf 4.5"
             rest = 8 + (4 * EINZUG if name == "haus" else 0)
         assert rest > 0
         zeilen = [f"# {stand}", "still", *vor, "los", *nach, f"warte {rest}", "ende"]
@@ -130,7 +147,7 @@ def drehen(ziel, name, stand, text, mass, anzahl, schnell=False, neu=False):
     return datei
 
 
-def aufnahme(stufe, namen):
+def aufnahme(stufe, namen, neu=False):
     ziel = arbeitsort(stufe)
     ziel.mkdir(parents=True, exist_ok=True)
     klein = stufe == "probe"
@@ -148,31 +165,37 @@ def aufnahme(stufe, namen):
             mass = "1920x1080" if klein else "3840x2160"
         if name == "tal":
             from zeitraffer import tal
-            tal(ziel, text, mass, anzahl)
+            tal(ziel, text, mass, anzahl, neu=neu or bool(namen))
         else:
             if name == "haus":
                 anzahl += EINZUG
-            drehen(ziel, name, stand, text, mass, anzahl, schnell="\nlos\nlicht " in text, neu=bool(namen))
+            schnell = "\nlos\nlicht " in text and "\nfahrt " not in text
+            drehen(ziel, name, stand, text, mass, anzahl, schnell=schnell, neu=neu or bool(namen))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("befehl", choices=["probe", "gross", "schnitt"])
+    parser.add_argument("befehl", choices=["probe", "gross", "pruefen", "schnitt"])
     parser.add_argument("auswahl", nargs="*")
+    parser.add_argument("--neu", action="store_true", help="Auch unveränderte Spuren neu aufnehmen")
     args = parser.parse_args()
     if args.befehl == "schnitt":
         if args.auswahl not in (["probe"], ["gross"]):
             parser.error("schnitt probe oder schnitt gross")
-        # Auch die Ausspielung teilt sich die Maschine mit den anderen Läufen.
-        if "spiel" not in os.environ.get("SCHON_DRAN", "").split():
-            import sys
-            sp.run([SPIEL / "werkzeug/dran", "spiel", sys.executable, Path(__file__).resolve(),
-                    "schnitt", args.auswahl[0]], check=True)
-        else:
-            from schnitt import schneiden
-            schneiden(args.auswahl[0])
     else:
-        fremd = set(args.auswahl) - {n for n, *_ in lesen()}
+        fremd = set(args.auswahl) - {n for n, _, _, stand, _ in lesen() if stand != "-"}
         if fremd:
             parser.error(f"Unbekannte Einstellungen: {fremd}")
-        aufnahme(args.befehl, args.auswahl)
+    if args.befehl in ("probe", "gross"):
+        aufnahme(args.befehl, args.auswahl, args.neu)
+    elif "spiel" not in os.environ.get("SCHON_DRAN", "").split():
+        # Auch die Ausspielung teilt sich die Maschine mit den anderen Läufen.
+        import sys
+        sp.run([SPIEL / "werkzeug/dran", "spiel", sys.executable, Path(__file__).resolve(),
+                args.befehl, *args.auswahl], check=True)
+    elif args.befehl == "pruefen":
+        from schnitt import pruefen
+        pruefen(args.auswahl)
+    else:
+        from schnitt import schneiden
+        schneiden(args.auswahl[0])

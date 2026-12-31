@@ -18,10 +18,12 @@ def lesen(datei, start=0, dauer=None):
     return np.frombuffer(roh, np.float32).reshape(-1, 2)
 
 
-def mischen(ziel):
+def mischen(ziel, mit_musik=False):
     buch = json.loads((KLANG / "sounds.json").read_text())["shots"]
     band = np.zeros((ENDE * HZ, 2), np.float32)
     musik = MUSIK.is_file()
+    if mit_musik and not musik:
+        raise FileNotFoundError(MUSIK)
     if musik:
         stueck = lesen(MUSIK)
         if stueck.shape != band.shape:
@@ -47,15 +49,15 @@ def mischen(ziel):
         band[i:i+len(x)] += x * (pegel * f[:, None])
 
     laut("bonfire", 3.78, -36, laenge=4.4)
-    laut("chop", 8.16, -29)
-    laut("logs", 9.91, -30)
-    laut("hammer", 12.88, -30, 1)
-    laut("knopf", 36.35, -30, 1)
+    laut("chop", 9.28, -29)
+    laut("logs", 10.39, -30)
+    laut("hammer", 12.93, -30, 1)
+    laut("knopf", 36.59, -30, 1)
     laut("gale", 38.88, -36, laenge=8.75)
-    laut("horn", 56, -30)
+    laut("horn", 56.9, -30)
     laut("creak", 60.76, -32)
     laut("thud", 61.2, -30, 1)
-    laut("arrow", 64.55, -29, 1)
+    laut("arrow", 65.67, -29, 1)
     laut("thud", 68.581, -24, 2)
     laut("rooster", 69.36, -34)
 
