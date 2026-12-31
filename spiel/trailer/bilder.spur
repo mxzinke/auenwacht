@@ -13,7 +13,7 @@ ohne
 uhr heute 20
 licht 20.2
 nebel .045
-blick -10.4 -20.6 306 9.6 .24 .83
+blick -10.4 -20.6 293 9.9 .23 .83
 warte 24
 tempo .74
 
@@ -57,9 +57,10 @@ tempo 1
 korn 19 +trailer-tal3
 tempo 0
 ohne
-licht 17.6
-lauf 17.45
-blick 39.3 -2 111 4.12 .185 .36
+licht 6.48
+nebel .115
+lauf 70.5
+blick 40.76 0.3 207 4.65 .07 .12
 warte 12
 tempo .76
 
@@ -69,7 +70,7 @@ ohne
 uhr heute 20.86
 licht 20.86
 nebel .045
-blick 4.2 31.8 28 5.65 .145 .67
+blick 4.2 31.8 26 6.55 .17 .52
 warte 20
 tempo .8
 
@@ -79,7 +80,7 @@ ohne
 uhr heute 21.1
 licht 21.36
 nebel .02
-blick -1.88 24.12 140 2.85 .05 .45
+blick -1.6 24.3 175 4.98 .14 .24
 warte 18
 tempo .94
 
@@ -89,7 +90,7 @@ ohne
 uhr heute 21.3
 licht 21.66
 nebel .02
-blick -3.1 26.3 234 5.85 .115 .26
+blick -3.1 26.3 240 6.07 .12 .19
 warte 18
 tempo .87
 
@@ -97,7 +98,7 @@ streit 30.667 +trailer3-konrad
 tempo 0
 ohne
 licht 17.45
-blick -3.1 -1.05 10 3.75 .16 .34
+blick -3.1 -1.05 10 4.27 .16 .21
 warte 24
 tempo .57
 
@@ -112,7 +113,7 @@ warte 15
 +warte 90
 +knopf Die Axt bleibt
 
-antwort 36.7 +trailer3-konrad
+antwort 36.633 +trailer3-konrad
 licht 17.45
 tempo .18
 blick -3 -.9 0 6.05 .16 1.02
@@ -139,7 +140,7 @@ tempo 0
 ohne
 schnee 1 .55
 licht 18.9
-blick -3 -28 177 6.15 .21 .53
+blick -3 -28.35 177 7.25 .19 .12
 warte 12
 tempo .76
 
@@ -181,9 +182,9 @@ ohne
 kampfumrisse aus
 licht 22
 nebel .08
-blick -13 10.1 245 4.2 .18 .27
+blick -15.15 7.7 216 7.1 .25 .09
 warte 24
-tempo .49
+tempo .398
 
 tor 59.6 +trailer3-alarm
 tempo 0
@@ -195,16 +196,16 @@ blick 60 -6.8 65 11.6 .06 1.08
 warte 24
 tempo 1.92
 
-fackeln 61.4 +trailer3-fackelzug
+fackeln 61.4 +trailer3-waldzug
 tempo 0
 ohne
 kampfumrisse aus
 licht 22
-nebel .08
-blick 79.8 29.4 235 9 .01 .32
+nebel .04
+blick 82 30 241 12 .06 .38
 warte 24
 tempo .64
-fahrt 3.82 78.4 29.4 235 9 .01
+fahrt 3.82 80.25 30 241 12 .06
 
 schuetze 65 +trailer3-spannen
 tempo 0
@@ -213,7 +214,7 @@ kampfumrisse aus
 uhr heute 21.15
 licht 22.25
 lauf 1.1
-blick 56.95 -1.7 80 3.65 .07 3.34
+blick 56.95 -1.7 85 3.94 .09 3.15
 warte 24
 tempo .78
 
@@ -225,7 +226,7 @@ uhr heute 22
 licht 22
 nebel .04
 lauf .35
-blick 62 -5.8 141 5.2 .07 .46
+blick 62.55 -5.67 149 5.9 .1 .19
 warte 24
 tempo 1.11
 

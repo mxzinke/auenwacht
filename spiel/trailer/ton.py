@@ -49,7 +49,7 @@ def mischen(ziel, mit_musik=False):
         band[i:i+len(x)] += x * (pegel * f[:, None])
 
     laut("bonfire", 3.78, -36, laenge=4.4)
-    laut("chop", 9.28, -29)
+    laut("chop", 9.33, -29)
     laut("logs", 10.39, -30)
     laut("hammer", 12.93, -30, 1)
     laut("knopf", 36.59, -30, 1)
@@ -58,7 +58,7 @@ def mischen(ziel, mit_musik=False):
     laut("creak", 60.76, -32)
     laut("thud", 61.2, -30, 1)
     laut("arrow", 65.67, -29, 1)
-    laut("thud", 68.581, -24, 2)
+    laut("thud", 68.411, -24, 2)
     laut("rooster", 69.36, -34)
 
     # Nur eine Verstärkung, damit die Dynamik der Komposition erhalten bleibt.
@@ -70,7 +70,9 @@ def mischen(ziel, mit_musik=False):
                           "-af", "loudnorm=print_format=json", "-f", "null", "-"],
                          input=roh, stderr=sp.PIPE, check=True).stderr.decode()
         werte = json.loads(messung[messung.rindex("{"):messung.rindex("}")+1])
-        db = -16 - float(werte["input_i"])
+        # Beim Export des vollständigen Films fehlen nach Begrenzer und
+        # AAC-Kodierung 0,06 LU zum Sollwert der fertigen 192-kbit/s-Spur.
+        db = -16 - float(werte["input_i"]) + (.06 if mit_musik else 0)
     master = (f"volume={db:.3f}dB,aresample=96000,"
               "alimiter=limit=0.70:attack=4:release=65:level=false:latency=true,aresample=48000")
     sp.run([*FF, *PCM, "-i", "-", "-af", master, "-c:a", "pcm_s24le", ziel], input=roh, check=True)

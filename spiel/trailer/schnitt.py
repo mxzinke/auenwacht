@@ -68,9 +68,9 @@ def ausschnitt(name):
     return "crop=" + ":".join(f"{v}*ih/1080" for v in RAHMEN[name]) + ","
 
 
-def pruefen(namen):
+def pruefen(namen, stufe):
     """Alle Viertelsekunden vor Schrift und Blenden, dazu das letzte Bild."""
-    ziel = ZIEL / "befunde/roh-4"
+    ziel = ZIEL / "befunde" / ("trailer-3" if stufe == "gross" else "roh-4")
     ziel.mkdir(exist_ok=True, parents=True)
     w, h = 544, 306
     font = schrift("SourceSans3", 20, 600)
@@ -84,7 +84,7 @@ def pruefen(namen):
             folge.append(anzahl - 1)
         bilder = "+".join(f"eq(n,{n})" for n in folge)
         kette = f"select='{bilder}',{ausschnitt(name)}scale={w}:{h}:flags=area"
-        ort = arbeitsort("probe") / f"{name}.mp4"
+        ort = arbeitsort(stufe) / f"{name}.mp4"
         spalten = min(4, len(folge))
         zeilen = (len(folge) + spalten - 1) // spalten
         bogen = Image.new("RGB", (w*spalten, (h+27)*zeilen), "#122321")
@@ -110,21 +110,27 @@ def pruefen(namen):
         print(name, len(folge), flush=True)
 
 
-def kontaktbogen(film, ziel):
+def kontaktbogen(film, ziel, viertel):
     w, h, steg, spalten = 320, 180, 25, 8
-    zeilen = (ENDE * 2 + spalten - 1) // spalten
+    # 30 B/s ergeben abwechselnd acht und sieben Bilder je Viertelsekunde.
+    pro_s = 4 if viertel else 2
+    auswahl = f"not(mod(n,{FPS//2}))"
+    if viertel:
+        auswahl += f"+eq(mod(n,{FPS//2}),{round(FPS/4)})"
+    zeilen = (ENDE * pro_s + spalten - 1) // spalten
     bogen = Image.new("RGB", ((w+2)*spalten, (h+steg)*zeilen), "#14211e")
     stift = ImageDraw.Draw(bogen)
     font = schrift("SourceSans3", 18, 600)
     folge = list(lesen())
     with sp.Popen([*FF, "-threads", "2", "-i", film, "-filter_threads", "2", "-vf",
-                   f"select='not(mod(n,{FPS//2}))',scale={w}:{h}:flags=area", "-fps_mode", "passthrough",
+                   f"select='{auswahl}',scale={w}:{h}:flags=area", "-fps_mode", "passthrough",
                    "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=sp.PIPE) as bilder:
-        for i in range(ENDE * 2):
+        for i in range(ENDE * pro_s):
             x, y = (i % spalten)*(w+2), (i // spalten)*(h+steg)
             bogen.paste(Image.frombytes("RGB", (w, h), bilder.stdout.read(w*h*3)), (x, y))
-            name = next(n for n, a, b, *_ in folge if a <= i/2 < b)
-            stift.text((x+7, y+h+1), f"{i//120:02}:{i//2%60:02},{5*(i%2)}", "#ffe4a8", font)
+            sek, bruch = divmod(i, pro_s)
+            name = next(n for n, a, b, *_ in folge if a <= i/pro_s < b)
+            stift.text((x+7, y+h+1), f"{sek//60:02}:{sek%60:02},{100*bruch//pro_s:02}", "#ffe4a8", font)
             stift.text((x+100, y+h+1), name, "#edf3eb", font)
         if bilder.stdout.read(1) or bilder.wait():
             raise RuntimeError("Fehler beim Lesen des Films")
@@ -214,7 +220,7 @@ def schneiden(stufe):
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", ausgabe], check=True)
     if bildzahl(ausgabe) != ENDE * FPS:
         raise RuntimeError("Länge des Films stimmt nicht")
-    kontaktbogen(ausgabe, ort / "bogen.jpg")
+    kontaktbogen(ausgabe, ort / "bogen.jpg", viertel=not klein)
     if not klein:
         versand(ausgabe, ton, ort)
         vorschau(ausgabe, ort)

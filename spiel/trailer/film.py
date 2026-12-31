@@ -6,7 +6,9 @@ python3 trailer/film.py probe [Einstellung …]    # ohne Namen alle fehlenden
 python3 trailer/film.py probe --neu              # nach einer Änderung am Spiel alle
 python3 trailer/film.py pruefen [Einstellung …]  # Viertelsekunden aus den Aufnahmen
 python3 trailer/film.py schnitt probe
-python3 trailer/film.py gross [Einstellung …]
+python3 trailer/film.py gross --neu             # kompletter Dreh auf dem aktuellen Spiel
+python3 trailer/film.py gross [Einstellung …]    # einzelne Einstellungen nachdrehen
+python3 trailer/film.py pruefen gross [Einstellung …]
 python3 trailer/film.py schnitt gross
 
 Benötigt den Werkzeugbau, die importierten Spielgrafiken, xvfb-run, ffmpeg,
@@ -183,7 +185,10 @@ if __name__ == "__main__":
         if args.auswahl not in (["probe"], ["gross"]):
             parser.error("schnitt probe oder schnitt gross")
     else:
-        fremd = set(args.auswahl) - {n for n, _, _, stand, _ in lesen() if stand != "-"}
+        namen = args.auswahl
+        if args.befehl == "pruefen" and namen[:1] == ["gross"]:
+            namen = namen[1:]
+        fremd = set(namen) - {n for n, _, _, stand, _ in lesen() if stand != "-"}
         if fremd:
             parser.error(f"Unbekannte Einstellungen: {fremd}")
     if args.befehl in ("probe", "gross"):
@@ -195,7 +200,7 @@ if __name__ == "__main__":
                 args.befehl, *args.auswahl], check=True)
     elif args.befehl == "pruefen":
         from schnitt import pruefen
-        pruefen(args.auswahl)
+        pruefen(namen, "gross" if args.auswahl[:1] == ["gross"] else "probe")
     else:
         from schnitt import schneiden
         schneiden(args.auswahl[0])
