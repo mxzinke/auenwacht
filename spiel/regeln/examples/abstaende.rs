@@ -1,11 +1,11 @@
-//! cargo run --profile proben -p regeln --example abstaende -- STAENDE [A1 ... A9 | A5-reigen | A5-fest | alle]
+//! cargo run --profile proben -p regeln --example abstaende -- STAENDE [A1 ... A10 | A5-reigen | A5-fest | A7-zug | B10 | alle]
 //! One sample every tenth of a simulation second, including the opening frame.
 //! Close-ups from roh-3 and roh-4, with their actual preroll and speed (probe-3 and probe-4).
 //! With 'alle' also check the people outside the shot. TRACE=1 prints each position.
 use regeln::{Haltung::*, Mensch, Ort, Welt, Wer, abstand, hof::Zeug, leute::Rolle};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-const BLICKE: [(&str, Ort, f32, usize, f32, f32); 11] = [
+const BLICKE: [(&str, Ort, f32, usize, f32, f32); 14] = [
     ("trailer-tal1", [-3., -24.], 10., 0, 4., 0.48),
     ("trailer3-baum", [-30., -35.], 5., 54, 3., 1.28),
     ("trailer3-markt", [4.2, 31.8], 8., 0, 2.5, 0.8),
@@ -17,6 +17,9 @@ const BLICKE: [(&str, Ort, f32, usize, f32, f32); 11] = [
     ("trailer3-feuer", [-10.4, -20.6], 6., 0, 4., 0.74),
     ("trailer3-reigen", [-1.88, 24.12], 4., 0, 2.47, 0.94),
     ("trailer3-fest", [-3.1, 26.3], 5., 0, 4.13, 0.87),
+    ("trailer3-alarm", [60., -6.8], 6., 0, 2., 1.92),
+    ("trailer3-heimweg", [-13., 10.1], 6., 0, 2., 0.49),
+    ("trailer3-fackelzug", [79.1, 29.4], 8., 0, 3.8, 0.64),
 ];
 
 // Exact clearance at a corner as well as along the long edge.
@@ -53,6 +56,9 @@ fn main() {
             8 => ("A9".to_string(), Some(20.0f32)),
             9 => ("A5-reigen".to_string(), Some(21.1)),
             10 => ("A5-fest".to_string(), Some(21.3)),
+            11 => ("A10".to_string(), Some(21.15)),
+            12 => ("B10".to_string(), None),
+            13 => ("A7-zug".to_string(), None),
             _ => (format!("A{}", i + 1), None),
         };
         if !auswahl.is_empty() && !alles && !auswahl.contains(&name) {
@@ -78,7 +84,7 @@ fn main() {
         let mut zaunrand = f32::INFINITY;
         let mut beetrand = f32::INFINITY;
         let mut leiter = f32::INFINITY;
-        let mut tanzweg = BTreeMap::<u32, (Ort, f32)>::new();
+        let mut tanzweg = BTreeMap::<u32, (Ort, usize, f32)>::new();
         let mut kommt = HashMap::<u32, usize>::new();
         let mut eingang = 0.0f32;
         let mut weg: HashMap<u32, VecDeque<(usize, Ort)>> = HashMap::new();
@@ -128,8 +134,11 @@ fn main() {
                     );
                 }
                 if m.haltung == Tanzen && m.wer != Wer::Kind {
-                    let (alt, weg) = tanzweg.entry(m.id).or_insert((p, 0.));
-                    *weg += abstand(*alt, p);
+                    let (alt, takt, weg) = tanzweg.entry(m.id).or_insert((p, t, 0.));
+                    if *takt + 1 == t {
+                        *weg += abstand(*alt, p);
+                    }
+                    *takt = t;
                     *alt = p;
                 }
                 for &n in &leute[j + 1..] {
@@ -176,6 +185,20 @@ fn main() {
                     }
                 }
                 for b in w.bauten.iter().filter(|b| abstand(b.ort, p) < 22.) {
+                    if b.art == regeln::Art::Tor
+                        && let Some(v) = b.wehr.as_ref().filter(|v| !v.bruch)
+                    {
+                        let (s, c) = b.dreh.sin_cos();
+                        let [a, h] = [0, 1].map(|i| p[i] - b.ort[i]);
+                        let (x, z) = (a * c - h * s, a * s + h * c);
+                        if trace {
+                            println!("{name} {t:02} Torort {} {x:.3} {z:.3} offen {:.3}", m.id, v.offen);
+                        }
+                        let blatt = if b.steht_als() > 0 { 0.22 } else { 0.04 };
+                        if (regeln::ring::SPALT..=0.52).contains(&v.offen) && (z - blatt).abs() < 0.65 && (-0.58..1.4).contains(&x) && m.hoch <= 0. {
+                            melde("Tor", format!("{} {x:.3} {z:.3}", b.id));
+                        }
+                    }
                     if b.fertig() && !b.art.offen() && !b.zeltlager && b.in_der_wand(p, 0.) {
                         melde("Wand", format!("{} {:?}", b.id, b.art));
                     }
@@ -220,7 +243,7 @@ fn main() {
                 }
             }
         }
-        for (id, (_, d)) in tanzweg {
+        for (id, (_, _, d)) in tanzweg {
             println!("{name} Tanzweg {id} {d:.3}");
         }
         println!("{name} Summe {summe:?} Minimum {klein:.3?} Stumpfrand {stumpf:.3} Zaunrand {zaunrand:.3} Beetrand {beetrand:.3} Leiter {leiter:.3} Tuerweg {eingang:.3}");
