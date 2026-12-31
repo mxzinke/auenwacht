@@ -125,3 +125,28 @@ fn mittags_ist_die_bank_besser_als_das_gras() {
     }
     assert!(gesessen, "hat nicht gegessen");
 }
+
+#[test]
+fn um_den_frischen_stumpf_herum() {
+    let (mut w, _) = wiese(1);
+    let ort = [23., 16.];
+    let mut baum = Baum::neu(ort, 1, 0., 1.);
+    baum.gefaellt = Some(2.);
+    let r = baum.dicke();
+    w.land.baeume.push(baum);
+    w.nach_dem_laden();
+    let m = &mut w.leute[0];
+    m.ort = [21., 16.];
+    m.blick = std::f32::consts::FRAC_PI_2;
+    let ziel = [25., 16.];
+    m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 15., Wirkung::Nichts)].into();
+    for _ in 0..100 {
+        w.schritt();
+        let p = w.leute[0].ort;
+        assert!(abstand(p, ort) > r + 0.23, "{p:?}");
+        if abstand(p, ziel) < 0.1 {
+            return;
+        }
+    }
+    panic!("Am Stumpf stehen geblieben");
+}
