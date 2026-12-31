@@ -1059,7 +1059,8 @@ fn verkohle(s: &mut Stueck, johannis: Option<f32>, spanne: f32) {
     let glimmt = (12. * s.glut).round();
     if (russ, glimmt) != (s.russ, s.glimmt) || s.holz == 1. {
         (s.russ, s.glimmt) = (russ, glimmt);
-        let wo = Vector4::new(0., 1.25, 0., russ + 10. * glimmt);
+        // Negative distinguishes the exposed tips of the midsummer pyre from a burning building.
+        let wo = Vector4::new(0., 1.25, 0., -(russ + 10. * glimmt));
         s.teile.iter_mut().for_each(|t| t.set_instance_shader_parameter("russ", &wo.to_variant()));
     }
     if let Some(f) = &mut s.fleck {
