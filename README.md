@@ -4,75 +4,69 @@
 
 # Auenwacht
 
-In Auenwacht baust du im Mittelalter ein Dorf auf, und mit den Jahren wird daraus eine Stadt. Deine Leute arbeiten ganz von allein. Sie streiten sich allerdings auch von allein, und dann stehen sie bei dir vor der Tür.
+Ein Aufbauspiel im Mittelalter. Du bist der Burgherr, und was dich erwartet, erzählt dir am besten Wendelin, dein Vogt.
 
-## Acht Leute und ein Karren
+## Willkommen, Herrschaft!
 
-Im April 1404 kommst du mit acht Leuten in einem leeren Tal an. Wendelin, dein Vogt, hatte für diesen Augenblick eine Rede vorbereitet, doch die hat unterwegs die Gans gefressen. Also macht ihr erst einmal ein Feuer und schaut nach, was auf dem Karren liegt.
+Ich bin Wendelin, Euer Vogt. Ich hatte eine Rede vorbereitet, doch … die Gans hat sie gefressen. Dann zeige ich Euch eben gleich das Tal! Hier ist der Fluss, dort drüben der Wald, und am Feuer sitzen Eure Leute. Acht sind es bis jetzt. Wenn Ihr es geschickt anstellt, wird daraus einmal eine ganze Stadt.
 
 ![Am Lagerfeuer, dahinter der Karren am Fluss](docs/bilder/anfang.jpg)
 
-Die Bretter reichen genau für ein Haus. Am Feuer sitzen aber zwei Familien, und beide haben Wendelin schon danach gefragt. Die eine hat es heute Nacht schön warm. Der anderen musst du erklären, warum sie noch eine Weile im Zelt schläft.
+Die Bretter auf dem Karren reichen just für ein Haus. Es sind aber zwei Familien, und beide haben mich schon danach gefragt. Sucht Ihr bitte eine aus? Die andere schläft dann noch eine Weile im Zelt, und das sagt Ihr ihnen am besten selbst.
 
 ## Bald riecht es nach Brot
 
-Das zweite Haus steht wenig später, und es spricht sich herum, dass es bei euch Arbeit gibt. Immer mehr Familien ziehen zu, und die wollen alle essen. Also lässt du einen Acker anlegen und baust eine Mühle und eine Backstube.
-
-Im Herbst zieht der Geruch von frischem Brot durchs ganze Dorf. Der Müller schleppt seine Säcke hinüber, die Bäckerin knetet, und wer gerade die Hände frei hat, trägt Holz zur nächsten Baustelle. Wenn du jemanden anklickst, läuft die Kamera mit, und du kannst ihm den ganzen Tag bei der Arbeit zusehen.
+Seht nur, wie schnell das geht! Kaum stehen die ersten Häuser, kommen schon die nächsten Familien den Weg herauf. Die wollen freilich alle essen. Baut Ihr uns eine Mühle und gleich daneben eine Backstube, dann riecht es bald im ganzen Dorf nach frischem Brot. Um die Arbeit müsst Ihr Euch nicht kümmern, die finden die Leute von allein. Und ich opfere mich gern, den ersten Laib zu kosten.
 
 ![Mit Brot, Mehl und einem Stamm vor der Backstube](docs/bilder/arbeit.jpg)
 
-## Im Januar wird das Holz knapp
+## Das Brennholz geht zur Neige
 
-Vor lauter Bauen hat keiner so recht an den Winter gedacht. Nun liegt der Schnee hoch, und vom Brennholz ist kaum noch etwas da. Die Familien holen sich Stämme aus dem Lager und hacken sie vor der eigenen Tür klein. Wenn die auch noch weg sind, bleiben die Öfen kalt. Dann werden Leute krank, und nicht alle erleben den Frühling. Im nächsten Jahr lässt du schon im Sommer Holz machen.
+Vor lauter Bauen hat keiner von uns an den Winter gedacht, ich leider auch nicht. Nun liegt der Schnee vor der Tür, und die Leute holen sich schon Stämme aus dem Lager und hacken sie klein. Sind die auch noch fort, bleiben die Öfen kalt, und dann erlebt nicht jeder von uns den Frühling. Nächstes Jahr machen wir beizeiten Holz, das müsst Ihr mir versprechen.
 
 ![Kinder und Holzträger im Schnee](docs/bilder/winter.jpg)
 
 ## Kunigunde will graben
 
-Im zweiten Herbst steht deine Burg, und seitdem kommen die Leute mit allem zu dir. Heute ist es Kunigunde. Sie hat hinterm Hügel ein altes Gemäuer gefunden, und drinnen klingt der Boden hohl! Sie möchte dort graben und braucht dafür nur Fisch für zwei Tage.
-
-Lambert ist hinter ihr hergelaufen, weil ihm die Sache unheimlich ist. Dort haben einmal Menschen gewohnt, sagt er, da gräbt man nicht. Du könntest auch einfach die alten Steine für deine Burg holen lassen, aber dann sind sie beide sauer auf dich.
+Herrschaft, unten am Burgtor stehen Kunigunde und Lambert und zanken. Kunigunde hat hinterm Hügel ein altes Gemäuer gefunden, und drinnen klingt der Boden hohl! Nun will sie dort graben und bittet um Fisch für zwei Tage. Lambert ist die Sache unheimlich. Dort haben einmal Menschen gewohnt, sagt er, da gräbt man nicht. Wir könnten auch einfach die Steine für Eure Burg holen, doch dann wären Euch wohl alle beide böse. Was soll ich ihnen sagen?
 
 ![Kunigunde und Lambert vor der Burg](docs/bilder/urteil.jpg)
 
-Du gibst Kunigunde den Fisch. Sie sucht sofort ihre Schaufel, und Lambert stapft nach Hause, ohne sich zu verabschieden.
+Gut, Kunigunde darf graben. Sie sucht schon ihre Schaufel. Lambert ist heimgegangen und hat nicht einmal gegrüßt.
 
-## Der Eintreiber klopft
+## Der Eintreiber war bei Lambert
 
-So eine Burg ist teuer, und die Wachen wollen auch bezahlt werden. Darum geht dein Eintreiber von Tür zu Tür. Wie viel er verlangt, bestimmst du. Wird es den Leuten zu viel, packen die ersten Familien ihre Sachen und ziehen fort.
-
-Bei Lambert bekommt er diesmal nur zwei Taler. Mehr hat Lambert angeblich nicht im Haus, aber er schaut beim Reden ständig zum Mehlsack hinüber.
+Eure Burg ist prächtig geworden, nur die Truhe ist seither recht leer. Wollt Ihr die Steuer ein wenig anheben? Aber bitte nicht zu viel, sonst packen uns die ersten Familien ihre Sachen. Von Lambert hat der Eintreiber heut ganze zwei Taler bekommen. Mehr sei nicht im Haus, hat Lambert gesagt und dabei immerzu zum Mehlsack geschaut.
 
 ![Die Steuer und die Rücklage für den Markt festlegen](docs/bilder/markt.jpg)
 
 ## Drüben wohnt Jakob
 
-Irgendwann ist dein Dorf so groß, dass man es auch auf der anderen Seite des Flusses bemerkt. Dort liegt Tiefenthal, und da hat Jakob das Sagen. Du kannst mit ihm handeln oder eine Hochzeit zwischen euren Häusern ausmachen. Wenn du ihm lange genug aushilfst, schließt er sich dir vielleicht sogar an. Mit Gewalt bekommst du Tiefenthal auch, aber dann hast du die übrigen Nachbarn gegen dich.
+Habt Ihr den Rauch auf der anderen Seite des Flusses gesehen? Das ist Tiefenthal, dort hat Jakob das Sagen. Wir könnten mit ihm handeln oder eine Hochzeit zwischen unseren Häusern ausrichten. Manche hier meinen auch, wir sollten ihm sein Dorf einfach wegnehmen. Überlegt Euch das gut, denn die anderen Nachbarn vergessen uns so etwas nicht.
 
 ![Dorf und Burg von Tiefenthal in einer Flussschleife](docs/bilder/land.jpg)
 
-Bei dir am Südhang werden inzwischen die Trauben reif. Zur Lese steht der ganze Hang voller Leute, und in der Kelter stampft einer, bis ihm der Saft über die Knöchel läuft. Ein Fass davon willst du Jakob schicken, damit er dir gewogen bleibt.
+Schickt ihm doch lieber ein Fass Wein! Am Südhang hängen die Reben voll, das halbe Dorf ist bei der Lese, und in der Kelter steht einer bis über die Knöchel in den Trauben und stampft. Ob er sich vorher die Füße gewaschen hat, hab ich lieber nicht gefragt.
 
 ![Im Weinberg und an der Kelter](docs/bilder/wein.jpg)
 
-## Fackeln am Waldrand
+## Herrschaft, wacht auf!
 
-Der Wein ist noch gar nicht fertig, da bellen in einer Novembernacht die Hunde. Am Waldrand leuchten Fackeln! Alle rennen nach Hause, das Tor fällt zu, und kurz darauf kracht der Rammbock dagegen.
+Die Hunde bellen, und am Waldrand brennen Fackeln! Unsere Leute sind alle drinnen und das Tor ist zu, doch die da draußen haben einen Rammbock mitgebracht. Kunigunde steht schon mit dem Bogen auf der Mauer. Neben ihr ist noch Platz, aber Lambert will nicht kommen. Er trägt Euch das alte Gemäuer noch immer nach.
 
 ![Nächtlicher Angriff mit der Ramme aufs Stadttor](docs/bilder/mauer.jpg)
 
-Oben auf der Mauer spannt Kunigunde ihren Bogen. Der Platz neben ihr ist frei geblieben, denn Lambert ist wegen des alten Gemäuers immer noch beleidigt. Jetzt könntest du ihn dort oben gut gebrauchen.
+Horcht, da kracht es schon wieder. Sagt schnell, was sollen wir tun?
 
-Hält das Tor, dann sitzen am nächsten Abend alle in der Schenke und erzählen, wie sie den Rammbock aufgehalten haben. Am lautesten erzählt es natürlich Lambert.
+## Kommt Ihr noch mit in die Schenke?
+
+Das Tor hat gehalten! Nun sitzen sie alle beim Bier und erzählen, wie sie den Rammbock aufgehalten haben, und am lautesten erzählt es Lambert. Ich hab Euch einen Platz am Ofen freigehalten.
 
 ![Vor der Schenke im Regen](docs/bilder/stadt.jpg)
 
-Wenn du danach noch einmal von vorn anfängst, fließt der Fluss woanders entlang, und du bekommst andere Nachbarn. Am Feuer warten aber wieder zwei Familien auf ein Haus.
-
 ## Selbst spielen
 
-Auenwacht ist eine [Alpha](docs/ALPHA.md) und bisher nur auf Deutsch zu haben. Es läuft auf Macs mit Apple-Chip, unter Windows und unter Linux. Die erste Fassung zum Herunterladen legen wir unter [Releases](https://github.com/mxzinke/auenwacht/releases) ab. Bis dahin kannst du das Spiel [selbst bauen](CONTRIBUTING.md#up-and-running). Der Mac fragt beim ersten Start nach, weil die App noch nicht bei Apple angemeldet ist. Du erlaubst sie einmal unter *Systemeinstellungen → Datenschutz & Sicherheit*.
+Jedes neue Spiel beginnt in einem anderen Tal mit anderen Leuten und anderen Nachbarn. Auenwacht ist eine [Alpha](docs/ALPHA.md) und bisher nur auf Deutsch zu haben. Es läuft auf Macs mit Apple-Chip, unter Windows und unter Linux. Die erste Fassung zum Herunterladen legen wir unter [Releases](https://github.com/mxzinke/auenwacht/releases) ab. Bis dahin kannst du das Spiel [selbst bauen](CONTRIBUTING.md#up-and-running). Der Mac fragt beim ersten Start nach, weil die App noch nicht bei Apple angemeldet ist. Du erlaubst sie einmal unter *Systemeinstellungen → Datenschutz & Sicherheit*.
 
 Eine Maus oder ein Trackpad genügt. Mit der linken Taste verschiebst du die Karte, mit der rechten drehst du sie, und mit dem Rad kommst du näher heran. Zum Bauen wählst du unten ein Gebäude aus und klickst dorthin, wo es stehen soll. Alles Weitere steht in der [Bedienung](docs/BEDIENUNG.md).
 
