@@ -282,3 +282,55 @@ fn bei_der_flucht_einzeln_bis_an_die_tuer() {
     }
     panic!("Nur {drin} drinnen");
 }
+
+#[test]
+fn mit_der_sturmleiter_am_grenzpfahl_vorbei() {
+    let (mut w, _) = wiese(1);
+    let ort = [25., 13.];
+    w.land.gebiete[0].marken.push(auszug::Marke { ort, steht: true });
+    let m = &mut w.leute[0];
+    m.rolle = regeln::leute::Rolle::Raeuber(1);
+    m.ort = [25.55, 9.];
+    m.blick = 0.;
+    let ziel = [25.55, 17.];
+    m.plan = [Tun::Geh(ziel), Tun::Schau(ziel), Tun::Tu(Haltung::Heben, 3., Wirkung::Leiter(1))].into();
+    m.pfad_nehmen(vec![ziel]);
+    for _ in 0..110 {
+        w.schritt();
+        let m = &w.leute[0];
+        let (s, c) = m.blick.sin_cos();
+        let (x, z) = (m.ort[0] - ort[0], m.ort[1] - ort[1]);
+        if (x * s + z * c).abs() < 2.25 {
+            assert!((x * c - z * s - 0.35).abs() > 0.36, "{:?}", m.ort);
+        }
+        if abstand(m.ort, ziel) < 0.2 {
+            return;
+        }
+    }
+    panic!("Am Pfahl stehen geblieben");
+}
+
+#[test]
+fn mit_dem_schild_am_lattenzaun_entlang() {
+    let (mut w, _) = wiese(1);
+    let id = w.stelle_hin(Art::Acker, [25., 13.], 0.);
+    w.bau_mut(id).unwrap().stelle_bau(1., None);
+    w.nach_dem_laden();
+    let z = w.zaeune().into_iter().find(|z| z.2[0] > 10. && z.1.cos().abs() > 0.99 && abstand(z.0, [25., 13.]) < 10.).unwrap();
+    let m = &mut w.leute[0];
+    m.rolle = regeln::leute::Rolle::Raeuber(1);
+    m.ort = [z.0[0] - 1., z.0[1] - 0.94];
+    let ziel = [z.0[0] + 1., z.0[1] - 0.52];
+    m.blick = 1.36;
+    m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
+    m.pfad_nehmen(vec![ziel]);
+    for _ in 0..30 {
+        w.schritt();
+        let p = w.leute[0].ort;
+        assert!(p[1] <= z.0[1] - z.2[1] * 0.5 - 0.74, "{p:?} {z:?}");
+        if p[0] > z.0[0] + 0.7 {
+            return;
+        }
+    }
+    panic!("Am Zaun stehen geblieben")
+}

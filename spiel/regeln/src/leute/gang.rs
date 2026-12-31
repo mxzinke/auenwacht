@@ -451,7 +451,16 @@ impl Welt {
             let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
             weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
         }
-        m.tempo = schritt / dt;
+        if matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_none() && m.stau() <= crate::platz::DURCH {
+            // Outstretched arm and the rim of the round shield, including a turn in the alley.
+            m.ort = weg.karte.am_zaun_entlang(vorher, m.ort, 0.8);
+            if m.plan.iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
+                m.ort = weg.land.leiter_vorbei(weg.karte, m, dt);
+            }
+            m.tempo = abstand(vorher, m.ort) / dt;
+        } else {
+            m.tempo = schritt / dt;
+        }
         // A turn or a wait in the crowd has no walking cycle. The route and the wait for a gap carry on.
         if m.tempo < 0.18 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
             m.haltung = Haltung::Stehen;
