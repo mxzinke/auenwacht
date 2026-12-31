@@ -2,6 +2,7 @@
 //! The socket is a file of this user, no port. One connection brings one batch of orders, a line each: those of
 //! spur.rs and lib.rs, and these:
 //!   stand FILE         another village, without a new start; the same one again is there at once
+//!   kampfumrisse aus|an   hide or restore the outlines of fighters for a picture, until the next stand
 //!   foto FILE          waits until nothing is built or drawn beside the game any more, then the picture
 //!   ruhe [PICTURES]    the same without the picture
 //!   sicht X Z TURN DISTANCE TILT [HIGH]   like blick, but the camera has come to rest at once. HIGH: looks at a point this many
@@ -216,6 +217,14 @@ impl Spiel {
         let rest = z[1..].join(" ");
         let json = |w: Result<serde_json::Value, serde_json::Error>| godot_print!("SPUR {}", w.map_or_else(|e| e.to_string(), |w| w.to_string()));
         match z[0].as_str() {
+            "kampfumrisse" => match rest.as_str() {
+                "aus" | "an" => {
+                    if let Some(t) = &mut self.teile {
+                        t.leute.ohne_kampfumrisse = rest == "aus";
+                    }
+                }
+                _ => godot_print!("SPUR ERROR kampfumrisse: aus oder an"),
+            },
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
                     self.live.iter_mut().for_each(|l| l.auftritt = None);
@@ -228,6 +237,7 @@ impl Spiel {
                     let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
                         t.leute.raeume_auf();
+                        t.leute.ohne_kampfumrisse = false;
                         t.tafel.vergiss(&self.welt);
                         t.tafel.vogt_sagt = None;
                         t.tafel.wurzel.set_modulate(Color::WHITE);
