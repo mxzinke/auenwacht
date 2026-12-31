@@ -388,11 +388,12 @@ def handgeraet(w):
         for x in (0.07, 0.29):
             schnur(w, x * X, 0.091 * Y, 0.095 * Z, 0.0098, n=12, eckig=7)
     elif name == "brennholz":
+        # Measured from the centre to one end. The hands cup the ends 36 cm apart.
         # Split logs: bark outside, pale wedge faces inside.
         for i in range(3):
             for s in (-1, 1):
-                a = np.array([0.18 + 0.02 * sin(i * 5 + s), (i - 1) * 0.062, 0.043 * s])
-                lang = 0.288 + 0.012 * sin(i * 3.1 + s)
+                a = np.array([0.18 + 0.008 * sin(i * 5 + s), (i - 1) * 0.062, 0.043 * s])
+                lang = 0.17 + 0.008 * sin(i * 3.1 + s)
                 scheit(w, a, X, lang, 0.049, i * 2.1 + s, ganz=(i + (s > 0)) % 3 == 0)
         for x in (0.07, 0.29):
             schnur(w, x * X, 0.101 * Y, 0.092 * Z, 0.0075, n=12, eckig=5)

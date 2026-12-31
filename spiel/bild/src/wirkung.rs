@@ -343,11 +343,11 @@ impl Wirkung {
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));
             let (s, c) = leute.blick(m.id).unwrap_or(m.blick).sin_cos();
             let vor = Vector3::new(s, 0., c);
-            if winter && lauf % 29 < 3 && !matches!(m.haltung, Haltung::Liegen | Haltung::Tot) {
+            if winter && lauf % 29 < 2 && !matches!(m.haltung, Haltung::Liegen | Haltung::Tot) {
                 // From the mouth, wherever the head is just now, and on the way it is looking.
                 if let Some(k) = leute.kopf(m.id) {
                     let hin = crate::formen::richtung(k.basis * Vector3::BACK, vor);
-                    self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
+                    self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.68, 0.145);
                 }
             }
             // Whoever drags himself away leaves a trail.
