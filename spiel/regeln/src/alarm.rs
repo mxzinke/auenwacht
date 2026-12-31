@@ -15,10 +15,12 @@ const NACHTS: f32 = 80.;
 fn tu(h: Haltung, t: f32, w: Wirkung) -> Tun {
     Tun::Tu(h, t, w)
 }
-/// On the way to a door, and in.
-fn zuflucht(m: &Mensch) -> Option<Ort> {
-    let ziel = m.plan.iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
-    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
+impl Mensch {
+    /// Running for shelter, also if the horn has just fallen silent.
+    pub fn zuflucht(&self) -> Option<Ort> {
+        let ziel = self.plan.iter().find_map(|t| if let Tun::Renn(z) = t { Some(*z) } else { None })?;
+        self.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_)))).then_some(ziel)
+    }
 }
 fn traegt_leiche(m: &Mensch) -> bool {
     m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bahre(_))))
@@ -229,7 +231,7 @@ impl Welt {
                 continue;
             }
             // Already running, and nobody stands at that door.
-            if let Some(z) = zuflucht(m)
+            if let Some(z) = m.zuflucht()
                 && (m.seit < 1. || abstand(m.ort, z) < 3. || self.feinde().all(|f| abstand(f.ort, z) > 6.))
             {
                 continue;
