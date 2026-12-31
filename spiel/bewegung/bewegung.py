@@ -338,11 +338,13 @@ class Pose:
             blick, nick = -0.14, 0.31 + 0.22 * schlag
         if name == "axt_warten":
             # Take the weight back and follow the falling crown with the eyes.
-            frei = weich(t / 0.62)
+            # It begins with the axe in the notch, where the last stroke has left it.
+            frei = weich(t / 0.95)
             breit, versatz = 0.195, 0.16
-            x, y, z = -0.034 * frei, 0.79 + 0.085 * frei, 0.025 - 0.086 * frei
-            beuge, dreh, huefte = 0.44 - 0.32 * frei, 0.09 - 0.21 * frei, -0.08
-            nick = 0.35 - 0.65 * frei + 0.55 * weich((t - 1.18) / 0.72)
+            x, y, z = -0.034 * frei, 0.746 + 0.129 * frei, 0.024 - 0.085 * frei
+            beuge, dreh, huefte = 0.665 - 0.545 * frei, 0.12 - 0.24 * frei, 0.058 - 0.138 * frei
+            blick = -0.14 * (1 - frei)
+            nick = 0.53 - 0.83 * frei + 0.55 * weich((t - 1.18) / 0.72)
         if name.startswith("halten"):
             y = 0.892 + 0.007 * cos(a)
             if schwer:
@@ -650,8 +652,13 @@ class Pose:
                 geht = name == "gehen_axt"
                 schwung = 0.035 * cos(a) if geht else 0.
                 an = 1. if geht else frei
-                r = ry(0.86 + 0.49 * an + schwung) @ rx(1.86 - 0.09 * an) @ ry(-1.91)
-                ziel = np.array([-0.13 - 0.06 * an + schwung, 0.95 + 0.14 * an + schwung, 0.345 - 0.075 * an])
+                r = ry(1.35 + schwung) @ rx(1.77) @ ry(-1.91)
+                ziel = np.array([-0.19 + schwung, 1.09 + schwung, 0.27])
+                if an < 1:
+                    # Out of the notch of "faellen", the edge turning over on the way.
+                    kerbe = ry(-0.374) @ rx(1.97) @ ry(1.47)
+                    r = Rotation.from_rotvec(an * Rotation.from_matrix(r @ kerbe.T).as_rotvec()).as_matrix() @ kerbe
+                    ziel = an * ziel + (1 - an) * np.array([-0.054, 0.844, 0.395])
                 if s > 0:
                     ziel += (r @ Y) * (0.18 * an + 0.165 * (1 - an))
             if name == "graben":

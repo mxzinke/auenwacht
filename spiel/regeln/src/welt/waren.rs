@@ -167,7 +167,7 @@ impl Welt {
         }
         let bauten =
             self.bauten.iter().filter(|b| b.lager[w] >= n && Some(b.id) != ausser && self.abgabe(b, w)).map(|b| (Stelle::Bau(b.id), self.griff(b, w).0, self.uebrig(b, w)));
-        let dinge = self.dinge.iter().filter(|d| d.ware == w).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
+        let dinge = self.dinge.iter().filter(|d| d.ware == w && self.karte.greifbar(d.ort)).map(|d| (Stelle::Ding(d.id), d.ort, d.menge.saturating_sub(d.verplant)));
         bauten.chain(dinge).filter(|q| q.2 >= n).min_by(|a, b| abstand(a.1, von).total_cmp(&abstand(b.1, von)))
     }
     /// Could this house have a piece of it fetched right now?

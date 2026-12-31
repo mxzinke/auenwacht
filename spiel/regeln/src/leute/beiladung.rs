@@ -45,7 +45,7 @@ impl Welt {
                 }
             }
         }
-        for d in self.dinge.iter().filter(|d| d.menge > d.verplant && taugt(d.ware) && d.holz == 0 && d.hoch <= 0. && nah(d.ort, m.ort, UMWEG)) {
+        for d in self.dinge.iter().filter(|d| d.menge > d.verplant && taugt(d.ware) && d.holz == 0 && d.hoch <= 0. && nah(d.ort, m.ort, UMWEG) && self.karte.greifbar(d.ort)) {
             biete(Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant, false);
         }
         let Some((_, n, s, ort, w, id)) = wahl.into_iter().max_by_key(|x| (x.0, x.1)) else { return };

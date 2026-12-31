@@ -28,7 +28,7 @@ In `schau/ausgabe/` entstehen je Clip Einzelbilder, ein JPG-Kontaktbogen mit zeh
 python3 schau/stellen.py /pfad/zu/hand.json umarmung traum nacht fund ruf griff feld beil schur fang bier brot schmiede tanz
 ```
 
-Die Umarmung beginnt im Abstand 0,53 m, der Paartanz bei 0,85 m. Beide Personen blicken einander an und starten gleichzeitig. Der Tanz dauert 2,4 Sekunden. Die Spielszene ordnet erwachsene Tanzende im Abstand 0,64 bis 1,07 m auf annähernd ebenem Boden paarweise zu. Solo und im weiteren Kreis bleiben die bisherigen Tanzschritte erhalten. Die Haltungen für Fang, Schafschur und Schlafwandeln kommen aus den Regeln.
+Die Umarmung beginnt im Abstand 0,53 m, der Paartanz bei 0,85 m. Beide Personen blicken einander an und starten gleichzeitig. Der Tanz dauert 2,4 Sekunden. Die Spielszene ordnet erwachsene Tanzende im Abstand 0,64 bis 1,07 m auf annähernd ebenem Boden paarweise zu. Wer allein tanzt, stemmt eine Faust in die Hüfte und schwingt den anderen Arm über dem Kopf. Die Haltungen für Fang, Schafschur und Schlafwandeln kommen aus den Regeln.
 
 Die Spuren für `ladung` und `eimer_r` tragen auch Werkstücke. Ihre Skalierung gehört zur Animation. Saat, Kraut, Garbe, Erdscholle und Scheithälften setzen zwischen zwei sichtbaren Bewegungen in verkleinertem Zustand zurück. Auf dem Amboss berührt die Bahn des Hammers die Oberseite des Eisens bei Y 0,781. Die Zange hält das andere Ende. Beim Hacken holt die linke Hand das nächste Scheit vom Stapel, die Hälften bleiben neben dem Klotz liegen. `abschlagen` (nur Kind, 1 s, Berührung bei 0,42 s) setzt 0,7 m hinter dem gefangenen Kind an. Beim Handel wechselt die Ware aus dem Auftrag des Käufers bei 2,38 s den Besitzer.
 

@@ -434,6 +434,10 @@ impl Welt {
             }
             Wirkung::Nimm(Stelle::Ding(id), w, n) => {
                 let Some(i) = self.dinge.iter().position(|d| d.id == id && d.ware == w) else { return false };
+                // A wall went up on the way: nobody reaches across it.
+                if abstand(m.ort, self.dinge[i].ort) > 8. {
+                    return false;
+                }
                 let n = n.min(self.dinge[i].menge);
                 let holz = self.dinge[i].holz;
                 self.dinge[i].menge -= n;

@@ -423,11 +423,16 @@ impl Welt {
         self.requisitenzahl += 1;
         SZENEN | self.requisitenzahl
     }
-    /// The nearest tree that is no longer in the village, but not across the valley either.
+    /// The nearest tree that is no longer in the village, as one walks: not round the whole castle.
     fn waldsaum(&self, o: Ort, ab: f32) -> Ort {
         let baum = self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) > ab && self.bauten.iter().all(|h| abstand(h.ort, b.ort) > 9.));
-        let b = baum.min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o))).map_or([o[0] + 30., o[1]], |b| b.ort);
-        self.karte.nah_ort(b).unwrap_or(b)
+        let mut nah: Vec<_> = baum.map(|b| (abstand(b.ort, o), b.ort)).collect();
+        nah.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let weit = |z: Ort| self.karte.suche(o, z).map_or(f32::MAX, |w| w.iter().fold((0., o), |(l, a), &b| (l + abstand(a, b), b)).0);
+        // One of them a few steps on may lie on the near side of the wall.
+        let mut ziele: Vec<_> = nah.iter().step_by(4).take(6).map(|b| self.karte.nah_ort(b.1).unwrap_or(b.1)).map(|z| (weit(z), z)).collect();
+        ziele.sort_by(|a, b| a.0.total_cmp(&b.0));
+        ziele.first().map_or([o[0] + 30., o[1]], |z| z.1)
     }
     fn seewaerts(&self, von: Ort) -> Ort {
         let ring = (0..900).map(|i| [von[0] + (i as f32).sqrt() * 1.2 * (i as f32 * 2.399).sin(), von[1] + (i as f32).sqrt() * 1.2 * (i as f32 * 2.399).cos()]);

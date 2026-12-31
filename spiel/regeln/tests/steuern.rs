@@ -338,7 +338,16 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
         let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
         x.stelle_beutel(300, x.verdient(), x.schuldet(), x.besteuert());
         w.geld_zaehlen();
-        assert!(bis(&mut w, 0.3, |w| w.vorfall_offen().is_some()), "sie kommen nicht an");
+        // Called away on the road they come once more. Other stories wait for so long.
+        w.ohne_vorfaelle = true;
+        for _ in 0..40 {
+            if bis(&mut w, 0.3, |w| w.vorfall_offen().is_some() || w.vorfall.is_none()) && w.vorfall.is_some() {
+                break;
+            }
+            w.beginne(sache);
+        }
+        assert_eq!(w.vorfall_offen().map(|v| v.was), Some(sache), "sie kommen nicht an");
+        w.ohne_vorfaelle = false;
         w.befehl(Befehl::Entscheide(k)).unwrap();
         bis(&mut w, 0.05, |_| false);
         w.geldbilanz().unwrap();
