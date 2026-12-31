@@ -210,7 +210,8 @@ impl Spiel {
     }
     /// One order. False if it is none of ours. Also called while a picture is on its way, with no order.
     pub(crate) fn live_befehl(&mut self, z: &[String]) -> bool {
-        if self.live.is_none() {
+        // A recorded film can use the same picture controls as a live photograph.
+        if self.live.is_none() && !(Os::singleton().has_feature("movie") && matches!(z[0].as_str(), "kampfumrisse" | "wahl" | "licht" | "schnee" | "nebel" | "wind")) {
             return false;
         }
         let zahl = |i: usize| z.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);

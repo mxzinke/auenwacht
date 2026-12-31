@@ -39,6 +39,9 @@ Die Befehlslisten stehen in [live.rs](bild/src/live.rs) und [spur.rs](bild/src/s
 
 Geänderte Shader liest das offene Spiel selbst ein. Für Bilder und Modelle gibt es `werkzeug/live bilder`. Nach Rust-Änderungen baut `werkzeug/live bau` die Erweiterung und startet neu. Nach einem getrennten Bau beendest du die alte Sitzung vor dem nächsten Start. `werkzeug/live wo` nennt die Protokolldatei. Das offene Spiel läuft stumm und mit festem Takt. Es eignet sich weder für Tonproben noch zur Messung der Bildrate.
 
+[Spieltrailer](trailer/film.py) mit den dort genannten Prüfständen, NumPy und Pillow aufnehmen. Für den Rohschnitt nacheinander `python3 trailer/film.py probe` und `python3 trailer/film.py schnitt probe` ausführen.
+Für beide Endfassungen in beiden Aufrufen `probe` durch `gross` ersetzen. Die Filme liegen unter `~/.cache/auenwacht-ablage/schaufenster/trailer/`.
+
 ## Fehler eingrenzen
 
 * [proben](werkzeug/proben) lässt im kurzen Lauf die Einträge in [langsam.txt](werkzeug/langsam.txt) aus. `werkzeug/proben strasse::` filtert nach Modul. `zeiten` zeigt die Dauer der Regeltests. `voll` schließt Bild, Landschaft und Zimmerei ein. Trage neue Testdateien in [alle.rs](regeln/tests/alle.rs) ein.
