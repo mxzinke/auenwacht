@@ -487,24 +487,24 @@ impl Welt {
                 m.ort = t.durch_den_spalt(vorher, m.ort);
             }
         }
+        // A shield or a ladder can change the landing point. Turn with
+        // the resulting step, including the last correction at the fence.
+        let marsch = matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_none() && m.stau() <= crate::platz::DURCH;
+        if marsch {
+            m.ort = weg.karte.am_zaun_entlang(vorher, m.ort, 0.8);
+            if m.plan.iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
+                m.ort = weg.land.leiter_vorbei(weg.karte, m, dt);
+            }
+        }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 || m.pfad().last() == Some(&z) {
             // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
             let ziel = if schritt > soll * 0.3 && !seitlich { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
             let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
-            weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
+            weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() || marsch { 1. } else { (bogen.abs() * 2.).min(1.) });
         }
-        if matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_none() && m.stau() <= crate::platz::DURCH {
-            // Outstretched arm and the rim of the round shield, including a turn in the alley.
-            m.ort = weg.karte.am_zaun_entlang(vorher, m.ort, 0.8);
-            if m.plan.iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
-                m.ort = weg.land.leiter_vorbei(weg.karte, m, dt);
-            }
-            m.tempo = abstand(vorher, m.ort) / dt;
-        } else {
-            m.tempo = schritt / dt;
-        }
+        m.tempo = schritt / dt;
         // One walker leaves next to nothing, a hundred leave a path.
         weg.land.tritt(m.ort, dt * 0.0042 * if m.fuhre == Fuhre::Hand { 1. } else { 2.5 });
         m.pfad().is_empty()
