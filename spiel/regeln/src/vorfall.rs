@@ -229,10 +229,15 @@ impl Welt {
     pub(crate) fn rufe(&mut self, id: u32, plan: Vec<Tun>) -> bool {
         let Some(i) = self.leute.iter().position(|m| m.id == id && Self::rufbar(m)) else { return false };
         let mut m = std::mem::take(&mut self.leute[i]);
+        // Called away from the bench one gets up first. Else he walks off sitting in the air.
+        let sass = m.drin.is_none() && crate::sitz::sitzend(&m) && !matches!(m.haltung, Haltung::Hinsetzen | Haltung::Aufstehen);
         self.verwerfen(&mut m);
         m.eimer_abstellen();
         m.schlaf = false;
         m.plan = plan.into();
+        if sass && !matches!(m.plan.front(), Some(Tun::Renn(_) | Tun::Tu(Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen, ..)) | None) {
+            m.plan.push_front(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+        }
         self.merke(&m.plan, 1);
         self.leute[i] = m;
         true

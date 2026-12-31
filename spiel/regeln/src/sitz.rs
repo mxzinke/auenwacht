@@ -524,3 +524,20 @@ fn am_besetzten_stamm_kommt_man_auf_den_freien_platz() {
         }
     }
 }
+
+#[test]
+fn wer_vom_platz_gerufen_wird_steht_erst_auf() {
+    use crate::leute::Wirkung;
+    for weg in [Tun::Geh([6., 6.]), Tun::Tu(Haltung::Winken, 2.45, Wirkung::Nichts)] {
+        let mut w = Welt::neu(3);
+        w.ohne_vorfaelle = true;
+        let bank = w.sitzbaenke().into_iter().next().unwrap();
+        let id = w.dorf().find(|m| m.tauglich()).unwrap().id;
+        let m = w.leute.iter_mut().find(|m| m.id == id).unwrap();
+        (m.ort, m.blick, m.haltung, m.plan) = (bank.stand(0.47), bank.dreh, Haltung::Sitzen, [Tun::Tu(Haltung::Sitzen, 60., Wirkung::Nichts)].into());
+        w.schritt();
+        assert!(w.rufe(id, vec![weg]));
+        w.schritt();
+        assert_eq!(w.wer(id).unwrap().haltung, Haltung::Aufstehen);
+    }
+}

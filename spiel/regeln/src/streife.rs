@@ -136,7 +136,8 @@ impl Welt {
     }
     /// The best place up there to hit one of these from, starting on this piece: how dear it is, the piece, the spot.
     fn schusspunkt(&self, hier: u32, von: Ort, feinde: &[Ort], besetzt: &[Ort]) -> Option<(f32, u32, Ort)> {
-        let nah = |o: Ort| feinde.iter().map(|&f| abstand(f, o)).fold(f32::MAX, f32::min);
+        // With no target, just clear the landing for the next guard.
+        let nah = |o: Ort| feinde.iter().map(|&f| abstand(f, o)).reduce(f32::min).unwrap_or(0.);
         let mut wahl: Vec<(f32, u32, Ort)> = vec![];
         for b in self.gangweite(hier).into_iter().filter_map(|(i, _)| self.bau(i)).filter(|b| nah(b.ort) < SCHUSSWEITE + 3.) {
             // In the room over a gate nobody sees the archer, so that comes last. From there one hits whoever is right below.
@@ -149,7 +150,7 @@ impl Welt {
             }
         }
         wahl.sort_by(|a, b| a.0.total_cmp(&b.0));
-        wahl.into_iter().find(|w| feinde.iter().any(|&f| (1.2..SCHUSSWEITE - 2.).contains(&abstand(w.2, f)) && self.sicht_von(w.2, f, true)))
+        wahl.into_iter().find(|w| feinde.is_empty() || feinde.iter().any(|&f| (1.2..SCHUSSWEITE - 2.).contains(&abstand(w.2, f)) && self.sicht_von(w.2, f, true)))
     }
     /// What somebody does who stands on the wall.
     pub(crate) fn oben_plan(&mut self, m: &mut Mensch, p: &mut Plan) {
@@ -183,7 +184,16 @@ impl Welt {
         if self.alarm() {
             let sieht = |x: &&Mensch| (1.2..SCHUSSWEITE).contains(&abstand(x.ort, m.ort)) && self.sicht_von(m.ort, x.ort, true);
             let nah = |a: &&Mensch, b: &&Mensch| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort));
-            if let Some((id, ort)) = self.draussen().filter(sieht).min_by(nah).map(|x| (x.id, x.ort)) {
+            // Reserve the landing and the places the other archers are walking to before drawing a bow.
+            let besetzt: Vec<Ort> = self
+                .leute
+                .iter()
+                .filter(|x| x.id != 0 && x.id != m.id && x.hoch > 0.)
+                .flat_map(|x| x.plan.iter().filter_map(|t| if let Tun::Gang(z) = t { Some(*z) } else { None }).last().into_iter().chain([x.ort]))
+                .chain(self.ring.aufgaenge.iter().map(|a| a.oben))
+                .collect();
+            let frei = besetzt.iter().all(|&o| abstand(o, m.ort) >= 1.);
+            if frei && let Some((id, ort)) = self.draussen().filter(sieht).min_by(nah).map(|x| (x.id, x.ort)) {
                 p.push_back(Tun::Schau(ort));
                 p.push_back(Tun::Tu(Haltung::Schuss, LOSLASSEN, Wirkung::Pfeil(id)));
                 p.push_back(tu(Haltung::Schuss, 0.85));
@@ -192,13 +202,6 @@ impl Welt {
                 return;
             }
             if let Some(f) = self.draussen().min_by(nah).map(|x| x.ort) {
-                // Not two on one spot: the second takes the place beside it.
-                let besetzt: Vec<Ort> = self
-                    .leute
-                    .iter()
-                    .filter(|x| x.id != 0 && x.id != m.id && x.hoch > 0.)
-                    .flat_map(|x| x.plan.iter().filter_map(|t| if let Tun::Gang(z) = t { Some(*z) } else { None }).last().into_iter().chain([x.ort]))
-                    .collect();
                 // As long as they are on their way, the place before the gate counts.
                 let mut feinde: Vec<Ort> = self.draussen().map(|x| x.ort).collect();
                 if feinde.iter().all(|&o| abstand(o, m.ort) > SCHUSSWEITE)
@@ -206,16 +209,17 @@ impl Welt {
                 {
                     feinde = vec![t.welt([0., self.aussen(t) * 2.8])];
                 }
-                let Some(ziel) = self.schusspunkt(hier, m.ort, &feinde, &besetzt) else {
+                let ziel = self.schusspunkt(hier, m.ort, &feinde, &besetzt);
+                let Some(ziel) = ziel.or_else(|| if frei { None } else { self.schusspunkt(hier, m.ort, &[], &besetzt) }) else {
                     // Not from this stretch of the wall. Down, if there is a better one.
-                    if self.ring.aufgaenge.iter().any(|a| self.schusspunkt(a.mauer, a.oben, &feinde, &besetzt).is_some()) {
+                    if !frei || self.ring.aufgaenge.iter().any(|a| self.schusspunkt(a.mauer, a.oben, &feinde, &besetzt).is_some()) {
                         return hinab(self, p);
                     }
                     p.push_back(Tun::Schau(f));
                     p.push_back(tu(Haltung::Stehen, 1.));
                     return;
                 };
-                if let Some((_, id, ort)) = Some(ziel).filter(|s| abstand(s.2, m.ort) > 0.6) {
+                if let Some((_, id, ort)) = Some(ziel).filter(|s| !frei || abstand(s.2, m.ort) > 0.6) {
                     p.extend(self.gang(hier, id).unwrap_or_default().into_iter().map(Tun::Gang));
                     p.push_back(Tun::Gang(ort));
                 }

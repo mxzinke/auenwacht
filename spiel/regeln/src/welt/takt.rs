@@ -77,6 +77,16 @@ impl Welt {
                     .flatten();
                 let gelaender = gelaender.collect();
                 self.karte.pforten(eng, gelaender);
+                // Six 24 cm steps, 1.52 m across, as in zimmerei::platz::werkstufe.
+                self.karte.sockel = self
+                    .bauten
+                    .iter()
+                    .filter(|b| b.hofmauer())
+                    .flat_map(|b| {
+                        let treppe = b.welt([0., b.mass()[1] * 0.5 + 0.72]);
+                        [(b.art.name(), (b.ort, b.dreh, b.mass())), (b.art.name(), (treppe, b.dreh, [1.52, 1.44]))]
+                    })
+                    .collect();
             } else {
                 self.dickicht_neu();
                 self.land.dickicht_pruefen();
@@ -153,10 +163,15 @@ impl Welt {
         let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         let mut bedacht = 0;
+        let mut paartanz = false;
         crate::weg::gesucht(true);
         for i in 0..self.leute.len() {
+            if matches!(self.leute[i].haltung, Haltung::Jubeln | Haltung::Winken | Haltung::Lachen | Haltung::Zeigen | Haltung::Staunen | Haltung::Strecken | Haltung::Stehen) {
+                self.armfreiheit(i, SCHRITT);
+            }
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &self.leute[i];
+            paartanz |= m.haltung == Haltung::Tanzen;
             let offen = !self.karte.frei(m.ort) && m.pfad().last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
             let wachweg = self.auf_wachweg(m).then_some(self.bruecken.as_slice());
             let m = &mut self.leute[i];
@@ -232,6 +247,9 @@ impl Welt {
             let mut m = std::mem::take(m);
             self.mensch_schritt(&mut m, SCHRITT);
             self.leute[i] = m;
+        }
+        if paartanz {
+            self.paartanz(SCHRITT);
         }
         self.zuege_ziehen(SCHRITT);
         self.kirche_schritt(SCHRITT);

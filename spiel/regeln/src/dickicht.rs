@@ -20,6 +20,7 @@ impl Busch {
 enum Was {
     Busch(u32),
     Baum(u32),
+    Stumpf,
     /// Sine and cosine of the way it faces, and half its size.
     Haus(Ort, Ort),
     /// Fences, sheds and barrels.
@@ -103,7 +104,7 @@ impl Klotz {
     fn abstand(&self, p: Ort) -> (Ort, f32) {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         match self.was {
-            Was::Busch(_) | Was::Baum(_) => {
+            Was::Busch(_) | Was::Baum(_) | Was::Stumpf => {
                 let l = d[0].hypot(d[1]).max(0.001);
                 (d.map(|x| x / l), l - self.weit)
             }
@@ -256,7 +257,7 @@ impl Land {
     }
     /// Closer than `weit` to the bark of a tree: the spot right before it on the same side.
     pub(crate) fn aus_dem_stamm(&self, o: Ort, weit: f32) -> Option<Ort> {
-        let k = self.umher(o, weit).find(|k| matches!(k.was, Was::Baum(_)) && k.abstand(o).1 < weit && self.steht(k))?;
+        let k = self.umher(o, weit).find(|k| matches!(k.was, Was::Baum(_) | Was::Stumpf) && k.abstand(o).1 < weit && self.steht(k))?;
         let (n, d) = k.abstand(o);
         // Right in the heart of it every side is as good.
         let n = if n == [0.; 2] { [1., 0.] } else { n };
@@ -270,7 +271,7 @@ impl Land {
             let platz = k.weit + LEIB;
             let (a, b) = (k.ort[0] - o[0], k.ort[1] - o[1]);
             let (vor, quer) = (a * x + b * y, b * x - a * y);
-            if vor > 0. && vor < d && quer.abs() < platz && matches!(k.was, Was::Busch(_) | Was::Baum(_)) && !nah(k.ort, z, platz) && self.steht(k) {
+            if vor > 0. && vor < d && quer.abs() < platz && matches!(k.was, Was::Busch(_) | Was::Baum(_) | Was::Stumpf) && !nah(k.ort, z, platz) && self.steht(k) {
                 let stoss = if quer <= 0.02 { platz + quer } else { quer - platz } * 1.6 / ((vor - platz).max(0.) + 0.6);
                 if stoss.abs() > soll.abs() {
                     soll = stoss;
@@ -287,7 +288,7 @@ impl Land {
         for _ in 0..3 {
             let mut klemmt = false;
             for k in self.umher(von, LEIB + weg) {
-                let stamm = matches!(k.was, Was::Baum(_));
+                let stamm = matches!(k.was, Was::Baum(_) | Was::Stumpf);
                 // Rather some twigs on the sleeve than turning before them for ever. A trunk has no twigs.
                 if !geduld && !stamm && !matches!(k.was, Was::Haus(..)) {
                     continue;
@@ -340,7 +341,10 @@ impl Welt {
         }
         // Mostly only a stall has moved. Trees are known by their number, and a rotten stump moves all after it.
         let misch = |s: u64, x: u64| (s ^ x).wrapping_mul(0x100000001b3);
-        let baeume = self.land.baeume.iter().fold(self.land.baeume.len() as u64, |s, b| misch(s, b.ort[0].to_bits() as u64 ^ (b.ort[1].to_bits() as u64) << 32));
+        let baeume = self.land.baeume.iter().fold(self.land.baeume.len() as u64, |s, b| {
+            let ort = b.ort[0].to_bits() as u64 ^ (b.ort[1].to_bits() as u64) << 32;
+            misch(s, ort ^ b.gefaellt.is_some() as u64 ^ ((b.stumpf.is_some() as u64) << 1))
+        });
         let grund = |s: u64, b: &crate::Bau| {
             [b.id as u64, b.art as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64, b.saat].into_iter().fold(s, misch)
         };
@@ -369,7 +373,16 @@ impl Welt {
             d.felder = felder.into();
         }
         if neu || d.baeume != baeume {
-            let kloetze: Vec<Klotz> = self.land.baeume.iter().enumerate().map(|(i, b)| Klotz { ort: b.ort, weit: 0.28, was: Was::Baum(i as u32) }).collect();
+            let mut kloetze = Vec::with_capacity(self.land.baeume.len());
+            for (i, b) in self.land.baeume.iter().enumerate() {
+                if b.gefaellt.is_none() {
+                    kloetze.push(Klotz { ort: b.ort, weit: 0.28, was: Was::Baum(i as u32) });
+                }
+                // The old stump stays beside the sapling. Leave room for the flare at the roots and the hem of a skirt.
+                if let Some(alt) = b.gefaellt.map(|_| b).or(b.stumpf.as_deref()).filter(|a| !a.setzling()) {
+                    kloetze.push(Klotz { ort: alt.ort, weit: alt.dicke() + 0.16, was: Was::Stumpf });
+                }
+            }
             d.baum = Zellen::neu(raster, &kloetze);
             let mut rund = d.rund[0].to_vec();
             kloetze.iter().for_each(|k| k.male(raster, &mut rund));
@@ -446,7 +459,7 @@ impl Klotz {
     /// Marks the fields from which it is seen or touched.
     fn male(&self, raster: crate::Raster, nahe: &mut [u8]) {
         let n = raster.n();
-        let rund = matches!(self.was, Was::Busch(_) | Was::Baum(_));
+        let rund = matches!(self.was, Was::Busch(_) | Was::Baum(_) | Was::Stumpf);
         // Half the diagonal of a field, and as far as one gets in a step.
         let (nur, r) = (LEIB + 0.45 + 0.71, self.weit + if rund { REICH } else { LEIB + 0.45 } + 0.71);
         let [x, z] = raster.ab_ecke(self.ort).map(|v| [v - r, v + r].map(|v| v.clamp(0., n as f32 - 1.) as usize));

@@ -819,7 +819,11 @@ impl Welt {
         self.dorf().filter(|m| m.tot().is_none()).count() + usize::from(self.regie.reise.is_some())
     }
     pub(crate) fn meldung_hoert(&mut self, e: &Ereignis) {
-        if let Ereignis::HausFertig { art, tuer, .. } = *e {
+        if let Ereignis::HausFertig { id, art, tuer, .. } = *e {
+            let jetzt = self.zeit;
+            if let Some(b) = self.bau_mut(id) {
+                b.fertig_seit = Some(jetzt);
+            }
             self.melde(Was::Fertig(art), tuer);
         }
     }

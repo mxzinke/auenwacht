@@ -879,3 +879,83 @@ fn um_den_stamm_und_nicht_hindurch() {
         assert!(matches!(m.plan.front(), Some(Tun::Tu(..))), "{hin} {viele_wege}: {:?}", m.plan);
     }
 }
+
+#[test]
+fn alter_karrenauftrag_haelt_vor_der_werktreppe() {
+    let mut w = Welt::neu(1);
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Holzfaeller, [25., 26.], 0.17);
+    w.schritt();
+    let b = w.bau(id).unwrap().clone();
+    let m = &mut w.leute[0];
+    m.tagwerk.tag = 0;
+    m.drin = None;
+    m.ort = b.welt([0., 2.5]);
+    m.fuhre = Fuhre::Karre;
+    m.plan = [Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Heben, 1.2, Wirkung::Nimm(Stelle::Bau(id), Brennholz, 4))].into();
+    let w = Welt::laden(&w.speichern()).unwrap();
+    let Tun::Geh(o) = w.leute[0].plan[0] else { panic!() };
+    let rad = [0, 1].map(|i| o[i] + (b.ort[i] - o[i]) * 1.91 / abstand(o, b.ort));
+    for k in [(b.ort, b.dreh, b.mass()), (b.welt([0., 2.72]), b.dreh, [1.52, 1.44])] {
+        let d = crate::platz::abstand_kasten(rad, &k).1;
+        assert!(d >= crate::platz::KARRENRAD, "Rad bei {rad:?}, Abstand {d}");
+    }
+    assert!(b.drin(o, 2.8));
+}
+
+#[test]
+fn wagenweg_um_werkstatt_und_treppe() {
+    let mut w = Welt::neu(1);
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Holzfaeller, [6.5, 26.5], 0.);
+    w.schritt();
+    let b = w.bau(id).unwrap().clone();
+    for z in [0., 3.] {
+        let (von, nach) = (b.welt([-3., z]), b.welt([4., z]));
+        let weg = w.treppenweg(von, nach, true).unwrap();
+        assert_eq!(weg.last(), Some(&nach));
+        for k in [(b.ort, b.dreh, b.mass()), (b.welt([0., 2.72]), b.dreh, [1.52, 1.44])] {
+            assert!(weg.windows(2).all(|p| !crate::weg::kreuzt(p[0], p[1], &k)), "{weg:?}");
+        }
+    }
+}
+
+#[test]
+fn beide_fuhrwerke_vom_holzplatz_in_jedes_lager() {
+    let mut tal = Welt::neu(1);
+    tal.ohne_vorfaelle = true;
+    tal.land.baeume.clear();
+    let holz = tal.stelle_hin(Holzfaeller, [25., 26.], 0.17);
+    let keller = tal.stelle_hin(Keller, [15., 22.], 0.);
+    tal.schritt();
+    let b = tal.bau(holz).unwrap().clone();
+    for ziel in [tal.bauten[0].id, tal.bauten[1].id, keller] {
+        assert!(tal.bau(ziel).unwrap().art.lager());
+        for fuhre in [Fuhre::Karre, Fuhre::Ochse] {
+            let mut w = tal.clone();
+            w.bau_mut(holz).unwrap().lager[Brennholz] = 4;
+            w.buch.rein[Brennholz as usize] += 4;
+            let vorher = w.bau(ziel).unwrap().lager[Brennholz];
+            let mut m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+            (m.ort, m.blick, m.fuhre, m.drin) = (b.welt([0., 12.]), b.dreh + std::f32::consts::PI, fuhre, None);
+            m.pfad_verwerfen();
+            let mut p = Plan::new();
+            w.hole(&mut p, Stelle::Bau(holz), b.tuer(), Brennholz, 4);
+            w.bringe(&mut p, ziel, Brennholz, 4);
+            w.zufahrt(&m, &mut p);
+            m.plan = p;
+            w.leute = vec![m];
+            w.nach_dem_laden();
+            for _ in 0..1800 {
+                w.schritt();
+                if let Some((was, o, d)) = w.gespann_steckt(&w.leute[0]) {
+                    assert_ne!(was, b.art.name(), "{fuhre:?} bei {o:?} um {d} im Sockel, {:?}", w.leute[0].plan);
+                }
+                if w.bau(ziel).unwrap().lager[Brennholz] == vorher + 4 {
+                    break;
+                }
+            }
+            assert_eq!(w.bau(ziel).unwrap().lager[Brennholz], vorher + 4, "{fuhre:?} nach {ziel}: {:?}", w.leute[0].plan);
+        }
+    }
+}

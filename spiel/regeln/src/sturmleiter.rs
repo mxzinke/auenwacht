@@ -136,3 +136,25 @@ impl Welt {
         Some(2. / DAUER)
     }
 }
+
+impl crate::Land {
+    /// The ladder lies lengthwise on one shoulder. Let the leading rail
+    /// pass the stake before turning back, and mind the trailing end too.
+    pub(crate) fn leiter_vorbei(&self, karte: &crate::weg::Karte, m: &Mensch, dt: f32) -> Ort {
+        let (s, c) = m.blick.sin_cos();
+        let mut p = m.ort;
+        for marke in self.gebiete.iter().flat_map(|g| &g.marken).filter(|a| a.steht) {
+            let (x, z) = (p[0] - marke.ort[0], p[1] - marke.ort[1]);
+            let (quer, lang) = (x * c - z * s - 0.35, x * s + z * c);
+            // 30 cm each side, six for the pole and a little for the sway.
+            if lang.abs() < 3.35 && quer.abs() < 0.5 && karte.frei(marke.ort) {
+                let r = (0.5 - quer.abs()).min(dt * 0.85).copysign(quer);
+                let q = [p[0] + c * r, p[1] - s * r];
+                if karte.tritt(p, q) {
+                    p = q;
+                }
+            }
+        }
+        p
+    }
+}

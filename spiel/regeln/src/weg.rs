@@ -29,6 +29,8 @@ pub struct Karte {
     eng: Vec<Ort>,
     /// Along the parapets of the bridges and a little beyond: a wagon comes straight on and off, or it takes the pillar along.
     gelaender: Vec<Zaun>,
+    /// Open workshops have a raised floor and steps. Only people on foot use them.
+    pub(crate) sockel: Vec<(&'static str, Zaun)>,
     /// Fences thinner than a field: whoever stands close to one does not set out from its other side.
     zaeune: std::sync::Arc<Zaeune>,
     /// Those of them nobody steps over from field to field either.
@@ -254,6 +256,7 @@ impl Karte {
             wagen: None,
             eng: alt.eng,
             gelaender: alt.gelaender,
+            sockel: alt.sockel,
             zaeune: alt.zaeune,
             sperren: alt.sperren,
             tasche: tasche.into(),
@@ -336,6 +339,7 @@ impl Karte {
             spuren: HashMap::new(),
             eng: self.eng.clone(),
             gelaender: self.gelaender.clone(),
+            sockel: self.sockel.clone(),
             zaeune: self.zaeune.clone(),
             sperren: self.sperren.clone(),
             tasche: self.tasche.clone(),
@@ -509,6 +513,37 @@ impl Karte {
     /// One step: the ground is free and no fence between here and there.
     pub(crate) fn tritt(&self, a: Ort, b: Ort) -> bool {
         self.frei(b) && !self.zaeune.quer(a, b)
+    }
+    /// A route goes round a fence, but the shoulder of a neighbour can still
+    /// push the last step into it. Slide along the side we came from.
+    pub(crate) fn am_zaun_entlang(&self, von: Ort, mut p: Ort, rand: f32) -> Ort {
+        let z = &self.zaeune;
+        if z.1.is_empty() {
+            return p;
+        }
+        // Each bucket includes 40 cm beyond its edges.
+        let mehr = (rand - 0.4).max(0.);
+        for e in Zaeune::eimer(z.0, p.map(|x| x - mehr), p.map(|x| x + mehr)) {
+            for k in &z.1[e] {
+                if !crate::platz::nah(k.0, p, 0.5 * (k.2[0] + k.2[1]) + rand) {
+                    continue;
+                }
+                let (mut n, d) = crate::platz::abstand_kasten(p, k);
+                if d >= rand {
+                    continue;
+                }
+                let (alt, vor) = crate::platz::abstand_kasten(von, k);
+                let mut raus = rand - d;
+                if n[0] * alt[0] + n[1] * alt[1] < 0. {
+                    n = alt;
+                    raus = rand - vor - (p[0] - von[0]) * n[0] - (p[1] - von[1]) * n[1];
+                }
+                // On an old path the starting point can already be too close.
+                let schub = raus.min((vor - d).max(0.) + 0.12);
+                p = [0, 1].map(|i| p[i] + n[i] * schub);
+            }
+        }
+        p
     }
     /// Is there a fence or a trestle between here and there?
     pub(crate) fn am_zaun(&self, a: Ort, b: Ort) -> bool {
@@ -824,10 +859,13 @@ impl Karte {
                 }
             }
             // To a wagon the parapet itself is as thick as a wheel is wide. Beside water every field is dear: only the dearest of all keeps it in the middle.
-            let pfeiler: Vec<Zaun> = self.gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
+            let mut pfeiler: Vec<Zaun> = self.gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
+            // Leave room for the wheels when cutting a corner. Like bridge piers these remain
+            // passable at high cost if a narrow approach is the only way to the store.
+            pfeiler.extend(self.sockel.iter().map(|&(_, (o, d, mass))| (o, d, mass.map(|l| l + 1.4))));
             let mut offen = self.offen.clone();
             for z in &pfeiler {
-                for f in um(z.0, (z.2[0] / 2.).ceil() as i32 + 2) {
+                for f in um(z.0, (z.2[0].hypot(z.2[1]) / 2.).ceil() as i32 + 2) {
                     let a = raster.ort(f);
                     if kreuzt(a, a, z) {
                         teuer[f] = u8::MAX;

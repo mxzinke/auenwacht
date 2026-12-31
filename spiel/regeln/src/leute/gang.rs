@@ -155,7 +155,18 @@ impl Welt {
         }
         (1..=12).map(|k| blick + (k / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 }).find(|&w| offen(w)).map(|w| vor(w, 5.))
     }
-    pub(crate) fn weitergehen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
+    pub(crate) fn weitergehen(weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
+        let von = m.ort;
+        let fertig = Self::schritt_versuchen(weg, m, rennt, dt, kind, dieb);
+        // A turn or a wait in the crowd has no walking cycle. This also applies
+        // when the step was abandoned to look for a new route.
+        if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && crate::platz::nah(m.ort, von, 0.18 * dt) {
+            m.haltung = Haltung::Stehen;
+            m.tempo = 0.;
+        }
+        fertig
+    }
+    fn schritt_versuchen(mut weg: crate::platz::Weg<'_>, m: &mut Mensch, rennt: bool, dt: f32, kind: Option<Ort>, dieb: bool) -> bool {
         let Some(&(mut z)) = m.pfad().last() else { return true };
         m.fortschritt();
         // Past a corner without a stop.
@@ -258,12 +269,40 @@ impl Welt {
             },
         );
         let d = abstand(m.ort, z);
+        // A guest can watch and drink from the rim of a full dance floor.
+        // Leave exact appointments (deliveries, partners, seats) alone.
+        if d < 2.8
+            && m.pfad().len() == 1
+            && let Some(Tun::Tu(h, _, Wirkung::Nichts)) = m.plan.iter().skip(1).find(|t| !matches!(t, Tun::Schau(_)))
+        {
+            let jubel = *h == Haltung::Jubeln && d < 1.25;
+            let zuschauer = matches!(h, Haltung::Trinken | Haltung::Reden) && matches!(m.plan.get(1), Some(Tun::Schau(_)));
+            if jubel || zuschauer {
+                let mut besetzt = false;
+                weg.nachbarn(m.ort, 1.45, |n| {
+                    if n.id != 0 && n.id != m.id && n.drin.is_none() && n.tot().is_none() {
+                        besetzt |= jubel && crate::platz::nah(z, n.ort, 1.1) && crate::platz::nah(m.ort, n.ort, 1.32)
+                            || zuschauer && n.haltung == Haltung::Tanzen && crate::platz::nah(m.ort, n.ort, 1.45) && (m.stau() >= 12 || crate::platz::nah(z, n.ort, 1.2));
+                    }
+                });
+                if besetzt {
+                    m.ecke_erreicht();
+                    m.stau_vorbei();
+                    Self::haltung(m, Haltung::Stehen);
+                    return true;
+                }
+            }
+        }
         // First turn, then stride: nobody sets out backwards, and nobody turns on the foot that carries him.
         if d > 0.3 && kind.is_none() {
             let vorn = ((z[0] - m.ort[0]) * m.blick.sin() + (z[1] - m.ort[1]) * m.blick.cos()) / d;
             // Whoever runs to a fight has no time for that.
             v *= if karre || rennt && m.wer != Wer::Kind {
                 (0.35 + 1.1 * vorn).clamp(0.12, 1.)
+            } else if rennt && m.stau() >= 6 {
+                // In the crowd a child steps sideways. Looking at the exit
+                // instead of the gap must not brake that sidestep twice.
+                (0.35 + 1.1 * vorn).clamp(0.65, 1.)
             } else if vorn < 0.5 && m.stau() < 12 {
                 0.02
             } else {
@@ -276,7 +315,11 @@ impl Welt {
         let mut seitlich = false;
         // How far the feet take the trunk round within this step.
         let mut wende = dt * if kind.is_some() { 1.6 } else { crate::platz::wendig(m) };
+        let lauf = rennt && !karre && kind.is_none() && m.gegner.is_none() && m.stau() <= crate::platz::DURCH;
         if d <= schritt {
+            if lauf {
+                weg.umsehen(m);
+            }
             m.vorangekommen(f32::MAX);
             // Even the last inch does not lead over the rim of the stage: here is near enough.
             m.ort = weg.an_den_brettern(m.ort, z);
@@ -433,13 +476,33 @@ impl Welt {
                 return false;
             }
         }
+        if lauf {
+            m.ort = weg.lauftritt(m, vorher, m.ort);
+            if m.pfad().is_empty() && matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Rein(_)))) && abstand(m.ort, z) > 0.35 {
+                m.pfad_nehmen(vec![z]);
+            }
+        }
+        if m.fuhre == Fuhre::Hand {
+            for t in weg.tore {
+                m.ort = t.durch_den_spalt(vorher, m.ort);
+            }
+        }
+        // A shield or a ladder can change the landing point. Turn with
+        // the resulting step, including the last correction at the fence.
+        let marsch = matches!(m.rolle, Rolle::Raeuber(_)) && m.gegner.is_none() && m.stau() <= crate::platz::DURCH;
+        if marsch {
+            m.ort = weg.karte.am_zaun_entlang(vorher, m.ort, 0.8);
+            if m.plan.iter().take(3).any(|t| matches!(t, Tun::Tu(Haltung::Heben, _, Wirkung::Leiter(_)))) {
+                m.ort = weg.land.leiter_vorbei(weg.karte, m, dt);
+            }
+        }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);
         if schritt > 0.002 || m.pfad().last() == Some(&z) {
             // The trunk follows the feet, not every single step; whoever is held up keeps looking where he wants to go.
             let ziel = if schritt > soll * 0.3 && !seitlich { (m.ort[0] - vorher[0]).atan2(m.ort[1] - vorher[1]) } else { (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]) };
             let bogen = crate::rest(ziel - m.blick + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI;
-            weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() { 1. } else { (bogen.abs() * 2.).min(1.) });
+            weg.wende(m, bogen.clamp(-wende, wende) * if kind.is_some() || marsch { 1. } else { (bogen.abs() * 2.).min(1.) });
         }
         m.tempo = schritt / dt;
         // One walker leaves next to nothing, a hundred leave a path.

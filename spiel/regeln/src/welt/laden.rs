@@ -53,6 +53,20 @@ impl Welt {
             d.verplant = 0;
         }
         for i in 0..self.leute.len() {
+            // The old escape plans ended beside the house. The last few
+            // metres to the door need a path too, especially past gardens.
+            for k in 1..self.leute[i].plan.len() {
+                if let Tun::Tu(_, _, Wirkung::Rein(id)) = self.leute[i].plan[k]
+                    && let Tun::Renn(z) = self.leute[i].plan[k - 1]
+                    && let Some(t) = self.bau(id).map(|b| b.tuer())
+                    && abstand(t, z) > 0.01
+                {
+                    self.leute[i].plan[k - 1] = Tun::Renn(t);
+                    if k == 1 {
+                        self.leute[i].pfad_verwerfen();
+                    }
+                }
+            }
             let plan = self.leute[i].plan.clone();
             self.merke(&plan, 1);
         }
@@ -121,6 +135,11 @@ impl Welt {
             b.lehre = b.lehre.filter(|(id, _)| w.leute.iter().any(|m| m.id == *id));
         }
         w.pruefen()?;
+        // An older save may still have the completion notice. Keep its date even after the news rolls off.
+        for b in w.bauten.iter_mut().filter(|b| b.fertig() && b.fertig_seit.is_none()) {
+            let tuer = b.tuer();
+            b.fertig_seit = w.meldungen.iter().rev().find(|m| m.was == super::Was::Fertig(b.art) && abstand(m.ort, tuer) < 0.05).map(|m| m.zeit);
+        }
         // In the old books, goods placed or taken away by hand could go unrecorded.
         // Settle just that difference once, before the migrations touch any of the stores.
         if w.fassung <= 2 {
@@ -162,6 +181,7 @@ impl Welt {
         for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt() >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
         }
+        w.doerfer_trocknen();
         w.nach_dem_laden();
         if w.leute.iter().any(|m| m.tagwerk.tag == 0) {
             w.alte_plaetze();

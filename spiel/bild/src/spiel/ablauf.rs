@@ -295,7 +295,7 @@ impl Spiel {
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }
-            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.stellt(), t.leute.ramme(), t.leute.rammtakt, dt * tempo);
+            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.stellt(), t.leute.rammbalken, dt * tempo);
             t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
             let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
             let wahl = self.wahl;
@@ -443,6 +443,7 @@ impl Spiel {
     fn schlaege(&mut self, t: &mut Teile, n: i32, tempo: f32, dt: f32) {
         // A tree that has just hit the ground.
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+            t.wirkung.aufschlag(&self.welt, b);
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot().is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben() <= 0.) {

@@ -41,21 +41,21 @@ def rammen(f, name, u, m, hand):
     # The trunk is at the right hand, in the mirrored clip at the left.
     s = 1 if name.endswith("_2") else -1
     if name.startswith("ramme_heben"):
-        # Out of the knees, with both hands in the ropes, and the far one lets go as it comes up.
+        # Both hands keep their grip as the knees straighten.
         q = weich(u)
-        los = weich((u - 0.25) / 0.6)
         f.stand = 0.17, -s * 0.05
-        f.becken = -s * 0.05 * q, 0.46 + 0.42 * q, -0.2 * (1 - q)
-        f.rumpf = s * 0.12 * (1 - q), 0, 0.95 - 0.83 * q, s * 0.22 * (1 - q), s * (0.16 - 0.05 * q)
-        f.kopf = s * 0.12 * (1 - q), 0.5 - 0.38 * q
+        f.becken = -s * 0.018 * q, 0.46 + 0.36 * q, -0.2 * (1 - q)
+        f.rumpf = s * 0.12 * (1 - q), 0, 0.95 - 0.58 * q, s * (0.22 + 0.21 * q), s * (0.16 - 0.05 * q)
+        f.kopf = s * 0.12 * (1 - q), 0.5 - 0.36 * q
         y = (LIEGT + (TRAEGT - LIEGT) * q + SEIL) / m
         hand(s, s * 0.235 / m, y, 0.12 / m, rahmen(s * 0.2 * X - Y + 0.15 * Z, Z))
-        hand(-s, s * (0.205 - 0.5 * los) / m, y + 0.1 * los, (0.38 - 0.32 * los) / m, rahmen(s * 0.4 * (1 - los) * X - Y + 0.3 * Z, Z))
+        hand(-s, s * 0.205 / m, y, 0.38 / m, rahmen(s * 0.4 * X - Y + 0.3 * Z, Z))
         return
     if name.startswith("ramme_tragen"):
-        # The near arm hangs long, the body leans against the weight, and the other arm swings for the balance.
-        a = tau * u
-        hand(s, s * 0.235 / m, (TRAEGT + SEIL + 0.006 * cos(2 * a)) / m, (0.12 + 0.012 * sin(a)) / m, rahmen(s * 0.2 * X - Y + 0.15 * Z, Z))
+        # Both hands already in the ropes on the way to the gate.
+        y = (TRAEGT + SEIL) / m
+        hand(s, s * 0.235 / m, y, 0.12 / m, rahmen(s * 0.2 * X - Y + 0.15 * Z, Z))
+        hand(-s, s * 0.205 / m, y, 0.38 / m, rahmen(s * 0.4 * X - Y + 0.3 * Z, Z))
         return
     if name == "leiter_stellen":
         # Under it with both arms up, and it goes from rung to rung through the hands.

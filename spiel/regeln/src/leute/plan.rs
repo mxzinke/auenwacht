@@ -116,6 +116,20 @@ impl Welt {
                 i += 1;
                 continue;
             }
+            // The workshop hands goods out on the raised floor. Wheels stop beside the steps,
+            // even when the pedestrian pickup point is deep inside the building.
+            if let (Tun::Geh(_), Some(Tun::Schau(_)), Some(Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), ..) | Wirkung::Nimm(Stelle::Bau(id), ..)))) =
+                (&p[i], p.get(i + 1), p.get(i + 2))
+                && let Some(b) = self.bau(*id).filter(|b| b.fertig() && b.hofmauer())
+            {
+                let vorn = b.mass()[1] * 0.5;
+                let platz = [2.4, -2.4].map(|x| b.welt([x, vorn + 2.55]));
+                let o = platz.into_iter().find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)).unwrap_or_else(|| b.welt([0., vorn + 2.5]));
+                p[i] = Tun::Geh(if m.fuhre == Fuhre::Karre { self.karrenplatz(o, Some(b.ort)) } else { o });
+                p[i + 1] = Tun::Schau(b.ort);
+                i += 1;
+                continue;
+            }
             // At a building site the load comes off before the heap it belongs to, and the wheels stay clear of it.
             if let (Some(Tun::Schau(_)), Some(Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), w, _) | Wirkung::Nimm(Stelle::Bau(id), w, _)))) = (p.get(i + 1), p.get(i + 2))
                 && matches!(p[i], Tun::Geh(_))

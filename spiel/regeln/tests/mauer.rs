@@ -1021,3 +1021,71 @@ fn wehrposten_werden_nur_einmal_vergeben() {
     w.befehl(Befehl::Rotte(Rottenbefehl::Besetzen(vec![r, s], a))).unwrap();
     assert_eq!(w.wehrplaetze(&[s], a).unwrap(), p[1..]);
 }
+
+#[test]
+fn schuetzen_raeumen_den_leiterkopf() {
+    let mut w = umringt(2, 1);
+    let turm = bewacht(&mut w, 6);
+    let a = w.ring.aufgaenge[0].clone();
+    w.zeit = 22. * TAG as f64 / 24.;
+    w.bauten[1].lager[Ware::Wein] += 12;
+    w.buch.rein[Ware::Wein as usize] += 12;
+    let draussen = w.bau(a.tor).unwrap().welt([0., 8.]);
+    w.ueberfall(draussen, 7);
+    let ids: Vec<_> = w.dorf().filter(|m| w.schuetze(m)).map(|m| m.id).collect();
+    assert!(ids.len() >= 2);
+    w.bau_mut(turm).unwrap().lager[Ware::Waffen] -= ids.len() as u16;
+    for id in &ids {
+        let m = w.leute.iter_mut().find(|m| m.id == *id).unwrap();
+        m.waffe = true;
+        m.ort = a.oben;
+        m.hoch = 1.;
+        m.drin = None;
+        m.plan.clear();
+    }
+    let mut schossen = std::collections::HashSet::new();
+    for _ in 0..150 {
+        w.schritt();
+        for m in w.dorf().filter(|m| ids.contains(&m.id) && m.hoch == 1. && m.haltung == Haltung::Schuss) {
+            assert!(abstand(m.ort, a.oben) >= 1., "Schütze {} am Aufgang {:?}", m.id, m.ort);
+            assert!(w.dorf().filter(|x| x.id != m.id && x.hoch == 1. && x.haltung == Haltung::Schuss).all(|x| abstand(x.ort, m.ort) >= 0.9));
+            schossen.insert(m.id);
+        }
+    }
+    assert_eq!(schossen.len(), ids.len());
+}
+
+#[test]
+fn bei_nacht_durch_den_offenen_torfluegel() {
+    for stufe in [0, 1] {
+        let mut w = umringt(1, stufe);
+        w.zeit = TAG as f64 * 21.5 / 24.;
+        let t = w.bauten.iter_mut().find(|b| b.art == Art::Tor).unwrap();
+        t.wehr.as_mut().unwrap().offen = 0.5;
+        let ziel = t.welt([-0.9, 2.]);
+        let start = t.welt([0.85, -1.2]);
+        let (s, c) = t.dreh.sin_cos();
+        let ort = t.ort;
+        let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+        let id = m.id;
+        m.ort = start;
+        m.drin = None;
+        m.blick = (ziel[0] - start[0]).atan2(ziel[1] - start[1]);
+        m.plan = [Tun::Geh(ziel)].into();
+        m.pfad_nehmen(vec![ziel]);
+        for _ in 0..60 {
+            w.schritt();
+            let p = w.wer(id).unwrap().ort;
+            let [u, v] = [0, 1].map(|i| p[i] - ort[i]);
+            let (x, z) = (u * c - v * s, u * s + v * c);
+            let blatt = if stufe == 1 { 0.22 } else { 0.04 };
+            if (z - blatt).abs() < 0.65 {
+                assert!((-1.15..=-0.58).contains(&x), "Stufe {stufe}, x={x}, z={z}");
+            }
+            if abstand(p, ziel) < 0.2 {
+                break;
+            }
+        }
+        assert!(abstand(w.wer(id).unwrap().ort, ziel) < 0.2, "Im Tor stehen geblieben");
+    }
+}

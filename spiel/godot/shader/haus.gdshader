@@ -330,8 +330,8 @@ void fragment() {
 		if (getreten) weiss*=.26+.72*smoothstep(.30,.42,.7*texture(bild,vec3(ort.xz*.27,2.)).r+.3*texture(bild,vec3(ort.zx*.083,2.)).r);
 	}
 	vec3 glimmt=vec3(0.);
-	if (russ.w>.0) {
-		float glut=floor(russ.w*.1), bis=russ.w-10.*glut;
+	if (russ.w!=0.) {
+		float glut=floor(abs(russ.w)*.1), bis=abs(russ.w)-10.*glut;
 		float rand=texture(bild,vec3(ort.xz*.31+ort.y*.17,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
 		float weg=length(ort-russ.xyz)+(rand-1.2)*bis*1.1;
 		float kohle=1.-smoothstep(bis*.55,bis,weg);
@@ -340,6 +340,12 @@ void fragment() {
 		// The fire eats its way outward: the rim glows, and breathes.
 		float saum=smoothstep(bis*.45,bis*.66,weg)*(1.-smoothstep(bis*.66,bis*.86,weg));
 		glimmt=vec3(2.4,.48,.05)*glut*.05*saum*(.65+.35*sin(TIME*2.3+rand*9.))*smoothstep(.55,1.2,rand);
+		// Where the poles cross inside the fire, the ends remain incandescent until it dies down.
+		if (russ.w<0.) {
+			float spitze=smoothstep(.72,1.65,ort.y)*(1.-smoothstep(.32,.68,length(ort.xz)));
+			float hitze=spitze*smoothstep(.0,10.,glut)*(.83+.12*rand+.055*sin(TIME*5.1+ort.y*14.));
+			glimmt+=vec3(1.76,.51,.035)*hitze;
+		}
 	}
 	// Wet clay goes deeper and redder, never pink.
 	farbe *= mix(vec3(1.0), (uv.z==4. || uv.z==5.) && COLOR.r>COLOR.b ? vec3(.80,.60,.50) : vec3(.72), feucht * (1.0 - weiss));

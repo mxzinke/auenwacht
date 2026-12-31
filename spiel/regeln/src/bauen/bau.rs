@@ -17,6 +17,9 @@ pub struct Bau {
     pub an: Option<u32>,
     /// 0 staked out, 1 done.
     fortschritt: f32,
+    /// When the house was finished, so its garden keeps growing across a save.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fertig_seit: Option<f64>,
     pub lager: Vorrat,
     /// What of the price is already in its walls.
     verbaut: Vorrat,
@@ -150,6 +153,7 @@ impl Bau {
             saat: 0,
             an: None,
             fortschritt,
+            fertig_seit: None,
             lager: Vorrat::default(),
             verbaut: Vorrat::default(),
             betrieb: Betrieb::Bedarf,

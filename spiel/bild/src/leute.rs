@@ -318,6 +318,8 @@ pub struct Leute {
     pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
     pub rammtakt: f32,
+    pub rammbalken: Option<Transform3D>,
+    anheben: f32,
     /// How far the horn has woken everybody, 0 to 1.
     alarm: f32,
     blicke: blick::Blicke,
@@ -404,6 +406,8 @@ impl Leute {
             #[cfg(werkzeug)]
             ohne_kampfumrisse: false,
             rammtakt: 0.,
+            rammbalken: None,
+            anheben: 0.,
             alarm: 0.,
             blicke: Default::default(),
             kreise: HashMap::new(),
@@ -584,7 +588,9 @@ impl Leute {
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool, feld: &Blickfeld) {
         let mut vor = landschaft::profil::strecke();
         self.schlaege.clear();
-        self.rammtakt = if welt.leute.iter().any(|m| m.haltung == Haltung::Ramme) { (self.rammtakt + dt * tempo) % crate::wehr::TAKT } else { 0. };
+        let rammt = welt.ramme().is_some_and(|r| r.1 > 1);
+        self.rammtakt = if rammt { (self.rammtakt + dt * tempo) % crate::wehr::TAKT } else { 0. };
+        self.anheben = if rammt { (self.anheben + dt * tempo).min(0.28) } else { 0. };
         self.betten_zeigen(welt, anteil, blut);
         let horn = welt.alarm();
         self.alarm = (self.alarm + if horn { dt } else { -dt } * 2.5).clamp(0., 1.);
@@ -614,6 +620,7 @@ impl Leute {
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
         (self.traegt, self.anteil) = ([None; 2], anteil);
+        self.rammbalken = crate::wehr::rammbalken(welt, self.ramme(), self.rammtakt, self.anheben);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         if self.baenke.as_ref().is_none_or(|(t, _)| *t != welt.takt) {
@@ -793,7 +800,9 @@ impl Leute {
             uhr.bis("L Beginne");
             let frei = paarplatz.is_some() || wand || oben != Oben::Nein;
             let lauf = f.lauf(m, welt, c, handel.get(&m.id), frei, u.tritt, eigen);
-            let takt = if f.clip.ends_with("_hinsetzen") && m.haltung == Haltung::Hinsetzen || f.clip.ends_with("_aufstehen") && m.haltung == Haltung::Aufstehen {
+            let takt = if m.haltung == Haltung::Ramme && f.clip.contains("_rammen") {
+                Some(self.rammtakt)
+            } else if f.clip.ends_with("_hinsetzen") && m.haltung == Haltung::Hinsetzen || f.clip.ends_with("_aufstehen") && m.haltung == Haltung::Aufstehen {
                 Some(regeln::sitz::phase(m, anteil) * c.dauer)
             } else {
                 gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt))
@@ -811,13 +820,6 @@ impl Leute {
             let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
-            }
-            if m.haltung == Haltung::Ramme && f.clip.contains("_rammen") {
-                let fern = (f.seit - self.rammtakt).abs();
-                if fern.min(c.dauer - fern) > 0.06 {
-                    f.seit = self.rammtakt;
-                    f.spieler.seek(f.seit as f64);
-                }
             }
             let alt = f.seit;
             if m.tot().is_some() && m.leben() <= 0. && !f.liegt && (0.84..2.).contains(&(m.seit + anteil * regeln::SCHRITT)) {
@@ -855,7 +857,7 @@ impl Leute {
             uhr.bis("L Greifen");
             let nah = f.pferd.is_none() && f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
             uhr.bis("L Füße setzen");
-            f.packt_an(m, welt, dt * tempo);
+            f.packt_an(m, welt, dt * tempo, self.rammbalken);
             if (regt || zeigt && f.frisch) && (f.offen != 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
@@ -864,11 +866,15 @@ impl Leute {
             if am_gurt && zeigt {
                 f.gurtlampe_schwingt(m, c);
             }
-            let reif = crate::reif::hat(m, !haelt.is_empty() || f.dritte.is_some() || lasten.contains_key(&m.id)) && oben == Oben::Nein && !wand && paarplatz.is_none();
+            let reif = !horn && crate::reif::hat(m, !haelt.is_empty() || f.dritte.is_some() || lasten.contains_key(&m.id)) && oben == Oben::Nein && !wand && paarplatz.is_none();
             if reif && zeigt && f.reif.is_none() {
                 f.reif = Some(crate::reif::Reif::neu(&mut f.knoten));
             } else if !reif && let Some(r) = f.reif.take() {
-                r.weg();
+                if horn || m.zuflucht().is_some() {
+                    r.fallen_lassen(welt);
+                } else {
+                    r.weg();
+                }
             }
             if zeigt && let Some(r) = &mut f.reif {
                 let i = f.gestell.find_bone(&format!("{}_hand_r", u.art));
