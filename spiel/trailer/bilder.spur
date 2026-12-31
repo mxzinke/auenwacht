@@ -1,386 +1,221 @@
-ramme 0 +bilder-steinmauer
-ohne
-kampfumrisse aus
+ankunft 0 +trailer-tal1
 tempo 0
-lauf 1.8
-blick -54.7 21.3 354 6.7 .08 1.13
-warte 12
-fahrt 2.45 -54.15 21.37 342 5.3 .08
-tempo 1
-warte 7
-
-sehne 1.37 +bilder-steinmauer
 ohne
-kampfumrisse aus
-tempo 0
-lauf 2.8
-blick -53.25 20.86 321 4.93 .11 5.28
-warte 13
-fahrt 2.4 -53.25 20.85 293 4.4 .105
-tempo 1
-warte 12
-
-stoss 3.03 +bilder-steinmauer
-ohne
-kampfumrisse aus
-tempo 0
-lauf 4.65
-blick -53.6 20.7 246 15.4 .07 2.18
-warte 12
-fahrt 2.35 -53.9 20.9 243 12.35 .066
-tempo 1
-warte 4
-
-frueher 4.03 -
-
-karren 6 +bilder-lagerabend
-ohne
-tempo 0
-uhr heute 20.19
-nebel .25
-wind .95 125
-blick -2.35 -17.2 301 13.35 .228 .87
-warte 12
-fahrt 4.6 -2.35 -17.2 315 10.45 .16
-tempo 1
-warte 21
-
-feuer 8.8 +bilder-lagerabend
-ohne
-tempo 0
-uhr heute 20.19
-nebel .25
-wind .95 125
-blick -3.1 -17.32 206 5.68 .15 .78
-warte 12
-fahrt 4.2 -3.1 -17.32 212 4.93 .145
-tempo .8
-warte 17
-
-baum W0 /hand
-ohne
-tempo 0
-uhr heute 7
-lauf 29.8
-blick -49.5 -57.2 -18 7 .185 .92
-warte 13
-fahrt 2.1 -49.7 -57.3 -5 7.7 .22
-tempo 2.4
-warte 8
-
-saege W4 /hand
-ohne
-tempo 0
-uhr heute 7
-bis Saegen @ -35.8 -47.7 2
-lauf 6.8
-blick -35.8 -47.7 84 5.4 .24 .45
-warte 15
-fahrt 2 -35.8 -47.7 74 5.1 .23
-tempo 1
-warte 14
-
-dach W7 +trailer-haus
-ohne
-blick -13.85 -26.6 150 23 .54 .65
-warte 14
-fahrt 2.7 -13.85 -26.6 137 20 .49
-tempo 9
-warte 35
-
-ernte W12 /dorf2
-ohne
-uhr 1 6 3
-lauf 120
-bis Sicheln
-begleite Sicheln 0
-blick 0 0 229 7.35 .37 .42
-warte 11
-fahrt 2 0 0 243 7.2 .32
-warte 12
-
-muehle W15 hand
-ohne
-uhr 1 8 3
-lauf 12
-blick 3.8 29.3 218 32 .34 5
-warte 15
-fahrt 2.3 3.8 29.3 237 29 .32
-warte 15
-
-brot W18 hand
-ohne
-uhr heute 16.4
-blick -35.8 36.7 136 5.9 .24 .37
-warte 14
-fahrt 2.2 -35.8 36.7 155 5.4 .22
-warte 13
-
-markt W21 hand
-ohne
-uhr heute 16.4
-blick -28 42 220 16 .25 .38
-warte 20
-fahrt 2.3 -27.5 42 209 13 .23
-warte 12
-
-lachen W24 gesellig-lachen-gasthof
-ohne
-tempo 0
-licht 17
-bis Lachen @ -32.5 42 2
-blick -32.5 42 88 3.64 .12 .83
-warte 14
-fahrt 2.4 -32.5 42 108 3.35 .12
-tempo 1
-warte 8
-
-fest W28 johanni-fackel
-ohne
-blick -35.6 36.1 215 7.7 .3 .25
-warte 12
-fahrt 2.2 -35.6 36.1 231 7.1 .28
-warte 11
-
-tanz W32 johanni-fackel
-ohne
-lauf 48
-blick -31 36 311 23 .42 .65
-warte 18
-fahrt 3 -31 36 325 18 .37
-warte 20
-
-tal1 W36 +trailer-tal1
-ohne
-licht 7.4
-blick 8 -12 309 140 .485 3
-warte 19
-
-tal2 W39 +trailer-tal2
-ohne
-licht 8.6
-blick 8 -12 309 140 .485 3
-warte 19
-
-tal3 W42 +trailer-tal3
-ohne
-licht 13
-blick 8 -12 309 140 .485 3
-warte 19
-
-tal4 W45 +trailer-tal4
-ohne
-licht 16
-blick 8 -12 309 140 .485 3
-warte 19
-
-tal5 W48 +trailer-tal5
-ohne
-licht 15
-blick 8 -12 309 140 .485 3
-warte 19
-
-tal6 W51 +trailer-tal6
-ohne
-licht 16.8
-blick 8 -12 309 140 .485 3
-warte 19
-
-tal7 W54 +trailer-tal7
-ohne
-licht 17.45
-blick 8 -12 309 140 .485 3
-warte 19
-
-kunigunde W57 +bilder-kunigunde
-ohne
-licht 16.3
-tempo .65
-blick -4.7 -28.15 40 7.2 .18 .95
-warte 12
-fahrt 3.4 -4.7 -28.15 65 5.85 .145
-warte 14
-
-urteil W64 +bilder-kunigunde
-film
-licht 16.3
-tempo .52
-blick -3.84 -28.81 37 7.56 .17 1.07
-wahl mensch 105
-zeiger 352 546
-warte 15
-+warte 65
-+knopf Grab nach
-
-antwort W74 +bilder-kunigunde
-licht 16.3
-tempo .52
-blick -4.7 -28.15 51 6.65 .17 1.03
-wahl mensch 105
-warte 79
-knopf Grab nach
-zeiger 105 932
-warte 6
-
-steuer W79 hand
-film
-licht 16
-blick -30.3 38.2 215 18 .37 2.5
-klick 895 30
-zeiger 533 311
-warte 10
-+warte 4
-+zieh 546 296 729 296
-
-schnee W84 +bilder-holztraeger
-ohne
-tempo 0
-schnee 1 1
 nebel .49
-wind 2.2 185
-uhr heute 20.48
-blick -17.25 -30 118 7.5 .128 .87
-warte 14
-fahrt 5.8 -13 -30 98 8.9 .14
-tempo .72
+licht 6.95
+blick -3 -24 311 13 .28 .96
+warte 12
+tempo .48
+
+feuer 4 +trailer3-feuer
+tempo 0
+ohne
+licht 19.8
+blick -10.4 -20.6 306 9.6 .24 .83
+warte 12
+tempo .74
+
+baum 8 +trailer3-baum
+tempo 0
+ohne
+licht 8.3
+lauf 5.4
+blick -30 -35 19 6.5 .18 1.18
+warte 12
+tempo 1.28
+
+haus 11 +trailer3-pflock
+tempo 0
+ohne
+licht 7.1
+blick -10 3.8 106 26 .39 2.9
+warte 12
+tempo 4.29
+sonne 7.1 19.2
+
+einzug 15.6 +trailer3-einzug
+tempo 0
+ohne
+licht 19.2
+blick -10 3.8 106 26 .39 2.9
 warte 24
-
-grab 40.1 bel-zuschuettet
-ohne
-tempo 0
-bis Trauern @ -14.6 -63 4
-lauf 2.7
-schnee 1 .8
-licht 16.5
-blick -14.75 -65 253 9.8 .23 .72
-warte 12
-fahrt 5.5 -14.9 -65 235 7.4 .2
 tempo 1
+
+weiler 16.85 +trailer-tal2
+tempo 0
+ohne
+licht 17.7
+blick 8 -12 309 112 .47 3
+warte 12
+tempo 1
+
+korn 19 +trailer-tal3
+tempo 0
+ohne
+licht 17.6
+lauf 17.45
+blick 39.3 -2 111 4.12 .185 .36
+warte 12
+tempo .76
+
+markt 21.5 +trailer3-markt
+tempo 0
+ohne
+licht 18.15
+blick 4.2 31.8 28 5.65 .145 .67
+warte 12
+tempo .8
+
+lachen 24 +trailer3-lachen
+tempo 0
+ohne
+licht 19.07
+blick -1.6 25 105 4.15 .115 .42
+warte 12
+tempo .68
+
+fest 26.5 +trailer3-fest
+tempo 0
+ohne
+licht 19.91
+blick -3.1 26.3 214 5.55 .13 .43
+warte 12
+tempo 1
+
+streit 29 +trailer3-axt
+tempo 0
+ohne
+licht 16.65
+blick -3 -.9 0 4.65 .17 .33
+warte 12
+tempo .6
+
+urteil 31.5 +trailer3-axt
+film
+licht 16.65
+tempo .18
+blick -2.48 -.9 0 6.05 .16 .5
+wahl mensch 4
+zeiger 306 244
 warte 15
++warte 116
++knopf Die Axt bleibt
 
-wein 44 +bilder-weinlese
-ohne
+antwort 36.6 +trailer3-axt
+licht 16.65
+tempo .18
+blick -3 -.9 0 6.05 .16 1.02
+wahl mensch 4
+warte 181
+knopf Die Axt bleibt
+zeiger 105 932
+warte 3
+
+winter 39 +trailer3-tag14
 tempo 0
-licht 8.16
-blick -2.1 -84.3 146 9.68 .36 1.22
-warte 14
-fahrt 3.5 -2.1 -84.3 127 9.15 .34
-tempo 1
+ohne
+uhr 3 19 2
+schnee 1 .5
+licht 16.25
+blick 8 -12 309 161 .54 3
 warte 12
+tempo 1.8
+sonne 16.25 20.25
 
-furt 46 +bilder-land-5034
+holz 42.375 +trailer3-januar
+tempo 0
 ohne
-licht 8.16
-blick -394 -288 159 122 .32
+schnee 1 .55
+licht 18.9
+blick -3 -28 177 6.15 .21 .53
 warte 12
-lauf 28
-warte 14
-fahrt 3.5 -390 -293 166 98 .31
-warte 15
+tempo .76
 
-tor K0 /wacht
-ohne
-kampfumrisse aus
-blick 53.5 -12.6 84 14 .19 1.45
-lauf 25.55
-warte 22
-fahrt 4.1 53.5 -12.6 76 10.5 .13
-warte 17
-
-anlauf K5 +trailer-anlauf
-ohne
-kampfumrisse aus
+grab 45.25 +trailer-tal7
 tempo 0
-blick -60 26 117 6.7 .08 1.05
+ohne
+uhr 3 12 2
+schnee 1 .58
+licht 18.8
+lauf 12
+blick 37 -61.56 67 4.6 .3 .19
 warte 12
-fahrt 3.7 -57 23.8 146 6.7 .083
-tempo 1
-warte 17
+tempo .8
 
-wehr K9 +trailer-sturm
-ohne
-kampfumrisse aus
+tal 48 +trailer3-tag14
 tempo 0
-lauf 78.72
-blick 45.7 -12.7 301 8.45 .19 .94
+ohne
+uhr 0 7 4
+schnee 0 0
+nebel .12
+blick 8 -12 309 161 .54 3
 warte 12
-fahrt 3 49.8 -9.9 279 7.3 .16
-tempo 1
-warte 17
+tempo 2
 
-pfeil K13 +bilder-steinmauer
+alarm 56 +trailer3-alarm
+tempo 0
 ohne
 kampfumrisse aus
-tempo 0
-lauf 3.39
-blick -53.3 20.8 252 4.65 .09 5.13
+licht 19.68
+blick 60 -6.8 70 22 .21 3.8
 warte 12
-fahrt 2.6 -53.3 20.8 273 4.2 .12
-tempo 1
+tempo .65
+
+flucht 57.8 +trailer3-flucht
+tempo 0
+ohne
+kampfumrisse aus
+licht 19.75
+blick -12 15 157 7.7 .21 .55
 warte 12
+tempo .67
 
-leiter K17 +bilder-steinmauer
+tor 59.6 +trailer3-alarm
+tempo 0
 ohne
 kampfumrisse aus
-tempo 0
-lauf 8.4
-blick -59 7 223 7.8 .12 2.6
-warte 16
-fahrt 2.7 -59 7 244 6.72 .105
-tempo 1
-warte 13
-
-fackel K20 +bilder-steinmauer
-ohne
-kampfumrisse aus
-tempo 0
-lauf 4.6
-blick -55.55 21.75 246 13.25 .084 1.65
+licht 19.82
+blick 60 -6.8 62 12 .093 1.08
 warte 12
-fahrt 2.6 -55.4 21.7 229 9.65 .074
-tempo 1
-warte 14
+tempo 1.92
 
-wache K23 +bilder-steinmauer
+fackeln 61.4 +trailer3-waldrand
+tempo 0
 ohne
 kampfumrisse aus
-tempo 0
-lauf 14.56
-blick -56.2 9.6 93 6.24 .22 3.82
+licht 19.88
+blick 78.3 -3.4 285 8.7 .12 .89
 warte 12
-fahrt 2.25 -54.7 13.2 122 5.37 .15
-tempo 1
-warte 16
+tempo .83
 
-klinge K25 +bilder-steinmauer
+schuetze 63.2 +trailer3-spannen
+tempo 0
 ohne
 kampfumrisse aus
-tempo 0
-lauf 17.1
-blick -54.84 12.88 274 4.28 .195 3.58
-warte 14
-fahrt 2.5 -54.84 12.88 304 3.75 .152
-tempo 1
-warte 9
+licht 19.9
+lauf 1.1
+blick 56.95 -1.7 73 3.65 .07 3.34
+warte 12
+tempo .78
 
-schlag K28 +bilder-steinmauer
+ramme 65 +trailer3-ramme
+tempo 0
 ohne
 kampfumrisse aus
+licht 19.94
+lauf .35
+blick 62 -5.8 141 5.2 .07 .46
+warte 12
+tempo 1.11
+
+schwarz 68.6 -
+
+morgen 69 +trailer-tal7
 tempo 0
-lauf 3.76
-blick -54.4 21.4 349 5.75 .055 1.05
-warte 14
-fahrt 2 -54 21.4 358 4.8 .065
-tempo 1
-warte 9
-
-stille K30 -
-
-stadt 62.8 kirche-fertig
 ohne
-uhr 1 6.9 1
-lauf 30
-blick -46 -32 319 119 .34 7
-warte 20
-fahrt 8.3 -46 -32 302 173 .45
-warte 32
+uhr 0 7 4
+nebel .28
+licht 6.95
+blick 8 -12 309 161 .54 3
+warte 12
+tempo 1
