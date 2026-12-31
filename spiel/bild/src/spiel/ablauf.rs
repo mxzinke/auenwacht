@@ -443,6 +443,7 @@ impl Spiel {
     fn schlaege(&mut self, t: &mut Teile, n: i32, tempo: f32, dt: f32) {
         // A tree that has just hit the ground.
         for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+            t.wirkung.aufschlag(&self.welt, b);
             t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
         }
         for m in self.welt.leute.iter().filter(|m| m.tot().is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben() <= 0.) {
