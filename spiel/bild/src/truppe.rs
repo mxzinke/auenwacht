@@ -30,8 +30,8 @@ pub struct Truppe {
     /// The painted glow on the ground, by guard, and how strong it is.
     scheine: HashMap<u32, (Gd<Decal>, f32)>,
     schein: Gd<GradientTexture2D>,
-    /// One light for the torch of each band, with the glow it throws on the ground.
-    fackeln: HashMap<u32, (Gd<OmniLight3D>, Gd<Decal>, f32)>,
+    /// One light for the torch of each band and how brightly it burns.
+    fackeln: HashMap<u32, (Gd<OmniLight3D>, f32)>,
     zeit: f32,
     beutel: HashMap<u32, Beutel>,
     funkeln: Gd<Texture2D>,
@@ -314,7 +314,7 @@ impl Truppe {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|x| x.1)
     }
-    /// The band is seen by its own fire, from the castle hill too: a real light, and a painted ring that carries further.
+    /// Let the torch light the ground itself. Emissive decals also painted the trees and added up across bands.
     fn fackelschein(&mut self, leute: &Leute, nacht: f32, dt: f32) {
         let mut soll: HashMap<u32, (Vector3, Vector3, f32)> = HashMap::new();
         for &(b, ort, fuss, hell) in &leute.feuer {
@@ -324,47 +324,33 @@ impl Truppe {
                 soll.insert(b, (ort, fuss, hell));
             }
         }
-        for (b, (ort, fuss, _)) in &soll {
+        for (b, (ort, _, _)) in &soll {
             self.fackeln.entry(*b).or_insert_with(|| {
                 let mut licht = OmniLight3D::new_alloc();
-                licht.set_color(Color::from_rgb(1., 0.6, 0.28));
-                licht.set_param(Param::ATTENUATION, 1.05);
-                licht.set_param(Param::RANGE, 11.);
+                licht.set_color(Color::from_rgb(1., 0.55, 0.22));
+                licht.set_param(Param::ATTENUATION, 1.58);
+                licht.set_param(Param::RANGE, 4.25);
                 licht.set_position(*ort);
                 self.wurzel.add_child(&licht);
                 crate::lampen::melde(&mut licht);
-                let mut d = Decal::new_alloc();
-                d.set_texture(DecalTexture::ALBEDO, &self.schein);
-                d.set_texture(DecalTexture::EMISSION, &self.schein);
-                d.set_albedo_mix(0.);
-                d.set_normal_fade(0.35);
-                d.set_size(Vector3::new(12., 3.4, 12.));
-                d.set_enable_distance_fade(true);
-                d.set_distance_fade_begin(190.);
-                d.set_distance_fade_length(40.);
-                d.set_position(*fuss);
-                self.wurzel.add_child(&d);
-                (licht, d, 0.)
+                (licht, 0.)
             });
         }
         let zeit = self.zeit;
-        self.fackeln.retain(|b, (licht, d, kraft)| {
+        self.fackeln.retain(|b, (licht, kraft)| {
             let ziel = soll.get(b);
             *kraft += (ziel.map_or(0., |z| z.2) - *kraft).clamp(-1.6 * dt, 3. * dt);
-            if let Some((ort, fuss, _)) = ziel {
+            if let Some((ort, _, _)) = ziel {
                 let nach = 1. - (-14. * dt).exp();
-                let (oben, unten) = (licht.get_position(), d.get_position());
+                let oben = licht.get_position();
                 licht.set_position(oben.lerp(*ort + Vector3::UP * 0.15, nach));
-                d.set_position(unten.lerp(*fuss, nach));
             } else if *kraft <= 0. {
                 licht.queue_free();
-                d.queue_free();
                 return false;
             }
             let t = zeit + (*b % 97) as f32;
-            let flackert = 1. + 0.09 * (t * 8.3).sin() + 0.07 * (t * 21.1).sin() + 0.05 * (t * 3.7).sin();
-            licht.set_param(Param::ENERGY, 3.2 * *kraft * nacht.max(0.15) * flackert);
-            d.set_emission_energy(0.55 * *kraft * nacht * flackert);
+            let flackert = 1. + 0.06 * (t * 8.3).sin() + 0.035 * (t * 21.1).sin() + 0.04 * (t * 3.7).sin();
+            licht.set_param(Param::ENERGY, 1.75 * *kraft * nacht.max(0.15) * flackert);
             true
         });
     }
