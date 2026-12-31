@@ -31,6 +31,8 @@ CLIPS = {
     "bahre_liegen": (4.39, 0),
     "gehen": (1.04, 1.30),
     "rennen": (0.74, 2.52),
+    "axt_warten": (1.9, 0, "axt", "rechts"),
+    "gehen_axt": (1.14, 1.16, "axt", "rechts"),
     "faellen": (3.4, 0, "axt", "rechts", [1.14, 2.96]),
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
     "angeln": (12, 0, "angel", "rechts"),
@@ -74,7 +76,7 @@ def anschluss(f, name):
     treffer = last[2] if len(last) > 2 else []
     h = 10 if hand == "links" else 17
     ort, basis = griff(f, h)
-    winkel = {"faellen": -0.41, "hacken": -1.22, "entasten": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
+    winkel = {"faellen": -0.41, "axt_warten": -0.41, "gehen_axt": -0.41, "hacken": -1.22, "entasten": -1.22, "graben": 2.22, "haemmern": -1.75, "angeln": -0.97}.get(
         name, 0.0
     )
     winkel = {
@@ -140,7 +142,7 @@ def anschluss(f, name):
         ort, drehung = np.zeros(3), E
     clip = dict(
         dauer=dauer,
-        schleife=name not in EINMAL and name not in WECHSEL,
+        schleife=name not in EINMAL and name not in WECHSEL and name != "axt_warten",
         tempo=tempo,
         treffer=treffer,
         geraet=geraet,
@@ -323,16 +325,24 @@ class Pose:
                 (0.74 * k, 0.36),
                 vor=((-0.85 * k, 0.36),),
             )
-            breit, versatz = 0.188, 0.119
-            x = -0.035 + 0.023 * schlag
+            # Load the back leg, then turn the hips over the forward foot.
+            breit, versatz = 0.195, 0.16
+            x = -0.073 + 0.077 * schlag
             # Low, or a man's height of stump would be left standing.
-            y, z = 0.894 - 0.128 * schlag, 0.06 * schlag - 0.05
+            y, z = 0.891 - 0.145 * schlag, 0.105 * schlag - 0.081
             # The wind-up goes back over the right shoulder, not only to the side.
             hol = weich((0.34 - schlag) / 0.28)
             dreh = -0.71 + 0.83 * schlag - 0.3 * hol
-            huefte = dreh * 0.37
+            huefte = dreh * 0.48
             beuge = 0.125 + 0.54 * schlag
             blick, nick = -0.14, 0.31 + 0.22 * schlag
+        if name == "axt_warten":
+            # Take the weight back and follow the falling crown with the eyes.
+            frei = weich(t / 0.62)
+            breit, versatz = 0.195, 0.16
+            x, y, z = -0.034 * frei, 0.79 + 0.085 * frei, 0.025 - 0.086 * frei
+            beuge, dreh, huefte = 0.44 - 0.32 * frei, 0.09 - 0.21 * frei, -0.08
+            nick = 0.35 - 0.65 * frei + 0.55 * weich((t - 1.18) / 0.72)
         if name.startswith("halten"):
             y = 0.892 + 0.007 * cos(a)
             if schwer:
@@ -635,6 +645,15 @@ class Pose:
                 ziel += (1 - m) * (0.5 * (1 - schlag) * X + sin(pi * schlag) * np.array([0.25, 0.0, -0.3]))
                 if s > 0:
                     ziel += (r @ Y) * (0.192 - 0.027 * schlag)
+            if name in ("gehen_axt", "axt_warten"):
+                # The blade faces away from the knees. Both fists stay on the shaft.
+                geht = name == "gehen_axt"
+                schwung = 0.035 * cos(a) if geht else 0.
+                an = 1. if geht else frei
+                r = ry(0.86 + 0.49 * an + schwung) @ rx(1.86 - 0.09 * an) @ ry(-1.91)
+                ziel = np.array([-0.13 - 0.06 * an + schwung, 0.95 + 0.14 * an + schwung, 0.345 - 0.075 * an])
+                if s > 0:
+                    ziel += (r @ Y) * (0.18 * an + 0.165 * (1 - an))
             if name == "graben":
                 r = ry(dreh) @ rx(2.62 + 0.31 * stich - 0.39 * wurf)
                 ziel = np.array(

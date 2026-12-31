@@ -504,6 +504,15 @@ pub(super) fn bewegung<'a>(
         None => "",
     };
     let kaempft = m.gegner.is_some() || uebt(m);
+    // From the last stroke to the first bough, even while the crown is still falling.
+    let mit_axt = || {
+        zufuss
+            && fahrt.is_none()
+            && m.plan
+                .iter()
+                .find(|t| !matches!(t, Tun::Geh(_) | Tun::Schau(_) | Tun::Tu(Stehen, _, Wirkung::Nichts)))
+                .is_some_and(|t| matches!(t, Tun::Tu(Hacken, _, Wirkung::Entasten(..))))
+    };
     // Two who do the same do it differently.
     let zwei = m.id % 2 == 1;
     let name = match haltung {
@@ -554,6 +563,8 @@ pub(super) fn bewegung<'a>(
         // The buckets wait in the hands.
         Stehen if m.guss() && m.eimer() => "giessen",
         Stehen if m.eimer() => "eimer_ab",
+        Stehen if mit_axt() => "axt_warten",
+        Gehen if mit_axt() => "gehen_axt",
         Gehen if licht => "gehen_laterne",
         // The lantern stays in the hand from the door to the find.
         Suchen | Staunen | Stehen | Winken if licht && !kaempft && !m.schlaf => "leuchten",
