@@ -6,17 +6,15 @@
 
 **Bau ein Dorf. Und dann versuch mal, es allen recht zu machen.**
 
-November 1407, kurz nach neun am Abend. Die Ramme kracht gegen dein Tor, dass der Staub aus den Fugen rieselt. Draußen brennen Fackeln. Oben spannt Kunigunde ihren Bogen und schaut auf den leeren Platz neben sich. Da sollte Lambert stehen. Lambert ist zu Hause geblieben, denn die Sache mit dem Gemäuer hat er dir nie verziehen.
+April 1404. Ein Karren holpert durchs nasse Gras und bleibt am Fluss stecken. Acht Leute klettern herunter, strecken sich und schauen dich an, denn du bist ab heute ihr Burgherr. Eine Burg hast du nicht. Du hast ein leeres Tal, einen Vogt, dem die Gans gerade die Begrüßungsrede weggefressen hat, und bald wird es dunkel.
 
-![Nächtlicher Angriff mit der Ramme aufs Stadttor](docs/bilder/mauer.jpg)
+Mach eine Stadt daraus.
 
-Dabei hat es so friedlich angefangen.
+![Am Lagerfeuer, dahinter der Karren am Fluss](docs/bilder/anfang.jpg)
 
 ## Acht Leute und ein Haus zu wenig
 
-Dreieinhalb Jahre früher wächst hier nur Gras. Acht Leute klettern von einem Karren, die Gans hat gerade die Begrüßungsrede deines Vogts gefressen, und du bist der neue Burgherr, bloß ohne Burg. Das Holz reicht für ein einziges Haus. Zwei Familien schauen dich an. Die eine schläft heute Nacht im Warmen. Der anderen darfst du es selbst beibringen.
-
-![Am Lagerfeuer, dahinter der Karren am Fluss](docs/bilder/anfang.jpg)
+Das Holz auf dem Karren reicht für ein einziges Haus. Am Feuer sitzen aber zwei Familien, und beide haben schon gefragt. Die eine schläft heute Nacht im Warmen. Der anderen darfst du es selbst beibringen.
 
 ## Kaum steht ein Dach, ist was los
 
@@ -54,9 +52,15 @@ So etwas sieht man allerdings auch von der anderen Seite des Flusses. Dort hat J
 
 ![Dorf und Burg von Tiefenthal in einer Flussschleife](docs/bilder/land.jpg)
 
-## Die Ramme holt wieder aus
+## Fackeln am Waldrand
 
-Ein paar Schläge hält das Tor noch. Oben auf der Mauer stehen die Leute, die zu dir halten, und bei jedem, der fehlt, weißt du genau, warum. Geht es gut aus, erzählt morgen in der Schenke jeder, er hätte die Ramme ganz allein aufgehalten.
+Dann, an einem Abend im November, bellen die Hunde. Zwischen den Bäumen leuchtet eine Fackel auf, dann noch eine, und dann sind es zu viele zum Zählen. Die Leute rennen nach Hause, das Tor fällt zu, und kurz darauf kracht die Ramme dagegen, dass der Staub aus den Fugen rieselt.
+
+![Nächtlicher Angriff mit der Ramme aufs Stadttor](docs/bilder/mauer.jpg)
+
+Oben auf der Mauer spannt Kunigunde ihren Bogen. Der Platz neben ihr ist leer. Da sollte Lambert stehen, aber Lambert ist zu Hause geblieben, denn die Sache mit dem Gemäuer hat er dir nie verziehen.
+
+Die Ramme holt wieder aus. Hält das Tor, erzählt morgen in der Schenke jeder, er hätte sie ganz allein aufgehalten.
 
 ![Vor der Schenke im Regen](docs/bilder/stadt.jpg)
 
