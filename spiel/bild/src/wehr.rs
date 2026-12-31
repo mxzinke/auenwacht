@@ -7,7 +7,7 @@ use godot::prelude::*;
 use regeln::bauen::Bau;
 use regeln::ring::GANG_Z;
 use regeln::sturmleiter::Sturmleiter;
-use regeln::{Art, Haltung, Ort, Welt, abstand};
+use regeln::{Art, Ort, Welt, abstand};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use zimmerei::{Auslauf, Wehrbau};
@@ -329,14 +329,13 @@ pub struct Belagerung {
     wurzel: Gd<Node3D>,
     leitern: HashMap<u64, Gd<MeshInstance3D>>,
     formen: HashMap<u32, Gd<ArrayMesh>>,
-    /// By band. How the ram is held now, how much of the last hold is left, and where that was.
-    rammen: HashMap<u32, (Gd<MeshInstance3D>, (u8, f32, Transform3D))>,
+    /// By band. The hands or gravity set its position, never both.
+    rammen: HashMap<u32, Gd<MeshInstance3D>>,
     liegende: HashMap<u32, (Gd<MeshInstance3D>, Transform3D)>,
     /// The ladder on a shoulder a moment ago.
     getragen: Option<Transform3D>,
     /// The ladders as they lay on a shoulder last.
     schulter: [Option<Transform3D>; 2],
-    schwung: f32,
     /// The crack in each battered gate, and how far it has run.
     risse: HashMap<u32, (Gd<MeshInstance3D>, usize)>,
     rissbilder: Vec<crate::fleck::Sorte>,
@@ -354,7 +353,6 @@ impl Belagerung {
             liegende: HashMap::new(),
             getragen: None,
             schulter: [None; 2],
-            schwung: 0.,
             risse: HashMap::new(),
             rissbilder: vec![],
         }
@@ -410,16 +408,7 @@ impl Belagerung {
             });
         }
     }
-    pub fn zeige(
-        &mut self,
-        welt: &Welt,
-        haeuser: &Haeuser,
-        traeger: [Option<Transform3D>; 2],
-        stellt: &[Option<(Sturmleiter, f32, f32)>; 2],
-        ramme: Option<(Ort, f32, f32)>,
-        rammtakt: f32,
-        dt: f32,
-    ) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], stellt: &[Option<(Sturmleiter, f32, f32)>; 2], ramme: Option<Transform3D>, dt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
             let hoch = crate::formen::richtung(o - u, Vector3::UP);
@@ -506,17 +495,8 @@ impl Belagerung {
             }
         }
         // The trunk: swung or carried by four, or lying where the rules have it, until somebody takes it apart.
-        self.schwung = 0.;
         let legt = |(o, w): (Ort, f32), ist: Option<Transform3D>, hoch: f32, halb: f32| {
-            let (s, c) = w.sin_cos();
-            let boden = |t: f32| {
-                let p = [o[0] + t * s, o[1] + t * c];
-                Vector3::new(p[0], welt.land.y(p) + hoch, p[1])
-            };
-            let (h, v) = (boden(-halb), boden(halb));
-            let vor = crate::formen::richtung(v - h, Vector3::BACK);
-            let quer = crate::formen::richtung(Vector3::UP.cross(vor), Vector3::RIGHT);
-            let ziel = Transform3D::new(Basis::from_cols(quer, vor.cross(quer), vor), (h + v) * 0.5);
+            let ziel = balkenlage(welt, o, w, hoch, halb);
             let Some(ist) = ist else { return ziel };
             // Let go it falls, then it rolls to where there is room.
             let weit = ziel.origin.distance_to(ist.origin);
@@ -524,60 +504,36 @@ impl Belagerung {
             let t = dazwischen(&ist, &ziel, if weit > 0.01 { (dt * tempo / weit).min(1.) } else { 1. });
             Transform3D::new(drehung(&t.basis), t.origin)
         };
-        let mut rammen: HashMap<u32, (u8, Transform3D)> = HashMap::new();
-        let ist = |id: u32| self.rammen.get(&id).map(|r| r.0.get_transform());
+        let mut rammen: HashMap<u32, Transform3D> = HashMap::new();
+        let ist = |id: u32| self.rammen.get(&id).map(|r| r.get_transform());
         let banden = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b.id, welt.bau(b.tor?)?, b.geraet[0])));
         // Ours before the gate of another lord.
         let unsere = || welt.herrschaften.liste.iter().find_map(|h| Some((1 << 31 | h.nr as u32, welt.burgtor(h.nr)?, h.dorf.ramme.as_ref()?.lage)));
-        if let Some((nr, tor, liegt)) = banden.or_else(unsere) {
-            if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
-                self.schwung = schwung(rammtakt);
-                let (o, w) = welt.ramme_am_tor(tor);
-                let o = [o[0] + 0.42 * self.schwung * w.sin(), o[1] + 0.42 * self.schwung * w.cos()];
-                let mut t = legt((o, w), None, 0.72 + 0.05 * self.schwung.abs(), 0.7);
-                // It hangs as the ground lies under the four, but the head has to meet the leaves.
-                let (vor, unten) = (t.basis.col_c(), fuss(welt, tor));
-                let kopf = (t.origin.y + 2.3 * vor.y).clamp(unten + 0.7, unten + 1.3);
-                let vor = crate::formen::richtung(Vector3::new(w.sin(), (kopf - t.origin.y) / 2.3, w.cos()), vor);
-                let quer = crate::formen::richtung(Vector3::UP.cross(vor), Vector3::RIGHT);
-                t.basis = Basis::from_cols(quer, vor.cross(quer), vor);
-                rammen.insert(nr, (1, t));
-            } else if let Some((o, w, hub)) = ramme.filter(|r| r.2 > 0.) {
-                // As high as the ground under the feet of the four; the hands are at the same height in their clips.
-                rammen.insert(nr, (2, legt((o, w), None, 0.2 + 0.4 * regeln::trage::weich(hub), 0.7)));
+        if let Some((nr, _, liegt)) = banden.or_else(unsere) {
+            if let Some(t) = ramme {
+                rammen.insert(nr, t);
             } else if let Some(o) = liegt {
-                rammen.insert(nr, (0, legt(o, ist(nr), 0.2, 1.8)));
+                rammen.insert(nr, legt(o, ist(nr), 0.2, 1.8));
             }
         }
         for x in welt.wracks.iter().filter(|x| x.ramme) {
-            rammen.insert(x.id, (0, legt((x.ort, x.dreh), ist(x.id), 0.2, 1.8)));
+            rammen.insert(x.id, legt((x.ort, x.dreh), ist(x.id), 0.2, 1.8));
         }
         self.rammen.retain(|id, r| {
             let da = rammen.contains_key(id);
             if !da {
-                r.0.queue_free();
+                r.queue_free();
             }
             da
         });
-        for (id, (art, t)) in rammen {
-            match self.rammen.get_mut(&id) {
-                Some((m, wechsel)) => {
-                    // Lifted and laid down within half a second, never with a jump.
-                    if wechsel.0 != art {
-                        // Let go, it falls by itself.
-                        *wechsel = (art, (art == 1 || art == 2 && wechsel.0 == 1) as u8 as f32, m.get_transform());
-                    }
-                    wechsel.1 = (wechsel.1 - dt / 0.5).max(0.);
-                    let u = wechsel.1;
-                    let t = if u > 0. { dazwischen(&t, &wechsel.2, u * u * (3. - 2. * u)) } else { t };
-                    if m.get_transform() != t {
-                        m.set_transform(t);
-                    }
+        for (id, t) in rammen {
+            if let Some(m) = self.rammen.get_mut(&id) {
+                if m.get_transform() != t {
+                    m.set_transform(t);
                 }
-                None => {
-                    let m = self.stelle(200, &haeuser.stoffe, t, 170.);
-                    self.rammen.insert(id, (m, (art, 0., t)));
-                }
+            } else {
+                let m = self.stelle(200, &haeuser.stoffe, t, 170.);
+                self.rammen.insert(id, m);
             }
         }
         // A ladder on the ground: the one that was on the shoulder just now.
@@ -645,12 +601,43 @@ pub const TAKT: f32 = 2.;
 pub fn seit_stoss(takt: f32) -> f32 {
     (takt - 0.62 * TAKT).rem_euclid(TAKT)
 }
-/// Where the head of the ram meets the leaves, and which way it goes.
+fn balkenlage(welt: &Welt, o: Ort, w: f32, hoch: f32, halb: f32) -> Transform3D {
+    let (s, c) = w.sin_cos();
+    let boden = |t: f32| {
+        let p = [o[0] + t * s, o[1] + t * c];
+        Vector3::new(p[0], welt.land.y(p) + hoch, p[1])
+    };
+    let (h, v) = (boden(-halb), boden(halb));
+    let vor = crate::formen::richtung(v - h, Vector3::BACK);
+    let quer = crate::formen::richtung(Vector3::UP.cross(vor), Vector3::RIGHT);
+    Transform3D::new(Basis::from_cols(quer, vor.cross(quer), vor), (h + v) * 0.5)
+}
+/// One pose for the trunk, the eight hands and the dust. At full reach the flat end of the iron
+/// cap meets the grating even on a slope. The last centimetres allow for the gate shaking.
+fn stoss(welt: &Welt, tor: &Bau, q: f32) -> Transform3D {
+    let (o, w) = welt.ramme_am_tor(tor);
+    let mut t = balkenlage(welt, o, w, 0.72 + 0.05 * q.abs(), 0.7);
+    let vor = Vector3::new(w.sin(), 0., w.cos());
+    let oben = fuss(welt, tor);
+    let kopf = (t.origin.y + 2.25 * t.basis.col_c().y).clamp(oben + 0.7, oben + 1.3);
+    let y = ((kopf - t.origin.y) / 2.25).clamp(-0.3, 0.3);
+    let flach = (1. - y * y).sqrt();
+    let achse = vor * flach + Vector3::UP * y;
+    let quer = Vector3::UP.cross(vor);
+    t.basis = Basis::from_cols(quer, achse.cross(quer), achse);
+    t.origin += vor * (0.42 * q + (2.25 * (1. - flach) + 0.02) * q.max(0.));
+    t
+}
+pub fn rammbalken(welt: &Welt, lage: Option<(Ort, f32, f32)>, takt: f32, anheben: f32) -> Option<Transform3D> {
+    let (o, w, hub) = lage.filter(|r| r.2 > 0.)?;
+    let getragen = balkenlage(welt, o, w, 0.2 + 0.4 * regeln::trage::weich(hub), 0.7);
+    let Some(tor) = welt.ramme().filter(|r| r.1 > 1).and_then(|r| welt.tor(r.0)) else { return Some(getragen) };
+    Some(dazwischen(&getragen, &stoss(welt, tor, schwung(takt)), weich(anheben / 0.28)))
+}
 pub fn trefferstelle(welt: &Welt, tor: u32) -> Option<(Vector3, f32)> {
     let b = welt.tor(tor)?;
-    let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };
-    let o = b.welt([0., s * (regeln::ring::TORFLUCHT[(b.steht_als() > 0) as usize][0] + 0.12)]);
-    Some((Vector3::new(o[0], fuss(welt, b) + 0.98, o[1]), b.dreh + if s > 0. { PI } else { 0. }))
+    let t = stoss(welt, b, 1.);
+    Some((t * Vector3::new(0., 0., 2.25), welt.ramme_am_tor(b).1))
 }
 /// Slowly back, fast forward: -1 to 1, the blow falls at 0.62 of the time.
 pub fn schwung(seit: f32) -> f32 {

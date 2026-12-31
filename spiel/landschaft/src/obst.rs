@@ -134,9 +134,16 @@ impl Obst {
             }
         }
         for h in welt.bauten.iter().filter(|b| b.fertig()) {
+            let wuchs = |klein: f32, reif: f32| {
+                if !gross {
+                    return klein;
+                }
+                let tage = h.fertig_seit.map_or(WACHSEN, |t| ((welt.zeit - t) / TAG as f64).max(0.) as f32);
+                (klein + tage * reif / WACHSEN).min(reif)
+            };
             if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
                 // Planted as a young tree, for the first market has to have its shade.
-                let wuchs = if gross { 0.8 } else { 0.4 };
+                let wuchs = wuchs(0.4, 0.8);
                 self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(h.welt(regeln::markt::LINDE), LINDE, h.dreh, wuchs), reif: 0.8, wuchs });
             }
             let soll = zahl(h);
@@ -162,7 +169,7 @@ impl Obst {
                     continue;
                 }
                 let reif = if birke { 0.66 * k } else { k };
-                let wuchs = if gross { reif } else { 0.05 };
+                let wuchs = wuchs(0.05, reif);
                 self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(p, if birke { 2 } else { OBST as u8 }, dreh, wuchs), reif, wuchs });
                 fehlt -= 1;
             }
@@ -191,6 +198,15 @@ mod tests {
         w.bau_mut(id).unwrap().stelle_bau(1., None);
         o.zeige(&w, 0.1);
         assert!(o.baeume.len() > alt && o.baeume.iter().filter(|b| b.haus == id).all(|b| b.baum.wuchs < 0.1));
+        // A garden opened a day later must be as young as if the game had kept running.
+        let seit = w.zeit;
+        w.bau_mut(id).unwrap().fertig_seit = Some(seit);
+        w.zeit += TAG as f64;
+        o.zeige(&w, 0.1);
+        let jung = |o: &Obst| o.baeume.iter().find(|b| b.haus == id).unwrap().baum.wuchs;
+        let mut geladen = Obst::default();
+        geladen.zeige(&w, 0.);
+        assert!((jung(&geladen) - jung(&o)).abs() < 0.001);
         for _ in 0..40 {
             w.zeit += TAG as f64 / 5.;
             o.zeige(&w, 0.1);

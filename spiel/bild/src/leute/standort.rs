@@ -212,14 +212,27 @@ impl Figur {
         }
     }
     /// Both hands on the tree that is being raised, and off it again.
-    pub(super) fn packt_an(&mut self, m: &Mensch, welt: &Welt, dt: f32) {
+    pub(super) fn packt_an(&mut self, m: &Mensch, welt: &Welt, dt: f32, balken: Option<Transform3D>) {
         let baum = welt.hebt(m).filter(|_| self.zeigt);
-        if baum.is_none() && self.greifer.is_none() {
+        let ramme = balken.filter(|_| self.zeigt && self.clip.starts_with("mann_ramm"));
+        if baum.is_none() && ramme.is_none() && self.greifer.is_none() {
             return;
         }
         let mut g = self.greifer.take().unwrap_or_else(|| crate::greifen::Greifer::an(&mut self.gestell));
         let fest = {
             let mut b = g.bind_mut();
+            // The same fist as on the torch, mirrored on the right.
+            b.griffe = ramme.map(|t| {
+                let links = super::laternen::FAUST;
+                let faust = [links, Vector3::new(-links.x, links.y, links.z)];
+                let hier = t.affine_inverse() * self.knoten.get_global_position();
+                let seite = if hier.x < 0. { -1. } else { 1. };
+                let z = if hier.z > 0. { 0.65 } else { -0.75 };
+                [0, 1].map(|i| {
+                    let (x, vor) = if (i == 0) == (seite < 0.) { (0.285, 0.12) } else { (0.315, 0.38) };
+                    (t * Vector3::new(seite * x, 0.18, z + vor), faust[i])
+                })
+            });
             if let Some(a) = baum {
                 let ((s, c), (w, q)) = (regeln::festbau::neigung(a.stand).sin_cos(), a.dreh.sin_cos());
                 b.stamm = (Vector3::new(a.ort[0], welt.land.y(a.ort), a.ort[1]), Vector3::new(s * w, c, s * q), 0.12);
@@ -227,7 +240,7 @@ impl Figur {
             b.fest = (b.fest + if baum.is_some() { 2.5 } else { -3. } * dt).clamp(0., 1.);
             b.fest
         };
-        if fest > 0. || baum.is_some() {
+        if fest > 0. || baum.is_some() || ramme.is_some() {
             self.greifer = Some(g);
         } else {
             g.queue_free();

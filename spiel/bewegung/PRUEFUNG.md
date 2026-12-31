@@ -92,7 +92,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 
 | Bewegung | Wo | Bestanden |
 |---|---|---|
-| `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 29.12.2026 |
+| `faellen`, `axt_warten`, `gehen_axt`, `hacken`, `entasten` | Wald, Holzplatz | 31.12.2026 |
 | `saegen`, `saegen_zurueck` | Säge | 27.12.2026 |
 | `haemmern` | Baustelle, Mauer | 29.12.2026 |
 | `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 29.12.2026 |

@@ -65,7 +65,9 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 20] = [
+const ARTEN: [Art; 22] = [
+    art("laub", [0.46, 0.63, 0.16, 1.], 16, 1.38, 0.10, (1.3, 3.2), 63., -3.8),
+    art("herbstlaub", [0.77, 0.43, 0.11, 1.], 16, 1.38, 0.10, (1.3, 3.2), 63., -3.8),
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -91,15 +93,19 @@ const ARTEN: [Art; 20] = [
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
     Art { nass: true, ..art("blut", [0.2, 0.006, 0.006, 1.], 22, 0.65, 0.016, (0.5, 3.), 24., -9.) },
 ];
-/// A round drop with a soft rim and a bright side.
-fn tropfen() -> Gd<ImageTexture> {
+/// A leaf with a pale midrib or a round drop with a soft rim and a bright side.
+fn flugbild(laub: bool) -> Gd<ImageTexture> {
     let n = 32;
     let mut d = PackedByteArray::new();
     d.resize(n * n * 4);
     for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
         let (x, y) = ((i % n) as f32 / 15.5 - 1., (i / n) as f32 / 15.5 - 1.);
-        let hell = 205. + 50. * (1. - 2. * (x + 0.35).hypot(y + 0.35)).clamp(0., 1.);
-        let a = ((1. - x.hypot(y)) * 3.5).clamp(0., 1.);
+        let (hell, a) = if laub {
+            let rand = 1. - x * x - y.abs();
+            (215. + 32. * y + 38. * (1. - y.abs() * 12.).max(0.), (rand * 12.).clamp(0., 1.))
+        } else {
+            (205. + 50. * (1. - 2. * (x + 0.35).hypot(y + 0.35)).clamp(0., 1.), ((1. - x.hypot(y)) * 3.5).clamp(0., 1.))
+        };
         p.copy_from_slice(&[hell as u8, hell as u8, hell as u8, (255. * a) as u8]);
     }
     let mut b = Image::create_from_data(n as i32, n as i32, false, godot::classes::image::Format::RGBA8, &d).unwrap();
@@ -112,7 +118,7 @@ impl Wirkung {
         wurzel.set_name("Wirkung");
         eltern.add_child(&wurzel);
         let puff = wolke();
-        let tropfen = tropfen();
+        let (tropfen, blatt) = (flugbild(false), flugbild(true));
         let mut flug = GpuParticles3D::new_alloc();
         flug.set_amount(1024);
         flug.set_lifetime(2.6);
@@ -145,6 +151,11 @@ impl Wirkung {
                 m.set_param_max(P::SCALE, 1.5);
                 m.set_param_min(P::ANGLE, -180.);
                 m.set_param_max(P::ANGLE, 180.);
+                let laub = matches!(a.name, "laub" | "herbstlaub");
+                if laub {
+                    m.set_param_min(P::ANGULAR_VELOCITY, -360.);
+                    m.set_param_max(P::ANGULAR_VELOCITY, 360.);
+                }
                 let mut g = Gradient::new_gd();
                 g.set_color(0, a.farbe);
                 g.set_color(1, Color::from_rgba(a.farbe.r, a.farbe.g, a.farbe.b, 0.));
@@ -166,6 +177,9 @@ impl Wirkung {
                     s.set_texture(base_material_3d::TextureParam::ALBEDO, if a.nass { &tropfen } else { &puff });
                 } else {
                     s.set_transparency(base_material_3d::Transparency::ALPHA_SCISSOR);
+                    if laub {
+                        s.set_texture(base_material_3d::TextureParam::ALBEDO, &blatt);
+                    }
                 }
                 if a.leuchtet > 0. {
                     s.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
@@ -329,11 +343,11 @@ impl Wirkung {
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));
             let (s, c) = leute.blick(m.id).unwrap_or(m.blick).sin_cos();
             let vor = Vector3::new(s, 0., c);
-            if winter && lauf % 29 < 3 && !matches!(m.haltung, Haltung::Liegen | Haltung::Tot) {
+            if winter && lauf % 29 < 2 && !matches!(m.haltung, Haltung::Liegen | Haltung::Tot) {
                 // From the mouth, wherever the head is just now, and on the way it is looking.
                 if let Some(k) = leute.kopf(m.id) {
                     let hin = crate::formen::richtung(k.basis * Vector3::BACK, vor);
-                    self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
+                    self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.68, 0.145);
                 }
             }
             // Whoever drags himself away leaves a trail.
@@ -503,6 +517,25 @@ impl Wirkung {
             }
         }
     }
+    /// The crown hits first. On a slope even the next clod may be well above the stump.
+    pub fn aufschlag(&mut self, welt: &Welt, b: &regeln::Baum) {
+        let lang = landschaft::baumhoehe(b);
+        let jahr = welt.jahresgang();
+        let kahl = b.form < 3 && !(0.08..0.74).contains(&jahr);
+        let laub = if b.form < 3 && jahr > 0.55 { "herbstlaub" } else { "laub" };
+        for (i, teil) in [0.17, 0.36, 0.58, 0.76, 0.91].into_iter().enumerate() {
+            let [x, z] = b.am_stamm(lang * teil);
+            let hier = Vector3::new(x, welt.land.y([x, z]) + 0.09, z);
+            let seitlich = b.sturz + std::f32::consts::FRAC_PI_2 * if i % 2 == 0 { 1. } else { -1. };
+            self.wirbel(welt, hier, seitlich, 6, 1.45);
+            self.wirf("erde", hier, seitlich);
+            if i < 2 {
+                self.wirf_teil("spreissel", hier, seitlich, 0.42);
+            } else if !kahl {
+                self.wirf(laub, hier + Vector3::UP * 0.46, seitlich);
+            }
+        }
+    }
     /// What a hard step or a fall throws up: dust, or water and snow where it lies.
     fn wirbel(&mut self, welt: &Welt, o: Vector3, blick: f32, zahl: u32, wucht: f32) {
         // Grass holds the ground together: over a meadow hangs no cloud.
@@ -664,10 +697,11 @@ impl Wirkung {
                     }
                     let n = if bricht { 16 } else { 6 };
                     for k in 0..n {
-                        let quer = (k as f32 / (n - 1) as f32 - 0.5) * 2.3;
-                        let p = s.ort + Vector3::new(quer * s.blick.cos(), 0.35 + 1.1 * self.z(), -quer * s.blick.sin());
+                        let quer = (k as f32 / (n - 1) as f32 - 0.5) * if bricht { 2.3 } else { 0.35 };
+                        let hoch = if bricht { 0.35 + 1.1 * self.z() } else { 0.24 * (self.z() - 0.5) };
+                        let p = s.ort + Vector3::new(quer * s.blick.cos(), hoch, -quer * s.blick.sin());
                         let v = Vector3::new(-s.blick.sin() * 0.7, -0.3, -s.blick.cos() * 0.7);
-                        self.sende(Staub::Kampf, p, v, 1.3, 0.5);
+                        self.sende(Staub::Kampf, p, v, if bricht { 1.3 } else { 0.75 }, 0.5);
                     }
                 }
                 "boden" => {
@@ -679,12 +713,6 @@ impl Wirkung {
                 "ausfall" => self.wirbel(welt, s.ort, s.blick, 5, 0.8),
                 "sturz" => self.wirbel(welt, s.ort, s.blick, 12, 1.5),
                 "klirrt" => self.wirbel(welt, s.ort, s.blick, 3, 0.4),
-                "baum" => {
-                    for k in 0..4 {
-                        let r = 1.5 + 1.6 * k as f32;
-                        self.wirf("erde", vor(r, 0.1), s.blick + PI * (k % 2) as f32 + PI / 2.);
-                    }
-                }
                 "pfeil" if self.blut => {
                     self.wirf("blut", vor(-0.14, 1.25), s.blick + PI);
                     self.klecks([s.ort.x, s.ort.z], 0.3, welt);
