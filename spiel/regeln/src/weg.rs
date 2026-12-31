@@ -573,7 +573,7 @@ impl Karte {
     }
     /// Can a hand on this side get at what lies there? A wall may have shut it off for good.
     pub fn greifbar(&self, p: Ort) -> bool {
-        self.frei(p) || self.nah_ort(p).is_some_and(|q| abstand(p, q) < 3.)
+        !self.raster.feld(p).is_some_and(|f| self.tasche[f]) || self.nah_ort(p).is_some_and(|q| abstand(p, q) < 3.)
     }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {

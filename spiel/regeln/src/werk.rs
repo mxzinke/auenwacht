@@ -691,11 +691,11 @@ impl Welt {
         self.mache(Stamm, n);
         // On a plot the trunk stays where it is wanted.
         for j in 0..n {
-            // Only the logs that touch the plot. The others wait where they were cut.
+            // Only the logs a step beside the plot. The others wait where they were cut.
             let hier = self
                 .bauten
                 .iter()
-                .find(|h| !h.fertig() && !h.abriss() && h.drin(b.stueck(j), if h.baum_stoert(&b) { LANG / 2. } else { 1.3 }) && h.fehlt(Stamm) > self.kommt(h.id, Stamm))
+                .find(|h| !h.fertig() && !h.abriss() && h.drin(b.stueck(j), if h.baum_stoert(&b) { LANG } else { 1.3 }) && h.fehlt(Stamm) > self.kommt(h.id, Stamm))
                 .map(|h| h.id);
             if let Some(h) = hier.and_then(|id| self.bau_mut(id)) {
                 h.lager[Stamm] += 1;
