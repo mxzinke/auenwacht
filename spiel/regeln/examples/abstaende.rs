@@ -42,7 +42,9 @@ fn main() {
             continue;
         }
         let mut w = Welt::laden(&std::fs::read_to_string(format!("{ordner}/{stand}.json")).unwrap()).unwrap();
-        for _ in 0..vor {
+        // Spur::neu waits 20 frames. Four frames after "still" the first pause takes effect,
+        // four after resuming the slate opens. At 30 fps this adds eight steps plus the run-up.
+        for _ in 0..vor + 8 + (4. * tempo / 3.) as usize {
             w.schritt();
         }
         let nah = |o| alles || abstand(mitte, o) < radius + 24.;
