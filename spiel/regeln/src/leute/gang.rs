@@ -276,7 +276,11 @@ impl Welt {
         let mut seitlich = false;
         // How far the feet take the trunk round within this step.
         let mut wende = dt * if kind.is_some() { 1.6 } else { crate::platz::wendig(m) };
+        let lauf = rennt && !karre && kind.is_none() && m.gegner.is_none() && m.stau() <= crate::platz::DURCH;
         if d <= schritt {
+            if lauf {
+                weg.umsehen(m);
+            }
             m.vorangekommen(f32::MAX);
             // Even the last inch does not lead over the rim of the stage: here is near enough.
             m.ort = weg.an_den_brettern(m.ort, z);
@@ -432,6 +436,9 @@ impl Welt {
                 m.pfad_verwerfen();
                 return false;
             }
+        }
+        if lauf {
+            m.ort = weg.lauftritt(m, vorher, m.ort);
         }
         let soll = schritt;
         let schritt = abstand(vorher, m.ort);

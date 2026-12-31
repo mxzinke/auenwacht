@@ -514,6 +514,37 @@ impl Karte {
     pub(crate) fn tritt(&self, a: Ort, b: Ort) -> bool {
         self.frei(b) && !self.zaeune.quer(a, b)
     }
+    /// A route goes round a fence, but the shoulder of a neighbour can still
+    /// push the last step into it. Slide along the side we came from.
+    pub(crate) fn am_zaun_entlang(&self, von: Ort, mut p: Ort, rand: f32) -> Ort {
+        let z = &self.zaeune;
+        if z.1.is_empty() {
+            return p;
+        }
+        // Each bucket includes 40 cm beyond its edges.
+        let mehr = (rand - 0.4).max(0.);
+        for e in Zaeune::eimer(z.0, p.map(|x| x - mehr), p.map(|x| x + mehr)) {
+            for k in &z.1[e] {
+                if !crate::platz::nah(k.0, p, 0.5 * (k.2[0] + k.2[1]) + rand) {
+                    continue;
+                }
+                let (mut n, d) = crate::platz::abstand_kasten(p, k);
+                if d >= rand {
+                    continue;
+                }
+                let (alt, vor) = crate::platz::abstand_kasten(von, k);
+                let mut raus = rand - d;
+                if n[0] * alt[0] + n[1] * alt[1] < 0. {
+                    n = alt;
+                    raus = rand - vor - (p[0] - von[0]) * n[0] - (p[1] - von[1]) * n[1];
+                }
+                // On an old path the starting point can already be too close.
+                let schub = raus.min((vor - d).max(0.) + 0.12);
+                p = [0, 1].map(|i| p[i] + n[i] * schub);
+            }
+        }
+        p
+    }
     /// Is there a fence or a trestle between here and there?
     pub(crate) fn am_zaun(&self, a: Ort, b: Ort) -> bool {
         self.zaeune.quer(a, b)

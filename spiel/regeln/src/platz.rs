@@ -1078,6 +1078,25 @@ impl Weg<'_> {
         let (l, hoch) = (abstand(von, nach).max(0.01), |t: f32| crate::wunsch::bretter(b, [0, 1].map(|k| von[k] + (nach[k] - von[k]) * t)));
         (0..60).map(|k| k as f32 * 0.12 / l).take_while(|t| *t < 1.).any(|t| (hoch(t) - hoch((t + 0.12 / l).min(1.))).abs() > 0.28)
     }
+    /// A runner covers up to 42 cm in a step. Test the actual landing spot
+    /// even at a corner or the very end, where steering has already stopped.
+    pub(crate) fn lauftritt(&self, m: &Mensch, von: Ort, mut p: Ort) -> Ort {
+        self.umstehende(|n| {
+            if n.id == 0 || n.id == m.id || n.drin.is_some() || n.tot().is_some() || n.gegner == Some(m.id) || !nah(p, n.ort, 0.54) {
+                return;
+            }
+            let rand = if m.wer == crate::Wer::Kind || n.wer == crate::Wer::Kind { 0.4 } else { 0.54 };
+            let alt = abstand(von, n.ort);
+            let d = abstand(p, n.ort);
+            if d < rand && d < alt {
+                let v = [0, 1].map(|i| (von[i] - n.ort[i]) / alt);
+                let vor = (p[0] - n.ort[0]) * v[0] + (p[1] - n.ort[1]) * v[1];
+                p = [0, 1].map(|i| p[i] + v[i] * (alt.min(rand) - vor));
+            }
+        });
+        let rand = if m.wer == crate::Wer::Kind { 0.2 } else { 0.31 };
+        self.karte.am_zaun_entlang(von, p, rand)
+    }
     /// Shoulder to shoulder is close enough: rather along the other than through. Who stands where the way ends does not count.
     pub(crate) fn schulter(&self, m: &Mensch, mut p: Ort, ende: Option<Ort>) -> Ort {
         self.umstehende(|n| {

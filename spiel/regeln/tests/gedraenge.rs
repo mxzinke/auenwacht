@@ -215,3 +215,39 @@ fn erst_zum_weg_drehen_dann_losgehen() {
     }
     panic!("Nie losgegangen")
 }
+
+#[test]
+fn auch_der_letzte_laufschritt_braucht_platz() {
+    let (mut w, _) = wiese(2);
+    let z = [25., 13.];
+    for m in &mut w.leute {
+        m.ort = z;
+        m.plan = [Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts)].into();
+    }
+    let m = &mut w.leute[0];
+    m.ort[1] -= 0.52;
+    m.blick = 0.;
+    let ziel = [25., 12.74];
+    m.plan.push_front(Tun::Renn(ziel));
+    m.pfad_nehmen(vec![ziel]);
+    w.schritt();
+    assert!(abstand(w.leute[0].ort, z) >= 0.45);
+}
+
+#[test]
+fn mit_schwung_die_zaunecke_umrunden() {
+    let (mut w, _) = wiese(1);
+    let id = w.stelle_hin(Art::Acker, [25., 13.], 0.);
+    let b = w.bau_mut(id).unwrap();
+    b.stelle_bau(1., None);
+    w.nach_dem_laden();
+    let z = w.zaeune().into_iter().find(|z| z.2[0] > 10. && z.1.cos().abs() > 0.99 && abstand(z.0, [25., 13.]) < 10.).unwrap();
+    let m = &mut w.leute[0];
+    m.ort = [z.0[0], z.0[1] + 0.43];
+    let ziel = [z.0[0] + 0.19, z.0[1] + 0.24];
+    m.blick = 2.36;
+    m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts)].into();
+    m.pfad_nehmen(vec![ziel]);
+    w.schritt();
+    assert!(w.leute[0].ort[1] >= z.0[1] + z.2[1] * 0.5 + 0.23, "{:?} {z:?}", w.leute[0].ort);
+}
