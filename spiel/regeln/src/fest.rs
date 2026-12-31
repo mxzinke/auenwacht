@@ -781,3 +781,51 @@ impl Welt {
         p.push_back(tu(was, 12.));
     }
 }
+impl Welt {
+    /// Turn about the shared midpoint. The two clips put the palms 42.5 cm
+    /// ahead of each dancer. Keep that reach even as the couple turns.
+    pub(crate) fn paartanz(&mut self, dt: f32) {
+        let tanzt = |m: &Mensch| {
+            m.haltung == Haltung::Tanzen
+                && m.am_band().is_none()
+                && m.wer != Wer::Kind
+                && m.drin.is_none()
+                && m.tot().is_none()
+                && matches!(m.plan.front(), Some(Tun::Tu(Haltung::Tanzen, _, Wirkung::Nichts)))
+        };
+        let mut leute: Vec<_> = self.leute.iter().enumerate().filter(|(_, m)| tanzt(m)).map(|(i, _)| i).collect();
+        // Same order as the hands in the picture: established couples first.
+        leute.sort_by(|&i, &j| self.leute[j].seit.total_cmp(&self.leute[i].seit).then(self.leute[i].id.cmp(&self.leute[j].id)));
+        while let Some(&i) = leute.first() {
+            leute.remove(0);
+            let a = &self.leute[i];
+            let Some(k) = leute.iter().position(|&j| {
+                let b = &self.leute[j];
+                (0.64..=1.07).contains(&abstand(a.ort, b.ort)) && (self.boden_hoehe(a.ort) - self.boden_hoehe(b.ort)).abs() <= 0.038
+            }) else {
+                continue;
+            };
+            let j = leute.remove(k);
+            let b = &self.leute[j];
+            let mitte = [0, 1].map(|n| (a.ort[n] + b.ort[n]) * 0.5);
+            // Three measures of 2.4 s for one turn.
+            let winkel = richtung(a.ort, b.ort) + dt * std::f32::consts::TAU / 7.2;
+            let [p, q] = [-0.5, 0.5].map(|r| um(mitte, winkel, r * PAAR));
+            if [p, q].iter().any(|&o| {
+                !self.karte.frei(o)
+                    || self.land.im_weg(o, 0.34)
+                    || self.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Tisch && a.da && crate::platz::nah(o, a.ort, 1.1))
+                    || self.feste_baenke().iter().any(|b| b.abstand(o) < 0.4)
+                    || self.leute.iter().any(|m| m.id != a.id && m.id != b.id && m.drin.is_none() && m.tot().is_none() && crate::platz::nah(o, m.ort, 0.75))
+            }) || (self.boden_hoehe(p) - self.boden_hoehe(q)).abs() > 0.038
+            {
+                continue;
+            }
+            for (k, o, z) in [(i, p, q), (j, q, p)] {
+                let m = &mut self.leute[k];
+                m.ort = o;
+                m.blick = richtung(o, z);
+            }
+        }
+    }
+}

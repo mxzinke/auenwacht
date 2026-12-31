@@ -150,3 +150,21 @@ fn um_den_frischen_stumpf_herum() {
     }
     panic!("Am Stumpf stehen geblieben");
 }
+#[test]
+fn das_paar_dreht_sich_mit_abstand_um_die_gemeinsame_mitte() {
+    let (mut w, _) = wiese(2);
+    let mitte = [25., 13.];
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        m.ort = [mitte[0] + (i as f32 - 0.5) * 0.85, mitte[1]];
+        m.haltung = Haltung::Tanzen;
+        m.plan = [Tun::Tu(Haltung::Tanzen, 14., Wirkung::Nichts)].into();
+    }
+    let start = w.leute[0].ort;
+    for _ in 0..18 {
+        w.schritt();
+        let [a, b] = [0, 1].map(|i| w.leute[i].ort);
+        assert!((abstand(a, b) - 0.85).abs() < 0.01);
+        assert!(abstand([0, 1].map(|i| (a[i] + b[i]) * 0.5), mitte) < 0.01);
+    }
+    assert!(abstand(w.leute[0].ort, start) > 0.45);
+}
