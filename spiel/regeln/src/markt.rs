@@ -491,8 +491,13 @@ impl Welt {
         // Plenty is good, a short way and light loads are better.
         let mut gut: Vec<(i32, Ware)> = [Fisch, Brot, Kohl, Bier, Tuch, Werkzeug, Salzfisch]
             .into_iter()
-            .filter(|&w| self.bestand(w) >= genug)
-            .filter_map(|w| self.quelle(b.ort, w, 1, Some(b.id)).map(|q| (self.bestand(w).min(24) as i32 + 4 * w.last() as i32 - (0.6 * crate::abstand(q.1, b.ort)) as i32, w)))
+            .filter_map(|w| {
+                // What was left over on the square yesterday is there already.
+                let rest = b.lager()[w] as u32;
+                let menge = self.bestand(w) + rest;
+                let ort = self.quelle(b.ort, w, 1, Some(b.id)).map(|q| q.1).or((rest > 0).then_some(b.ort))?;
+                (menge >= genug).then(|| (menge.min(24) as i32 + 4 * w.last() as i32 - (0.6 * crate::abstand(ort, b.ort)) as i32, w))
+            })
             .collect();
         gut.sort_by_key(|x| std::cmp::Reverse(x.0));
         // Something to eat at the first two stalls, or the baskets stay empty.
@@ -1181,4 +1186,22 @@ mod truhe {
         assert!(!w.zahlt_einer(Brennholz, 1));
         w.geldbilanz().unwrap();
     }
+}
+
+/// Sixteen fish lay on the square and nobody set up a stall, because only the stores counted.
+#[test]
+fn was_noch_am_markt_liegt_zaehlt_fuer_den_stand() {
+    let mut w = Welt::neu(1);
+    let markt = w.stelle_hin(Marktplatz, [21., 21.], 0.);
+    w.nach_dem_laden();
+    w.bauten.iter_mut().for_each(|b| b.stelle_lager(Fisch, 0));
+    let waren = |w: &mut Welt| {
+        w.staende_fuer(3, 6);
+        w.staende.iter().map(|s| s.ware).collect::<Vec<_>>()
+    };
+    assert!(!waren(&mut w).contains(&Fisch));
+    w.bau_mut(markt).unwrap().stelle_lager(Fisch, 5);
+    assert!(!waren(&mut w).contains(&Fisch));
+    w.bau_mut(markt).unwrap().stelle_lager(Fisch, 6);
+    assert_eq!(waren(&mut w).first(), Some(&Fisch));
 }
