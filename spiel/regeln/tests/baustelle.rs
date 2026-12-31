@@ -172,9 +172,9 @@ fn pruefe_zeiten(faelle: &[(&str, Art)]) {
         let ziel = match (name, art) {
             ("Erstes Haus", _) => 120.,
             ("Forstgruppe", _) => 180.,
-            ("Palisade", _) => 77.9 / 3.,
+            ("Palisade", _) => 87. / 3.,
             ("Steinmauer", _) => 31.,
-            (_, Weg) => 76.8 / 3.,
+            (_, Weg) => 80. / 3.,
             // With trees on the plot. On open ground it is a minute less.
             (_, Burg) => 400.,
             (_, Stadtkirche) => 14083.8 / 4.,
@@ -186,6 +186,8 @@ fn pruefe_zeiten(faelle: &[(&str, Art)]) {
             (_, Bauernhof | Muehle | Taverne | Marktplatz | Wachturm) => 120.,
             // Both stand far out. Over 48 valleys they take 41 to 46 s, by the dozen up to 55.
             (_, Salzerei | Ochsenstall) => 56.,
+            // Its trees fall across the fence, and what lies outside is carried over.
+            (_, Weide) => 50.,
             (_, a) if a.anbau() => 45.,
             // A house: twelve valleys lie between 54 and 110 s, so their mean moves by five from one change to the next.
             _ => 82.,

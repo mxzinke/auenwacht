@@ -571,6 +571,10 @@ impl Karte {
     pub fn nah_ort(&self, p: Ort) -> Option<Ort> {
         self.nah(p).map(|f| self.raster.ort(f))
     }
+    /// Can a hand on this side get at what lies there? A wall may have shut it off for good.
+    pub fn greifbar(&self, p: Ort) -> bool {
+        self.frei(p) || self.nah_ort(p).is_some_and(|q| abstand(p, q) < 3.)
+    }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
         let q = self.raster.klemme(p, 0.5);

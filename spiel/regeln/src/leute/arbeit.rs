@@ -716,6 +716,9 @@ impl Welt {
     }
     /// From somewhere to the site that waits for it, or else to the nearest store.
     pub(crate) fn schaffe(&self, _m: &Mensch, s: Stelle, ort: Ort, w: Ware, da: u16, last: Option<u16>, p: &mut Plan) -> bool {
+        if matches!(s, Stelle::Ding(_)) && !self.karte.greifbar(ort) {
+            return false;
+        }
         let n = da.min(last.unwrap_or(w.last()));
         let platz = if matches!(s, Stelle::Ding(_)) && w == Stamm { self.holzplatz(ort) } else { None };
         let (id, n) = if let Some(bau) = self.gleich_zum_bau(ort, w, n) {

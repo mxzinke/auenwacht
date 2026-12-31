@@ -210,7 +210,8 @@ fn wort_holz() {
 #[test]
 fn wort_tuch() {
     wort_halten(Anliegen::Tuch, 0.7, |w, h, _| {
-        w.haushalte.iter_mut().find(|x| x.id == h).unwrap().tuch = 0.;
+        // The others are dressed, or they take both bolts first.
+        w.haushalte.iter_mut().for_each(|x| x.tuch = if x.id == h { 0. } else { 1. });
         let l = lager(w);
         leg_hin(w, l, Ware::Tuch, 2);
     });

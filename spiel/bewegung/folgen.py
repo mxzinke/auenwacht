@@ -263,9 +263,11 @@ class Folge:
                         E,
                     )
                     continue
-                hand(
-                    s, s * (0.342 + 0.051 * cos(2 * a)), 1.18 + 0.184 * q * cos(a), 0.345 + 0.044 * q * sin(a)
-                )
+                # Alone: one fist on the hip, the other arm swings overhead. Held out in front it would wait for a partner.
+                if q > 0:
+                    hand(s, s * (0.37 + 0.07 * sin(a)), 1.6 + 0.05 * cos(2 * a), 0.13 + 0.05 * sin(2 * a))
+                else:
+                    hand(s, s * 0.268, 0.965 + 0.015 * cos(2 * a), 0.055)
         elif name == "schieben":
             for s in (-1, 1):
                 hand(s, s * 0.3 / m, 0.85 / m, 0.385 / m, rx(0.49))
