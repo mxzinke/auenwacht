@@ -677,6 +677,11 @@ pub(crate) fn kasten_abstand(d: Ort, [s, c]: Ort, h: Ort) -> (Ort, f32) {
 impl Welt {
     /// Houses, fences and walls a wheel would have to break through.
     fn hindernisse(&self, o: Ort, weit: f32) -> Vec<(&'static str, (Ort, f32, Ort))> {
+        let mut v = self.waende_am_weg(o, weit);
+        v.extend(self.karte.sockel.iter().copied().filter(|(_, k)| abstand_kasten(o, k).1 < weit));
+        v
+    }
+    fn waende_am_weg(&self, o: Ort, weit: f32) -> Vec<(&'static str, (Ort, f32, Ort))> {
         let mut v = vec![];
         for b in self.bauten.iter().filter(|b| (b.ort[0] - o[0]).abs().max((b.ort[1] - o[1]).abs()) < 19. + weit) {
             if b.fertig() && matches!(b.art, crate::Art::Acker | crate::Art::Weide) {
@@ -699,35 +704,26 @@ impl Welt {
     }
     /// As near to `x` as a cart in front of its pusher allows, who looks at `hin` or else at the nearest wall.
     pub(crate) fn karrenplatz(&self, x: Ort, hin: Option<Ort>) -> Ort {
-        let mut nah = self.hindernisse(x, 6.);
-        let Some((n, d)) =
-            nah.iter().map(|(_, k)| abstand_kasten(x, k)).chain(self.offene_boeden(x).map(|(_, k)| abstand_kasten(x, &k))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.2)
-        else {
+        let mut nah = self.waende_am_weg(x, 6.);
+        let fest = nah.len();
+        nah.extend(self.karte.sockel.iter().copied().filter(|(_, k)| abstand_kasten(x, k).1 < 6.));
+        let Some((n, d)) = nah.iter().map(|(_, k)| abstand_kasten(x, k)).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|k| k.1 < 2.45) else {
             return x;
         };
         let z = hin.unwrap_or([x[0] - n[0] * (d.max(0.) + 0.5), x[1] - n[1] * (d.max(0.) + 0.5)]);
         // The floor of an open workshop is a step up: the cart stays before it, as long as the hand still reaches what lies there.
-        let fest = nah.len();
-        nah.extend(self.offene_boeden(x));
         let da: Vec<_> = nah.iter().map(|(_, k)| *k).filter(|k| abstand_kasten(x, k).1 < 2.2).collect();
-        let geht = |o: Ort, nah: &[(&str, (Ort, f32, Ort))]| {
+        let geht = |o: Ort| {
             let l = abstand(o, z).max(0.1);
             let v = [(z[0] - o[0]) / l, (z[1] - o[1]) / l];
             let weg = |l: f32, r: f32, k: &(Ort, f32, Ort)| abstand_kasten([o[0] + l * v[0], o[1] + l * v[1]], k).1 > r;
             // Of a floor the edging stands out as well, and the wheel is the first to run against it.
-            self.karte.frei(o) && nah.iter().enumerate().all(|(i, (_, k))| weg(0.8, 0.42, k) && weg(1.5, 0.52, k) && (i < fest || weg(1.91, KARRENRAD, k)))
+            self.karte.frei(o) && nah.iter().enumerate().all(|(i, (_, k))| weg(0., 0.6, k) && weg(0.8, 0.42, k) && weg(1.5, 0.52, k) && (i < fest || weg(1.91, KARRENRAD, k)))
         };
         let orte =
             || (0..144).map(|k| ((k + 15) / 16) as f32 * 0.6).zip((0..144).map(|k| k as f32 * std::f32::consts::TAU / 16.)).map(|(r, a)| [x[0] + r * a.sin(), x[1] + r * a.cos()]);
         let reicht = |o: Ort| da.iter().all(|k| abstand_kasten(o, k).1 < 2.75);
-        let vor = (nah.len() > fest).then(|| orte().find(|&o| reicht(o) && geht(o, &nah))).flatten();
-        vor.or_else(|| orte().find(|&o| reicht(o) && geht(o, &nah[..fest]))).or_else(|| orte().find(|&o| geht(o, &nah[..fest]))).unwrap_or(x)
-    }
-    fn offene_boeden(&self, x: Ort) -> impl Iterator<Item = (&'static str, (Ort, f32, Ort))> + '_ {
-        self.bauten
-            .iter()
-            .filter(move |b| matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.fortschritt() > 0.07 && b.drin(x, 6.))
-            .map(|b| (b.art.name(), (b.ort, b.dreh, b.mass())))
+        orte().find(|&o| reicht(o) && geht(o)).or_else(|| orte().find(|&o| geht(o))).unwrap_or(x)
     }
     /// In what a cart or a team stands right now, where, and how deep. For the tests and the measuring tools.
     pub fn gespann_steckt(&self, m: &Mensch) -> Option<(&'static str, Ort, f32)> {
@@ -816,16 +812,7 @@ impl Welt {
                 }
                 w = nachziehen(w, o, DEICHSEL, f32::MAX);
                 // Round a corner they are drawn against the wall and slide along it, not through.
-                let mut nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
-                // Into the yard of a saw it may look, but not through the corner post.
-                nah.extend(
-                    self.bauten
-                        .iter()
-                        .filter(|b| {
-                            m.tempo > 0. && !ab && matches!(b.art, crate::Art::Saege | crate::Art::Holzfaeller | crate::Art::Foerster) && b.drin(w, 6.) && !b.drin(m.ort, 0.)
-                        })
-                        .map(|b| (b.art.name(), (b.ort, b.dreh, b.mass()))),
-                );
+                let nah = if m.tempo > 0. && !ab { self.hindernisse(w, 5.) } else { vec![] };
                 if !nah.is_empty() {
                     let weg = 2.6 * dt;
                     let l = abstand(o, m.ort).max(0.01);

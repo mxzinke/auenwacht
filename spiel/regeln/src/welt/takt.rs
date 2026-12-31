@@ -77,6 +77,16 @@ impl Welt {
                     .flatten();
                 let gelaender = gelaender.collect();
                 self.karte.pforten(eng, gelaender);
+                // Six 24 cm steps, 1.52 m across, as in zimmerei::platz::werkstufe.
+                self.karte.sockel = self
+                    .bauten
+                    .iter()
+                    .filter(|b| b.hofmauer())
+                    .flat_map(|b| {
+                        let treppe = b.welt([0., b.mass()[1] * 0.5 + 0.72]);
+                        [(b.art.name(), (b.ort, b.dreh, b.mass())), (b.art.name(), (treppe, b.dreh, [1.52, 1.44]))]
+                    })
+                    .collect();
             } else {
                 self.dickicht_neu();
                 self.land.dickicht_pruefen();

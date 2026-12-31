@@ -46,7 +46,19 @@ impl Welt {
                 }
             } else {
                 let mut p = m.plan.clone();
+                self.zufahrt(&m, &mut p);
                 self.reserviere(&m, &mut p);
+                // Old carts could start on the steps themselves. Resume at their foot, facing the approach.
+                if m.fuhre == Fuhre::Karre
+                    && let Some(Tun::Geh(z)) = p.front()
+                    && let Some(b) = self.bauten.iter().find(|b| b.hofmauer() && abstand(m.ort, b.tuer()) < 1.)
+                {
+                    let o = b.welt([0., b.mass()[1] * 0.5 + 2.1]);
+                    if self.karte.frei(o) {
+                        (m.ort, m.blick) = (o, (z[0] - o[0]).atan2(z[1] - o[1]));
+                        m.pfad_verwerfen();
+                    }
+                }
                 if p.front() != m.plan.front() {
                     m.pfad_verwerfen();
                 }

@@ -29,6 +29,8 @@ pub struct Karte {
     eng: Vec<Ort>,
     /// Along the parapets of the bridges and a little beyond: a wagon comes straight on and off, or it takes the pillar along.
     gelaender: Vec<Zaun>,
+    /// Open workshops have a raised floor and steps. Only people on foot use them.
+    pub(crate) sockel: Vec<(&'static str, Zaun)>,
     /// Fences thinner than a field: whoever stands close to one does not set out from its other side.
     zaeune: std::sync::Arc<Zaeune>,
     /// Those of them nobody steps over from field to field either.
@@ -254,6 +256,7 @@ impl Karte {
             wagen: None,
             eng: alt.eng,
             gelaender: alt.gelaender,
+            sockel: alt.sockel,
             zaeune: alt.zaeune,
             sperren: alt.sperren,
             tasche: tasche.into(),
@@ -336,6 +339,7 @@ impl Karte {
             spuren: HashMap::new(),
             eng: self.eng.clone(),
             gelaender: self.gelaender.clone(),
+            sockel: self.sockel.clone(),
             zaeune: self.zaeune.clone(),
             sperren: self.sperren.clone(),
             tasche: self.tasche.clone(),
@@ -824,10 +828,13 @@ impl Karte {
                 }
             }
             // To a wagon the parapet itself is as thick as a wheel is wide. Beside water every field is dear: only the dearest of all keeps it in the middle.
-            let pfeiler: Vec<Zaun> = self.gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
+            let mut pfeiler: Vec<Zaun> = self.gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
+            // Leave room for the wheels when cutting a corner. Like bridge piers these remain
+            // passable at high cost if a narrow approach is the only way to the store.
+            pfeiler.extend(self.sockel.iter().map(|&(_, (o, d, mass))| (o, d, mass.map(|l| l + 1.4))));
             let mut offen = self.offen.clone();
             for z in &pfeiler {
-                for f in um(z.0, (z.2[0] / 2.).ceil() as i32 + 2) {
+                for f in um(z.0, (z.2[0].hypot(z.2[1]) / 2.).ceil() as i32 + 2) {
                     let a = raster.ort(f);
                     if kreuzt(a, a, z) {
                         teuer[f] = u8::MAX;
