@@ -76,4 +76,4 @@ Eine Maus oder ein Trackpad genügt. Mit der linken Taste verschiebst du die Kar
 
 Du hast einen Fehler gefunden oder eine Idee? [Schreib uns](https://github.com/mxzinke/auenwacht/issues). Wenn du mitbauen willst, fang bei [CONTRIBUTING](CONTRIBUTING.md) an, das ist auf Englisch. Die Spielregeln sind in Rust geschrieben, das Bild macht Godot 4.8, und der Code steht unter der [MIT-Lizenz](LICENSE).
 
-[Was heute schon geht](docs/HEUTE-IM-SPIEL.md) · [Was wir vorhaben](docs/SPIELLOGIK.md) · [Aufbau des Codes](docs/ARCHITEKTUR.md) · [Werkzeuge](spiel/WERKZEUGE.md) · [Bilder und Klänge](docs/ASSETS.md) · [Alle Dokumente](docs/README.md) · [Alte Browserfassung](https://github.com/mxzinke/auenwacht/tree/v0.6.0)
+[Was heute schon geht](docs/HEUTE-IM-SPIEL.md) · [Was wir vorhaben](docs/SPIELLOGIK.md) · [Aufbau des Codes](docs/ARCHITEKTUR.md) · [Werkzeuge](spiel/WERKZEUGE.md) · [Bilder und Klänge](docs/ASSETS.md) · [Alle Dokumente](docs/README.md)
