@@ -206,7 +206,8 @@ impl Welt {
                         continue;
                     }
                     Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
-                    Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
+                    // The reaper advances a little with each stroke.
+                    Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && *h != Haltung::Sicheln && m.seit + SCHRITT < *bis,
                     // Work that has begun and only takes its time. The sawyer moves on with it.
                     Some(Tun::Tu(h, bis, w)) if *h == m.haltung && m.seit > 0. && m.seit + SCHRITT < *bis && !matches!(h, Haltung::Kaufen | Haltung::Saegen) => {
                         match w.dauert(m.arbeit) {
