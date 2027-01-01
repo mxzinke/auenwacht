@@ -44,7 +44,6 @@ mod hausrat;
 mod heil;
 mod herberge;
 mod hof;
-#[cfg(test)]
 mod kamera;
 mod karren;
 mod kirche;
