@@ -1,4 +1,5 @@
-"""Judge the takes of voices.py, keep the best one of each line and write what the game plays.
+"""Judge the takes of voices.py, keep the best one of each line and prepare the browser version.
+The required takes.json is missing from this checkout.
 
   finish.py lines.json          listen to new takes, encode the good ones, print what must be spoken again
   finish.py lines.json --again  also write AUDIO_HOME/again.json for `voices.py speak`

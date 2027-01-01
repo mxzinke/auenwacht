@@ -1,8 +1,6 @@
 """Speak the townsfolk's lines with Qwen3-TTS (Apache-2.0) on the CPU.
 
-  voices.py design [role ...]      invent one speaking voice per role from roles.json
-  voices.py speak scripts/audio/shouts.json   make the festival cheers and alarm references first
-  voices.py speak src/folk/lines.json         speak every line in order, respecting takes.json
+This browser tool needs roles.json, shouts.json and takes.json, which are missing from this checkout.
 
 Use the same cached synthetic references to retain the cast. Batch composition and sampling
 affect the generated performances. A fresh cast and its takes need another listening pass.

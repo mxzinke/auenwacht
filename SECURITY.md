@@ -1,7 +1,7 @@
 # Security
 
-Please report a weakness privately through [Security → Report a vulnerability](https://github.com/mxzinke/auenwacht/security/advisories/new) and not in a public issue.
+Please report vulnerabilities privately through [Report a vulnerability](https://github.com/mxzinke/auenwacht/security/advisories/new). Include the game version, operating system and steps to reproduce the issue. Keep sensitive files out of public issues.
 
-The game opens no network connections. The part worth a close look are saved games from strangers, read in `spiel/bild/src/lib.rs` and `spiel/regeln`.
+When reviewing save handling, start with [file management](spiel/bild/src/ablage.rs), [loading](spiel/regeln/src/welt/laden.rs) and [validation](spiel/regeln/src/welt/pruefung.rs).
 
-Only the latest release gets fixes.
+Only the latest release receives security fixes.
