@@ -113,7 +113,7 @@ impl Figur {
             blick = g.blick;
         }
         if paarplatz.is_some() || self.tanz != Vector3::ZERO || self.dreh != 0. {
-            let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
+            let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - m.blick));
             let schritt = dt;
             self.tanz = self.tanz.move_toward(versatz, schritt * 0.37);
             let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
@@ -259,7 +259,7 @@ impl Figur {
         }
         if nah {
             let geht = u.laeuft && !u.halt && m.tempo > 0.;
-            // Lying, sitting high, climbing and dancing in pairs the feet do as the clip has them.
+            // Lying, sitting high, and climbing the feet do as the clip has them.
             let steht = !matches!(
                 m.haltung,
                 Haltung::Liegen
@@ -283,9 +283,10 @@ impl Figur {
                 && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen)
                 && (m.gegner.is_some() || self.versatz.ort != Vector3::ZERO);
             let mut b = self.fuesse.bind_mut();
-            b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot().is_none() && u.paarplatz.is_none();
+            b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot().is_none();
             b.loest = loest && m.gegner.is_none() && u.oben == Oben::Nein && !wand && neigt == 0. && u.paarplatz.is_none();
-            b.geht = geht;
+            b.tanzt = m.haltung == Haltung::Tanzen;
+            b.geht = geht || b.tanzt || m.haltung == Haltung::Sicheln;
             b.ficht = ficht;
             b.hub = self.hub;
             b.dt += dt;

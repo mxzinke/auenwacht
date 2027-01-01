@@ -1287,15 +1287,19 @@ def ausruestung(w):
             w.rohr([-0.06 * Y, -0.086 * Y + 0.012 * v, -0.112 * Y + 0.03 * v + 0.006 * sin(i * 5) * X], [0.004, 0.0028, 0.0008], (206, 176, 124), "glatt", 4, enden=False)
         w.rund(-0.066 * Y, [0.026, 0.021, 0.027], (92, 60, 34), 8, "erde", beule=0.2)
     elif name == "garbe":
-        for i in range(24):
-            v = cos(i * 2.4) * X + sin(i * 2.4) * Z
-            q = 0.55 + 0.45 * ((i * 7) % 24) / 23
-            a = 0.034 * v * q
-            b = 0.105 * v * q + (0.262 + 0.05 * sin(i * 1.918)) * Y
-            c = (219 + int(21 * sin(i)), 168 + int(19 * sin(i)), 76)
-            w.rohr([0.052 * v * q - (0.25 + 0.012 * sin(i * 5)) * Y, a, b], 0.0042, c, "stroh", 4, enden=False)
-            aehren(w, b, Y + 0.24 * v * q + 0.05 * sin(i * 3) * X, 0.088, 0.0118, grannen=i % 2 == 0)
-        w.reif(0.055 * Y, 0.036, 0.006, (201, 153, 74), "seil", n=9)
+        # A loose handful, not tied until the whole swath is cut. The
+        # stalks bend together under the weight of the ears (+X is down
+        # once the reaper has laid them on the stubble).
+        for i in range(26):
+            v = (cos(i * 2.4) * X + sin(i * 2.4) * Z) * ((i + 0.5) / 26) ** 0.5
+            unten = 0.039 * v - (0.335 + 0.011 * sin(i * 5)) * Y
+            hals = 0.036 * v + (0.209 + 0.029 * sin(i * 1.918)) * Y + 0.008 * X
+            c = (213 + int(13 * sin(i)), 172 + int(12 * sin(i)), 96 + int(10 * sin(i)))
+            w.rohr([unten, 0.031 * v, hals], [0.0044, 0.0041, 0.0037], c, "stroh", 4, enden=False)
+            aehren(w, hals, Y + 0.16 * X + 0.04 * v, 0.131, 0.0115, (229, 188, 107), grannen=i % 3 != 0)
+        # Including awns, the handful fits between two neighbouring cuts.
+        breit, lang, dick = np.ptp(w.p, axis=0)
+        assert 0.70 < lang < 0.80 and max(breit, dick) < 0.136
     elif name == "knoten":
         w.rohr([-0.058 * Y, 0 * Y, 0.069 * Y], 0.012, SEIL, n=8)
         w.rohr([0.046 * Y - 0.012 * X, 0.054 * Y + 0.012 * Z, 0.062 * Y + 0.012 * X, 0.07 * Y - 0.012 * Z, 0.076 * Y - 0.012 * X], 0.0115, SEIL, n=7)

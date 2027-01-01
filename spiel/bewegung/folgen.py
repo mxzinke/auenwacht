@@ -39,7 +39,7 @@ NEU = {
     **ARBEIT,
     "trinken": (3.21, 0, "krug", "rechts", [1.34, 1.81]),
     "saeen": (2.07, 0, "saattuch", "links", [1.01]),
-    "sicheln": (2.53, 0, "sichel", "rechts", [1.22]),
+    "sicheln": (2.2, 0, "sichel", "rechts", [0.9]),
     "fegen": (2.86, 0, "besen", "arme", [0.74, 2.067]),
     "trauern": (4.5, 0, "", "", [2.17]),
     "jubeln": (2.39, 0, "", "", [0.745, 1.46]),
@@ -241,34 +241,25 @@ class Folge:
             hand(-1, -0.166 - 0.047 * sin(2 * a), 1.003 + 0.138 * cos(a + 0.3), 0.271 + 0.057 * sin(2 * a))
         elif name.startswith(("tanzen", "paartanz")):
             spiegel = -1 if name.endswith("_2") else 1
-            x = spiegel * 0.105 * sin(a)
-            y = 0.837 + 0.052 * sin(2 * a - 0.47)
-            huefte, roll, dreh, neige = (
-                0.225 * cos(a),
-                0.076 * sin(a),
-                -0.354 * cos(a - 0.214),
-                0.113 * spiegel * sin(a - 0.33),
-            )
-            blick, nick = 0.083 * sin(a), 0.065 + 0.066 * sin(2 * a)
+            paar = name.startswith("paar")
+            # Six steps to the measure. Weight arrives over the planted shoe
+            # just after landing, the shoulders follow a little later.
+            tritt = 3 * a
+            seite = sin(tritt - 0.18)
+            x = 0.061 * seite + 0.024 * spiegel * sin(a)
+            y = 0.865 - 0.033 * cos(2 * tritt - 0.95) + 0.009 * sin(a)
+            huefte, roll = -0.14 * cos(tritt), 0.064 * seite
+            dreh = -0.21 * cos(a - 0.21) + 0.1 * cos(tritt - 0.34)
+            neige = 0.076 * spiegel * sin(a - 0.33) - 0.035 * seite
+            blick, nick = 0.105 * sin(a), 0.04 + 0.057 * sin(2 * a) + 0.023 * sin(2 * tritt)
             for s in (-1, 1):
                 q = s * spiegel
-                schritt = max(0, -q * sin(a))
-                self.fuss[s] = np.array([-s * 0.077 * schritt, 0.109 * schritt**2, 0.137 * schritt])
-                if name.startswith("paartanz"):
-                    hand(
-                        s,
-                        (s * 0.263 + spiegel * 0.077 * sin(a)) / m,
-                        (1.163 + 0.095 * q * cos(a)) / m,
-                        0.425 / m,
-                        E,
-                    )
-                    continue
-                # Alone: one fist on the hip, the other arm swings overhead. Held out in front it would wait for a partner.
-                if q > 0:
-                    # Clear of the brim of a straw hat.
-                    hand(s, x + s * (0.47 + 0.05 * sin(a)), 1.57 + 0.05 * cos(2 * a), 0.13 + 0.05 * sin(2 * a))
+                if paar:
+                    hand(s, (s * 0.263 + spiegel * 0.065 * sin(a)) / m,
+                         (1.163 + 0.095 * q * cos(a) - 0.022 * cos(2 * tritt - 1.2)) / m, 0.425 / m, E)
+                elif q > 0:
+                    hand(s, x + s * (0.445 + 0.075 * sin(a)), 1.55 + 0.092 * cos(2 * a), 0.14 + 0.113 * sin(2 * a))
                 else:
-                    # The fist turns and sinks with the hip it leans on.
                     hand(s, *(np.array([x, y, 0]) + ry(huefte) @ rz(roll) @ np.array([s * 0.29, 0.135, 0.045])))
         elif name == "schieben":
             for s in (-1, 1):
@@ -320,20 +311,36 @@ class Folge:
             hand(1, 0.206, 1.051, 0.282, E)
             hand(-1, 0.014 - 0.467 * aus, 1.067 + 0.124 * aus, 0.31 + 0.247 * sin(pi * aus))
         elif name == "sicheln":
-            zug = kurve(u, (0, 0), (0.298, 0.095), (0.438, 0.271), (0.542, 1), (0.735, 0.954), (1, 0))
-            x, y, z = -0.045 + 0.076 * zug, 0.719 + 0.05 * zug, 0.132
-            beuge, dreh, huefte = 0.891 - 0.234 * zug, -0.61 + 1.086 * zug, -0.187 + 0.294 * zug
-            nick, blick = 1.008 - 0.23 * zug, -0.15 + 0.248 * zug
-            hand(
-                -1,
-                -0.413 + 0.378 * zug,
-                0.625 + 0.031 * zug,
-                0.516 + 0.091 * sin(pi * zug),
-                ry(0.77 * zug) @ rx(1.989),
-            )
-            # The left hand holds the stalks above the cut and lays them aside.
-            weg = kurve(u, (0, 0), (0.48, 0), (0.72, 1), (0.86, 1), (1, 0))
-            hand(1, 0.11 + 0.23 * weg, 0.6 + 0.2 * weg, 0.6 - 0.05 * weg)
+            # Reach past the ears, close the fist, hook the far side of the
+            # stems and pull towards the hip. The left arm leads the recovery.
+            greifen = weich(t / 0.53)
+            ziehen = weich((t - 0.58) / 0.64)
+            heben = weich((t - 1.0) / 0.39)
+            legen = weich((t - 1.28) / 0.41)
+            heim = weich((t - 1.67) / 0.53)
+            tief = greifen - heben + 0.65 * (legen - heim)
+            links = heben - heim
+            self.stand = 0.175, 0.11
+            x, y, z = 0.065 * links - 0.03 * sin(a), 0.79 - 0.104 * tief, 0.064 + 0.073 * tief
+            beuge, nick = 0.57 + 0.44 * tief, 0.82 + 0.24 * tief
+            dreh = -0.07 - 0.24 * greifen + 0.39 * ziehen + 0.48 * links - 0.15 * heim
+            huefte, blick = 0.32 * dreh, 0.05 + 0.61 * links
+            hand(1, (0.25 - 0.17 * greifen + 0.27 * heben + 0.2 * legen - 0.3 * heim) / m,
+                 (0.87 - 0.19 * greifen + 0.11 * heben - 0.27 * legen + 0.35 * heim) / m,
+                 (0.35 + 0.34 * greifen - 0.153 * heben - 0.227 * legen + 0.04 * heim) / m, E)
+            hol = weich(t / 0.64)
+            fort = weich((t - 0.96) / 0.47)
+            aus = hol - fort
+            # At the contact frame the inner arc is 274 mm along the handle
+            # and 144 mm across it, one stalk length below the left fist.
+            r = ry(-0.4 * cos(pi * ziehen)**2 + 0.4 * links) @ rx(1.86 + 0.41 * (1 - aus))
+            hand(-1, (-0.365 + 0.301 * sin(pi * ziehen) + 0.105 * links) / m,
+                 (0.735 - 0.315 * aus + 0.05 * sin(a) * (1 - aus)) / m,
+                 (0.345 + 0.082 * aus + (0.135 if ziehen < 0.5 else 0.018) * sin(tau * ziehen) + 0.098 * links) / m, r)
+            # Two short steps in succession. The rules move the body 18 cm.
+            for s in (-1, 1):
+                q = weich((t - (1.55 if s == 1 else 1.87)) / 0.32)
+                self.fuss[s] = np.array([0, 0.069 * sin(pi * q), 0.18 * (q - weich((t - 1.55) / 0.64)) / m])
         elif name == "fegen":
             hub = sin(2 * a + 0.144 * sin(a))
             x, y, z = 0.037 * hub, 0.868 + 0.012 * cos(2 * a), 0.061

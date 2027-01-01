@@ -330,6 +330,7 @@ fn feldarbeit_geht_ueber_den_acker() {
             let b = w.bau_mut(f).unwrap();
             (b.wuchs, b.reif, b.garben) = (wuchs, reif, reif);
         }
+        let (mut anfang, mut schnitt) = (None, 0_f32);
         let (mut orte, mut saet, mut garbe): (Vec<Ort>, f32, Option<Ort>) = (vec![], 0., None);
         let id = w.leute.iter().find(|m| m.arbeit == Some(felder[0])).unwrap().id;
         for _ in 0..(200. / SCHRITT) as u32 {
@@ -338,6 +339,12 @@ fn feldarbeit_geht_ueber_den_acker() {
             if m.saet() {
                 saet += SCHRITT;
                 assert!(w.bau(felder[0]).unwrap().drin(m.ort, 0.3) && m.tempo < 0.9, "{:?} {} {:?} {:?}", m.ort, m.tempo, m.haltung, m.pfad());
+            }
+            if m.haltung == Haltung::Sicheln {
+                let von = *anfang.get_or_insert(m.ort);
+                schnitt = schnitt.max(abstand(von, m.ort));
+            } else {
+                anfang = None;
             }
             if m.haltung == was {
                 orte.push(m.ort);
@@ -355,6 +362,7 @@ fn feldarbeit_geht_ueber_den_acker() {
         let quer = orte.iter().map(|o| abstand(*o, orte[0])).fold(0., f32::max);
         assert!(!orte.is_empty() && quer >= weit, "{was:?}: nur {quer} m");
         assert!(saet > 15. || was != Haltung::Saeen, "sät nur {saet} s im Gehen");
+        assert!(was != Haltung::Binden || schnitt > 0.35, "beim Sicheln nur {schnitt} m vorgerückt");
         w.bilanz().unwrap();
     }
 }

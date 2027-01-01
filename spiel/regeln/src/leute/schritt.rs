@@ -4,6 +4,24 @@ use crate::bauen::Art::*;
 use crate::welt::Stelle;
 use crate::{Welt, abstand};
 
+impl Mensch {
+    /// Complete strokes between two stops, including the last one before tying.
+    pub fn sicheltempo(&self) -> f32 {
+        match self.plan().front() {
+            Some(Tun::Tu(Haltung::Sicheln, dauer, _)) if *dauer > 0. => ((dauer / 2.2).round() * 2.2 / dauer).clamp(0.8, 1.2),
+            _ => 1.,
+        }
+    }
+}
+
+/// Distance along the swath, two short steps after laying down each handful.
+/// Same feet as in bewegung/folgen.py.
+fn schnitter(t: f32) -> f32 {
+    let runden = t / 2.2;
+    let q = ((runden.fract() * 2.2 - 1.55) / 0.64).clamp(0., 1.);
+    0.18 * (runden.floor() + q * q * (3. - 2. * q))
+}
+
 impl Welt {
     /// Old saves could have two axes swinging at one block. Replan before drawing.
     pub(crate) fn alte_plaetze(&mut self) {
@@ -427,6 +445,18 @@ impl Welt {
                 {
                     return;
                 }
+                if h == Haltung::Sicheln && matches!(wirkung, Wirkung::Nichts) {
+                    let tempo = m.sicheltempo();
+                    let vor = schnitter(m.seit.min(dauer) * tempo) - schnitter((m.seit - dt).max(0.).min(dauer) * tempo);
+                    if vor > 0. {
+                        let o = [m.ort[0] + vor * m.blick.sin(), m.ort[1] + vor * m.blick.cos()];
+                        // Fields are closed to through traffic. Stay on this side
+                        // of the fence, as on the walk between two swaths.
+                        if self.bauten.iter().any(|b| b.art == Acker && b.drin(m.ort, 0.) && b.drin(o, -0.65)) {
+                            m.ort = o;
+                        }
+                    }
+                }
                 fertig = m.seit >= dauer || self.waehrend(m, wirkung, dt);
                 if fertig && !self.wirke(m, wirkung) {
                     self.verwerfen(m);
@@ -510,6 +540,19 @@ impl Welt {
                 self.merke_eins(&t, -1);
             }
             m.seit = 0.;
+        }
+    }
+}
+
+#[test]
+fn der_schnitter_geht_erst_beim_ablegen_weiter() {
+    for k in 0..5 {
+        let t = k as f32 * 2.2;
+        assert!((schnitter(t + 1.55) - schnitter(t)).abs() < 1e-5);
+        assert!((schnitter(t + 2.2) - schnitter(t) - 0.18).abs() < 1e-5);
+        for i in 0..22 {
+            let ab = t + i as f32 * 0.1;
+            assert!((-1e-5..0.043).contains(&(schnitter(ab + 0.1) - schnitter(ab))));
         }
     }
 }

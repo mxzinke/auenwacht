@@ -307,7 +307,11 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     let (von, bis) = b.schnitt();
     let mut schnitt = if von > 0. { von } else { -2. };
     for m in w.leute.iter().filter(|m| m.haltung == Haltung::Sicheln && b.drin(m.ort, 0.4)) {
-        let hier = b.mahd_bei(m.ort) + 0.75 + 0.7 * (m.seit / 7.).min(1.);
+        // The blade arrives at 0.90 s. Open just one handful, then let
+        // the reaper step into the gap before cutting again.
+        let t = (m.seit * m.sicheltempo()) % 2.2;
+        let zug = ((t - 0.83) / 0.2).clamp(0., 1.) - ((t - 1.55) / 0.64).clamp(0., 1.);
+        let hier = b.mahd_bei(m.ort) + 0.705 + 0.18 * zug;
         schnitt = schnitt.max(hier.clamp(von, bis));
     }
     // Who ties has cut all of it.
@@ -336,7 +340,7 @@ fn kante(w: &Welt, b: &Bau, ist: f32, ziel: f32, dt: f32) -> f32 {
     let mut sichtbar = naeher(ist, ziel, 0.7, 0.6, dt);
     if sichtbar < ziel && b.reif > 0 {
         for m in w.leute.iter().filter(|m| matches!(m.haltung, Haltung::Sicheln | Haltung::Binden) && b.drin(m.ort, 0.4)) {
-            sichtbar = sichtbar.max((b.mahd_bei(m.ort) + 0.75).min(ziel));
+            sichtbar = sichtbar.max((b.mahd_bei(m.ort) + 0.705).min(ziel));
         }
     }
     sichtbar

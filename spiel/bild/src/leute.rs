@@ -570,7 +570,7 @@ impl Leute {
                 f.jetzt = Vector3::new(o[0], y, o[1]);
                 // In a crowd the way out changes sides from step to step. Shoulders do not follow every twitch.
                 let d = (m.blick - f.blick[1] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-                let traege = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot().is_none() && d.abs() < 1.2;
+                let traege = m.haltung != Haltung::Tanzen && m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.bahre.is_none() && m.tot().is_none() && d.abs() < 1.2;
                 f.blick = [f.blick[1], if traege { f.blick[1] + d * 0.45 } else { m.blick }];
                 f.hoch = [f.hoch[1], m.bahre.as_ref().map_or(0., |b| b.hub)];
                 // Out of the door: nobody saw where they were before.

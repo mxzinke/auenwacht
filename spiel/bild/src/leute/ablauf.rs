@@ -58,6 +58,8 @@ impl Figur {
                         t.seit % c.dauer
                     } else if clip.ends_with("_formen") {
                         formt(m).unwrap_or(0.) % c.dauer
+                    } else if m.haltung == Haltung::Sicheln {
+                        (m.seit * m.sicheltempo()) % c.dauer
                     } else if m.haltung == Haltung::Dreschen {
                         // Two flails, one beat: the other one falls while this one rises.
                         ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
@@ -109,6 +111,8 @@ impl Figur {
                 }
                 _ => 1.,
             }
+        } else if m.haltung == Haltung::Sicheln {
+            m.sicheltempo()
         } else if let Some((_, zug)) = saegt(m) {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
@@ -161,6 +165,23 @@ impl Figur {
         fackel: bool,
         schlaege: &mut Vec<Schlag>,
     ) {
+        // The next handful comes from the same animation bone. Leave this
+        // one on the stubble in world space while the reaper moves on.
+        if self.clip.ends_with("_sicheln") && c.dauer > 0. && ((self.seit - 1.99) / c.dauer).floor() > ((alt - 1.99) / c.dauer).floor() {
+            let n = self.ablegen.len();
+            verstauen(&mut self.knoten, &mut self.ablegen, &self.ding2, None);
+            if let Some(garbe) = self.ablegen.get_mut(n) {
+                // At high speed or after loading mid-stroke the last drawn
+                // pose can still be in the air. Use the landing at 1.99 s
+                // from bewegung/werkstueck.py, checked in pruefen.py.
+                let reihe = Basis::from_axis_angle(Vector3::UP, m.blick);
+                let mut o = p + reihe * Vector3::new(0.675, 0., 0.184);
+                o.y = welt.tritt_hoehe([o.x, o.z]) + 0.14;
+                let flach = Basis::from_axis_angle(Vector3::BACK, -std::f32::consts::FRAC_PI_2);
+                garbe.ding.set_global_transform(Transform3D::new(reihe * Basis::from_axis_angle(Vector3::UP, 0.68) * flach, o));
+                garbe.zeit = -4. * c.dauer;
+            }
+        }
         for t in c.treffer.iter().filter(|_| c.dauer > 0.) {
             let (a, b) = ((alt - t) / c.dauer, (self.seit - t) / c.dauer);
             if b.floor() > a.floor() && self.seit >= *t && (c.schleife || b < 1.) {

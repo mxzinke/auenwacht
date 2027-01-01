@@ -510,16 +510,20 @@ def arbeit(f, name, t, u, m, hand):
             hand(s, 0, (GLOCKENSEIL[0] + GLOCKENSEIL[1] * cos(a) - s * GLOCKENSEIL[3] / 2) / m, GLOCKENSEIL[2] / m, ry(-0.35 * s))
     elif name == "dreschen":
         # The staff comes down from over the right shoulder, the swipple turns over it once and falls flat on the straw.
-        schlag = hieb(t, (0.72, 0.0), (1.2, 1), (1.32, 1), (1.8, 0.42), vor=((0, 0.42), (0.36, 0.1)))
+        # The hips start down before the wrists. The hinge leads the loose
+        # wood until it whips over and comes to rest across the straw.
+        rumpf = kurve(t, (0, 0.48), (0.63, 0), (1.19, 1), (1.31, 0.97), (1.8, 0.48))
+        schlag = hieb(t, (0.68, 0.), (1.2, 1.), (1.28, 0.988), (1.8, 0.47), vor=((0, 0.47),))
         f.stand = (0.19, 0.15)
-        f.becken = (-0.02 + 0.03 * schlag, 0.9 - 0.09 * schlag, -0.04 + 0.09 * schlag)
-        f.rumpf = (0.06 * (schlag - 0.4), 0, -0.02 + 0.78 * schlag, -0.3 + 0.18 * schlag, 0)
-        f.kopf = (-0.02, 0.24 + 0.24 * schlag)
-        r = ry(0.22) @ rx(0.36 + 1.81 * schlag)
-        ort = np.array([-0.23 + 0.5 * (1 - m), 1.13 * (1 - schlag) + 0.84 * schlag, 0.24 + 0.1 * schlag + 0.06 * sin(pi * schlag)])
+        f.becken = (-0.051 + 0.09 * rumpf, 0.895 - 0.10 * rumpf, -0.062 + 0.135 * rumpf)
+        f.rumpf = (0.15 * (rumpf - 0.63), -0.04 * (1 - rumpf), -0.065 + 0.81 * rumpf, -0.45 + 0.38 * rumpf, 0)
+        f.kopf = (-0.06 + 0.085 * rumpf, 0.17 + 0.39 * rumpf)
+        r = ry(0.22) @ rx(-0.19 + 2.385 * schlag)
+        ort = np.array([-0.235 + 0.044 * schlag + 0.36 * (1 - m), 1.28 - 0.445 * schlag, 0.205 + 0.135 * schlag + 0.096 * sin(pi * schlag)])
         hand(-1, *(ort / m), r)
         hand(1, *((ort + FLEGEL[0] * r[:, 1]) / m), r)
-        f.kloeppel = kurve(t, (0, 2.6), (0.3, 3.2), (0.75, 3.7), (0.98, 5.2), (1.2, tau + pi / 2 + 0.03), (1.36, tau + pi / 2 + 0.03), (1.8, tau + 2.6))
+        f.kloeppel = kurve(t, (0, 2.58), (0.69, 3.48), (0.96, 4.65), (1.2, tau + pi / 2),
+                           (1.27, tau + 1.62), (1.8, tau + 2.58))
     elif name == "gabeln":
         ort, r, ein, hoch, wurf = gabel(t)
         f.stand = (0.19, 0.17)
