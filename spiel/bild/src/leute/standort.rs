@@ -286,7 +286,10 @@ impl Figur {
             b.an = (steht && m.gegner.is_none() || ficht) && u.oben == Oben::Nein && !wand && neigt == 0. && m.tot().is_none();
             b.loest = loest && m.gegner.is_none() && u.oben == Oben::Nein && !wand && neigt == 0. && u.paarplatz.is_none();
             b.tanzt = m.haltung == Haltung::Tanzen;
-            b.geht = geht || b.tanzt || m.haltung == Haltung::Sicheln;
+            if b.schritt > 0. {
+                b.phase = (self.seit * b.schritt).rem_euclid(1.);
+            }
+            b.geht = geht || b.tanzt || m.haltung == Haltung::Sicheln || b.schritt > 0. && !u.halt && m.tempo > 0.;
             b.ficht = ficht;
             b.hub = self.hub;
             b.dt += dt;
