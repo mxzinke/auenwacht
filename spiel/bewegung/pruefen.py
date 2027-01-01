@@ -414,7 +414,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                 k = np.searchsorted(t, c["treffer"][0])
                 # The inner edge travels through the stems below the closed fist.
                 klinge = ort + rot @ [0.144, 0.274, 0]
-                halm = p[:, 38] - [0, 0.25, 0]
+                halm = p[:, 38] - [0, 0.335, 0]
                 assert laenge(klinge[k] - halm[k]) < 0.01, (name, klinge[k], halm[k])
                 assert klinge[k - 6, 2] > halm[k, 2] > klinge[k + 6, 2]
                 # In every 0.3 s, even across the loop, a hand, the blade or
@@ -424,8 +424,11 @@ def pruefen(pfad, infos, figuren, griff=None):
                 assert laenge(bahn[spaeter] - bahn).max(axis=1).min() > 0.03
                 fest = (t > 0.55) & (t < 1.62)
                 hand = max(hand, laenge((p[:, 10] + r[:, 10] @ griff(f, 10)[0] - p[:, 38])[fest]).max())
-                liegt = p[(t > 1.93) & (t < 2.01), 38]
-                assert liegt[:, 0].min() > 0.6 and np.all((0.05 < liegt[:, 1]) & (liegt[:, 1] < 0.12))
+                unten = (t > 1.93) & (t < 2.01)
+                liegt = p[unten, 38]
+                assert liegt[:, 0].min() > 0.6 and np.all((0.12 < liegt[:, 1]) & (liegt[:, 1] < 0.17))
+                achse = r[unten, 38, :, 1]
+                assert abs(achse[:, 1]).max() < 0.01 and (0.18 * achse[:, 0]).min() > 0.13
             if tat == "dreschen":
                 k = np.searchsorted(t, c["treffer"][0])
                 hand = max(hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - rot @ [0, 0.24, 0]).max())

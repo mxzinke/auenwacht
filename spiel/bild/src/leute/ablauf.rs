@@ -172,9 +172,9 @@ impl Figur {
             verstauen(&mut self.knoten, &mut self.ablegen, &self.ding2, None);
             if let Some(garbe) = self.ablegen.get_mut(n) {
                 let mut o = garbe.ding.get_global_position();
-                o.y = welt.tritt_hoehe([o.x, o.z]) + 0.08;
+                o.y = welt.tritt_hoehe([o.x, o.z]) + 0.14;
                 garbe.ding.set_global_position(o);
-                garbe.zeit = -2. * c.dauer;
+                garbe.zeit = -4. * c.dauer;
             }
         }
         for t in c.treffer.iter().filter(|_| c.dauer > 0.) {

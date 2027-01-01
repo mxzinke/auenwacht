@@ -326,7 +326,7 @@ class Folge:
             dreh = -0.07 - 0.24 * greifen + 0.39 * ziehen + 0.48 * links - 0.15 * heim
             huefte, blick = 0.32 * dreh, 0.05 + 0.61 * links
             hand(1, (0.25 - 0.17 * greifen + 0.27 * heben + 0.2 * legen - 0.3 * heim) / m,
-                 (0.87 - 0.24 * greifen + 0.16 * heben - 0.27 * legen + 0.35 * heim) / m,
+                 (0.87 - 0.19 * greifen + 0.11 * heben - 0.27 * legen + 0.35 * heim) / m,
                  (0.35 + 0.34 * greifen - 0.153 * heben - 0.227 * legen + 0.04 * heim) / m, E)
             hol = weich(t / 0.64)
             fort = weich((t - 0.96) / 0.47)
@@ -335,7 +335,7 @@ class Folge:
             # and 144 mm across it, one stalk length below the left fist.
             r = ry(-0.4 * cos(pi * ziehen)**2 + 0.4 * links) @ rx(1.86 + 0.41 * (1 - aus))
             hand(-1, (-0.365 + 0.301 * sin(pi * ziehen) + 0.105 * links) / m,
-                 (0.735 - 0.28 * aus + 0.05 * sin(a) * (1 - aus)) / m,
+                 (0.735 - 0.315 * aus + 0.05 * sin(a) * (1 - aus)) / m,
                  (0.345 + 0.082 * aus + (0.135 if ziehen < 0.5 else 0.018) * sin(tau * ziehen) + 0.098 * links) / m, r)
             # Two short steps in succession. The rules move the body 18 cm.
             for s in (-1, 1):

@@ -1,6 +1,6 @@
 """Follow the baked palm or blade up to the frame of release."""
 
-from math import sin, tau
+from math import pi, sin, tau
 
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
@@ -69,10 +69,12 @@ def werkstueck(f, name, clip, zeiten, bilder):
                 # The stems stand at the edge before the reach. On release
                 # continue from the last grip, independently of the returning arm.
                 weg = weich((t - 1.0) / 0.64)
-                fall = min(0.283, max(0., t - 1.64))
-                r = rz(-1.26 * weg - 1.1 * fall) @ rx(-0.12 * weg)
+                fall = min(0.265, max(0., t - 1.64))
+                # Lay the stems across the swath, ears trailing a little.
+                # Each step leaves 14 cm between adjacent handfuls.
+                r = ry(0.68 * weg) @ rz(-1.26 * weg - (pi / 2 - 1.26) * fall / 0.265)
                 if t < 0.53:
-                    p = np.array([0.08, 0.63, 0.69])
+                    p = np.array([0.08, 0.68, 0.69])
                 elif t < 1.64:
                     p = hand(b, 10)
                 else:
