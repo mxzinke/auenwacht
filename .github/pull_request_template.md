@@ -2,5 +2,5 @@
 
 **How did you check it?** (tests, a save file, pictures before and after)
 
-- [ ] `npm run format`, `cargo fmt --all` and the tests from [CONTRIBUTING](../CONTRIBUTING.md) that fit
+- [ ] I ran the relevant checks in [CONTRIBUTING](https://github.com/mxzinke/auenwacht/blob/main/CONTRIBUTING.md).
 - [ ] Old saves still load

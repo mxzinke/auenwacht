@@ -1,6 +1,6 @@
 """Search Wikimedia Commons for openly licensed recordings through its public API.
 
-python3 -I scripts/audio/commons.py "blacksmith anvil" "church bell ringing" ...
+python3 -I spiel/klangwerk/commons.py "blacksmith anvil" "church bell ringing" ...
 Prints licence, length, size, author and title. Only CC0, public domain and CC BY are listed.
 """
 import json, re, sys, time, urllib.error, urllib.parse, urllib.request

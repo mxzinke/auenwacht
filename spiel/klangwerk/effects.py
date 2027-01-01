@@ -1,4 +1,4 @@
-"""Cut the recordings into the short sounds and the endless layers of the game.
+"""Cut the recordings into the short sounds and the endless layers of the former browser version.
 
   effects.py            build everything: public/sound/*.mp3 and src/sounds.json
   effects.py wood bells only these families or layers

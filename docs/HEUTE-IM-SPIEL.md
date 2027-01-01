@@ -1,128 +1,61 @@
 # Heute im Spiel
 
-So läuft Auenwacht im Augenblick. Wo es hinsoll und welche Regeln dafür gelten, steht in der [Spiellogik](SPIELLOGIK.md).
+Du legst fest, wo gebaut wird, schlichtest Streit und entscheidest über Steuern, Handel und Krieg. Die Leute suchen sich Arbeit, tragen die Waren und versorgen ihre Familien. Die [Bedienung](BEDIENUNG.md) zeigt dir, wo du die passenden Knöpfe findest.
 
-Du bestimmst, wo das Dorf wachsen soll, wer im Streit recht bekommt und wie viel die Familien abgeben. Du entscheidest über Krieg und Frieden. Die Leute suchen sich Arbeit, tragen die Waren und versorgen ihre Haushalte selbst. Du kannst im eigenen Tal bleiben oder über die Berge hinaus regieren.
+## Vom Lager zum Dorf
 
-## Vom Lager zur Stadt
+Zwei Familien mit insgesamt acht Menschen kommen ins Tal. Du wählst zwei Kisten für die Reise. Zur Grundladung gehören sechs Bretter. Das reicht zusammen mit vier Stämmen für ein Wohnhaus. Nimmst du die Kiste mit acht weiteren Brettern mit, reicht der Vorrat auch für ein zweites Haus.
 
-Am Karren entzündest du das Feuer. Die Balken für das erste Wohnhaus liegen bereit. Wollen beide Familien dort einziehen, entscheidest du, wer den Schlüssel bekommt. Wer auf das nächste Haus vertröstet wird, hat dort Vorrang. Sind schon beide Häuser frei, können beide Familien einziehen.
+Am Karren entzündest du das Feuer. Wollen beide Familien ins erste Haus ziehen, entscheidest du, wer den Schlüssel bekommt. Wer noch im Zelt schläft, braucht bald ein Dach. Für den nächsten Bau lohnt sich eine Säge in der Nähe des Waldes.
 
-Der erste Krämer kauft etwas aus dem Vorrat. Ein Reiter bringt den Gruß des nächsten Nachbarn. Deine Antwort prägt das Ansehen bei dessen Haus und steht in der Chronik. Von da an ist sein Sitz auf der Karte eingezeichnet. Mit Platz, Essen und zufriedenen Familien lockst du neue Leute an.
-
-Einmal erworbene Baurechte bleiben dem Dorf auch nach einem Wegzug oder Todesfall. Der Rang des Orts ist eine Auszeichnung. Die einzelnen Stufen stehen in [freischalten.rs](../spiel/regeln/src/freischalten.rs). Ein freigeschaltetes Gebäude braucht weiterhin Platz und Material. Für eine Werkstatt muss es ein passendes Haupthaus geben. Auch den Platz für die Burg suchst du dir selbst aus. Ein Tal hat nur eine.
-
-Ein Haus schafft mehr als Wohnraum. Wer dort einzieht, hat einen eigenen Herd, braucht Brennstoff und erwartet mit der Zeit mehr vom Dorf. Wer alle Leute zum Bauen schickt, hat weniger Hände für Feldarbeit und Vorräte.
-
-## Land und Boden
-
-Die Saat bestimmt Flusslauf, Höhen, Wälder, Siedlungen und Straßen. Das große Land misst 1024 Meter je Seite. Zwischen Auwald, Heide und felsigen Höhen liegen freie Weiler, fremde Burgen und Räuberlager. Eine Furt kann für ein Heer so wichtig sein wie ein Erzvorkommen für die Schmiede. Die alten Landstraßen verbinden die Orte über Pässe, Furten und Brücken.
-
-Guter Boden bringt mehr Korn. Der Ertrag hängt auch davon ab, ob rechtzeitig gesät und geerntet wird. Im Wald entscheidet der Bestand darüber, wie weit der Holzfäller gehen muss. Ein Förster zieht neue Bäume heran.
-
-Die Karte zeigt, wo Eisen oder Kohle liegen könnten. Eine Vermutung kann täuschen. Du kannst einen Schürfer hinschicken oder den ersten Korb aus dem Stollen abwarten. Dann weißt du, was die Ader enthält. Mit jeder Ladung schrumpft ihr Vorrat. Der Steinbruch liefert dagegen Stein aus dem Fels.
+Welche Gebäude du planen kannst, hängt davon ab, wie viele Menschen schon gleichzeitig im Dorf gelebt haben. Ein Wegzug nimmt dir das Baurecht nicht wieder. Ab 16 Einwohnern kannst du Burg und Wachturm bauen, ab 20 Mühle und Backstube. Alle Stufen stehen in [freischalten.rs](../spiel/regeln/src/freischalten.rs).
 
 ## Waren und Wege
 
-Zu jeder Ware gehört ein Ort. Ein Stamm auf der Schulter eines Trägers zählt zum Vorrat, liegt aber noch nicht an der Säge. Was für einen Auftrag reserviert ist, steht für einen anderen nicht mehr frei. Nach einem Abriss zählen auch die Waren, die noch am Bauplatz auf Abholung warten.
+Ein Stamm auf der Schulter zählt zum Vorrat, fehlt aber noch an der Säge. Lange Wege binden die Leute, die du auf dem Feld oder beim Bauen brauchst. Wo viele Leute gehen, entstehen Pfade. Du kannst Wege ausbauen, Brücken setzen und größere Lasten mit Karren befördern.
 
-| Wo die Arbeit beginnt | Was daraus wird | Wofür es gebraucht wird |
-|---|---|---|
-| Wald | Die Säge macht Bretter aus Stämmen. Holz lässt sich auch zu Brennholz schlagen. | Baustellen brauchen Stämme und Bretter. Öfen brauchen Brennstoff. |
-| Acker | Die Mühle mahlt Korn zu Mehl. Die Backstube backt daraus Brot. | Das Dorf braucht Brot. Das Brauhaus verbraucht für Bier ebenfalls Korn und dazu Brennholz. |
-| Hopfengarten | Bauern oder Brauer pflegen die Ranken und pflücken im September. Guter Boden und Pflege bringen mehr, was im Oktober noch hängt, verdirbt. | Ein Sud ergibt zwei Fass Bier, mit Hopfen drei. Das Dorf behält so viel, wie das Brauhaus bis zur nächsten Ernte braucht. Den Rest kaufen Salzfuhrmann und Kornhändler. |
-| Weinberg | Er wächst nur am Hang mit Sonne. Süden trägt am meisten, Osten und Westen wenig, am Nordhang wächst nichts. Der erste Herbst bringt keine Trauben, der zweite wenig. Geschnitten wird im Frühjahr, gelesen im Oktober. | Die Kelter in der Nähe presst den Most, der bis zum März reift. Der Wein ist für das Weinfest, für Händler oder als Geschenk für einen Nachbarn. |
-| Ufer | Die Fischer bringen frischen Fisch. Die Salzerei legt ihn mit Salz ein. | Frischer Fisch verdirbt rasch. Salzfisch hält sich für den Winter. |
-| Berg | Der Stollen liefert Eisen oder Kohle. Die Schmiede verarbeitet Eisen mit Brennholz zu Werkzeug oder Waffen. | Kohle heizt die Häuser. Werkzeug hilft bei der Arbeit. Waffen braucht das Aufgebot. |
-| Weide | Die Schafe geben bei der Schur Wolle. | Die Wolle lässt sich verkaufen. |
-
-Wo viele Leute gehen, entstehen Pfade. Ausgebaute Wege und Brücken verkürzen die Zeit zwischen Lager, Werkstatt und Baustelle. Karren übernehmen größere Fuhren. Ein langer Weg bindet die Leute auch dann, wenn am Ziel alles bereitsteht.
+| Wo du anfängst | Wie es weitergeht |
+|---|---|
+| Wald | Die Säge macht Bretter aus Stämmen. Für den Winter brauchst du auch Brennholz. Der Förster pflanzt neue Bäume. |
+| Acker | Die Mühle mahlt Korn zu Mehl. Eine Backstube kann an einer Mühle oder einem Handwerkerhaus stehen. Aus einem Sack Mehl entstehen zwei Körbe Brot. |
+| Brauhaus | Korn und Brennholz ergeben zwei Fass Bier. Mit Hopfen wird ein drittes Fass daraus. |
+| Weinberg | Die Reben brauchen einen sonnigen Hang. Im Frühjahr werden sie geschnitten, im Oktober gelesen. Eine Kelter in der Nähe verarbeitet die Trauben. Ein Fass Wein kannst du einem Nachbarn schenken. |
+| Ufer | Die Fischer bringen frischen Fisch. Die Salzerei legt ihn mit Salz ein. So hält er sich länger. |
+| Berg | Der Stollen liefert Eisen oder Kohle. Die Schmiede verarbeitet Eisen zu Werkzeug oder Waffen. Kohle heizt die Häuser. |
+| Weide | Bei der Schur fällt Wolle an, die du verkaufen kannst. |
 
 ## Markt, Steuer und Truhe
 
-Die Familien haben eigene Beutel. Der Eintreiber geht von Haus zu Haus. Auch das Geld vom Markt muss zur Burg gelangen. Auf dem Weg können Räuber die Einnahmen erbeuten.
+An Tagen ohne fahrende Händler gibt es nur dann einen Marktstand, wenn eine Familie die Ware braucht. Werkzeug allein reicht dafür nicht aus. Fahrende Händler kaufen Überschüsse und bringen fehlende Waren. Du kannst einzelne Waren für den Verkauf sperren.
 
-Du setzt die Steuer und bestimmst, wie viel Geld beim Einkauf in der Truhe bleiben soll. Händler kaufen Überschüsse und bringen fehlende Waren. Sperrst du eine Ware für den Verkauf, gilt das auch für Lieferungen, die schon zum Wagen unterwegs sind. Nach der Freigabe können die Leute den Überschuss wieder verkaufen.
+Die Familien haben eigene Beutel. Der Eintreiber geht von Haus zu Haus. Wer dir etwas nachträgt, versteckt womöglich einen Teil seines Geldes. Du bestimmst den Steuersatz und wie viel Geld beim Einkauf in der Truhe bleiben soll. Aus der Truhe bezahlst du auch Sold und Unterhalt.
 
-Hohe Steuern bringen nur so lange mehr ein, wie die Familien mitziehen. Wer dir etwas nachträgt, versteckt einen Teil seines Geldes. Ein Steuererlass kann die Stimmung bessern, kostet aber gerade dann Einnahmen, wenn du sie vielleicht für den Winter brauchst.
+Für große Vorhaben wie den Glockenturm bezahlst du einen Meister. Das Baumaterial bringen deine Leute. Die Stadtkirche entsteht in Abschnitten. Du entscheidest über ihren Ausbau und bezahlst jeden Teil einzeln.
 
-Am eigenen Markt fließen dein Anteil am Handel und das Standgeld in die Truhe. Die Preise der fahrenden Händler hängen unter anderem von der Jahreszeit, dem Weg und Kriegen zwischen den Nachbarn ab. Wer immer dieselbe Ware verkauft, sättigt den Markt. Nach einer Verkaufspause kann sich der Preis erholen. Eine befestigte Hauptstraße verbilligt manche Einfuhr.
+## Winter und Zusammenleben
 
-### Große Vorhaben
+Das Dorf wird im April gegründet. Von jedem Monat spielst du zwei Tage. Das Wirtschaftsjahr beginnt im März, damit der Winter zusammenbleibt. Ein Keller bremst den Verderb. Geht das Brennholz aus, können die Familien selbst Stämme klein hacken. Wer lange hungert oder friert, kann krank werden und sterben.
 
-Für Brunnenhaus, Glockenturm, Gästehaus und Marktkreuz bezahlst du einen Meister. Das Baumaterial bringen deine Leute. Die Stadtkirche entsteht in Abschnitten. Du bezahlst jeden Teil einzeln und entscheidest zum Beispiel, ob der Turm höher werden soll oder zuerst das Dach an die Reihe kommt. Die Wahl bleibt am fertigen Bau sichtbar.
+Wohnung, Essen, Wärme, Steuern und deine Urteile beeinflussen die Stimmung. Zufriedene Leute melden sich eher freiwillig zum Dienst. Wer lange unzufrieden ist, kann wegziehen.
 
-## Jahreslauf und Not
+Anfangs ist Platz für zwei Erlasse. Mit jedem Ausbau der Burg kommt ein Platz hinzu. Mit kleinen Rationen streckst du die Vorräte. Eine Sperrstunde macht die Gassen ruhiger, kostet die Taverne aber Einnahmen. Du kannst auch Freibier am Feiertag, Waffenübungen, ein offenes Tor oder Steuerfreiheit für Neubürger anordnen.
 
-Von jedem Monat spielst du zwei Tage. Das Wirtschaftsjahr beginnt im März, damit der Winter zusammenbleibt. Feste haben ihren Platz im Kalender. Bei der Schur im Mai und Juni fällt Wolle an. Vor dem Frost müssen Vorräte in die Häuser und genug Holz an die Öfen. Geht das Brennholz aus, holt sich jede Familie einen Stamm und hackt ihn am eigenen Haus. Das lindert die Kälte, ersetzt aber keinen Vorrat, und ohne Stämme im Lager hilft es nichts.
+Bei einem Streit kannst du beiden Seiten zuhören. Bei einem Diebstahl kannst du Spuren verfolgen und Zeugen hören. Eine Geldstrafe zahlt die betroffene Familie aus ihrem Beutel. Ein falscher Verdacht kann dir noch lange nachgetragen werden. In der Chronik kannst du wichtige Entscheidungen nachlesen.
 
-Die Winterrechnung zählt Mehl als künftiges Brot, wenn die Backstube besetzt ist. Für Korn muss auch jemand in der Mühle arbeiten. Ein Keller bremst den Verderb. Friert der Brunnen zu oder bricht ein Dach unter dem Schnee ein, müssen die Leute auch im Winter hinaus.
+## Nachbarn und Land
 
-Ab dem Marktflecken wachsen Kinder heran und alte Leute können eines natürlichen Todes sterben. Vor der Geburt eines Kindes stellen die Eltern eine Wiege auf. Am ersten Morgen des neuen Jahres bekommen die Herangewachsenen neue Kleider.
+Jedes Nachbarhaus hat ein eigenes Gedächtnis. Handel und Hilfe können Vertrauen schaffen, ein Überfall kann es kosten. Bei friedlicher Gründung beginnen die Nachbarn keine Fehde gegen dich. Räuber und Winter bleiben.
 
-Hunger und Kälte können töten. Nach zwei Tagen kann jemand krank werden, nach dreieinhalb können Kranke sterben, Alte und Kinder zuerst. Es stirbt niemand, solange im Dorf noch Holz und Essen zu holen sind. Auch im Kampf sterben Menschen. Ihre Arbeit fehlt und ihre Familie trauert. Der Besuch einer Kapelle hilft den Hinterbliebenen. Ein Dorf kann aussterben.
+Du kannst Land kaufen, freie Weiler schützen oder einem Nachbarn regelmäßig eine Ware liefern, die ihm fehlt. So kann er sich dir anschließen. Eine Hochzeit verbindet zwei Häuser. Als Mitgift kommen Geld, Spießleute oder Land infrage. Verwandte erwarten im Ernstfall Beistand.
 
-## Beliebtheit, Gesundheit und Ansehen
+Wer mit Spieß oder Bogen auszieht, fehlt zu Hause. Reichen die Freiwilligen nicht, kannst du Handgeld zahlen oder Leute zwingen. Die Haltung bestimmt, wie weit eine Rotte ihrem Gegner folgt. Ein dichter Block hält einem Sturm besser stand, ist aber für Schützen leichter zu treffen.
 
-Beliebtheit und Gesundheit ergeben sich aus der Lage der einzelnen Familien. Ansehen zählt bei jedem Nachbarhaus getrennt.
+Mauern und Tore schützen dein Dorf. Angreifer können Leitern und Rammen mitbringen. Bei einem eigenen Überfall müssen deine Leute die Beute heimtragen. Um ein fremdes Dorf einzunehmen, müssen sie dort den Platz halten. Ohne ausreichende Besatzung droht ein Aufstand.
 
-* **Beliebtheit** hängt unter anderem von Wohnung, Essen, Wärme, Steuer und Urteilen ab. Zufriedene Leute arbeiten bereitwilliger und melden sich eher zum Aufgebot. Wer lange unzufrieden ist, kann wegziehen.
-* **Gesundheit** leidet unter Hunger, Kälte, Enge und schlechter Wasserversorgung. Leere Regale, Husten und kalte Herde sollen die Gefahr zeigen, solange noch Zeit zum Handeln bleibt.
-* **Ansehen** entsteht aus dem, woran sich ein Nachbar erinnert. Handel und Hilfe können Vertrauen schaffen. Ein gebrochenes Versprechen oder ein Überfall kann es kosten.
+## Freie Ziele
 
-Mit wachsendem Dorf fallen kleine Mängel stärker ins Gewicht. Die Leute sollen wegen eintöniger Kost keine eigene Frage stellen müssen. Du merkst die Folgen an ihrer Stimmung.
+Du kannst [drei Ziele](../spiel/regeln/src/herrschaft/ziele.rs) verfolgen. Nach jedem davon geht das Spiel weiter.
 
-### Erlasse und Führung
-
-Ein Erlass gilt für das Dorf. Der Ausbau der Burg schafft Platz für weitere Erlasse. Änderst du sie häufig hintereinander, setzen die Leute neue Anweisungen später um.
-
-| Erlass | Nutzen und Preis |
-|---|---|
-| Sperrstunde | Die Gassen werden ruhiger. Der Taverne entgehen Einnahmen. |
-| Kleine Rationen | Die Vorräte reichen länger. Die Leute bekommen weniger zu essen. |
-| Freibier am Feiertag | Die Stimmung steigt. Das Bier kommt aus deinem Vorrat. |
-| Waffenübung | Die Leute halten im Kampf länger durch. Die Übung kostet Arbeitszeit. |
-| Offenes Tor | Mehr Leute kommen ins Dorf. Auch Diebe haben es leichter. |
-| Steuerfreie Neubürger | Der Zuzug fällt leichter. Alteingesessene nehmen dir die Ausnahme übel. |
-
-Harte Urteile und ein Pranger machen die Führung strenger. Milde, ein Garten mit Bänken und ein Festplatz machen sie gütiger. Strenge treibt die Arbeit an und schreckt Diebe ab. Güte hilft der Beliebtheit und dem Mut der Freiwilligen.
-
-## Streit und Vergehen
-
-Die Leute sollen dich nur fragen, wenn ein Preis, ein Unrecht oder eine Gefahr dahintersteht. Der Abstand zwischen Fragen richtet sich nach der Zeit vor dem Bildschirm. Das Dorf läuft weiter. Wer zu lange auf eine Antwort wartet, entscheidet schließlich selbst.
-
-Ein Urteil hat eine sichtbare Folge. Die Streitenden freuen oder ärgern sich und gehen an die Arbeit. Beim Streit um den Gartenzaun steht der Zaun nach dem Ausmessen in der Mitte. Wer die Eiche schont, sieht sie im Wald stehen. Eine Geldstrafe kommt aus dem Beutel der betroffenen Familie. Später kann sich die Familie beim Steuerbesuch oder beim Aufgebot noch an den Spruch erinnern. Die Chronik hält wichtige Entscheidungen und Folgen fest.
-
-Bei Hunger verschwindet Essen aus dem Lager. Am Markt kann jemand das Bier strecken. Auch ein Griff in die Kasse, heimlicher Handel, Schlägereien und Sabotage haben Ursachen im Dorf. Eine Wache in der Nähe kann helfen.
-
-Du kannst Spuren nachgehen, Zeugen hören, jemanden auf die Lauer legen oder einen Verdacht aussprechen. Du kannst den Beschuldigten laufen lassen, Ersatz oder Buße fordern, ihn an den Pranger stellen, verbannen oder in Dienst nehmen. Ein falsches Urteil schadet deinem Ansehen im Dorf. Aus ungestraften Diebstählen kann eine Bande entstehen. Verbannte können bei den Räubern wieder auftauchen.
-
-## Die anderen Herrschaften
-
-Jedes Haus hat eine Familie, ein Wappen und eine Burg. Es führt täglich Buch über Leute, Vorräte, Geld und Waffen. Daraus ergeben sich die Häuser im Dorf und die Truppen, die es aufbringen kann. Was einem Haus fehlt, hat ein anderes im Überfluss.
-
-Ziele, Wagemut und Gedächtnis beeinflussen, ob ein Herr handelt, droht oder angreift. Boten bringen Angebote und Antworten. Auch untereinander führen die Herren Krieg. Ein Heer auf der Straße, Rauch über den Dächern und Flüchtlinge am Tor kündigen an, dass ein Banner wechseln kann. Bei friedlicher Gründung greifen die Nachbarn dich nicht von sich aus an. Räuber und Winter bleiben.
-
-### Wie Land und Einfluss wachsen
-
-* **Kauf.** Freies Land wird mit jedem eigenen Gebiet teurer. Nach der Zahlung ziehen die Leute aus und stecken die Grenze mit Fähnchen ab. Ein Räuberlager verhindert den Kauf.
-* **Freie Weiler.** Ein wohlhabendes und beliebtes Dorf, das Feste feiert, kann einen Weiler für sich gewinnen. Auch wiederholter Schutz vor Überfällen kann zum Anschluss führen.
-* **Handel.** Wer einem Nachbarn regelmäßig seine Mangelware liefert, kann ihm den Anschluss anbieten. Bleiben die Lieferungen aus, verliert er nach und nach die Bindung. Ein freiwilliger Anschluss bringt Abgaben und braucht keine Besatzung.
-* **Heirat.** Eine Hochzeit verbindet die Häuser. Je nach Ansehen kommen Taler, Spießleute oder Land als Mitgift infrage. Mit dem Ausbau der Burg sind mehr Hochzeiten möglich. Verwandte erwarten im Ernstfall Beistand. Ein Erbfall kann Land bringen.
-* **Tribut und Eroberung.** Du kannst Zahlungen verlangen oder ein Dorf mit Gewalt einnehmen. Wer ohne Anspruch Land nimmt, verärgert auch die übrigen Herren. Mit wachsendem Besitz wächst der Neid. Die anderen können sich gegen dich verbünden.
-
-### Rotten und Krieg
-
-Für eine neue Rotte rufst du vier bis zehn Leute zusammen. Wer mit Spieß oder Bogen auszieht, fehlt daheim. Reichen die Freiwilligen nicht, kannst du Handgeld zahlen oder Leute zwingen. Zwang verärgert die Familien und schwächt den Mut der Rotte. Bei Alarm helfen die Leute für die Dauer der Gefahr.
-
-Die Haltung entscheidet, wie weit eine Rotte ihrem Gegner folgt. Die Aufstellung bestimmt, wie sie einem Sturm oder Pfeilbeschuss standhält. Auf Mauern, Toren und Türmen ist nur begrenzt Platz. Wer den Mut verliert, flieht. Verwundete bleiben zu Hause, bis sie wieder mitgehen können.
-
-Ein geschlossener Ring schützt die Häuser. Zuerst steht eine Palisade. Beim Ausbau zu Stein bleibt der alte Schutz stehen, während die Leute daran arbeiten. Ein Tor lässt die eigenen Leute durch und kann Angreifer aufhalten. Leitern und Rammen machen auch eine geschlossene Mauer angreifbar.
-
-Ein Überfall bringt Beute. Du legst Ziel, Rotten, Zeit und gewünschte Beute fest. Die Leute marschieren selbst. In Sichtweite des Ziels und bei der Verfolgung können sie deinen Rat brauchen. Sie müssen die Beute heimtragen und können unterwegs etwas verlieren.
-
-Für eine Eroberung müssen deine Leute den Platz im fremden Dorf halten. Nach dem Sieg kannst du den Herrn freilassen, Geld oder Land fordern, ihn zum Lehnsmann machen oder das Dorf übernehmen. Unter einem Vogt wirtschaftet es weiter und schickt Abgaben. Ohne ausreichende Besatzung droht ein Aufstand. Verlierst du selbst, kann dich der Frieden Geld oder ein Gebiet kosten.
-
-### Freie Ziele
-
-Als Landesherr beherrschst du den größten Teil des Landes. Für das Erbe zählen Heiraten und eine Erbschaft. Eine Freie Stadt braucht genug Einwohner, den Stadtrang und die Achtung der Nachbarn. Sie muss schuldenfrei sein und darf keinem anderen Herrn Tribut zahlen. Nach jedem erreichten Ziel geht das Spiel weiter.
+* Für „Landesherr“ brauchst du 60 Prozent der Gebiete.
+* Für „Erbe“ zählen zwei Ehen und eine Erbschaft.
+* Für die „Freie Stadt“ brauchst du den Stadtrang, mindestens 150 Einwohner und die Achtung aller Nachbarhäuser. Du darfst weder Schulden haben noch Tribut zahlen.

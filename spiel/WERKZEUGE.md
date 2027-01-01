@@ -48,7 +48,7 @@ Für beide Endfassungen in beiden Aufrufen `probe` durch `gross` ersetzen. Die F
 * [fehler](werkzeug/fehler) sucht mit `werkzeug/fehler STAND SEKUNDEN` zuerst in den Regeln und dann im Bild nach Überschneidungen, Sprüngen und Waren ohne Ort. Vergleiche dieselbe Stelle vor und nach der Änderung. Ein Angler auf einem Steg kann wie eine Überschneidung aussehen.
 * [glieder](werkzeug/glieder) misst Füße, Hände und Gelenke mit `werkzeug/glieder NAME STAND SEKUNDEN`. [figuren](werkzeug/figuren) berechnet betroffene Figuren und Bewegungen neu. `werkzeug/figuren ganz` verwirft den Zwischenspeicher. Einzelheiten stehen in der [Bewegungsprüfung](bewegung/PRUEFUNG.md).
 * [sichern](werkzeug/sichern) prüft unter anderem beschädigte Speicherfächer und abgebrochene Messungen. [schliessen](werkzeug/schliessen) schließt das Fenster in verschiedenen Ladephasen und kontrolliert die Spielstände.
-* [kirchenlauf](werkzeug/kirchenlauf) vergleicht den Kirchenbau in mehreren Tälern. [jahreslauf](werkzeug/jahreslauf) führt einen Stand mit verschiedenen Spielweisen fort und benötigt eine eingerichtete Umgebung für `fern`.
+* [kirchenlauf](werkzeug/kirchenlauf) vergleicht den Kirchenbau in mehreren Tälern.
 
 Für eigene längere Befehle kennt `dran` die Gruppen `bau`, `probe`, `figur` und `spiel`. Die folgenden Beispiele laufen ohne Godot.
 
@@ -64,7 +64,7 @@ Der erste Aufruf sucht Auffälligkeiten im Tagesablauf. Der zweite vergleicht Ba
 * [element](werkzeug/element) kennt mit `liste` alle [Motivblätter](elemente/README.md). `werkzeug/element NAME` erzeugt die Ansichten. `werkzeug/element merke NAME` legt den Vergleichsstand fest.
 * Die Fotorunde markiert auffällige Ansichten mit einem Stern. `NAME-anders.jpg` zeigt Referenz, neues Bild und Unterschiede. Erst nach Sichtprüfung ersetzt `werkzeug/runde gut` die gemeinsame Referenz. [lichtmass.py](lichtmass.py) misst mit `python3 lichtmass.py BILD.png` Helligkeit, Farbe und Sättigung.
 * [messen.sh](messen.sh) misst mit `./messen.sh SPUR.txt` die Prozessorzeit. In der Spur beginnt `profil NAME BILDER` einen Abschnitt. [passe](werkzeug/passe) misst mit `werkzeug/passe SPUR.txt STAND` die Arbeit des Grafikchips. `fort WORT` trennt die Abschnitte.
-* [durchgaenge](werkzeug/durchgaenge) zählt unter Vulkan den Speicherverkehr je Bild. [gleich](werkzeug/gleich) vergleicht angehaltene Ansichten mit verschiedenen Einstellungen des [eigenen Godot](eigenes-godot/LIESMICH.md). Die Ergebnisse stehen unter [Messungen](../docs/messungen/README.md).
+* [durchgaenge](werkzeug/durchgaenge) zählt unter Vulkan den Speicherverkehr je Bild. [gleich](werkzeug/gleich) vergleicht angehaltene Ansichten mit verschiedenen Einstellungen des [eigenen Godot](eigenes-godot/LIESMICH.md).
 
 ## Startbild und Pakete
 

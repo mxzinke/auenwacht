@@ -16,7 +16,6 @@ numpy und Pillow. Unter $ABLAGE liegen schaufenster/staende mit der Partie
 trailer-tal1 bis trailer-tal7 und den daraus erspielten Ständen trailer3-*.
 """
 import argparse
-import gzip
 import os
 from pathlib import Path
 import subprocess as sp
@@ -85,11 +84,7 @@ def lesen():
 def laden(stand, ziel):
     if stand.startswith("@"):
         return ["--saat", stand[1:], "--gruendung"]
-    if stand.startswith("/"):
-        pfad = ziel / f"{stand[1:]}.json"
-        quelle = SPIEL / "filme/staende" / (pfad.name + ".gz")
-        pfad.write_bytes(gzip.decompress(quelle.read_bytes()))
-    elif stand.startswith("+"):
+    if stand.startswith("+"):
         pfad = ABLAGE / "schaufenster/staende" / f"{stand[1:]}.json"
     else:
         pfad = ABLAGE / "briefe/staende" / f"{stand}.json"

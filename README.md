@@ -14,7 +14,7 @@ Ich bin Wendelin, Euer Vogt. Ich hatte eine Rede vorbereitet, doch … die Gans 
 
 ![Am Lagerfeuer, dahinter der Karren am Fluss](docs/bilder/anfang.jpg)
 
-Die Bretter auf dem Karren reichen just für ein Haus. Es sind aber zwei Familien, und beide haben mich schon danach gefragt. Sucht Ihr bitte eine aus? Die andere schläft dann noch eine Weile im Zelt, und das sagt Ihr ihnen am besten selbst.
+Das erste Haus steht geschwind. Es sind aber zwei Familien, und beide haben mich schon danach gefragt. Sucht Ihr bitte eine aus? Die andere schläft dann noch eine Weile im Zelt, und das sagt Ihr ihnen am besten selbst.
 
 ## Bald riecht es nach Brot
 
