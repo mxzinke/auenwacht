@@ -59,10 +59,11 @@ tempo 0
 ohne
 licht 6.48
 nebel .115
-lauf 70.5
-blick 40.76 0.3 207 4.65 .07 .12
+lauf 31.7
+blick 40.86 -1.99 181 4.12 .12 -.07
 warte 12
 tempo .76
+warte 18
 
 markt 21.5 +trailer3-markt
 tempo 0
