@@ -87,6 +87,8 @@ pub struct Standfuss {
     pub loest: bool,
     /// In a gait the clip lifts the feet by itself.
     pub geht: bool,
+    /// The clip already turns each shoe around the partner or pole.
+    pub tanzt: bool,
     /// Lunging and giving way: longer steps, and quicker ones.
     pub ficht: bool,
     pub dt: f32,
@@ -275,7 +277,13 @@ impl ISkeletonModifier3D for Standfuss {
                 // A foot on its way up the slope would otherwise run into it.
                 l.hang += (hang - l.hang) * (1. - (if matches!(l.fuss, Fuss::Frei) { -40. } else { -16. } * dt).exp());
             }
-            let nah = hoch < l.tief + mass * UNTEN[!geht as usize];
+            let nah = if self.tanzt {
+                // Both shoes are flat during the transfer of weight. Keep the
+                // supporting one even when the previous clip was on tiptoe.
+                hoch <= tiefster + 0.023 * mass
+            } else {
+                hoch < l.tief + mass * UNTEN[!geht as usize]
+            };
             let unten = an && nah;
             if geht && unten {
                 l.unten += dt;
@@ -283,7 +291,7 @@ impl ISkeletonModifier3D for Standfuss {
                 self.stand += (l.unten.clamp(0.08, 0.9) - self.stand) * 0.5;
                 l.unten = 0.;
             }
-            let vorhalt = if ficht || !an { Vector3::ZERO } else { spaeter(clip, if geht { self.stand * 0.5 } else { DAUER[0] * zeit * 0.6 }, 0.15 * mass) };
+            let vorhalt = if ficht || !an || self.tanzt { Vector3::ZERO } else { spaeter(clip, if geht { self.stand * 0.5 } else { DAUER[0] * zeit * 0.6 }, 0.15 * mass) };
             // The shoulder of a beast swings along with the leg.
             let (step, weit) = (STEP[art] * mass, WEIT[art] * mass * if n > 2 && geht { 1.4 } else { 1. });
             match l.fuss {
