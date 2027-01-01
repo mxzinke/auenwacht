@@ -1,6 +1,6 @@
 # Zimmerei
 
-`baue(Art, saat)` liefert zwei Detailstufen desselben Gebäudes. `ziere(Zier, saat)` liefert dieselben Daten für die Ausstattung. In `Art::ALLE` stehen die 31 Gebäudearten, in `Zier::ALLE` die 42 Ausstattungsvarianten. Die Bibliothek hat keine Abhängigkeiten. Alle Maße sind Meter. Die Tür weist entlang +Z, die Höhe entlang +Y. Die Winkel der Plätze sind im Bogenmaß ab +Z in Richtung +X angegeben.
+`baue(Art, saat)` liefert zwei Detailstufen desselben Gebäudes. `ziere(Zier, saat)` liefert dieselben Daten für die Ausstattung. In `Art::ALLE` stehen alle Gebäudearten, in `Zier::ALLE` alle Ausstattungsvarianten. Die Bibliothek hat keine Abhängigkeiten. Alle Maße sind Meter. Die Tür weist entlang +Z, die Höhe entlang +Y. Die Winkel der Plätze sind im Bogenmaß ab +Z in Richtung +X angegeben.
 
 ## Einbindung
 

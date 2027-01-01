@@ -13,16 +13,19 @@ body:
     id: steps
     attributes:
       label: Wie kommt man dorthin?
-      description: Am meisten hilft Euer Dorf. Es liegt als dorf-1.json bis dorf-4.json auf dem Mac unter ~/Library/Application Support/Auenwacht, unter Linux in ~/.local/share/Auenwacht. Bitte in eine ZIP-Datei legen und hier hineinziehen.
+      description: |
+        Beschreibt bitte die Schritte bis zum Fehler. Wenn Ihr mögt, hängt den passenden Spielstand als ZIP an.
+        Das laufende Dorf heißt dorf-0.json. Weitere Stände findet Ihr unter dorf-*.json.
+        Auf dem Mac liegen sie in ~/Library/Application Support/Auenwacht, unter Linux in ~/.local/share/Auenwacht und unter Windows in %APPDATA%\Auenwacht.
   - type: input
     id: where
     attributes:
       label: Ausgabe und Gerät
-      placeholder: 0.0.1-Build.3, MacBook Air M2, macOS 26
+      placeholder: 0.0.1, Gerät und Betriebssystem
     validations:
       required: true
   - type: textarea
     id: picture
     attributes:
       label: Bild oder Messbericht
-      description: Bei Rucklern bitte unter Einstellungen „Leistung messen“ wählen und die Datei leistung.txt aus demselben Ordner anhängen.
+      description: Bei Rucklern bitte in den Einstellungen unter „Technik“ den Punkt „Leistung messen“ wählen und die Datei leistung.txt aus demselben Ordner anhängen.

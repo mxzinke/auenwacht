@@ -4,7 +4,7 @@
 # frameworks of Apple; every symbol is looked up when the game starts.
 # The library for Windows is made here as well, zig brings all that MinGW would. Godot for Windows is always the one off the shelf.
 # Our own Godot (eigenes-godot/) goes along if its templates lie in ~/.cache/auenwacht-godot/eigene, STANGE=1 takes the one off the shelf anyway.
-# FERN=1: the library for Linux comes from the rented server, see werkzeug/fern. AUS=folder: where the parcels go.
+# AUS=folder: where the parcels go.
 set -e
 cd "$(dirname "$0")"
 export PATH=$HOME/.cargo/bin:$HOME/.local/bin:$PATH
@@ -68,13 +68,8 @@ vorlage() { # mac|linux
 da() { for f; do [ -s "$f" ] || { echo "Im Paket fehlt $f" >&2; exit 1; }; done; }
 
 if will linux; then
-  if [ -n "$FERN" ]; then
-    KASTEN=1 HOL=release/libbild.so HIN=godot/bin/neu.so werkzeug/fern cargo build --release -p bild
-    mv godot/bin/neu.so godot/bin/libauenwacht.so
-  else
-    cargo build --release -p bild
-    cp "$CARGO_TARGET_DIR/release/libbild.so" godot/bin/libauenwacht.so
-  fi
+  cargo build --release -p bild
+  cp "$CARGO_TARGET_DIR/release/libbild.so" godot/bin/libauenwacht.so
 fi
 if will windows; then
   uvx --from cargo-zigbuild --with ziglang cargo-zigbuild zigbuild --release -p bild --target x86_64-pc-windows-gnu

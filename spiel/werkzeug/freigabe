@@ -6,12 +6,9 @@ Z=$HOME/.cache/auenwacht-werk/ladezeit/$(basename "$(git rev-parse --show-toplev
 mkdir -p "$Z/bin"
 for x in godot/* godot/.godot; do n=$(basename "$x"); [ "$n" = bin ] || ln -sfn "$PWD/$x" "$Z/$n"; done
 T=$(mktemp); a=$SECONDS
-KASTEN=1 HOL=release/libbild.so HIN=$Z/bin/neu.so "$hier/fern" cargo build --release -p bild --message-format short > "$T" 2>&1; gut=$?
-if [ $gut = 3 ]; then
-  export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-ziel/$(basename "$(git rev-parse --show-toplevel)")}
-  "$hier/dran" bau cargo build -j"${KERNE:-4}" --release -p bild --message-format short > "$T" 2>&1; gut=$?
-  cp "$CARGO_TARGET_DIR/release/libbild.so" "$Z/bin/neu.so"
-fi
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-ziel/$(basename "$(git rev-parse --show-toplevel)")}
+"$hier/dran" bau cargo build -j"${KERNE:-4}" --release -p bild --message-format short > "$T" 2>&1; gut=$?
+[ $gut = 0 ] && cp "$CARGO_TARGET_DIR/release/libbild.so" "$Z/bin/neu.so"
 grep -E "error|panicked" "$T" | head -40; rm -f "$T"
 [ $gut = 0 ] || exit $gut
 mv "$Z/bin/neu.so" "$Z/bin/libauenwacht.so"

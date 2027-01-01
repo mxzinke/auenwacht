@@ -5,8 +5,7 @@
   element zustaende NAME STAND "sicht …" [WORT …]   derselbe Blick in vier Jahreszeiten, zu vier Tageszeiten, bei Regen, Sturm, Nebel, Schneefall
   element merke NAME                           was da ist, ist ab jetzt das Vorher
   element liste | offen [WORT] | luecken [WORT]     alle Blätter | alle offenen Punkte | was im Code steht und in keinem Blatt
-Bilder: ~/.cache/auenwacht-ablage/elemente/NAME/{vorher,jetzt}, dazu ein Bogen und, wo es ein Vorher gibt, vergleich-….jpg.
-FERN=1 davor nimmt den Leihserver (bringt das Spiel dieses Baumes vorher hinüber, FASSUNG ist sein Name)."""
+Bilder: ~/.cache/auenwacht-ablage/elemente/NAME/{vorher,jetzt}, dazu ein Bogen und, wo es ein Vorher gibt, vergleich-….jpg."""
 import json, os, re, shutil, struct, subprocess, sys, time
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
@@ -29,7 +28,6 @@ from PIL import Image, ImageDraw, ImageFont
 SPIEL = HIER.parent
 BLAETTER = SPIEL / "elemente"
 ABLAGE = Path.home() / ".cache/auenwacht-ablage"
-FERN = bool(os.environ.get("FERN"))
 VOR = "ohne; tempo 1"
 SCHRIFT = ImageFont.load_default(20)
 # Name | Uhr und Wetter. Tage ohne Fest, siehe README.
@@ -90,13 +88,7 @@ def tafel(kacheln, n):
 
 def spielen(name, befehle):
     umgebung = dict(os.environ, FRISCH="1")
-    if not FERN:
-        subprocess.run([str(HIER / "live"), ";".join(befehle)], env=umgebung)
-        return
-    umgebung |= dict(FASSUNG=os.environ.get("FASSUNG") or SPIEL.parent.name, WEG="1")
-    if umgebung["FASSUNG"] != "haupt" and subprocess.run([str(HIER / "fernlive"), "--aufspielen"], env=umgebung).returncode:
-        sys.exit("Der Leihserver nimmt das Spiel nicht an.")
-    subprocess.run([str(HIER / "fernlive"), name, ";".join(befehle)], env=umgebung)
+    subprocess.run([str(HIER / "live"), ";".join(befehle)], env=umgebung)
 
 
 def bilder(name, was, liste):
@@ -105,18 +97,16 @@ def bilder(name, was, liste):
     if not liste:
         sys.exit("keine Ansicht mit diesem Namen")
     jetzt.mkdir(parents=True, exist_ok=True)
-    # Der Leihserver legt alles in einen Ordner, die Namen bleiben.
-    roh = ABLAGE / "fern" / name if FERN else jetzt
     befehle = []
     for bild, stand, b in liste:
         (jetzt / f"{bild}.jpg").unlink(missing_ok=True)
-        (roh / f"{bild}.png").unlink(missing_ok=True)
+        (jetzt / f"{bild}.png").unlink(missing_ok=True)
         # Ohne Stand: dieselbe Minute wie das Bild davor.
-        befehle += ([f"stand {stand}", VOR] if stand else []) + [b, "raeder", f"foto {roh / bild}.png"]
+        befehle += ([f"stand {stand}", VOR] if stand else []) + [b, "raeder", f"foto {jetzt / bild}.png"]
     spielen(name, befehle)
     kacheln, fehlt = [], []
     for bild, *_ in liste:
-        p, alt = roh / f"{bild}.png", vorher / f"{bild}.jpg"
+        p, alt = jetzt / f"{bild}.png", vorher / f"{bild}.jpg"
         (jetzt / f"vergleich-{bild}.jpg").unlink(missing_ok=True)
         if not p.exists():
             fehlt.append(bild)

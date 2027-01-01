@@ -13,32 +13,43 @@ impl Welt {
             self.land.fest([b.ort[0] + 9.8 * w.sin(), b.ort[1] + 9.8 * w.cos()]) > 0
         })
     }
+    /// Whether this family would take such a thing home from the square today. Whoever is just making up their mind is not among the others
+    /// and comes along as `dazu`.
+    pub(crate) fn braucht_vom_markt(&self, haushalt: u32, w: Ware, dazu: Option<&Mensch>) -> bool {
+        let id = self.heim(haushalt);
+        let (Some(heim), hh) = (self.bau(id), self.haushalt(haushalt)) else { return false };
+        match w {
+            Bier => heim.art == Wohnhaus && hh.is_some_and(|h| h.bier < 0.8) && self.kommt(id, Bier) == 0,
+            Tuch => heim.art == Wohnhaus && hh.is_some_and(|h| h.tuch < 0.4) && heim.lager()[Tuch] + self.kommt(id, Tuch) == 0,
+            Werkzeug => {
+                heim.art == Wohnhaus
+                    && heim.lager()[Werkzeug] + self.kommt(id, Werkzeug) == 0
+                    && self.leute.iter().chain(dazu).any(|x| x.haushalt == haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr() <= 0. && b.art != Schmiede))
+            }
+            _ if !w.essbar() => false,
+            _ => {
+                let viele = self.wohnen_hier(id);
+                let essen = heim.lager().essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>();
+                // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
+                essen
+                    < if !self.fremder_markt() {
+                        3
+                    } else if heim.lager()[w] == 0 {
+                        2 * KORB
+                    } else {
+                        KORB
+                    } * viele
+            }
+        }
+    }
     /// Along to one of the stalls for a look and a word.
     pub(super) fn marktgang(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let id = self.heim(m.haushalt);
-        let Some(heim) = self.bau(id) else { return false };
+        if self.bau(id).is_none() {
+            return false;
+        }
         let markt = self.marktort();
-        let viele = self.wohnen_hier(id);
-        let essen = heim.lager().essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>();
-        let braucht = |w: Ware| {
-            let hh = self.haushalt(m.haushalt);
-            match w {
-                Bier => heim.art == Wohnhaus && hh.is_some_and(|h| h.bier < 0.8) && self.kommt(id, Bier) == 0,
-                Tuch => heim.art == Wohnhaus && hh.is_some_and(|h| h.tuch < 0.4) && heim.lager()[Tuch] + self.kommt(id, Tuch) == 0,
-                Werkzeug => {
-                    heim.art == Wohnhaus
-                        && heim.lager()[Werkzeug] + self.kommt(id, Werkzeug) == 0
-                        && self
-                            .leute
-                            .iter()
-                            .chain([m])
-                            .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr() <= 0. && b.art != Schmiede))
-                }
-                // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
-                _ if !self.fremder_markt() => w.essbar() && essen < 3 * viele,
-                _ => w.essbar() && essen < if heim.lager()[w] == 0 { 2 * KORB } else { KORB } * viele,
-            }
-        };
+        let braucht = |w: Ware| self.braucht_vom_markt(m.haushalt, w, Some(m));
         let mut buden: Vec<_> = self
             .staende
             .iter()

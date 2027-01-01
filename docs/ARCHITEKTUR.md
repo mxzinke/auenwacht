@@ -1,6 +1,6 @@
 # Wie Auenwacht gebaut ist
 
-Alle Pfade gehen von [spiel/](../spiel/) aus. Die [Bauanleitung](../CONTRIBUTING.md#up-and-running) beschreibt den Start mit Godot. Die [Messungen](messungen/README.md) begründen die Entscheidungen zu Ladezeit und Bildrate.
+Alle Pfade gehen von [spiel/](../spiel/) aus. Die [Bauanleitung](../CONTRIBUTING.md#up-and-running) beschreibt den Start mit Godot.
 
 ## Ordner und Rust-Pakete
 
@@ -14,7 +14,7 @@ Der [Cargo-Arbeitsbereich](../spiel/Cargo.toml) enthält `regeln` und `bild`. Di
 | [bild](../spiel/bild/src/) | Die Rust-Bibliothek verbindet Regeln und Godot. Sie verarbeitet Eingaben, baut die Szene auf und steuert Tafeln und Ton. |
 | [godot](../spiel/godot/) | Hier liegen das Projekt, die Startszene, die Erweiterung, Shader und Spieldaten. |
 | [bewegung](../spiel/bewegung/README.md) und [klangwerk](../spiel/klangwerk/) | Python bereitet Figuren, Bewegungen und Tondateien vor. |
-| [werkzeug](../spiel/WERKZEUGE.md) und [elemente](../spiel/elemente/README.md) | Hier stehen Hilfen für Bau und Prüfung sowie die Blätter zu einzelnen Motiven. |
+| [werkzeug](../spiel/WERKZEUGE.md) und [elemente](../spiel/elemente/README.md) | Hier stehen Hilfen für Bau und Prüfung sowie ein Beispiel für den Bildvergleich. |
 
 ## Vom Klick zum nächsten Bild
 

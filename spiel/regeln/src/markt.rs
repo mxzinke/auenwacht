@@ -478,7 +478,7 @@ impl Welt {
         self.staende_fuer(1 + (self.rang as usize).saturating_sub(1).min(3) + self.jahrmarkt() as usize, 6);
     }
     /// On days without a stranger's wagon we have the square for ourselves: one stall more for every fifty people, as long as there is plenty
-    /// of something and somebody without a trade to stand behind it.
+    /// of something, a family that wants it and somebody without a trade to stand behind it.
     fn buden_vergeben(&mut self) {
         let frei = self.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
         let n = (1 + self.einwohner() / 50).min(4).min(frei / 4);
@@ -491,9 +491,22 @@ impl Welt {
         // Plenty is good, a short way and light loads are better.
         let mut gut: Vec<(i32, Ware)> = [Fisch, Brot, Kohl, Bier, Tuch, Werkzeug, Salzfisch]
             .into_iter()
-            .filter(|&w| self.bestand(w) >= genug)
-            .filter_map(|w| self.quelle(b.ort, w, 1, Some(b.id)).map(|q| (self.bestand(w).min(24) as i32 + 4 * w.last() as i32 - (0.6 * crate::abstand(q.1, b.ort)) as i32, w)))
+            .filter_map(|w| {
+                // What was left over on the square yesterday is there already.
+                let rest = b.lager()[w] as u32;
+                let menge = self.bestand(w) + rest;
+                let ort = self.quelle(b.ort, w, 1, Some(b.id)).map(|q| q.1).or((rest > 0).then_some(b.ort))?;
+                (menge >= genug).then(|| (menge.min(24) as i32 + 4 * w.last() as i32 - (0.6 * crate::abstand(ort, b.ort)) as i32, w))
+            })
             .collect();
+        // Nobody stands behind a stall all day for nothing. Strangers and feasts bring people who buy on a whim, and the smiths' customers
+        // mostly fetch their tools themselves: those never make a market on their own.
+        if !self.haendlertag(self.tag()) {
+            gut.retain(|x| self.haushalte.iter().any(|h| self.braucht_vom_markt(h.id, x.1, None)));
+            if gut.iter().all(|x| x.1 == Werkzeug) {
+                return;
+            }
+        }
         gut.sort_by_key(|x| std::cmp::Reverse(x.0));
         // Something to eat at the first two stalls, or the baskets stay empty.
         gut.sort_by_key(|x| !x.1.essbar());
@@ -1181,4 +1194,45 @@ mod truhe {
         assert!(!w.zahlt_einer(Brennholz, 1));
         w.geldbilanz().unwrap();
     }
+}
+
+/// Sixteen fish lay on the square and nobody set up a stall, because only the stores counted.
+#[test]
+fn was_noch_am_markt_liegt_zaehlt_fuer_den_stand() {
+    let mut w = Welt::neu(1);
+    let markt = w.stelle_hin(Marktplatz, [21., 21.], 0.);
+    w.nach_dem_laden();
+    w.bauten.iter_mut().for_each(|b| b.stelle_lager(Fisch, 0));
+    let waren = |w: &mut Welt| {
+        w.staende_fuer(3, 6);
+        w.staende.iter().map(|s| s.ware).collect::<Vec<_>>()
+    };
+    assert!(!waren(&mut w).contains(&Fisch));
+    w.bau_mut(markt).unwrap().stelle_lager(Fisch, 5);
+    assert!(!waren(&mut w).contains(&Fisch));
+    w.bau_mut(markt).unwrap().stelle_lager(Fisch, 6);
+    assert_eq!(waren(&mut w).first(), Some(&Fisch));
+}
+
+#[test]
+fn an_gewoehnlichen_tagen_steht_niemand_umsonst_am_stand() {
+    let mut w = Welt::neu(1);
+    w.stelle_hin(Marktplatz, [21., 21.], 0.);
+    w.nach_dem_laden();
+    assert!(!w.haendlertag(w.tag()));
+    let lager = w.bauten.iter().position(|b| b.art.lager()).unwrap();
+    let daheim: Vec<u32> = w.haushalte.iter().map(|h| w.heim(h.id)).collect();
+    w.bauten[lager].stelle_lager(Fisch, 20);
+    w.bauten[lager].stelle_lager(Werkzeug, 20);
+    let mut waren = |kohl: u16| {
+        w.bauten.iter_mut().filter(|b| daheim.contains(&b.id)).for_each(|b| {
+            b.stelle_lager(Fisch, 0);
+            b.stelle_lager(Brot, 0);
+            b.stelle_lager(Kohl, kohl)
+        });
+        w.staende_fuer(3, 6);
+        w.staende.iter().map(|s| s.ware).collect::<Vec<_>>()
+    };
+    assert!(waren(0).contains(&Fisch));
+    assert_eq!(waren(90), vec![]);
 }
