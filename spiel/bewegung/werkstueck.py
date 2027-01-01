@@ -66,12 +66,20 @@ def werkstueck(f, name, clip, zeiten, bilder):
                 mass = 0.002 + min(1.0, flug * 5.0) * weich((0.65 - flug) / 0.054)
                 r = ry(i * 0.81 + flug * 1.63) @ rx(flug * 0.57)
             elif teil == "garbe":
-                weg = weich((u - 0.478) / 0.188)
-                los = weich((u - 0.735) / 0.17)
-                p = hand(b, 10) + 0.17 * los * X - 0.62 * los * Y
-                r = rz(0.14 - 0.93 * weg - 0.62 * los) @ rx(-0.17 * weg)
-                # The stalks are part of the field until the blade is through.
-                mass = 0.002 + weich((u - 0.44) / 0.05) * (1 - weich((u - 0.863) / 0.082))
+                # The stems stand at the edge before the reach. On release
+                # continue from the last grip, independently of the returning arm.
+                weg = weich((t - 1.0) / 0.64)
+                fall = min(0.283, max(0., t - 1.64))
+                r = rz(-1.26 * weg - 1.1 * fall) @ rx(-0.12 * weg)
+                if t < 0.53:
+                    p = np.array([0.08, 0.63, 0.69])
+                elif t < 1.64:
+                    p = hand(b, 10)
+                else:
+                    p = hand(bilder[round(1.64 * 30)], 10) + np.array(
+                        [0.51 * fall, -0.14 * fall - 4.905 * fall**2, -0.18 * weich((t - 1.55) / 0.64)]
+                    )
+                mass = 0.002 + weich((t - 0.03) / 0.33) * (1 - weich((t - 2.01) / 0.14))
             elif teil == "kraut":
                 v = (2 * u + 0.092) % 1
                 los = weich((v - 0.52) / 0.31)

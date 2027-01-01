@@ -200,6 +200,22 @@ def pruefen(pfad, infos, figuren, griff=None):
                 fuss = max(fuss, abstand(i, [0, -f.sohle - 0.018, 0.117 * f.mass], phase))
                 hand = max(hand, abstand(j, griff(f, j)[0], phase + 0.5))
             print(name, "Sprossen Fuß/Hand [mm]", round(1000 * fuss, 2), round(1000 * hand, 2))
+        elif tat.startswith(("tanzen", "paartanz")) or tat == "reigen":
+            # Measure both ends of each planted shoe after the turn in the game.
+            kreis = tat == "reigen"
+            mitte = np.array([2.3, 0, 0] if kreis else [0, 0, 0.425])
+            omega = c["tempo"] / 2.3 if kreis else (np.pi / 3.6 if tat.startswith("paar") else 0)
+            welt = Rotation.from_euler("y", omega * t[:, None]).as_matrix()
+            for i, versatz in [(23, 0), (27, 0.5)]:
+                q = t / c["dauer"] * (1 if kreis else 3) + versatz
+                for z in (-0.046, 0.142):
+                    punkt = p[:, i] + r[:, i] @ [0, -f.sohle, z * f.mass]
+                    ort = np.einsum("ijk,ik->ij", welt, punkt - mitte)
+                    for k in range(int(q[-1]) + 1):
+                        stand = ort[(q >= k) & (q <= k + 0.54)]
+                        if len(stand):
+                            fuss = max(fuss, laenge(stand[:, None] - stand).max())
+            print(name, "Standfuß im Kreis [mm]", round(1000 * fuss, 2))
         elif c["tempo"]:
             weg = c["tempo"] * c["dauer"]
             stand = 0.36 if tat in ("rennen", "rennen_last", "fangen") else 0.59
@@ -230,12 +246,9 @@ def pruefen(pfad, infos, figuren, griff=None):
             "aufschrecken",
             "aufstehen",
             "hinsetzen",
-            "paartanz",
-            "paartanz_2",
-            "tanzen",
             "warten",
-            "tanzen_2",
             "reigen_steht",
+            "sicheln",
             "schlag",
             "schlag_2",
             "getroffen",
@@ -397,6 +410,29 @@ def pruefen(pfad, infos, figuren, griff=None):
                 assert laenge(ort + 0.094 * rot[:, :, 1] - p[:, 34]).max() < 0.002
                 for i in [22, 26]:
                     assert np.ptp(p[:, i, 1]) < 0.001 and p[0, i, 1] < 0.084
+            if tat == "sicheln":
+                k = np.searchsorted(t, c["treffer"][0])
+                # The inner edge travels through the stems below the closed fist.
+                klinge = ort + rot @ [0.144, 0.274, 0]
+                halm = p[:, 38] - [0, 0.25, 0]
+                assert laenge(klinge[k] - halm[k]) < 0.01, (name, klinge[k], halm[k])
+                assert klinge[k - 6, 2] > halm[k, 2] > klinge[k + 6, 2]
+                # In every 0.3 s, even across the loop, a hand, the blade or
+                # the head must move at least three centimetres.
+                bahn = np.stack((p[:, 6], p[:, 10], ort, klinge), axis=1)
+                spaeter = np.searchsorted(t, (t + 0.3) % c["dauer"])
+                assert laenge(bahn[spaeter] - bahn).max(axis=1).min() > 0.03
+                fest = (t > 0.55) & (t < 1.62)
+                hand = max(hand, laenge((p[:, 10] + r[:, 10] @ griff(f, 10)[0] - p[:, 38])[fest]).max())
+                liegt = p[(t > 1.93) & (t < 2.01), 38]
+                assert liegt[:, 0].min() > 0.6 and np.all((0.05 < liegt[:, 1]) & (liegt[:, 1] < 0.12))
+            if tat == "dreschen":
+                k = np.searchsorted(t, c["treffer"][0])
+                hand = max(hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - rot @ [0, 0.24, 0]).max())
+                assert laenge(ort + rot @ [0, 1.22, 0] - p[:, 38]).max() < 0.02
+                spitze = p[k, 38] + r[k, 38] @ [0, 0.67, 0]
+                assert abs(spitze[1] - p[k, 38, 1]) < 0.005 and 0.09 < spitze[1] < 0.14
+                assert p[k, 38, 2] < 1.72 < spitze[2]
             if tat == "pflastern":
                 kopf = ort + (rot @ [0, 0.31, 0.093])
                 for zeitpunkt in c["treffer"]:

@@ -84,7 +84,7 @@ def anschluss(f, name):
         "brechen": -1.22,
         "brechen_halde": -1.22,
         "eishacken": -1.22,
-        "dreschen": -1.37,
+        "dreschen": -1.22,
         "schustern": -1.5,
         "schmieren": -1.2,
         "naehen": -1.75,
@@ -93,7 +93,7 @@ def anschluss(f, name):
         "abfuellen": 0.88,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
-        "sicheln": -1.42,
+        "sicheln": -1.04,
         "fegen": 0.24,
         "ruehren": 0.24,
         "einschiessen": -1.2,
@@ -496,11 +496,15 @@ class Pose:
                 self.r[39] = self.r[6] @ rx(-0.17 * folge.krempe)
                 self.p[39] += self.r[6] @ [0.0, 0.028 * folge.krempe, 0.012 * folge.krempe]
         schuhe = {}
-        if schritt:
+        tanz = name.startswith(("tanzen", "paartanz")) or name == "reigen"
+        if schritt or tanz:
             # The hip must be low enough even at the end of double support.
             for s, b in [(1, 21), (-1, 25)]:
                 phase = (u + (0 if s == 1 else 0.5)) % 1
-                ziel, r = self.schritt(s, phase, schritt, laufen, krank)
+                if tanz:
+                    ziel, r = self.tanzschritt(s, u, schritt)
+                else:
+                    ziel, r = self.schritt(s, phase, schritt, laufen, krank)
                 schuhe[s] = ziel, r
                 fuss = ziel - self.r[1] @ f.lokal[b]
                 reichweite = 0.997 * (norm(f.lokal[b + 1]) + norm(f.lokal[b + 2]))
@@ -513,7 +517,7 @@ class Pose:
         saum = []
         for s, b in [(1, 21), (-1, 25)]:
             self.fk(b)
-            if schritt:
+            if schritt or tanz:
                 ziel, r = schuhe[s]
             else:
                 ort = np.array([s * breit, 0, s * versatz])
@@ -588,8 +592,15 @@ class Pose:
             vorn, hinten = 1.04, -0.24
         if name in DACH:
             vorn, hinten = -0.55, -0.56
-        self.fk(29, rx(-vorn - (0.08 if sitzen else 0)))
-        self.fk(30, rx(-hinten))
+        schwung = E
+        if tanz:
+            # The hem lags behind the transfer of weight and fans out in a turn.
+            takt = a if schritt else 3 * a
+            schwung = rz(-0.085 * sin(takt - 0.96)) @ ry(0.11 * cos(takt - 0.6))
+            vorn += 0.055
+            hinten -= 0.06
+        self.fk(29, schwung @ rx(-vorn - (0.08 if sitzen else 0)))
+        self.fk(30, schwung @ rx(-hinten))
         if f.art == "frau":
             # Lift cloth panels where the hem meets the ground.
             delta, j, w = f.saum
@@ -856,6 +867,7 @@ class Pose:
             if (
                 self.name.startswith("paartanz")
                 or self.name == "schoepfen"
+                or self.name == "sicheln" and s > 0
                 or self.name in ("fang", "scheren")
                 and s > 0
             ):
@@ -1005,7 +1017,7 @@ class Pose:
         if self.name == "musizieren":
             curl += 0.026 * (1 + sin((9 + s) * tau * self.zeit / clip["dauer"]))
         if self.name == "sicheln" and s > 0:
-            curl = 0.32 + weich((self.zeit - 0.34) / 0.29) * weich((2.02 - self.zeit) / 0.21)
+            curl = 0.22 + 1.1 * weich((self.zeit - 0.41) / 0.17) * weich((1.71 - self.zeit) / 0.13)
         if self.name == "saeen" and s < 0:
             curl = 0.22 + 0.93 * weich((1.015 - self.zeit) / 0.2)
             curl += 0.93 * weich((self.zeit - 1.7) / 0.37)
@@ -1026,6 +1038,32 @@ class Pose:
         an = weich((curl - 0.16) / 0.2)
         daumen = ry(s * 0.35) @ rx(0.95) if r is not None else rx(0.16 + 0.19 * an) @ ry(s * (0.2 + 0.36 * an))
         self.fk(h + 3, basis @ daumen @ basis.T)
+
+    def tanzschritt(self, s, u, weg):
+        # The next foothold is on the same circle. Undo the body's arc about
+        # the partner or pole, including the yaw of the whole sole.
+        q = (u if weg else 3 * u) + (0.5 if s < 0 else 0)
+        phase = q % 1
+        flug = max(0., (phase - 0.54) / 0.46)
+        hoch = sin(pi * flug) ** 2
+        weiter = weich((flug - 0.12) / 0.76)
+        if weg:
+            mitte, bogen = 2.3 * X, weg / 2.3
+        elif self.name.startswith("paar"):
+            mitte, bogen = 0.425 * Z, tau / 9
+        else:
+            mitte, bogen = 0 * X, 0
+        winkel = bogen * (0.27 - phase + weiter)
+        p = self.m * (s * (0.106 if weg else 0.139) * X + s * 0.033 * Z)
+        if not bogen:
+            # Three different landings: out to the side, forward, then close.
+            k = int(q) + (1 if self.name.endswith("_2") else 0)
+            def tritt(n):
+                return [s * 0.055 * X, 0.115 * Z, -0.048 * Z][n % 3]
+            p += self.m * ((1 - weiter) * tritt(k) + weiter * tritt(k + 1))
+        p = mitte + ry(winkel) @ (p - mitte)
+        p += Y * self.f.sohle + self.m * hoch * (0.096 * Y + (0 if weg else 0.084) * Z)
+        return p, ry(winkel + s * 0.105) @ rx(0.21 * hoch * cos(pi * flug))
 
     def schritt(self, s, u, weg, laufen, krank):
         stand = 0.36 if laufen else 0.59
