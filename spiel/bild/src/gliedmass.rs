@@ -372,7 +372,14 @@ impl Gliedmass {
         }
         let v = &t.orte[rand..t.orte.len() - rand];
         let flach = |a: Vector3, b: Vector3| (a.x - b.x).hypot(a.z - b.z);
-        let weit = v.iter().map(|x| flach(*x, v[0])).fold(0., f32::max);
+        // A dancing foot may turn back to its starting point. Measure the full span
+        // in world space, including touch-down and lift-off, even under two centimetres.
+        let tanzt = t.clip.contains("tanz") || t.clip.contains("reigen");
+        let weit = if tanzt {
+            t.orte.iter().enumerate().flat_map(|(i, a)| t.orte[..i].iter().map(move |b| flach(*a, *b))).fold(0., f32::max)
+        } else {
+            v.iter().map(|x| flach(*x, v[0])).fold(0., f32::max)
+        };
         let gedreht = bogen(blick(&l.wurzel) - t.blick);
         let gang = if t.clip != l.clip { format!("{} -> {}", t.clip, l.clip) } else { l.clip.clone() };
         let wie = if gedreht.abs() > DREHT {
@@ -391,6 +398,12 @@ impl Gliedmass {
             v.sort_by(f32::total_cmp);
             v[(v.len() * p / 100).min(v.len() - 1)]
         };
+        for (name, z) in &self.rutscht {
+            if name.contains("tanz") || name.contains("reigen") {
+                let (cm, wo) = &z.schlimm[0];
+                aus.push(format!("TANZ {name}: {} Standphasen, höchstens {cm:.3} cm, {wo}", z.werte.len()));
+            }
+        }
         const TIERE: [&str; 9] = ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe", "fuchs"];
         for (titel, z, mass) in
             [("FÜSSE rutschen (cm)", &mut self.rutscht, 2f32), ("GELENK springt (Grad)", &mut self.gelenke, 25.), ("GLIED springt (cm)", &mut self.glieder, 10.)]
