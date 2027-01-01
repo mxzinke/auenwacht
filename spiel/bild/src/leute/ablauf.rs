@@ -171,9 +171,14 @@ impl Figur {
             let n = self.ablegen.len();
             verstauen(&mut self.knoten, &mut self.ablegen, &self.ding2, None);
             if let Some(garbe) = self.ablegen.get_mut(n) {
-                let mut o = garbe.ding.get_global_position();
+                // At high speed or after loading mid-stroke the last drawn
+                // pose can still be in the air. Use the landing at 1.99 s
+                // from bewegung/werkstueck.py, checked in pruefen.py.
+                let reihe = Basis::from_axis_angle(Vector3::UP, m.blick);
+                let mut o = p + reihe * Vector3::new(0.675, 0., 0.184);
                 o.y = welt.tritt_hoehe([o.x, o.z]) + 0.14;
-                garbe.ding.set_global_position(o);
+                let flach = Basis::from_axis_angle(Vector3::BACK, -std::f32::consts::FRAC_PI_2);
+                garbe.ding.set_global_transform(Transform3D::new(reihe * Basis::from_axis_angle(Vector3::UP, 0.68) * flach, o));
                 garbe.zeit = -4. * c.dauer;
             }
         }

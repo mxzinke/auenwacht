@@ -429,6 +429,10 @@ def pruefen(pfad, infos, figuren, griff=None):
                 assert liegt[:, 0].min() > 0.6 and np.all((0.12 < liegt[:, 1]) & (liegt[:, 1] < 0.17))
                 achse = r[unten, 38, :, 1]
                 assert abs(achse[:, 1]).max() < 0.01 and (0.18 * achse[:, 0]).min() > 0.13
+                # The renderer can skip the exact landing frame (ablauf.rs).
+                k = np.argmin(abs(t - 1.99))
+                assert laenge(p[k, 38] - [0.675, 0.152, 0.184]) < 0.003
+                assert laenge(r[k, 38, :, 1] - [np.cos(0.68), 0, -np.sin(0.68)]) < 0.001
             if tat == "dreschen":
                 k = np.searchsorted(t, c["treffer"][0])
                 hand = max(hand, laenge(p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ort - rot @ [0, 0.24, 0]).max())
