@@ -60,6 +60,7 @@ struct Tritt {
     /// Movement when the foot came down.
     clip: String,
     wechsel: bool,
+    schritt: bool,
     leib: Vector3,
 }
 #[derive(Default)]
@@ -73,13 +74,12 @@ struct Spur {
     vorher: String,
     seit: f32,
     tief: Vec<f32>,
-    /// Seen on the ground before: nobody is judged from the middle of a step.
-    fest: Vec<bool>,
     tritt: Vec<Option<Tritt>>,
 }
 #[derive(Default)]
 struct Zahlen {
     werte: Vec<f32>,
+    schritt: bool,
     schlimm: Vec<(f32, String)>,
 }
 impl Zahlen {
@@ -253,7 +253,6 @@ impl Gliedmass {
         // Feet.
         // In the air, on the belly, or on rungs and the boards of the tread wheel, which move: no ground to slide on.
         s.tritt.resize_with(p.fuesse.len(), || None);
-        s.fest.resize(p.fuesse.len(), false);
         if ["_flattern", "_fliegen", "_auffliegen", "_liegen", "_steigen", "_absteigen"].iter().any(|x| s.clip.ends_with(x)) {
             s.tritt.fill_with(|| None);
         }
@@ -272,15 +271,17 @@ impl Gliedmass {
             {
                 s.tief[k] = s.tief[k].min(sohle * l.wurzel.basis.col_b().length() + 0.01 * mass);
             }
-            s.fest[k] |= !fuss.as_ref().is_some_and(|f| f.bind().setzt(k));
+            let setzt = fuss.as_ref().is_some_and(|f| f.bind().setzt(k));
             // The feet of a child on a bench dangle.
             let baumelt = fuss.as_ref().is_some_and(|f| f.bind().hub > 0.12);
-            let unten = s.fest[k] && !baumelt && hoch < s.tief[k] + 0.014 * mass.max(0.2);
+            let kontakt = fuss.as_ref().and_then(|f| f.bind().standphase(k));
+            let unten = kontakt.unwrap_or(!setzt && !baumelt && hoch < s.tief[k] + 0.014 * mass.max(0.2));
             match (&mut s.tritt[k], unten) {
-                (None, true) => s.tritt[k] = Some(Tritt { orte: vec![zeh], blick: blick(&l.wurzel), clip: s.clip.clone(), wechsel: weich, leib: o }),
+                (None, true) => s.tritt[k] = Some(Tritt { orte: vec![zeh], blick: blick(&l.wurzel), clip: s.clip.clone(), wechsel: weich, schritt: kontakt.is_some(), leib: o }),
                 (Some(t), true) => {
                     t.orte.push(zeh);
                     t.wechsel |= weich;
+                    t.schritt |= kontakt.is_some();
                     // Whoever stands for a minute gets a verdict now and then.
                     if t.orte.len() as f32 * dt > 3. {
                         let t = s.tritt[k].take().unwrap();
@@ -367,7 +368,10 @@ impl Gliedmass {
     }
     fn urteil(aus: &mut BTreeMap<String, Zahlen>, t: Tritt, l: &Leib, wo: &str, dt: f32, rand: usize) {
         // Setting down and rolling off are no slipping: a thirtieth of a second at either end.
-        if t.orte.len() < 2 * rand + 3 {
+        // A running child may spend only two pictures on one shoe.
+        let schritt = t.schritt;
+        let rand = if schritt { 0 } else { rand };
+        if t.orte.len() < (if schritt { 2 } else { 2 * rand + 3 }) {
             return;
         }
         let v = &t.orte[rand..t.orte.len() - rand];
@@ -375,7 +379,7 @@ impl Gliedmass {
         // A dancing foot may turn back to its starting point. Measure the full span
         // in world space, including touch-down and lift-off, even under two centimetres.
         let tanzt = t.clip.contains("tanz") || t.clip.contains("reigen");
-        let weit = if tanzt {
+        let weit = if tanzt || schritt {
             t.orte.iter().enumerate().flat_map(|(i, a)| t.orte[..i].iter().map(move |b| flach(*a, *b))).fold(0., f32::max)
         } else {
             v.iter().map(|x| flach(*x, v[0])).fold(0., f32::max)
@@ -390,7 +394,9 @@ impl Gliedmass {
             ""
         };
         let leib = flach(l.wurzel.origin, t.leib);
-        aus.entry(format!("{gang}{wie}")).or_default().dazu(weit * 100., || format!("{:.2} s, gedreht {:.0}°, Leib {leib:.2} m, {wo}", v.len() as f32 * dt, gedreht.to_degrees()));
+        let z = aus.entry(format!("{gang}{wie}")).or_default();
+        z.schritt |= schritt;
+        z.dazu(weit * 100., || format!("{:.2} s, gedreht {:.0}°, Leib {leib:.2} m, {wo}", v.len() as f32 * dt, gedreht.to_degrees()));
     }
     pub fn bericht(&mut self) -> Vec<String> {
         let mut aus = vec![format!("Gemessen {:.0} s, {} Bilder", self.zeit, self.bilder)];
@@ -399,6 +405,10 @@ impl Gliedmass {
             v[(v.len() * p / 100).min(v.len() - 1)]
         };
         for (name, z) in &self.rutscht {
+            if z.schritt {
+                let (cm, wo) = &z.schlimm[0];
+                aus.push(format!("GANG {name}: {} Standphasen, höchstens {cm:.3} cm, {wo}", z.werte.len()));
+            }
             if name.contains("tanz") || name.contains("reigen") {
                 let (cm, wo) = &z.schlimm[0];
                 aus.push(format!("TANZ {name}: {} Standphasen, höchstens {cm:.3} cm, {wo}", z.werte.len()));

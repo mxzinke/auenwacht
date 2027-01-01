@@ -201,6 +201,7 @@ struct Figur {
     nach: Option<(Vector3, f32)>,
     /// How fast it is seen to move.
     fahrt: f32,
+    schrittfrequenz: f32,
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
@@ -517,6 +518,7 @@ impl Leute {
             zeigt: false,
             nach: None,
             fahrt: 0.,
+            schrittfrequenz: 1.,
             erscheint: false,
             zum_stamm: Vector3::ZERO,
             drin: m.drin,
@@ -852,7 +854,13 @@ impl Leute {
             f.greife(m, welt, haeuser, haelt, c, clip_neu, uebernommen, blick, dt * tempo, &self.ruhe);
             f.baulast(m, haelt);
             if takt.is_none() {
-                f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
+                f.offen += dt * f.tempo;
+                if f.hinkt != 0. {
+                    // The contact clock must limp along with the animation.
+                    let versatz = dt * f.tempo * (0.06 + 0.42 * f.hinkt);
+                    f.offen += versatz;
+                    f.seit += versatz;
+                }
             }
             uhr.bis("L Greifen");
             let nah = f.pferd.is_none() && f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);

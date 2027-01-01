@@ -2,6 +2,14 @@
 
 `spiel/bewegung/bauen.sh` erzeugt und prüft das Paket in `spiel/godot/leute/`. Das Skript verwendet uv, Python 3.12, NumPy und SciPy. uv lädt die festgelegten Versionen beim ersten Aufruf. Mit den passenden Python-Paketen geht auch `python3 spiel/bewegung/bewegung.py`.
 
+## Gehen und Rennen
+
+Die Kurven in `Pose.schritt` und `Pose.pendeln` sind von Hand gesetzt. Als Maßstab dienen beim Gehen das [fast gestreckte Standknie und gut 60° Beugung im Schwung](https://pmc.ncbi.nlm.nih.gov/articles/PMC8361578/) und die [geringe Bodenfreiheit der Spitze beim Durchschwingen](https://pmc.ncbi.nlm.nih.gov/articles/PMC4021142/). Beim Rennen orientieren sich Abstoß, Flug und Beugung unter Last an [Novacheck, The biomechanics of running, Abb. 6 und 7](https://www.niccostiff.co.uk/wp-content/uploads/2020/02/Biomechanics-of-running-gait.pdf#page=6). Die Werte sind Richtgrößen. Für die Spielfiguren sind die Bahnen an Beinlänge und Schuhe angepasst.
+
+Ein Durchlauf umfasst zwei Schritte. Links steht der Schuh ab Beginn für 59 % der Zeit, beim Rennen für 36 %. Rechts ist die Phase um einen halben Durchlauf versetzt. Bei Änderungen auch `Standfuss` und die Gangwahl in `bild/src/leute/ablauf.rs` prüfen. Die Höhe allein unterscheidet den flachen Schwung nicht zuverlässig vom Stand. Die Personennummer und das Alter ändern den Bildtakt bei gleichem Weg. Träger einer gemeinsamen Last und Kind und Erwachsener an der Hand behalten ihren gemeinsamen Takt.
+
+`bauen.sh` liest die exportierten Gelenke zwischen den Schlüsselbildern zurück. Die Ausgabe nennt die Höhe der Schuhspitze in der Schwungmitte, die Kniebeugung bei Aufsatz, Standmitte und größter Beugung im Schwung (0° ist gestreckt) sowie den kleinsten und größten Innenwinkel am Ellenbogen (180° ist gestreckt). Im Spiel meldet `suche 10 alle` unter `GANG` den größten horizontalen Abstand zwischen zwei Positionen desselben Standfußes in Weltkoordinaten, einschließlich des ersten und letzten Bilds der Standphase.
+
 ## Spieß und Bergung
 
 Der Stoß geht mit der rechten Hand allein, der Schild bleibt links vor dem Körper. Die Hand sitzt um `VOR` (0,28 m, `kampf.py`) weiter vorn am Schaft als bei der Wache.

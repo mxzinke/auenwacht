@@ -31,6 +31,34 @@ def winkel(a, b):
     return np.degrees(np.arccos(np.clip(np.sum(a * b, axis=-1) / laenge(a) / laenge(b), -1, 1)))
 
 
+def gangprobe(name, f, u, p, r, stand):
+    """Both sides of the exported cycle, including interpolated frames."""
+    rennt = stand < 0.5
+    luft = np.ones(len(u), dtype=bool)
+    for i, arm, versatz in [(23, 9, 0), (27, 16, 0.5)]:
+        phase = (u + versatz) % 1
+        spitze = (p[:, i] + r[:, i] @ [0, -f.sohle, 0.142 * f.mass])[:, 1]
+        ferse = (p[:, i] + r[:, i] @ [0, -f.sohle, -0.046 * f.mass])[:, 1]
+        luft &= np.minimum(spitze, ferse) > 0.005
+        knie = winkel(p[:, i - 1] - p[:, i - 2], p[:, i] - p[:, i - 1])
+        ellen = 180 - winkel(p[:, arm] - p[:, arm - 1], p[:, arm + 1] - p[:, arm])
+        auf = np.argmin(phase)
+        mitte = np.argmin(abs(phase - stand / 2))
+        durch = np.argmin(abs(phase - (1 + stand) / 2))
+        hoch = knie[phase > stand].max()
+        assert ferse[auf] < 0.005 < spitze[auf] and ferse[np.argmin(abs(phase - stand))] > 0.04, name
+        if rennt:
+            assert 12 < knie[auf] < 32 and 36 < knie[mitte] < 58 and 95 < hoch < 125, name
+            assert 70 < ellen.min() < 85 and 90 < ellen.max() < 110, name
+        else:
+            assert 0.01 < spitze[durch] < 0.03 and knie[mitte] < 15 and 55 < hoch < 70, name
+            assert 140 < ellen.min() < 160 and 158 < ellen.max() < 175, name
+        if not versatz:
+            print(name, "Spitze [cm], Knie Aufsatz/Standmitte/Schwungmaximum, Ellenbogen innen [°]",
+                  round(100 * spitze[durch], 2), *np.round([knie[auf], knie[mitte], hoch, ellen.min(), ellen.max()], 1))
+    assert (luft.mean() > 0.12 if rennt else not luft.any()), name
+
+
 def tierfuss(f, tat, c, t, p):
     if tat == "huepfen":
         u = t / c["dauer"]
@@ -219,6 +247,13 @@ def pruefen(pfad, infos, figuren, griff=None):
         elif c["tempo"]:
             weg = c["tempo"] * c["dauer"]
             stand = 0.36 if tat in ("rennen", "rennen_last", "fangen") else 0.59
+            if tat in ("gehen", "rennen"):
+                gangprobe(name, f, t / c["dauer"], p, r, stand)
+            if art == "frau":
+                # Skin the hem with the same four influences as the game.
+                delta, j, w = f.saum
+                rand = np.einsum("ijk,tijk->tij", delta, r[:, j, 1, :]) + p[:, j, 1]
+                assert (rand * w).sum(axis=2).min() > 0, name
             for s, i in [(1, 23), (-1, 27)]:
                 phase = (t / c["dauer"] + (0.5 if s == -1 else 0)) % 1
                 # Check the heel, flat sole and toe against their planted positions.
@@ -238,7 +273,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                     x -= [
                         s * 0.104 * f.mass + np.sin(s * 0.074) * punkt[2],
                         0,
-                        weg * stand * 0.5 + np.cos(0.074) * punkt[2],
+                        weg * (0.131 if stand == 0.36 else stand * 0.5) + np.cos(0.074) * punkt[2],
                     ]
                     fuss = max(fuss, laenge(x).max())
         elif tat in (

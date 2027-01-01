@@ -74,9 +74,36 @@ impl Figur {
                         (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
                     };
                     self.spieler.seek(self.seit as f64);
-                } else if c.schleife && m.haltung == Haltung::Gehen && m.id % 2 == 1 && !laedt {
-                    // Two side by side do not march: every other one begins with the other foot.
-                    self.seit = c.dauer * 0.5;
+                }
+                let tat = clip.split_once('_').map_or("", |(_, tat)| tat);
+                let gang = c.schleife && c.tempo > 0. && !tat.contains("steig") && tat != "reigen" && paarplatz.is_none();
+                let frei = matches!(tat, "gehen" | "rennen");
+                let rennt = tat.ends_with("rennen") || matches!(tat, "rennen_last" | "fangen" | "spiesslauf" | "bogenlauf");
+                // The path fixes speed, so a quicker cadence means a shorter
+                // step. Two bearers or a child holding hands share a beat.
+                let einzeln = gang && !matches!(tat, "ramme_tragen" | "ramme_tragen_2" | "bahre" | "kind_an_hand");
+                let art = m.id.wrapping_mul(0x9e3779b9);
+                let streuung = |schub| ((art >> schub) & 255u32) as f32 / 127.5 - 1.;
+                let (takt, arm, runde) = if m.alt() {
+                    (1.072, -0.056, 0.105)
+                } else if m.wer == Wer::Kind {
+                    (1.025, 0.045, 0.016)
+                } else {
+                    (1., 0., 0.)
+                };
+                self.schrittfrequenz = if einzeln { takt + 0.045 * streuung(24) } else { 1. };
+                let mut fuss = self.fuesse.bind_mut();
+                // Keep the foot in the same part of its swing when
+                // picking up a load or switching between walk and run.
+                let phase = (fuss.schritt > 0.).then_some(fuss.phase);
+                fuss.schritt = if gang { 1. / c.dauer } else { 0. };
+                fuss.standanteil = if rennt { 0.36 } else { 0.59 };
+                fuss.pendeln = if frei { arm + 0.053 * streuung(8) } else { 0. };
+                fuss.vorlage = if frei { runde + 0.021 * streuung(16) } else { 0. };
+                if einzeln && !laedt {
+                    // Start with one foot under the hips, not in the splits.
+                    let start = if rennt { 0.16 } else { 0.29 } + if art & 1 == 0 { 0. } else { 0.5 } + 0.052 * streuung(0);
+                    self.seit = c.dauer * phase.unwrap_or(start);
                     self.spieler.seek(self.seit as f64);
                 }
             }
@@ -121,7 +148,7 @@ impl Figur {
             // Foot behind foot.
             -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {
-            if eigen { self.fahrt / c.tempo } else { m.tempo / c.tempo }
+            (if eigen { self.fahrt } else { m.tempo }) * self.schrittfrequenz / c.tempo
         } else if m.gegner.is_some()
             || self.clip.ends_with("_entasten")
             || self.clip.ends_with("_formen")
