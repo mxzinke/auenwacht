@@ -1,6 +1,6 @@
 # Bedienung
 
-Klicke zum Start auf das Feuer am Karren. Wähle unten „Wohnen“, dann das Wohnhaus. Bewege die Vorschau auf eine freie Stelle und klicke noch einmal. Über das Gerüstzeichen kannst du die Baustelle jederzeit wieder öffnen.
+Wähle beim Aufbruch zwei Kisten. Mit der Bretterkiste hast du genug Bretter für zwei Wohnhäuser. Klicke im Lager auf das Feuer am Karren. Wähle unten „Wohnen“, dann das Wohnhaus. Bewege die Vorschau auf eine freie Stelle und klicke noch einmal. Über das Gerüstzeichen kannst du die Baustelle jederzeit wieder öffnen.
 
 ## Maus und Trackpad
 
@@ -11,7 +11,9 @@ Klicke zum Start auf das Feuer am Karren. Wähle unten „Wohnen“, dann das Wo
 | Die Karte verschieben | Ziehe mit der linken Taste oder fahre an den Bildrand. Mit der mittleren Taste geht es auch beim Bauen. |
 | Drehen und neigen | Ziehe mit der rechten Taste. Am Trackpad kannst du auch mit gedrückter Wahltaste (⌥) wischen. |
 | Näher heran oder weiter weg | Drehe das Rad oder spreize zwei Finger und führe sie wieder zusammen. Der Zeiger bestimmt das Ziel. |
-| Mit zwei Fingern wischen | Du verschiebst die Karte oder blätterst in der offenen Liste. Für die Magic Mouse wählst du unter „Spiel“ bei „Wischen“ die Einstellung „Holt heran“. Die Befehlstaste (⌘) kehrt die Wahl beim Wischen um. |
+| Mit zwei Fingern wischen | Du verschiebst die Karte oder blätterst in der offenen Liste. Für die Magic Mouse wählst du unter „Spiel“ bei „Wischen“ die Einstellung „Holt heran“. Die Befehlstaste (⌘), unter Linux und Windows die Strg-Taste, kehrt die Wahl beim Wischen um. |
+
+Mit Esc gehst du einen Schritt zurück. Ist nichts ausgewählt oder geöffnet, rufst du damit das Menü auf.
 
 Am Trackpad entspricht ein Sekundärklick dem Rechtsklick. Mit der Sonnenuhr hältst du das Spiel an oder änderst das Tempo. Neben der Karte bringt dich „Zu den Zelten“ oder „Zur Burg“ zurück ins Dorf.
 
@@ -23,14 +25,14 @@ Eine Meldung führt dich an ihren Ort. Die Schriftrolle neben der Karte öffnet 
 
 Das rote Buch neben der Karte öffnet das Hausbuch. Das kleine Buch auf einer Tafel führt zum passenden Eintrag. Gerahmte Bilder führen weiter, der Pfeil oben links führt zurück. Unter „Suchen“ wählst du ein Bild. Solange du liest, steht die Zeit.
 
-Klicke auf das Bild des Vogts, wenn du Rat brauchst. Wenn du nur auf Nachfrage einen Hinweis möchtest, schalte unter „Spiel“ die selbstständigen Ratschläge des Vogts aus.
+Klicke auf das Bild des Vogts, wenn du Rat brauchst. Wenn du nur auf Nachfrage einen Hinweis möchtest, schalte unter „Spiel“ die Einstellung „Wendelin redet“ aus.
 
 ## Bauen und abreißen
 
 Die Leiste unten hat zehn Rubriken. „Wege“ öffnet direkt das Werkzeug. Unter „Wohnen“, „Rohstoffe“, „Nahrung“, „Handwerk“, „Handel“, „Dorfleben“ und „Burg“ wählst du die Gebäude. Rechts davon stehen „Truppen“ und „Abriss“.
 
 * **Bauplatz finden.** Klicke auf freien Boden, Wald oder Fels für passende Vorschläge. Der Bodenknopf neben der Karte zeigt Ackerland in Gold, Wald in Grün, Stein in Violett, Eisen in Rot und Kohle in Schwarz.
-* **Haus setzen.** Graue Bilder nennen die nötige Einwohnerzahl. Wähle ein Haus und bewege die Vorschau. Rot zeigt das Hindernis. Ein Klick gibt den Bau in Auftrag. Ein Rechtsklick legt das Werkzeug weg.
+* **Haus setzen.** Graue Bilder nennen die nötige Einwohnerzahl. Wähle ein Haus und bewege die Vorschau. Rot zeigt das Hindernis. Ein Klick gibt den Bau in Auftrag. Zum Drehen hältst du die linke Taste gedrückt und ziehst vom Bauplatz in die gewünschte Richtung. Ein Rechtsklick legt das Werkzeug weg.
 * **Werkstatt ergänzen.** Pflöcke und Schnur zeigen mögliche Plätze. Klicke auf einen Vorschlag, um ihn zu nutzen oder bis zur Fertigstellung vorzumerken. Das Kreuz blendet ihn an diesem Haus aus. Bei einem automatisch geplanten Anbau kannst du vor Baubeginn „Lieber woanders hinstellen“ wählen.
 * **Bau verfolgen.** Der Ring um das Gerüst zeigt den Fortschritt. Klicke auf das Gerüst oder die fehlende Ware daneben. In der Tafel kannst du der Baustelle Vorrang geben.
 * **Mauer ziehen.** Klicke Ecke für Ecke und zum Schluss auf die erste Ecke. Ziehe die Ecken an die gewünschte Stelle. Mit „Ring vorschlagen“ bekommst du einen Entwurf um dein Dorf.
@@ -70,4 +72,4 @@ Klicke oben auf die Taler. Ziehe den Steuerregler und prüfe die Vorschau für E
 
 Klicke auf ein fremdes Haus oder auf das Wappen einer Person von dort. Auf der Tafel siehst du die Familie, ihre Waren, ihr Heer und ihre Haltung zu dir. Dort kannst du auch eine Hochzeit vereinbaren.
 
-Über die gekreuzten Schwerter planst du einen Überfall. Wähle Zielhaus, Rotten, Tageszeit und Beute. Prüfe Marschzeit und Aussichten. Unterwegs kannst du auf der Karte am linken Rand antworten. Läuft der Balken ab, entscheidet der Älteste.
+Über die gekreuzten Schwerter planst du einen Überfall. Wähle Zielhaus, Rotten, Tageszeit und Beute. Prüfe Marschzeit und Aussichten. Unterwegs kannst du auf der Karte am linken Rand antworten. Antwortest du vor dem Dorf nicht rechtzeitig, gehen deine Leute bei guten Aussichten weiter. Sonst kehren sie um.
