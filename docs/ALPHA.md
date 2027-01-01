@@ -1,4 +1,4 @@
-# Was vor der Freigabe offen ist
+# Was in der Alpha noch offen ist
 
 ## Beim Spielen prüfen
 
@@ -14,6 +14,8 @@
 * Beim Laden verschwinden die [Brandflecken](../spiel/bild/src/aufbau.rs) verlassener Feuerstellen im Gras.
 * Sieh beim Hund auf die ersten Schritte und bei Frauen mit Stab darauf, ob der Stab den Rock streift.
 
-## Entscheidung des Auftraggebers
+## Später in der Alpha
 
-Nach einer eigenen Spielstunde entscheidet der Auftraggeber, ob Bautempo, Schwierigkeit und Bedienung für die Freigabe passen. Auch die Auswahl der Musik, die Sprache der Dorfbewohner und die Besetzung der Stimmen liegen bei ihm.
+* Bautempo, Schwierigkeit und Bedienung stellen wir nach den ersten Spielstunden von Leuten ein, die das Spiel noch nicht kennen.
+* Neue Stimmen nehmen wir erst auf, wenn sich an den Regeln nicht mehr viel ändert.
+* Auf dem Mac bleiben berechnete Zwischenbilder abgeschaltet, bis ihre Shader fertig im Paket liegen.
