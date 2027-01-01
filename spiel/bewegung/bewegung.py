@@ -285,6 +285,23 @@ class Pose:
             if laufen:
                 y = 0.846 - 0.053 * cos(2 * a - 1.7)
                 beuge, dreh = 0.24, 0.24 * cos(a - 0.24)
+            if name in ("gehen", "rennen"):
+                # The pelvis vaults over the supporting shoe when walking.
+                # At a run it is lowest under load, highest in flight.
+                kind = f.art == "kind"
+                x = (0.021 if laufen else 0.045) * sin(a - 0.18)
+                huefte = -(0.16 if laufen else 0.125) * cos(a + 0.10)
+                dreh = (0.237 if laufen else 0.166) * cos(a - 0.23)
+                roll = 0.049 * sin(a + 0.48)
+                neige = -0.035 * sin(a - 0.29)
+                if laufen:
+                    y = 0.881 - 0.032 * cos(2 * a - 1.91)
+                    beuge = 0.235 + 0.036 * cos(2 * a - 2.34)
+                    blick, nick = 0.055 * cos(a - 0.51), 0.105 + 0.045 * cos(2 * a - 2.85)
+                else:
+                    y = 0.904 - (0.041 if kind else 0.032) * cos(2 * a - 0.62)
+                    beuge = 0.077 + 0.017 * cos(2 * a - 1.19)
+                    blick, nick = 0.044 * cos(a - 0.48), 0.058 + 0.023 * cos(2 * a - 1.65)
             if schwer:
                 x += 0.025
                 y += 0.012
@@ -577,7 +594,13 @@ class Pose:
             saum.append(atan2(knoechel[2], -knoechel[1]))
         vorn, hinten = max(0, *winkel), min(0, *winkel)
         if f.art == "frau":
-            vorn = min(1.04, 0.28 * vorn + 0.72 * max(0, *saum) + 0.046)
+            if laufen:
+                # The knee carries the front and the high heel catches the
+                # back of the skirt well above the hem.
+                vorn = min(0.78, 0.46 * vorn + 0.54 * max(0, *saum) + 0.076)
+                hinten = min(-0.41, hinten, min(saum) - 0.088)
+            else:
+                vorn = min(1.04, 0.28 * vorn + 0.72 * max(0, *saum) + 0.046)
             hinten = min(hinten, min(saum) - 0.021)
             if name in WECHSEL or name in ("jaeten", "setzen"):
                 vorn *= 0.73
@@ -599,9 +622,20 @@ class Pose:
             schwung = rz(-0.085 * sin(takt - 0.96)) @ ry(0.11 * cos(takt - 0.6))
             vorn += 0.055
             hinten -= 0.06
+        if f.art == "frau" and schritt and not tanz:
+            # The panels bridge both legs. Follow the leading knee and
+            # trailing heel rather than twisting with the pelvis.
+            schwung = self.r[1].T @ self.r[0]
         self.fk(29, schwung @ rx(-vorn - (0.08 if sitzen else 0)))
         self.fk(30, schwung @ rx(-hinten))
         if f.art == "frau":
+            if schritt and not tanz:
+                links, rechts = self.p[23], self.p[27]
+                seite = sin(0.5 * pi * np.clip((links[2] - rechts[2]) / (0.48 * m), -1, 1))
+                self.p[29, 0] = 0.059 * seite
+                self.p[30, 0] = -0.129 * seite
+                self.p[29, 2] += 0.057
+                self.p[30, 2] -= 0.184
             # Lift cloth panels where the hem meets the ground.
             delta, j, w = f.saum
             hoehe = ((np.einsum("ijk,ijk->ij", delta, self.r[j][:, :, 1, :]) + self.p[j][:, :, 1]) * w).sum(
@@ -626,13 +660,13 @@ class Pose:
                 ziel = np.array(
                     [s * 0.246 + x * 0.7, y - 0.061 + 0.008 * sin(a + s), 0.037 + 0.014 * sin(a + s)]
                 )
-            elif name == "gehen" or name in FREI:
+            elif name in FREI:
                 ziel = np.array([s * 0.239 + x * 0.75, y - 0.064 + 0.047 * arm**2, 0.033 - 0.216 * arm])
             elif name == "gehen_matt":
                 ziel = np.array([s * 0.222 + x * 0.75, y - 0.086 + 0.02 * arm**2, 0.118 - 0.105 * arm])
             elif name == "stehen_matt":
                 ziel = np.array([s * 0.216 + x * 0.7, y - 0.088 + 0.01 * seufzer, 0.128 + 0.012 * sin(a + s)])
-            elif name in ("rennen", "rennen_last"):
+            elif name == "rennen_last":
                 ziel = np.array([s * 0.231, y + 0.166 - 0.086 * arm, 0.159 - 0.266 * arm])
             if f.art == "mann" and name in LOSE:
                 # Clear of the skirt of the tunic.
@@ -778,6 +812,8 @@ class Pose:
             self.frei = getattr(folge, "frei", 0.0)
             if name in ("eimer_ab", "eimer_auf"):
                 self.los = folge.los
+            if name in ("gehen", "rennen"):
+                ziel, self.ellenbogen = self.pendeln(b, s, a, laufen)
             self.arm(b, s, ziel, r, clip)
         if name == "kneten":
             self.teig = folge.teig
@@ -938,8 +974,10 @@ class Pose:
                     pol += (-X * 0.94 + Y * 0.23) * max(0, self.r[0, 1, 2])
                 if s > 0 and self.name == "aufrappeln":
                     pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
-            if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln", "rennen"):
+            if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
+            if self.name in ("gehen", "rennen"):
+                pol = self.ellenbogen
         if self.name in RAMME or self.name == "haspeln":
             # The fist follows the forearm along the swing.
             pol = np.array([s * 1.1, -0.7, -0.6])
@@ -1065,28 +1103,59 @@ class Pose:
         p += Y * self.f.sohle + self.m * hoch * (0.096 * Y + (0 if weg else 0.084) * Z)
         return p, ry(winkel + s * 0.105) @ rx(0.21 * hoch * cos(pi * flug))
 
+    def pendeln(self, b, s, a, laufen):
+        # Swing about the shoulder. The forearm follows a little later and
+        # folds towards the chest on the forward swing.
+        kind = self.f.art == "kind"
+        vor = -s * cos(a - 0.29)
+        nach = -s * cos(a - 0.56)
+        if laufen:
+            oben = -0.34 + (0.78 if kind else 0.71) * vor
+            beugung = 1.55 + 0.18 * nach
+            aus, ein = 0.23, -0.32 - 0.16 * vor
+        else:
+            oben = -0.13 + (0.45 if kind else 0.35) * vor
+            beugung = (0.44 if kind else 0.34) + 0.15 * nach
+            aus, ein = 0.20, 0.075 - 0.065 * vor
+
+        def richtung(w, seite):
+            return np.array([s * sin(seite), -cos(w) * cos(seite), sin(w) * cos(seite)])
+
+        arm = richtung(oben, aus)
+        unterarm = richtung(oben + beugung, ein)
+        ziel = self.p[b] + norm(self.f.lokal[b + 1]) * arm + norm(self.f.lokal[b + 2]) * unterarm
+        return ziel, arm
+
     def schritt(self, s, u, weg, laufen, krank):
         stand = 0.36 if laufen else 0.59
         m = self.m
         t = max(0, (u - stand) / (1 - stand))
         z = weg * (stand * 0.5 - u + weich(t))
-        h = (0.266 if laufen else 0.053 if krank else 0.082 if self.name == "gehen_matt" else 0.122) * sin(pi * t) ** 2
-        winkel = kurve(
-            u,
-            (0, -0.17),
-            (0.094, 0),
-            (stand - 0.126, 0),
-            (stand, 0.39),
-            (0.76, 0.64),
-            (0.94, -0.155),
-            (1, -0.17),
-        )
+        if laufen:
+            # Push off behind the hips, fold the heel up early, then
+            # reach down and back under the body to take the weight.
+            z -= weg * kurve(u, (0, 0.049), (stand, 0.049), (0.65, 0.012), (0.90, 0.062), (1, 0.049))
+            h = kurve(u, (0, 0), (stand, 0), (0.60, 0.206), (0.86, 0.106), (1, 0))
+            winkel = kurve(u, (0, -0.11), (0.094, 0), (stand - 0.126, 0),
+                           (stand, 0.58), (0.49, 0.96), (0.83, -0.04), (0.95, -0.17), (1, -0.11))
+        else:
+            # Heel, flat sole, ball. Flex early, then bring the toes past
+            # the other ankle nearly level and clear the heel for landing.
+            h = kurve(u, (0, 0), (stand, 0), (0.692, 0.048), (0.801, 0.023), (0.908, 0.037), (1, 0))
+            winkel = kurve(u, (0, -0.22), (0.094, 0), (stand - 0.126, 0),
+                           (stand, 0.51), (0.674, 0.83), (0.815, 0.012), (0.962, -0.29), (1, -0.22))
+            if krank or self.name == "gehen_matt":
+                winkel *= 0.68
+                h *= 0.83
         if self.name in DIEB and not laufen:
+            h = 0.122 * sin(pi * t) ** 2
             winkel = kurve(
                 u, (0, 0.398), (0.194, 0.247), (0.42, 0.287), (0.616, 0.59), (0.841, 0.538), (1, 0.398)
             )
         r = ry(s * 0.074) @ rx(winkel)
-        fuss = np.array([s * 0.104 * m, self.f.sohle + h * m, z])
+        # Swing the shoe in towards the line of travel under a long skirt.
+        spur = 0.104 * m - (0.042 * sin(pi * t) ** 2 if self.f.art == "frau" else 0)
+        fuss = np.array([s * spur, self.f.sohle + h * m, z])
         punkt = np.array([0, -self.f.sohle, (0.142 if winkel > 0 else -0.046) * m])
         fuss += (ry(s * 0.074) - r) @ punkt
         return fuss, r
