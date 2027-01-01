@@ -193,10 +193,9 @@ fn tal(saat: u64) {
 fn main() {
     println!("Saat Tag Käufe Grund Kassenänderung18 Jahreszeit Händler Freie Grenze Alarm Niederschlag Vorfall Essen Bestand Quelle Marktlager Stände");
     std::thread::scope(|s| {
-        for i in 1..=4 {
+        for i in 1..=8 {
             s.spawn(move || {
                 tal(i);
-                tal(i + 4);
             });
         }
     });
